@@ -87,7 +87,7 @@ object TodayScreen {
         g.circle(mx + 70f * cos(-orb * 1.7f * PI.toFloat() / 180f), my + 70f * sin(-orb * 1.7f * PI.toFloat() / 180f), 2f, Theme.accent2)
         g.radial(mx, my, 80f, intArrayOf(0x30FFFFFF, 0x00FFFFFF))
         val waxDeg = if (t.moonWaxing) 0f else 180f // Iran (north hemisphere): waxing lit on the right
-        g.planet("tex/moon.jpg", mx, my, 58f, waxDeg, t.moonIllum.toFloat())
+        g.planet("tex/moon.webp", mx, my, 58f, waxDeg, t.moonIllum.toFloat())
         g.text(t.moonPhaseName, mx, h - 18f, 12f, Theme.TEXT2, 0, 1)
         if (anim) Ui.ambient()
         // date block (right): primary calendar big, the others below (each toggleable)
@@ -154,7 +154,7 @@ object TodayScreen {
 
     private fun moonCard(app: NojumApp, t: TodayInfo) = GlassCard(Custom(176f, { app.host.openScene("moon") }) { g, w, h ->
         g.text("ماه", w, 14f, 15f, Theme.TEXT, 1, 2)
-        g.planet("tex/moon.jpg", w / 2, 70f, 34f, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat())
+        g.planet("tex/moon.webp", w / 2, 70f, 34f, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat())
         g.text("روشنایی ${Fa.d((t.moonIllum * 100).roundToInt())}٪", w / 2, 122f, 12.5f, Theme.TEXT2, 0, 1)
         g.text("سن ${Fa.d(String.format("%.1f", t.moonAgeDays))} روز · ${t.moonSignFa}", w / 2, 144f, 11.5f, Theme.TEXT3, 0, 0)
         if (t.qamarDarAqrab) { g.rrect(4f, h - 22f, w - 8f, 22f, 11f, C.a(Theme.RED, .2f)); g.text("قمر در عقرب", w / 2, h - 11f, 11.5f, Theme.RED, 0, 2) }
@@ -330,9 +330,9 @@ object AstroScreen {
     fun build(app: NojumApp): MutableList<Node> {
         val out = ArrayList<Node>()
         out += Header("نجوم", "رصدخانه‌ی جیبی · سه‌بعدی و بلادرنگ")
-        out += scene(app, "solar", "منظومه شمسی", "موقعیت واقعی سیارات · جابه‌جایی در زمان", "tex/saturn.jpg", 0xFFE8C27A.toInt(), true)
-        out += Row(listOf(small(app, "moon", "ماه", "فاز دقیق و رقص ماه", "tex/moon.jpg", 0xFFCFD6E6.toInt()), small(app, "earth", "زمین", "شب و روز زنده", "tex/earth_day.jpg", 0xFF5CB8FF.toInt())), gap = 12f)
-        out += scene(app, "sky", "افلاک‌نما", "گوشی را به آسمان بگیرید · صورت‌های فلکی", "tex/milkyway.jpg", 0xFF9C8CFF.toInt(), false)
+        out += scene(app, "solar", "منظومه شمسی", "موقعیت واقعی سیارات · جابه‌جایی در زمان", "tex/saturn.webp", 0xFFE8C27A.toInt(), true)
+        out += Row(listOf(small(app, "moon", "ماه", "فاز دقیق و رقص ماه", "tex/moon.webp", 0xFFCFD6E6.toInt()), small(app, "earth", "زمین", "شب و روز زنده", "tex/earth_day.webp", 0xFF5CB8FF.toInt())), gap = 12f)
+        out += scene(app, "sky", "افلاک‌نما", "گوشی را به آسمان بگیرید · صورت‌های فلکی", "tex/milkyway.webp", 0xFF9C8CFF.toInt(), false)
         out += ListCard(listOf(ListItem("فاصله‌ها", "فاصله‌ی لحظه‌ای خورشید، ماه و سیارات از شهر شما", "sun", 0xFFFFB84A.toInt(), chevron = true) { openOr(app, "distance", "") },
             ListItem("رویدادهای نجومی", "کسوف، خسوف، مقارنه‌ها و بارش شهابی", "star", chevron = true) { openOr(app, "events", "رویدادهای نجومی") },
             ListItem("ستارگان و صورت‌های فلکی", "نام فارسی ستاره‌ها و ۸۸ صورت فلکی", "moon", chevron = true) { openOr(app, "stars", "") }, ListItem("اسطرلاب و ساعت نجومی", "اسطرلاب زنده برای عرض جغرافیایی شما", "compass", chevron = true) { openOr(app, "astrolabe", "") }, ListItem("تاریخچه‌ی گرفتگی‌ها", "خورشید و ماه‌گرفتگی‌ها از ۱۹۰۰ تا ۲۱۰۰", "sun", chevron = true) { openOr(app, "eclipses", "") }, ListItem("واژه‌نامه‌ی نجوم", "معنی فارسی اصطلاحات نجومی", "abjad", chevron = true) { openOr(app, "glossary", "") }), "ابزارهای رصدی")

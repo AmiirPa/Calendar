@@ -97,7 +97,7 @@ object NText {
             // v12.0.11 (bug 2): the COLLAPSED alert is drawn with the app font too (One UI ignored @font in the TextView layout)
             val night = (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
             val fg = if (night) 0xFFEDEBF5.toInt() else 0xFF1C1B22.toInt(); val fg2 = if (night) 0xFFB9B6C6.toInt() else 0xFF5A5866.toInt()
-            FontManager.assets = ctx.applicationContext.assets
+            FontManager.assets = ctx.applicationContext.assets; FontManager.appCtx = ctx.applicationContext
             val dm = ctx.resources.displayMetrics; val dens = dm.density; val wDp = minOf(dm.widthPixels, dm.heightPixels) / dens
             val wC = (if (android.os.Build.VERSION.SDK_INT >= 31) wDp - 140f else wDp - 72f).coerceIn(160f, 520f)
             val sub = NFont.dig(P, o.body.firstOrNull() ?: o.fields.joinToString(" ${o.sep} "))
@@ -144,7 +144,7 @@ object NText {
         fun fid(n: String) = res.getIdentifier(n, "font", ctx.packageName)
         // #82: app font from res/font, else from assets (some OEM receivers fail res.getFont) — never the system font for f 0/1
         fun asset(n: String) = android.graphics.Typeface.createFromAsset(ctx.assets, "fonts/$n")
-        val tfR = try { res.getFont(fid(if (font == 1) "nj_naskh_r" else "nj_vazir_r")) } catch (_: Throwable) { asset(if (font == 1) "ScheherazadeNew.ttf" else "Vazirmatn-Regular.ttf") }
+        val tfR = if (font == 1) FontManager.naskh(ctx) else try { res.getFont(fid("nj_vazir_r")) } catch (_: Throwable) { asset("Vazirmatn-Regular.ttf") }
         val tfB = if (font == 1) android.graphics.Typeface.create(tfR, android.graphics.Typeface.BOLD) else try { res.getFont(fid("nj_vazir_b")) } catch (_: Throwable) { asset("Vazirmatn-Bold.ttf") }
         // #99: «فونت برنامه» — with the default font choice (0) an imported app font is used for alerts too
         // #103: font 0 = «فونت برنامه» → the app's live faces (imported font or bundled Vazirmatn), the same faces the app draws with

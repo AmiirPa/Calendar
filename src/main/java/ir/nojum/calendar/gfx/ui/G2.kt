@@ -50,7 +50,7 @@ interface G2 {
         return lines.size * lh
     }
 
-    /** Draws an image asset (path relative to assets/, e.g. "tex/moon.jpg"), optionally clipped to a circle. */
+    /** Draws an image asset (path relative to assets/, e.g. "tex/moon.webp"), optionally clipped to a circle. */
     fun image(asset: String, x: Float, y: Float, w: Float, h: Float, alpha: Float = 1f, circle: Boolean = false)
     /** Remote image (downloaded once in the background, cached); false while not available. */
     fun netImage(url: String, x: Float, y: Float, w: Float, h: Float, radius: Float = 0f): Boolean = false

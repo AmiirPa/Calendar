@@ -17,7 +17,7 @@ object FontManager {
     @Volatile private var bundledFaces: Array<Typeface>? = null
     @JvmStatic @Volatile var loads = 0
     fun load(ctx: Context, s: Settings) {
-        assets = ctx.applicationContext.assets
+        assets = ctx.applicationContext.assets; appCtx = ctx.applicationContext
         val custom = s.customFont
         val f = if (custom.isNotEmpty()) File(ctx.filesDir, "fonts/$custom") else null
         val key = if (f != null && f.exists()) "f:" + f.path + ":" + f.length() + ":" + f.lastModified() else "bundled"
@@ -36,12 +36,23 @@ object FontManager {
     }
     private fun bundled(ctx: Context): Array<Typeface> = bundledFaces ?: synchronized(this) { bundledFaces ?: arrayOf("Regular", "Bold", "Black").map { Typeface.createFromAsset(ctx.assets, "fonts/Vazirmatn-$it.ttf") }.toTypedArray().also { bundledFaces = it } }
     @Volatile private var scheFaces: Array<Typeface>? = null
+    /** v12.4 size: Scheherazade New is shipped once, as res/font/nj_naskh_r.ttf (the assets/fonts copy was byte-identical).
+     *  res.getFont first; on receivers where that fails (#82) the same resource file is read raw and loaded from a cache copy. */
+    @Volatile private var naskh: Typeface? = null
+    fun naskh(ctx: Context): Typeface = naskh ?: synchronized(this) { naskh ?: run {
+        val res = ctx.resources
+        try { res.getFont(ir.nojum.calendar.R.font.nj_naskh_r) } catch (_: Throwable) {
+            val f = java.io.File(ctx.cacheDir, "nj_naskh_r.ttf")
+            if (!f.isFile || f.length() < 1000) res.openRawResource(ir.nojum.calendar.R.font.nj_naskh_r).use { i -> f.outputStream().use { i.copyTo(it) } }
+            Typeface.createFromFile(f) }
+    }.also { naskh = it } }
+    @Volatile var appCtx: Context? = null
     fun face(w: Int): Typeface = (override.get() ?: faces)?.get(w.coerceIn(0, 2)) ?: Typeface.DEFAULT
     /** v12: per-thread face override for widget bitmaps (widget.font: 1 Vazirmatn, 2 Scheherazade New, 3 phone font). */
     private val override = ThreadLocal<Array<Typeface>?>()
     fun <T> withWidgetFont(ctx: Context, mode: Int, block: () -> T): T {
         val f: Array<Typeface>? = when (mode) { 1 -> bundled(ctx)
-            2 -> scheFaces ?: try { val b = Typeface.createFromAsset(ctx.assets, "fonts/ScheherazadeNew.ttf"); arrayOf(b, Typeface.create(b, Typeface.BOLD), Typeface.create(b, Typeface.BOLD)).also { scheFaces = it } } catch (_: Throwable) { null }
+            2 -> scheFaces ?: try { val b = naskh(ctx); arrayOf(b, Typeface.create(b, Typeface.BOLD), Typeface.create(b, Typeface.BOLD)).also { scheFaces = it } } catch (_: Throwable) { null }
             3 -> arrayOf(Typeface.DEFAULT, Typeface.DEFAULT_BOLD, Typeface.create(Typeface.DEFAULT, Typeface.BOLD)); else -> null }
         val was = override.get(); override.set(f); try { return block() } finally { override.set(was) } }
     /** Extra faces addressed by weight codes ≥ 10: 10 Amiri Quran, 11 Scheherazade New, 12 Vazirmatn regular (ignores the user font). */
@@ -49,7 +60,7 @@ object FontManager {
     private val specials = HashMap<Int, Typeface>()
     fun special(w: Int): Typeface = synchronized(specials) { specials.getOrPut(w) {
         val a = assets ?: return@getOrPut face(0)
-        try { when (w) { 10 -> Typeface.createFromAsset(a, "fonts/AmiriQuran.ttf"); 11 -> Typeface.createFromAsset(a, "fonts/ScheherazadeNew.ttf"); 13 -> Typeface.createFromAsset(a, "fonts/Vazirmatn-Bold.ttf"); 14 -> Typeface.create(Typeface.createFromAsset(a, "fonts/ScheherazadeNew.ttf"), Typeface.BOLD); 15 -> Typeface.DEFAULT; 16 -> Typeface.DEFAULT_BOLD; else -> Typeface.createFromAsset(a, "fonts/Vazirmatn-Regular.ttf") } } catch (_: Exception) { face(0) }
+        try { when (w) { 10 -> Typeface.createFromAsset(a, "fonts/AmiriQuran.ttf"); 11 -> appCtx?.let { naskh(it) } ?: face(0); 13 -> Typeface.createFromAsset(a, "fonts/Vazirmatn-Bold.ttf"); 14 -> Typeface.create(appCtx?.let { naskh(it) } ?: face(0), Typeface.BOLD); 15 -> Typeface.DEFAULT; 16 -> Typeface.DEFAULT_BOLD; else -> Typeface.createFromAsset(a, "fonts/Vazirmatn-Regular.ttf") } } catch (_: Exception) { face(0) }
     } }
 
     /** Copies a picked document into filesDir/fonts and validates that it parses as a font. Returns stored file name or null. */

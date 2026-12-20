@@ -49,7 +49,8 @@ class GeoFeature(val minLon: Float, val minLat: Float, val maxLon: Float, val ma
                  val code: String, val nameEn: String, val nameFa: String, val parts: List<GeoPart>)
 
 fun readGeoLayers(bytes: ByteArray): Map<String, List<GeoFeature>> {
-    val b = leBuf(bytes); b.magic("NJGE"); b.short; val nl = b.short.toInt() and 0xFFFF
+    val b = leBuf(bytes); b.magic("NJGE"); val ver = b.short.toInt(); val nl = b.short.toInt() and 0xFFFF
+    // v12.4 size: version 2 stores each part's lon/lat E5 pairs as zigzag-varint deltas (lossless; 4.0 → 2.7 MB in the APK)
     val out = LinkedHashMap<String, List<GeoFeature>>()
     repeat(nl) {
         val name = b.str8(); val off = b.int; b.int /* byte length */; val cnt = b.int
@@ -58,11 +59,23 @@ fun readGeoLayers(bytes: ByteArray): Map<String, List<GeoFeature>> {
             val x0 = b.float; val y0 = b.float; val x1 = b.float; val y1 = b.float
             val code = b.str16(); val en = b.str16(); val fa = b.str16()
             val np = b.int
-            GeoFeature(x0, y0, x1, y1, code, en, fa, List(np) { val role = b.get().toInt(); val m = b.int; GeoPart(role, IntArray(2 * m) { b.int }) })
+            GeoFeature(x0, y0, x1, y1, code, en, fa, List(np) { val role = b.get().toInt(); val m = b.int
+                GeoPart(role, if (ver >= 2) deltaVarints(b, 2 * m) else IntArray(2 * m) { b.int }) })
         }
         b.position(save)
     }
     return out
+}
+
+private fun deltaVarints(b: ByteBuffer, n: Int): IntArray {
+    val a = IntArray(n); var px = 0; var py = 0
+    for (i in 0 until n) {
+        var u = 0; var sh = 0
+        while (true) { val c = b.get().toInt() and 0xFF; u = u or ((c and 0x7F) shl sh); if (c < 0x80) break; sh += 7 }
+        val d = (u ushr 1) xor -(u and 1)
+        if (i and 1 == 0) { px += d; a[i] = px } else { py += d; a[i] = py }
+    }
+    return a
 }
 
 // ---------------- *.njhm (historical borders) ----------------

@@ -109,14 +109,14 @@ object NotifV8 {
             g.text(d.title, r, y0 + big * .32f, mainSz(s) + 2f, if (d.holiday) red(s) else fg(s), 1, 2)
             g.text(d.sub, r, y0 + big * .32f + mainSz(s) * 1.4f, secSz(s), acc(s), 1, 1)
             g.setFit(Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY)
-            g.planet("tex/moon.jpg", pad + 20f, y0 + big * .5f, 20f, if (d.waxing) 0f else 180f, d.moonIllum)
+            g.planet("tex/moon.webp", pad + 20f, y0 + big * .5f, 20f, if (d.waxing) 0f else 180f, d.moonIllum)
             return y0 + big + 8f
         }
         if (layout == 4 && !compact) {   // astro: big moon with illumination ring
             val mr = 30f * k.coerceAtMost(1.25f); val cx = pad + mr + 6f; val cy = y0 + mr + 6f
             g.strokeCircle(cx, cy, mr + 6f, 2f, C.a(fg2(s), .25f))
             g.strokeArc(cx, cy, mr + 6f, -90f, 360f * d.moonIllum, 2.6f, acc(s))
-            g.planet("tex/moon.jpg", cx, cy, mr, if (d.waxing) 0f else 180f, d.moonIllum)
+            g.planet("tex/moon.webp", cx, cy, mr, if (d.waxing) 0f else 180f, d.moonIllum)
             val r = w - pad
             g.setFit(cx + mr + 14f, r)
             g.text("${d.day} · ${d.title}", r, y0 + 18f, mainSz(s), if (d.holiday) red(s) else fg(s), 1, 2)
@@ -132,7 +132,7 @@ object NotifV8 {
         // moon with the real phase on the left
         val mr = (if (compact) 15f else 19f) * k.coerceAtMost(1.3f)
         g.circle(pad + mr, y0 + badge / 2, mr + 1.5f, 0x33000000)
-        g.planet("tex/moon.jpg", pad + mr, y0 + badge / 2, mr, if (d.waxing) 0f else 180f, d.moonIllum)
+        g.planet("tex/moon.webp", pad + mr, y0 + badge / 2, mr, if (d.waxing) 0f else 180f, d.moonIllum)
         val l = pad + mr * 2 + 10f; val r = w - pad - badge - 8f
         g.setFit(l, r)
         g.text(d.title, r, y0 + badge * .3f, mainSz(s), if (d.holiday) red(s) else fg(s), 1, 1)

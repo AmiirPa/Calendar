@@ -57,7 +57,7 @@ object WArt5 {
         val al = Aln(align(s), w, 16f, if (showMoon) mr * 2 + 26f else 0f)
         if (showMoon) { val mx = al.artCx(mr * 2 + 10f); val my = h * .46f
             g.radial(mx, my, mr * 1.6f, intArrayOf(0x30FFFFFF, 0x00FFFFFF))
-            try { g.planet("tex/moon.jpg", mx, my, mr, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat()) } catch (_: Throwable) {}
+            try { g.planet("tex/moon.webp", mx, my, mr, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat()) } catch (_: Throwable) {}
             t(g, s, if (t.qamarDarAqrab) "قمر در عقرب" else t.moonPhaseName, mx, my + mr + 14f, 10.5f, if (t.qamarDarAqrab) Theme.RED else Theme.TEXT2, 0, if (t.qamarDarAqrab) 2 else 0, mr * 2.6f) }
         val (j, hj, gg) = cal3(t, s); val on = calsOn(s); val prim = WLegacy.cal(s).coerceIn(0, 2)
         val big = when (prim) { 1 -> t.hijri.d; 2 -> t.gregorian.d; else -> t.jalali.d }
@@ -95,7 +95,7 @@ object WArt5 {
         val r = min(h * .34f, w * .2f); val al = Aln(align(s), w, 14f, r * 2 + 24f)
         val mx = al.artCx(r * 2 + 4f)
         g.radial(mx, h / 2, r * 1.6f, intArrayOf(0x30FFFFFF, 0x00FFFFFF))
-        try { g.planet("tex/moon.jpg", mx, h / 2, r, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat(), 0f) } catch (_: Throwable) {}
+        try { g.planet("tex/moon.webp", mx, h / 2, r, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat(), 0f) } catch (_: Throwable) {}
         val x = al.tx(); val a = al.a; val mw = al.textR - al.textL
         t(g, s, t.moonPhaseName, x, h * .26f, 16f, Theme.TEXT, a, 2, mw)
         t(g, s, "ماه در ${t.moonSignFa}", x, h * .48f, 13f, Theme.TEXT2, a, 1, mw)
@@ -131,7 +131,7 @@ object WArt5 {
         WLegacy.bg(g, w, h, s); val ac = WLegacy.tint(s); val t = today(s)
         val r = min(h * .3f, w * .16f); val al = Aln(align(s), w, 14f, r * 2 + 24f)
         val mx = al.artCx(r * 2 + 4f)
-        try { g.planet("tex/moon.jpg", mx, h * .42f, r, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat(), 0f) } catch (_: Throwable) {}
+        try { g.planet("tex/moon.webp", mx, h * .42f, r, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat(), 0f) } catch (_: Throwable) {}
         t(g, s, "${Fa.d((t.moonIllum * 100).toInt())}٪ · ${Fa.d(t.moonAgeDays.toInt())} روزه", mx, h * .42f + r + 14f, 10.5f, Theme.TEXT2, 0, 0, r * 2.6f)
         val x = al.tx(); val a = al.a; val mw = al.textR - al.textL; var y = 20f; val lh = (if (h > 150) 24f else 20f) * ts(s)
         t(g, s, "ماه در ${t.moonSignFa} · ${t.moonPhaseName}", x, y, 14f, Theme.TEXT, a, 2, mw); y += lh
@@ -181,7 +181,7 @@ object NotifArt {
     fun expanded(g: G2, w: Float, h: Float, title: String, line2: String, detail: List<String>, prayers: List<Pair<String, String>>, illum: Float, waxing: Boolean, st: Style) {
         bg(g, w, h, st)
         val mr = 20f; val mx = if (st.align == 2) w - 12f - mr else 12f + mr
-        try { g.planet("tex/moon.jpg", mx, 30f, mr, if (waxing) 0f else 180f, illum) } catch (_: Throwable) {}
+        try { g.planet("tex/moon.webp", mx, 30f, mr, if (waxing) 0f else 180f, illum) } catch (_: Throwable) {}
         val x = when (st.align) { 1 -> w / 2; 2 -> 10f; else -> w - 10f }
         g.text(title, x, 18f, 16f * st.k, if (st.holiday) Theme.RED else if (st.bg == 0) tc(st) else st.accent, aa(st), 2)
         if (line2.isNotEmpty()) g.text(line2, x, 42f, 12.5f * st.k, tc(st), aa(st), 1)

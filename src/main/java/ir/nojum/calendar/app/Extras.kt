@@ -165,7 +165,7 @@ object WArt {
         bg(g, w, h, s)
         val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id)
         val r = minOf(h * .34f, w * .2f)
-        try { g.planet("tex/moon.jpg", r + 16f, h / 2, r, 0f, t.moonIllum.toFloat(), 0f) } catch (_: Throwable) { g.circle(r + 16f, h / 2, r, 0xFFCCCCCC.toInt()) }
+        try { g.planet("tex/moon.webp", r + 16f, h / 2, r, 0f, t.moonIllum.toFloat(), 0f) } catch (_: Throwable) { g.circle(r + 16f, h / 2, r, 0xFFCCCCCC.toInt()) }
         g.text(t.moonPhaseName, w - 14f, h * .28f, 16f, Theme.TEXT, 1, 2)
         g.text("ماه در ${t.moonSignFa}", w - 14f, h * .52f, 13f, Theme.TEXT2, 1, 0)
         g.text(if (t.qamarDarAqrab) "⚠ قمر در عقرب" else "${Fa.d((t.moonIllum * 100).toInt())}٪ روشن · ${Fa.d(t.moonAgeDays.toInt())} روزه", w - 14f, h * .76f, 13f, if (t.qamarDarAqrab) Theme.RED else Theme.accent, 1, 1)

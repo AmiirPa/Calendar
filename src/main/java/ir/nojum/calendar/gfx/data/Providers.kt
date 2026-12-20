@@ -16,14 +16,14 @@ data class V3(val x: Double, val y: Double, val z: Double) {
 }
 
 enum class Body(val fa: String, val tex: String, val radiusKm: Double, val periodDays: Double) {
-    MERCURY("عطارد", "tex/mercury.jpg", 2439.7, 87.969),
-    VENUS("زهره", "tex/venus.jpg", 6051.8, 224.701),
-    EARTH("زمین", "tex/earth_day.jpg", 6371.0, 365.256),
-    MARS("مریخ", "tex/mars.jpg", 3389.5, 686.98),
-    JUPITER("مشتری", "tex/jupiter.jpg", 69911.0, 4332.59),
-    SATURN("زحل", "tex/saturn.jpg", 58232.0, 10759.22),
-    URANUS("اورانوس", "tex/uranus.jpg", 25362.0, 30688.5),
-    NEPTUNE("نپتون", "tex/neptune.jpg", 24622.0, 60182.0);
+    MERCURY("عطارد", "tex/mercury.webp", 2439.7, 87.969),
+    VENUS("زهره", "tex/venus.webp", 6051.8, 224.701),
+    EARTH("زمین", "tex/earth_day.webp", 6371.0, 365.256),
+    MARS("مریخ", "tex/mars.webp", 3389.5, 686.98),
+    JUPITER("مشتری", "tex/jupiter.webp", 69911.0, 4332.59),
+    SATURN("زحل", "tex/saturn.webp", 58232.0, 10759.22),
+    URANUS("اورانوس", "tex/uranus.webp", 25362.0, 30688.5),
+    NEPTUNE("نپتون", "tex/neptune.webp", 24622.0, 60182.0);
 }
 
 /** (a) Solar-system scene: heliocentric ecliptic J2000 rectangular coordinates, AU. */

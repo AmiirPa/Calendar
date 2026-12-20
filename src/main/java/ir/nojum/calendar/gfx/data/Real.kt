@@ -268,8 +268,8 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
             val list = ArrayList<SkyBody>()
             val defs = listOf(Triple(ABody.SUN, "خورشید", 0), Triple(ABody.MOON, "ماه", 1), Triple(ABody.MERCURY, "عطارد", 2), Triple(ABody.VENUS, "زهره", 2),
                 Triple(ABody.MARS, "مریخ", 2), Triple(ABody.JUPITER, "مشتری", 2), Triple(ABody.SATURN, "زحل", 2), Triple(ABody.URANUS, "اورانوس", 2), Triple(ABody.NEPTUNE, "نپتون", 2))
-            val tex = mapOf(ABody.SUN to "tex/sun.jpg", ABody.MOON to "tex/moon.jpg", ABody.MERCURY to "tex/mercury.jpg", ABody.VENUS to "tex/venus.jpg", ABody.MARS to "tex/mars.jpg",
-                ABody.JUPITER to "tex/jupiter.jpg", ABody.SATURN to "tex/saturn.jpg", ABody.URANUS to "tex/uranus.jpg", ABody.NEPTUNE to "tex/neptune.jpg")
+            val tex = mapOf(ABody.SUN to "tex/sun.webp", ABody.MOON to "tex/moon.webp", ABody.MERCURY to "tex/mercury.webp", ABody.VENUS to "tex/venus.webp", ABody.MARS to "tex/mars.webp",
+                ABody.JUPITER to "tex/jupiter.webp", ABody.SATURN to "tex/saturn.webp", ABody.URANUS to "tex/uranus.webp", ABody.NEPTUNE to "tex/neptune.webp")
             for ((b, fa, kind) in defs) {
                 val p = Ephemeris.position(b, utcMillis, false)
                 val mag = when (b) { ABody.SUN -> -26.7; ABody.MOON -> -12.0; else -> try { Ephemeris.magnitude(p) } catch (_: Throwable) { 1.0 } }

@@ -26,9 +26,9 @@ object QuranData {
     /** āyah-end marker inside the same run (U+06DD + Arabic-Indic digits). */
     fun withMarker(t: String, a: Int): String = "$t\u00A0\u06DD" + a.toString().map { '\u0660' + (it - '0') }.joinToString("")
     fun trans(key: String): List<String>? = if (key.isEmpty()) null else synchronized(tr) { tr.getOrPut(key) {
-        // v12: Elahi Ghomshei (Tanzil fa.ghomshei, translator d. 1973) lives in v12db/quran.sqlite, one row per āyah in mushaf order
-        if (key == "ghomshei") ir.nojum.calendar.places.Sql12.q("quran.sqlite", "SELECT text FROM fa_ghomshei ORDER BY id").map { (it[0] as String?) ?: "" }.takeIf { it.size == 6236 } ?: List(6236) { "" }
-        else Res.text("quran/fa_$key.txt").split('\n') } }
+        // v12.4 size: every translation (incl. Elahi Ghomshei, Tanzil fa.ghomshei — notice in licenses12/) is one line per āyah in
+        // assets/quran/fa_<key>.txt; the Quran is no longer stored a second time in v12db/quran.sqlite.
+        try { Res.text("quran/fa_$key.txt").split('\n') } catch (_: Throwable) { List(6236) { "" } } } }
     fun aya(s: Int, a: Int): String = display(s, a)
     fun juzOf(s: Int, a: Int): Int { var j = 1; for ((i, p) in juz.withIndex()) if (s > p.first || (s == p.first && a >= p.second)) j = i + 1; return j }
     /** Removes Arabic diacritics (harakat, tanween, sukun, shadda, small marks) — base skeleton keeps glyph positions. */

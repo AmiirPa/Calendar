@@ -7,7 +7,12 @@ REC = 40
 class NJPL:
     def __init__(self, path):
         self.path = path
-        d = open(path, 'rb').read(); assert d[:4] == b'NJPL'
+        d = open(path, 'rb').read()
+        if d[:4] == b'NJPZ':   # v12.4: assets/places/ir.bin is NJPZ-packed (tools/places/pack_njpz.py)
+            import importlib.util, os
+            _s = importlib.util.spec_from_file_location('pack_njpz', os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../tools/places/pack_njpz.py'))
+            _m = importlib.util.module_from_spec(_s); _s.loader.exec_module(_m); d = _m.unpack(d)
+        assert d[:4] == b'NJPL'
         self.ver, self.cnt, self.ns = struct.unpack_from('<iii', d, 4)
         offs = [struct.unpack_from('<ii', d, 16 + 8 * i) for i in range(self.ns)]
         self.secs = [bytearray(d[o:o + l]) for o, l in offs]

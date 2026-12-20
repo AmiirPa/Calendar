@@ -135,7 +135,7 @@ object EclipseMap121 : P121() {
         val line = d.line
         out += GlassCard(Custom(210f) { g, w, h ->
             val mw = w; val mh = mw / 2; val y0p = (h - mh) / 2
-            g.image("tex/earth_day.jpg", 0f, y0p, mw, mh, .85f)
+            g.image("tex/earth_day.webp", 0f, y0p, mw, mh, .85f)
             val px = { lon: Double -> ((lon + 180) / 360 * mw).toFloat() }
             val py = { lat: Double -> y0p + ((90 - lat) / 180 * mh).toFloat() }
             for (k in 1 until line.size) { val a = line[k - 1]; val b = line[k]; if (abs(a.lonDeg - b.lonDeg) < 90 && b.ms - a.ms <= 61_000) g.line(px(a.lonDeg), py(a.latDeg), px(b.lonDeg), py(b.latDeg), 2.5f, 0xFFFF3B30.toInt()) }

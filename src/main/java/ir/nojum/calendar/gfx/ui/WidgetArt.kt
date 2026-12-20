@@ -18,7 +18,7 @@ object WidgetArt {
         GlassCard.glass(g, 0f, 0f, w, h, 28f, Theme.accent)
         val mx = h * .5f; val my = h * .44f
         g.radial(mx, my, h * .38f, intArrayOf(0x30FFFFFF, 0x00FFFFFF))
-        g.planet("tex/moon.jpg", mx, my, h * .26f, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat())
+        g.planet("tex/moon.webp", mx, my, h * .26f, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat())
         if (t.qamarDarAqrab) { val bw = g.textWidth("قمر در عقرب", h * .07f, 2) + 16f; g.rrect(mx - bw / 2, h * .79f, bw, h * .12f, h * .06f, C.a(Theme.RED, .25f)); g.text("قمر در عقرب", mx, h * .85f, h * .07f, Theme.RED, 0, 2) }
         else g.text("ماه در " + t.moonSignFa, mx, h * .85f, h * .07f, Theme.TEXT2, 0, 1)
         g.glowText(Fa.d(t.jalali.d), w - 18f, h * .29f, h * .32f, Theme.accent, C.a(Theme.accent, .6f), 10f, 1, 2)
@@ -49,7 +49,7 @@ object WidgetArt {
         g.glowText(a.substringAfter(' '), w - 12f, h * .58f, h * .11f, -1, 0xCC000000.toInt(), 8f, 1, 2)
         g.glowText(b, w - 12f, h * .74f, h * .075f, -1, 0xCC000000.toInt(), 6f, 1, 1)
         g.glowText(c + " · " + moonLine(t), w - 12f, h * .88f, h * .07f, if (t.qamarDarAqrab) Theme.RED else -1, 0xCC000000.toInt(), 6f, 1, 1)
-        g.planet("tex/moon.jpg", h * .42f, h / 2, h * .28f, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat())
+        g.planet("tex/moon.webp", h * .42f, h / 2, h * .28f, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat())
     }
 
     /** Notification body (custom font) — 2 lines, w×h dp, white text on transparent. */

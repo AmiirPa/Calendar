@@ -69,7 +69,7 @@ object WidgetsV9 {
             "month" -> month(g, w, h, p, t)
             "day" -> day(g, w, h, p, t)
             "next" -> nextW(g, w, h, p, t, zone)
-            "moon" -> { frame(g, w, h, p); g.planet("tex/moon.jpg", h * .42f + 6f, h / 2, h * .3f, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat())
+            "moon" -> { frame(g, w, h, p); g.planet("tex/moon.webp", h * .42f + 6f, h / 2, h * .3f, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat())
                 tx(g, p, "${Fa.d((t.moonIllum * 100).toInt())}٪", w - 14f, h * .3f, 22f, p.text, 1, 2); tx(g, p, t.moonPhaseName, w - 14f, h * .55f, 12.5f, p.text2, 1, 1, w - h * .9f)
                 tx(g, p, if (t.qamarDarAqrab) "قمر در عقرب" else "ماه در ${t.moonSignFa}", w - 14f, h * .78f, 12f, if (t.qamarDarAqrab) p.red else p.text2, 1, 1, w - h * .9f) }
             "zikr" -> { frame(g, w, h, p, h / 2); tx(g, p, "ذکر روز ${Fa.weekdays[t.weekday]}", w - 18f, h * .3f, 11.5f, p.text2, 1, 1); tx(g, p, Zikr.DAYS[t.weekday], w - 18f, h * .66f, 15f, p.text, 1, 2, w - 36f) }

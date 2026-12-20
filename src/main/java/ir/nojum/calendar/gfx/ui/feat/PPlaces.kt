@@ -105,7 +105,7 @@ object PlacesPage : FPage() {
         var ox = w / 2 - px; var oy = h / 2 - py
         ox = ox.coerceIn(w - mw, 0f); oy = oy.coerceIn(h - mh, 0f)
         g.save(); g.clipRRect(0f, 0f, w, h, 18f)
-        g.image("tex/earth_day.jpg", ox, oy, mw, mh, .8f)
+        g.image("tex/earth_day.webp", ox, oy, mw, mh, .8f)
         g.gradRRect(0f, 0f, w, h, 18f, 0f, 0f, 0f, h, intArrayOf(0x22000000, 0x00000000, 0xAA000000.toInt()))
         for (k in -6..6) { val gx = ox + mw * (k * 30f + 180f) / 360f; g.line(gx, 0f, gx, h, .6f, 0x22FFFFFF) }
         for (k in -2..2) { val gy = oy + mh * (90f - k * 30f) / 180f; g.line(0f, gy, w, gy, .6f, 0x22FFFFFF) }

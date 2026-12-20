@@ -84,8 +84,8 @@ object Placeholder : PlanetPositions, MoonEphemeris, EarthSun, SkyCatalog, SkyBo
 
     override fun bodies(utcMillis: Long): List<SkyBody> {
         val out = ArrayList<SkyBody>()
-        val sr = sunRaDec(utcMillis); out += SkyBody("خورشید", sr[0], sr[1], -26.7, 0, "tex/sun.jpg")
-        val m = moonEcl(utcMillis); val mr = eclToEq(m[0] * D2R, m[1] * D2R); out += SkyBody("ماه", mr[0], mr[1], -12.0, 1, "tex/moon.jpg")
+        val sr = sunRaDec(utcMillis); out += SkyBody("خورشید", sr[0], sr[1], -26.7, 0, "tex/sun.webp")
+        val m = moonEcl(utcMillis); val mr = eclToEq(m[0] * D2R, m[1] * D2R); out += SkyBody("ماه", mr[0], mr[1], -12.0, 1, "tex/moon.webp")
         val e = helio(Body.EARTH, utcMillis)
         val mags = doubleArrayOf(0.0, -4.2, 0.0, 0.5, -2.3, 0.6, 5.7, 7.8)
         for (b in Body.values()) if (b != Body.EARTH) {

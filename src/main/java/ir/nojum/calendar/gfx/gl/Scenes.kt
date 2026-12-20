@@ -92,7 +92,7 @@ class SolarSystemScene(e: Engine) : Scene(e) {
             val rot = Mat.mul(Frames.alignY(poles[i]), Mat.rotate(spin, 0f, 1f, 0f))
             o.day = e.tex.get(b.tex); o.flags = 64; o.sunPos = sun; o.ambient = 0.012f; o.night = 0; o.clouds = 0; o.spec = 0; o.normal = 0
             when (b) {
-                Body.EARTH -> { o.night = e.tex.get("tex/earth_night.jpg"); o.clouds = e.tex.get("tex/earth_clouds.jpg"); o.spec = e.tex.get("tex/earth_spec.jpg"); o.flags = 64 or 1 or 2 or 8 or 16; o.atmo = floatArrayOf(.35f, .6f, 1f); o.cloudShift = (days * 0.01).toFloat() % 1f }
+                Body.EARTH -> { o.night = e.tex.get("tex/earth_night.webp"); o.clouds = e.tex.get("tex/earth_clouds.webp"); o.spec = e.tex.get("tex/earth_spec.webp"); o.flags = 64 or 1 or 2 or 8 or 16; o.atmo = floatArrayOf(.35f, .6f, 1f); o.cloudShift = (days * 0.01).toFloat() % 1f }
                 Body.SATURN -> { o.ringTex = e.tex.get("tex/saturn_ring.png", false); o.ringN = poles[i]; o.flags = 64 or 32 }
                 Body.VENUS -> { o.flags = 64 or 16; o.atmo = floatArrayOf(1f, .85f, .55f) }
                 Body.MARS -> { o.flags = 64 or 16; o.atmo = floatArrayOf(1f, .55f, .35f) }
@@ -141,7 +141,7 @@ class MoonScene(e: Engine) : Scene(e) {
         e.post.begin(); glClearColor(0f, 0f, 0f, 1f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
         e.drawSky(cam.view, cam.proj, Frames.gl3(Frames.TEX_TO_GLW), 3f)
         val o = Engine.PlanetOpts().apply {
-            day = e.tex.get("tex/moon.jpg"); normal = e.tex.get("tex/moon_normal.jpg"); flags = 4; this.sunDir = sunDir
+            day = e.tex.get("tex/moon.webp"); normal = e.tex.get("tex/moon_normal.webp"); flags = 4; this.sunDir = sunDir
             ambient = (0.004 + 0.03 * (1 - m.illumination)).toFloat() // earthshine strongest near new moon
             normalStrength = 1.4f; exposure = 2.0f
         }
@@ -171,8 +171,8 @@ class EarthScene(e: Engine) : Scene(e) {
         val skyRot = Frames.mul(Frames.eqToGeo(gmst), Frames.mul(Frames.GAL_TO_EQ, Frames.TEX_TO_GAL))
         e.drawSky(cam.view, cam.proj, Frames.gl3(skyRot), 4f)
         val o = Engine.PlanetOpts().apply {
-            day = e.tex.get(ir.nojum.calendar.gfx.data.EarthTex.day); night = e.tex.get("tex/earth_night.jpg"); clouds = e.tex.get("tex/earth_clouds.jpg")
-            normal = e.tex.get("tex/earth_normal.jpg"); spec = e.tex.get("tex/earth_spec.jpg"); flags = 1 or 2 or 4 or 8 or 16; sunDir = L
+            day = e.tex.get(ir.nojum.calendar.gfx.data.EarthTex.day); night = e.tex.get("tex/earth_night.webp"); clouds = e.tex.get("tex/earth_clouds.webp")
+            normal = e.tex.get("tex/earth_normal.webp"); spec = e.tex.get("tex/earth_spec.webp"); flags = 1 or 2 or 4 or 8 or 16; sunDir = L
             cloudShift = ((e.time * 0.0004f) % 1f); ambient = 0.004f; normalStrength = 0.6f
         }
         val c = floatArrayOf(0f, 0f, 0f)
@@ -265,7 +265,7 @@ class SkyScene(e: Engine) : Scene(e) {
                 1 -> {
                     val sd = Frames.apply(eq2enu, Frames.eqVec(sunB.raDec().first, sunB.raDec().second))
                     val mv = v.map { it / 50f }; val ld = floatArrayOf((sd[0] - mv[0] * 0.0026).toFloat(), (sd[1] - mv[1] * 0.0026).toFloat(), (sd[2] - mv[2] * 0.0026).toFloat())
-                    val o = Engine.PlanetOpts().apply { day = e.tex.get("tex/moon.jpg"); sunDir = ld; ambient = 0.02f; exposure = 2.2f }
+                    val o = Engine.PlanetOpts().apply { day = e.tex.get("tex/moon.webp"); sunDir = ld; ambient = 0.02f; exposure = 2.2f }
                     val c = OrbitCamera(); c.view = view; c.proj = projM; c.vp = vp
                     e.drawPlanet(c, v, 50f * 0.0045f * 3f, Mat.identity(), o, floatArrayOf(0f, 0f, 0f), vp)
                     e.billboard(view, projM, v, 1.4f, .7f, .75f, .85f, .35f, 0, false)

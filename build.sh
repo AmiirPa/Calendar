@@ -1,13 +1,14 @@
 #!/bin/bash
 # Staged, cached APK build (no Gradle). Each stage < 120 s. Usage: ./build.sh [stage...]
 #   stages: mods (pure modules) data gl ui app dex res pkg   (default: all, in order; cached stages are skipped)
+#   v12.4: r8 = shrunk dex (unused Kotlin-stdlib code dropped, app classes kept whole; android/r8-rules.pro), the default instead of dex
 set -e
 T=${NJ_TOOLS:-/workspace/work/tools}; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
 N=${NJ_ROOT:-$(cd "$(dirname "$0")" && pwd)}; B=${NJ_BUILD:-$N/build}; S=$N/src/main/java/ir/nojum/calendar
 AJ=$T/platform/android-34/android.jar; BT=$T/bt/android-14; ST=$T/sdk-tools/build-tools; STD=$T/kotlinc/kotlinc/lib/kotlin-stdlib.jar
 OUT=$N/out; mkdir -p $B $OUT
 VC=${VC:-1}; VN=${VN:-1.0.0}
-stages=${@:-mods data gl ui feat feat9 res app dex pkg}
+stages=${@:-mods data gl ui feat feat9 res app r8 pkg}
 for st in $stages; do case $st in
 mods) DEPS="" $N/kc.sh core $S/core
       for m in astro cal places ikh conv; do DEPS="core" $N/kc.sh $m $S/$m; done ;;
@@ -29,6 +30,13 @@ dex)  # one dex per jar (cached) then merge
       if [ ! -f $B/dex/stdlib.zip ]; then java -cp $BT/lib/d8.jar com.android.tools.r8.D8 --release --min-api 26 --lib $AJ --output $B/dex/stdlib.zip $STD; echo "[dex stdlib]"; fi
       rm -rf $B/dexout; mkdir -p $B/dexout
       java -cp $BT/lib/d8.jar com.android.tools.r8.D8 --release --min-api 26 --lib $AJ --output $B/dexout $B/dex/*.zip
+      ls -la $B/dexout ;;
+r8)   # v12.4 size: R8 shrinking only (-dontobfuscate -dontoptimize, every ir.nojum.calendar class kept) → classes.dex ≈ 4.0 MB instead of 6.5 MB
+      rm -rf $B/dexout; mkdir -p $B/dexout
+      java -Xmx3g -cp $BT/lib/d8.jar com.android.tools.r8.R8 --release --min-api 26 --lib $AJ --pg-conf $N/android/r8-rules.pro --output $B/dexout \
+        $(for k in core astro cal places ikh conv data gl ui feat feat9 r app; do [ -f $B/jars/$k.jar ] && echo $B/jars/$k.jar; done) $STD 2>&1 | grep -v -i "kotlin.metadata\|kotlin metadata\|MANIFEST.MF\|^$\|Should never be called" | head -20 || true
+      rm -rf $B/dexout/META-INF $B/dexout/kotlin
+      [ -f $B/dexout/classes.dex ] || { echo "!! r8 produced no classes.dex"; exit 1; }
       ls -la $B/dexout ;;
 res)  rm -rf $B/res $B/gen; mkdir -p $B/res $B/gen   # v12.2: gen cleared too (a renamed package left a stale R.java)
       $ST/aapt2 compile --dir $N/res -o $B/res/res.zip

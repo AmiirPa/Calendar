@@ -79,7 +79,7 @@ object Qamar6Page : FPage() {
             val (mx, my) = Wheel.pt(cx, cy, R - 46f, ml + 180); val (sx, sy) = Wheel.pt(cx, cy, R - 70f, sl + 180)
             g.radial(sx, sy, 18f, intArrayOf(0xAAFFD27A.toInt(), 0x00FFD27A)); g.circle(sx, sy, 7f, 0xFFFFD27A.toInt())
             val mi = MoonNow.info()
-            g.radial(mx, my, 22f, intArrayOf(0x66FFFFFF, 0x00FFFFFF)); g.circle(mx, my, 11f, 0xFF2A2E3A.toInt()); g.planet("tex/moon.jpg", mx, my, 11f, if (mi.waxing) 0f else 180f, mi.illumination.toFloat())
+            g.radial(mx, my, 22f, intArrayOf(0x66FFFFFF, 0x00FFFFFF)); g.circle(mx, my, 11f, 0xFF2A2E3A.toInt()); g.planet("tex/moon.webp", mx, my, 11f, if (mi.waxing) 0f else 180f, mi.illumination.toFloat())
             val (c, n) = state(mode); val inS = c != null
             g.glowText(if (inS) "قمر در عقرب" else "ماه در ${Wheel.SIGNS[(ml / 30).toInt()]}", cx, cy - 18f, 20f, if (inS) Theme.RED else Theme.TEXT, C.a(if (inS) Theme.RED else Theme.accent, .5f), 10f, 0, 2)
             val target = if (inS) c!!.endMs else n?.startMs
@@ -199,7 +199,7 @@ object Mansions6Page : FPage() {
                 g.text(Fa.d(i + 1), nx, ny, 8.5f, if (hot) Theme.accent else Theme.TEXT3, 0, 1) }
             Wheel.ring(g, cx, cy, R - band - 48f, R - band - 20f, 0.0)
             val (mx, my) = Wheel.pt(cx, cy, R - band - 64f, ml + 180); val mi = MoonNow.info()
-            g.circle(mx, my, 12f, 0xFF2A2E3A.toInt()); g.planet("tex/moon.jpg", mx, my, 12f, if (mi.waxing) 0f else 180f, mi.illumination.toFloat())
+            g.circle(mx, my, 12f, 0xFF2A2E3A.toInt()); g.planet("tex/moon.webp", mx, my, 12f, if (mi.waxing) 0f else 180f, mi.illumination.toFloat())
             val info = try { MoonIkh.mansion(curM + 1) } catch (_: Exception) { null }
             g.glowText(info?.nameFa ?: "", cx, cy - 8f, 20f, Theme.accent, C.a(Theme.accent, .5f), 10f, 0, 2)
             g.text("منزل ${Fa.d(curM + 1)} از ۲۸", cx, cy + 18f, 12f, Theme.TEXT2, 0, 0)

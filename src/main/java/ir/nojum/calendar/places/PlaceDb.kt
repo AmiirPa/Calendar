@@ -14,8 +14,8 @@ import java.nio.ByteBuffer
 object PlaceDb {
     @Volatile private var irF: PlaceFile? = null
     @Volatile private var worldF: PlaceFile? = null
-    private var irSource: () -> ByteBuffer = { ByteBuffer.wrap(Res.bytes("places/ir.bin")) }
-    private var worldSource: () -> ByteBuffer = { ByteBuffer.wrap(Res.bytes("places/world.bin")) }
+    private var irSource: () -> ByteBuffer = { ByteBuffer.wrap(Res.open("places/ir.bin").use { NjPack.read(it) }) }   // v12.4: NJPZ-packed
+    private var worldSource: () -> ByteBuffer = { ByteBuffer.wrap(Res.open("places/world.bin").use { NjPack.read(it) }) }
 
     /** Provide buffers (e.g. FileChannel.map of the uncompressed asset). Call before first use. */
     @Synchronized fun useBuffers(ir: () -> ByteBuffer, world: () -> ByteBuffer) {

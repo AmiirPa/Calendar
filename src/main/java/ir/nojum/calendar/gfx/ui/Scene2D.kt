@@ -39,7 +39,7 @@ class Scene2D(val id: String, val s: Settings, val onClose: () -> Unit) : UiSurf
         val m = Providers.moon.moon(simMs)
         val cx = w / 2; val cy = h * .45f; val r = min(w, h) * .36f
         g.radial(cx, cy, r * 1.6f, intArrayOf(0x22FFFFFF, 0x00FFFFFF))
-        g.planet("tex/moon.jpg", cx, cy, r, if (m.phaseDeg < 180) 0f else 180f, m.illumination.toFloat())
+        g.planet("tex/moon.webp", cx, cy, r, if (m.phaseDeg < 180) 0f else 180f, m.illumination.toFloat())
         info(g, listOf("روشنایی ${Fa.d((m.illumination * 100).roundToInt())}٪ · سن ${Fa.d(String.format("%.1f", m.ageDays))} روز",
             "فاصله ${Fa.d((m.moonGeoKm.len()).roundToInt())} کیلومتر"))
     }

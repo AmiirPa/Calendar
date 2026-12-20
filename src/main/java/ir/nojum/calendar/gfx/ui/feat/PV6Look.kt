@@ -40,7 +40,7 @@ object ClockArt6 {
             7 -> { g.radial(cx, cy, r, intArrayOf(C.a(0xFF0B2545.toInt(), a), C.a(0xFF020A14.toInt(), a))); g.strokeArc(cx, cy, r * .96f, -90f, 180f, 4f, C.a(0xFFFFC24A.toInt(), .6f * a), false); g.strokeArc(cx, cy, r * .96f, 90f, 180f, 4f, C.a(0xFF5C6BC0.toInt(), .6f * a), false) }
             8 -> { g.circle(cx, cy, r, C.a(0xFFF8F8F2.toInt(), a)); g.strokeCircle(cx, cy, r, 4f, C.a(0xFF222222.toInt(), a)) }
             9 -> { g.radial(cx, cy, r, intArrayOf(C.a(0xFFE8E4DA.toInt(), a), C.a(0xFFBDB6A6.toInt(), a))); for (k in 0 until 40) g.strokeCircle(cx, cy, r * k / 40f, .4f, C.a(0xFF8A8270.toInt(), .25f * a)); g.strokeCircle(cx, cy, r, 3f, C.a(gold, a)) }
-            10 -> { g.circle(cx, cy, r, C.a(0xFF0B0F1E.toInt(), a)); val mi = Lunar.info(System.currentTimeMillis()); g.circle(cx, cy + r * .42f, r * .2f, 0xFF2A2E3A.toInt()); g.planet("tex/moon.jpg", cx, cy + r * .42f, r * .2f, if (mi.waxing) 0f else 180f, mi.illumination.toFloat()); g.strokeCircle(cx, cy, r, 2f, C.a(col, a)) }
+            10 -> { g.circle(cx, cy, r, C.a(0xFF0B0F1E.toInt(), a)); val mi = Lunar.info(System.currentTimeMillis()); g.circle(cx, cy + r * .42f, r * .2f, 0xFF2A2E3A.toInt()); g.planet("tex/moon.webp", cx, cy + r * .42f, r * .2f, if (mi.waxing) 0f else 180f, mi.illumination.toFloat()); g.strokeCircle(cx, cy, r, 2f, C.a(col, a)) }
             else -> { g.circle(cx, cy, r, C.a(0xFF0A1A3A.toInt(), a)); val p = Path2(); for (k in 0 until 16) { val an = Math.toRadians(k * 22.5); val rr = if (k % 2 == 0) r * .95f else r * .62f; val x = cx + (rr * sin(an)).toFloat(); val y = cy - (rr * cos(an)).toFloat(); if (k == 0) p.moveTo(x, y) else p.lineTo(x, y) }; p.close()
                 g.fillPath(p, C.a(0xFF1565C0.toInt(), .35f * a)); g.strokePath(p, 1.5f, C.a(0xFF4FC3F7.toInt(), a)); g.strokeCircle(cx, cy, r, 2f, C.a(gold, a)) }
         }
@@ -134,7 +134,7 @@ object Aod6 {
         val jdn = FT.todayJdn(); var y = cy + min(w, h) * .26f + 50f
         g.text(FT.jLong(jdn), w / 2, y, 20f, C.a(-1, .85f), 0, 2); y += 30f
         g.text(FT.hLong(HijriCache.of(jdn)) + "  ·  " + FT.gLong(jdn), w / 2, y, 13f, C.a(-1, .5f), 0, 0); y += 40f
-        if (kv.bool("aod.moon", true)) { val mi = MoonNow.info(); g.circle(w / 2 - 70f, y, 16f, 0xFF15171E.toInt()); g.planet("tex/moon.jpg", w / 2 - 70f, y, 16f, if (mi.waxing) 0f else 180f, mi.illumination.toFloat(), 0f)
+        if (kv.bool("aod.moon", true)) { val mi = MoonNow.info(); g.circle(w / 2 - 70f, y, 16f, 0xFF15171E.toInt()); g.planet("tex/moon.webp", w / 2 - 70f, y, 16f, if (mi.waxing) 0f else 180f, mi.illumination.toFloat(), 0f)
             g.text("${FT.num(mi.illumination * 100, 0)}٪", w / 2 - 70f, y + 28f, 10f, C.a(-1, .45f), 0, 0) }
         if (kv.bool("aod.prayer", true)) try { val c = PlaceStore.current; val pd = PrayerCalc.compute(jdn, c.lat, c.lon, c.elev, z, PrayerPrefs.settings(kv))
             val nx = listOf(PrayerTime.FAJR, PrayerTime.SUNRISE, PrayerTime.DHUHR, PrayerTime.MAGHRIB, PrayerTime.ISHA).firstOrNull { (pd.epochMillis[it] ?: 0) > now }

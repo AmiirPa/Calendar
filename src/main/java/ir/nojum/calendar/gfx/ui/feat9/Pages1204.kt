@@ -8,7 +8,7 @@ import ir.nojum.calendar.places.Places12
 /**
  * v12.0.4 «کشورها: پرچم و اطلاعات» (NEXT_BATCH item 4).
  * Flags: flag-icons 7.2.3 (MIT, © Panayiotis Lipiridis) — the 4×3 SVGs are kept in assets_v12/flags_svg and rasterised at build
- * time to assets/flags/<cc>.png (128×96), because the app's canvas has no SVG parser.
+ * time to assets/flags/<cc>.webp (128×96; WebP since v12.4), because the app's canvas has no SVG parser.
  * Facts: GeoNames countryInfo (CC BY 4.0) from places_lite.sqlite `country`; capital's Persian name and time zone from the
  * capital's own place row (fcode PPLC). Currency and language names in Persian come from the device's CLDR data (java.util.Currency /
  * Locale display names); when the device has none, the ISO code is shown. Nothing is typed in by hand.
@@ -28,7 +28,7 @@ object CountriesPage : FPage() {
     private fun load(): List<Cn> = all ?: Sql12.q(Places12.LITE, "SELECT cc,iso3,name_en,name_fa,capital,area_km2,population,continent,tld,currency,currency_name,phone,languages,neighbours FROM country ORDER BY name_fa").map { r ->
         fun s(i: Int) = (r[i] as String?) ?: ""
         Cn(s(0), s(1), s(2), s(3).ifEmpty { s(2) }, s(4), (r[5] as Number?)?.toDouble() ?: 0.0, (r[6] as Number?)?.toLong() ?: 0L, s(7), s(8), s(9), s(10), s(11), s(12), s(13)) }.also { all = it }
-    fun flag(cc: String) = "flags/${cc.lowercase()}.png"
+    fun flag(cc: String) = "flags/${cc.lowercase()}.webp"
     private val flagMemo = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     /** v12.4 (review N-M8): memoised — was an asset open inside the draw lambda on every frame. */
     private fun hasFlag(cc: String) = flagMemo.getOrPut(cc) { try { ir.nojum.calendar.core.Res.open(flag(cc)).close(); true } catch (_: Throwable) { false } }

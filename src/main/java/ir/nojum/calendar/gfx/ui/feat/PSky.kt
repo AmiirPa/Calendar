@@ -176,7 +176,7 @@ object SkyPage : FPage() {
     private fun moonHero() = GlassCard(Custom(170f) { g, w, h ->
         val mi = MoonNow.info()
         g.radial(86f, h / 2, 100f, intArrayOf(0x33FFFFFF, 0x00FFFFFF))
-        g.planet("tex/moon.jpg", 86f, h / 2, 58f, if (mi.waxing) 0f else 180f, mi.illumination.toFloat())
+        g.planet("tex/moon.webp", 86f, h / 2, 58f, if (mi.waxing) 0f else 180f, mi.illumination.toFloat())
         g.text(mi.phaseNameFa, w - 6f, 30f, 20f, Theme.TEXT, 1, 2)
         g.text("روشنایی ${Fa.d((mi.illumination * 100).roundToInt())}٪ · سن ${FT.num(mi.ageDays, 1)} روز", w - 6f, 64f, 13f, Theme.TEXT2, 1, 0)
         g.text("فاصله ${FT.group(mi.distanceKm.roundToLong())} کیلومتر", w - 6f, 92f, 12.5f, Theme.TEXT3, 1, 0)

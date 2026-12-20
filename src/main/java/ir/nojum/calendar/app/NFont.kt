@@ -46,7 +46,7 @@ object NFont {
     /** Runs [block] with the notification digit setting active for every Fa.norm/Fa.d call, and the app font loaded. */
     fun <T> scope(ctx: Context, block: () -> T): T = synchronized(lock) {
         val s = try { Notifier.settings(ctx) } catch (_: Throwable) { null }
-        FontManager.assets = ctx.applicationContext.assets
+        FontManager.assets = ctx.applicationContext.assets; FontManager.appCtx = ctx.applicationContext
         if (s != null) try { FontManager.load(ctx, s); DateFmt.load(s.kv) } catch (_: Throwable) { }
         val old = Fa.persian
         if (s != null) Fa.persian = persian(s.kv)
@@ -56,7 +56,7 @@ object NFont {
     /** Typefaces (regular, bold) of notification font [font]: 0 app font (live), 1 Scheherazade New, 2 phone font. */
     @Volatile private var sche: Typeface? = null
     fun faces(ctx: Context, font: Int): Pair<Typeface, Typeface> = when (font) {
-        1 -> { val b = sche ?: try { Typeface.createFromAsset(ctx.assets, "fonts/ScheherazadeNew.ttf") } catch (_: Throwable) { Typeface.SERIF }.also { sche = it }
+        1 -> { val b = sche ?: try { FontManager.naskh(ctx) } catch (_: Throwable) { Typeface.SERIF }.also { sche = it }
                b to Typeface.create(b, Typeface.BOLD) }
         2 -> Typeface.DEFAULT to Typeface.DEFAULT_BOLD
         else -> { try { FontManager.load(ctx, Notifier.settings(ctx)) } catch (_: Throwable) { }

@@ -72,7 +72,7 @@ object MoonDetail121 : P121() {
                 "طول دایرةالبروجی" to "${V121.deg(p.lonDeg, 1)}  ←→  ${V121.deg(d.pos2.lonDeg, 1)}"), rowH = 34f),
             Custom(120f) { g, w, h -> val r = h / 2 - 8f
                 for ((k, inf) in listOf(i, j2).withIndex()) { val cx = if (k == 0) w * .72f else w * .28f; val rr = r * (inf.diameterArcsec / 2000.0).toFloat()
-                    g.planet("tex/moon.jpg", cx, h / 2, rr, if (inf.waxing) 90f else -90f, inf.illumination.toFloat()) } })
+                    g.planet("tex/moon.webp", cx, h / 2, rr, if (inf.waxing) 90f else -90f, inf.illumination.toFloat()) } })
         return out
     }
 }

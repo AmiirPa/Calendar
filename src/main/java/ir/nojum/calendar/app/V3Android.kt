@@ -172,7 +172,7 @@ object WArt3 {
         bg(g, w, h, s); val ac = tint(s)
         val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id)
         val r = min(h * .3f, w * .16f)
-        try { g.planet("tex/moon.jpg", r + 16f, h * .42f, r, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat(), 0f) } catch (_: Throwable) { g.circle(r + 16f, h * .42f, r, 0xFFCCCCCC.toInt()) }
+        try { g.planet("tex/moon.webp", r + 16f, h * .42f, r, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat(), 0f) } catch (_: Throwable) { g.circle(r + 16f, h * .42f, r, 0xFFCCCCCC.toInt()) }
         g.text("${Fa.d((t.moonIllum * 100).toInt())}٪ · ${Fa.d(t.moonAgeDays.toInt())} روزه", r + 16f, h * .42f + r + 14f, 10.5f, Theme.TEXT2, 0, 0)
         val x = w - 14f; var y = 20f; val lh = if (h > 150) 24f else 20f
         g.text("ماه در ${t.moonSignFa} · ${t.moonPhaseName}", x, y, 14f, Theme.TEXT, 1, 2); y += lh

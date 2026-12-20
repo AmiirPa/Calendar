@@ -1,0 +1,18 @@
+assets/quran/fa_ghomshei.txt — one line per āyah, mushaf order (moved verbatim from v12db/quran.sqlite in v12.4).
+
+Tanzil translation fa.ghomshei (Mahdi Elahi Ghomshei, 1901-1973) https://tanzil.net/trans/fa.ghomshei
+Tanzil translation terms: for non-commercial purposes only; other use needs permission from translator/publisher. Translator died 1973; under Iranian copyright law (50 years p.m.a.) the translation is in the public domain in Iran since 2024. See MANIFEST.
+
+# --------------------------------------------------------------------
+#
+#  Quran Translation
+#  Name: الهی قمشه‌ای
+#  Translator: Mahdi Elahi Ghomshei
+#  Language: Persian
+#  ID: fa.ghomshei
+#  Last Update: July 17, 2011
+#  Source: Tanzil.net
+#
+# --------------------------------------------------------------------
+
+Quran text: Tanzil Project (tanzil.net). Persian translation: Mahdi Elahi Ghomshei, digital text via tanzil.net/trans.

@@ -74,7 +74,7 @@ object Sky {
             for ((_, az, alt) in info.path) { val x = X(az); val y = Y(alt); if (!px.isNaN() && abs(x - px) < w / 2 && alt > -12) g.line(px, py, x, y, 1.2f, C.a(0xFFFFD27A.toInt(), if (alt > 0) .55f else .18f), true); px = x; py = y } }
         // moon
         if (moon) { val mh = RiseSet.horizontal(AB.MOON, t, o); if (mh.altitudeDeg > -2) { val mi = Lunar.info(t)
-            g.planet("tex/moon.jpg", X(mh.azimuthDeg), Y(mh.altitudeDeg), 11f, if (mi.waxing) 0f else 180f, mi.illumination.toFloat()) } }
+            g.planet("tex/moon.webp", X(mh.azimuthDeg), Y(mh.altitudeDeg), 11f, if (mi.waxing) 0f else 180f, mi.illumination.toFloat()) } }
         // sun disc + glow
         val sx = X(sun.azimuthDeg); val sy = Y(sun.altitudeDeg)
         if (sun.altitudeDeg > -8) {
@@ -316,7 +316,7 @@ object MoonRingPage : FPage() {
             val (mx, my) = P(ml, R - 38f); g.radial(mx, my, 20f, intArrayOf(0xCCFFFFFF.toInt(), 0x00FFFFFF)); g.circle(mx, my, 6f, -1)
             g.line(cx, cy, mx, my, 1f, 0x55FFFFFF)
             val mi = Lunar.info(t)
-            g.planet("tex/moon.jpg", cx, cy, R * .30f, if (mi.waxing) 0f else 180f, mi.illumination.toFloat(), 0f)
+            g.planet("tex/moon.webp", cx, cy, R * .30f, if (mi.waxing) 0f else 180f, mi.illumination.toFloat(), 0f)
             Ui.ambient()
         }, pad = 8f, glow = 0xFFE6E1F5.toInt())
         val t = Feat.now; val mi = Lunar.info(t); val ml = Ephemeris.position(AB.MOON, t, false).lonDeg

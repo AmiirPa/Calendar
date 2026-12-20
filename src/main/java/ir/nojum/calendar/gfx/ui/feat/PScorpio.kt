@@ -90,7 +90,7 @@ object ScorpioPage : FPage() {
             g.strokeCircle(cx, cy, rr, 7f, if (Theme.isLight) 0x163A3F8F else 0x16FFFFFF)
             val frac = if (cur != null) (now - cur.startMs).toFloat() / (cur.endMs - cur.startMs) else next?.let { 1f - ((it.startMs - now).toFloat() / (27.32f * DAY)).coerceIn(0f, 1f) } ?: 0f
             g.strokeArc(cx, cy, rr, -90f, 360f * frac.coerceIn(0f, 1f), 7f, col)
-            val mi = ScorpioPage.moonInfo(); g.planet("tex/moon.jpg", cx, cy, 30f, if (mi.waxing) 0f else 180f, mi.illumination.toFloat())
+            val mi = ScorpioPage.moonInfo(); g.planet("tex/moon.webp", cx, cy, 30f, if (mi.waxing) 0f else 180f, mi.illumination.toFloat())
             g.text(if (inS) "سپری‌شده از این دوره" else "پیشرفت تا ورود بعدی", cx, RING + 11f, 10.5f, Theme.TEXT3, 0, 0)
             val ls = lines(); val right = w
             var y = if (stacked) RING + 22f + 12f else ((h - ls.sumOf { lh(it.second).toDouble() }.toFloat()) / 2f).coerceAtLeast(0f)

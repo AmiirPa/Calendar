@@ -279,7 +279,7 @@ object SkyPainter {
                 AB.MOON -> { val mi = Lunar.info(ms); val r = (cam.scale * .0091f).coerceIn(8f, 70f)
                     g.radial(x, y, r * 3.2f, intArrayOf(C.a(-1, .22f * (.3f + mi.illumination.toFloat())), 0x00FFFFFF))
                     if (dayK > .25f) moonLit(g, x, y, r, mi.illumination.toFloat(), mi.waxing, dayK)   // bright sky: the dark limb is invisible
-                    else { g.circle(x, y, r, C.a(0xFF3A4152.toInt(), .55f)); g.planet("tex/moon.jpg", x, y, r, if (mi.waxing) 0f else 180f, mi.illumination.toFloat())
+                    else { g.circle(x, y, r, C.a(0xFF3A4152.toInt(), .55f)); g.planet("tex/moon.webp", x, y, r, if (mi.waxing) 0f else 180f, mi.illumination.toFloat())
                         if (mi.illumination < .15) g.strokeCircle(x, y, r, .8f, C.a(0xFF9FB4D8.toInt(), .35f)) } }   // earthshine rim on a thin / new Moon
                 else -> { val pc = PCOL[b.body] ?: -1; val r = ((2.2 - b.mag) * .55 + 2.4).toFloat().coerceIn(1.8f, 5.5f)
                     if (starA > .05f || b.mag < -3.5) { g.radial(x, y, r * 4f, intArrayOf(C.a(pc, .4f), C.a(pc, 0f))); g.circle(x, y, r, pc) } }

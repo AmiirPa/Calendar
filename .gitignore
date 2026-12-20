@@ -3,3 +3,27 @@ keys/
 signing.env
 build/
 out/
+# v12.4: build outputs (NJ_BUILD normally points outside the tree)
+njbuild/
+*.apk
+*.apk.idsig
+*.aab
+*.dex
+*.part
+*.class
+__pycache__/
+*.pyc
+/test/app/out*/
+/test/perf/out/
+# build-only raw/source data moved out of the tracked tree in v12.4 (kept beside the repo; see docs/RAW_DATA_MOVED_v12_4.md)
+/tools/places/raw/
+/tools/places/work/
+/tools/places/wd/
+/tools12/occasion_desc/cache/
+/tools12/shrines/raw/
+/tools12/fa_names/raw/
+/tools/astro/astronomia-master/
+/tools/ikh/hafez_raw/
+/tools12/prayer/pdf/
+/tools12/prayer/*.bsp
+/removed_assets/

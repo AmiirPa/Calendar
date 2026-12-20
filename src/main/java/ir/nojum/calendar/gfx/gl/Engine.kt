@@ -63,7 +63,7 @@ class Engine(val assets: AssetManager) {
     fun drawSun(cam: OrbitCamera, center: FloatArray, radius: Float) {
         val model = Mat.mul(Mat.translate(center[0], center[1], center[2]), Mat.mul(Mat.rotate(time * 0.8f, 0f, 1f, 0f), Mat.scale(radius)))
         val p = sun; p.use(); p.m4("uMvp", Mat.mul(cam.vp, model)); p.m4("uModel", model)
-        p.tex("uDay", 0, tex.get("tex/sun.jpg")); p.v3("uCam", cam.eye); p.v3("uCenter", center); p.f("uTime", time)
+        p.tex("uDay", 0, tex.get("tex/sun.webp")); p.v3("uCam", cam.eye); p.v3("uCenter", center); p.f("uTime", time)
         glEnable(GL_DEPTH_TEST); glDisable(GL_BLEND); glEnable(GL_CULL_FACE); sphere.draw(); glDisable(GL_CULL_FACE)
     }
 
@@ -79,14 +79,14 @@ class Engine(val assets: AssetManager) {
     /** Milky Way background. [rot] = TEX→world (GLSL mat3). */
     fun drawSky(view: FloatArray, proj: FloatArray, rot: FloatArray, bright: Float) {
         val vr = view.copyOf().also { it[12] = 0f; it[13] = 0f; it[14] = 0f }
-        val p = sky; p.use(); p.m4("uViewRot", vr); p.m4("uProj", proj); p.m3("uSkyRot", rot); p.tex("uDay", 0, tex.get("tex/milkyway.jpg")); p.f("uBright", bright)
+        val p = sky; p.use(); p.m4("uViewRot", vr); p.m4("uProj", proj); p.m3("uSkyRot", rot); p.tex("uDay", 0, tex.get("tex/milkyway.webp")); p.f("uBright", bright)
         glDisable(GL_DEPTH_TEST); glDepthMask(false); glDisable(GL_BLEND); sphereLo.draw(); glDepthMask(true)
     }
 
     /** Milky Way added on top of the twilight dome (planetarium). */
     fun drawSkyAdditive(view: FloatArray, proj: FloatArray, rot: FloatArray, bright: Float) {
         val vr = view.copyOf().also { it[12] = 0f; it[13] = 0f; it[14] = 0f }
-        val p = sky; p.use(); p.m4("uViewRot", vr); p.m4("uProj", proj); p.m3("uSkyRot", rot); p.tex("uDay", 0, tex.get("tex/milkyway.jpg")); p.f("uBright", bright)
+        val p = sky; p.use(); p.m4("uViewRot", vr); p.m4("uProj", proj); p.m3("uSkyRot", rot); p.tex("uDay", 0, tex.get("tex/milkyway.webp")); p.f("uBright", bright)
         glDisable(GL_DEPTH_TEST); glDepthMask(false); glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE); sphereLo.draw(); glDepthMask(true); glDisable(GL_BLEND)
     }
 

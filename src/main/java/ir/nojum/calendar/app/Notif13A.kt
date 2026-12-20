@@ -66,7 +66,7 @@ object Notif13A {
         val sig0 = listOf(Notifier.dayStart(s, now), m.title, m.sub, m.verdicts.joinToString { it.label + it.value }, m.prayers.joinToString { it.label + it.time }, m.next, m.nextLine,
             m.moon, m.lines, night, wDp0, Notif13.sig(kv), StatusItems.mainSig(kv, t)).joinToString("|")
         if (skipSig != null && skipSig == sig0) return SAME to sig0
-        FontManager.assets = ctx.applicationContext.assets
+        FontManager.assets = ctx.applicationContext.assets; FontManager.appCtx = ctx.applicationContext
         val dm = ctx.resources.displayMetrics; val dens = dm.density
         val wDp = minOf(dm.widthPixels, dm.heightPixels) / dens
         // content width of the decorated custom view: Android 12+ collapsed sits beside the app icon and the expand button

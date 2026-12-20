@@ -9,7 +9,7 @@ import ir.nojum.calendar.astro.Body as AB
 /** v12.1 — one page per planet (G144–G167, R22, A26). */
 object Planets121Page : P121() {
     val LIST = listOf(AB.MERCURY, AB.VENUS, AB.MARS, AB.JUPITER, AB.SATURN, AB.URANUS, AB.NEPTUNE, AB.PLUTO)
-    val TEX = mapOf(AB.MERCURY to "tex/mercury.jpg", AB.VENUS to "tex/venus.jpg", AB.MARS to "tex/mars.jpg", AB.JUPITER to "tex/jupiter.jpg", AB.SATURN to "tex/saturn.jpg", AB.URANUS to "tex/uranus.jpg", AB.NEPTUNE to "tex/neptune.jpg")
+    val TEX = mapOf(AB.MERCURY to "tex/mercury.webp", AB.VENUS to "tex/venus.webp", AB.MARS to "tex/mars.webp", AB.JUPITER to "tex/jupiter.webp", AB.SATURN to "tex/saturn.webp", AB.URANUS to "tex/uranus.webp", AB.NEPTUNE to "tex/neptune.webp")
     private var sel = 3
     class D(val p: BodyPosition, val mag: Double, val diam: Double, val elong: Double, val rs: RiseSetResult?, val transit: Long?, val hz: Horizontal, val month: FloatArray,
             val maxEl: List<Planets121.MaxElong>, val gal: List<Planets121.Moon4>?, val rings: Planets121.Rings?, val retro: List<TimeInterval>, val con: Constellation, val best: Pair<Long, Double>?)
