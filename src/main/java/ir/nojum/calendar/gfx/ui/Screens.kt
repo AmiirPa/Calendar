@@ -110,7 +110,7 @@ object TodayScreen {
     }, pad = 14f, glow = Theme.accent)
 
     private fun sunArc(app: NojumApp, t: TodayInfo) = GlassCard(Custom(132f) { g, w, h ->
-        val now = ((app.nowMs() / 60000 + 210) % 1440).toInt()
+        val now = CleanHome.nowMinutes(app)
         val cx = w / 2; val base = h - 34f; val rx = w / 2 - 34f; val ry = 74f
         val p = ((now - t.sunrise).toFloat() / max(1, t.sunset - t.sunrise)).coerceIn(-0.05f, 1.05f)
         // horizon + dotted arc
@@ -133,9 +133,9 @@ object TodayScreen {
     }, pad = 14f)
 
     private fun prayers(app: NojumApp, t: TodayInfo): Node {
-        val now = ((app.nowMs() / 60000 + 210) % 1440).toInt()
+        val now = CleanHome.nowMinutes(app)
         val next = t.prayer.indexOfFirst { it.minutesOfDay > now }.let { if (it < 0) 0 else it }
-        return GlassCard(Column(arrayListOf(SectionTitle("اوقات شرعی", "به افق ${app.s.placeName} · روش ژئوفیزیک تهران"), Custom(172f) { g, w, h ->
+        return GlassCard(Column(arrayListOf(SectionTitle("اوقات شرعی", "به افق ${app.s.placeName} · روش ${CleanHome.METHOD_SHORT.getOrElse(app.s.kv.int("prayer.method", 0)) { CleanHome.METHOD_SHORT[0] }}"), Custom(172f) { g, w, h ->
             val cols = 3; val cw = (w - 16f) / cols; val ch = 68f
             for ((i, r) in t.prayer.withIndex()) {
                 val x = w - (i % cols + 1) * cw - (i % cols) * 8f; val y = (i / cols) * (ch + 10f)

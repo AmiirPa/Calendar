@@ -36,7 +36,7 @@ object Alerts {
     private const val RC_HOUR = 20; private const val RC_SC_PRE = 30; private const val RC_SC_START = 31; private const val RC_SC_END = 32; private const val RC_PRAYER = 40; private const val RC_PERSONAL = 50; private const val RC_TODO = 51; private const val RC_TEST = 52; private const val RC_SAAD = 53; private const val RC_OCC = 54; const val RC_SAL = 55; private const val RC_AYAT = 56; private const val RC_SNOOZE = 57; private const val RC_WPRAY = 58
     const val ACTION_ACT = "ir.nojum.calendar.ALERT_ACT"
     private const val ID_SC = 100; private const val ID_HOUR = 101; private const val ID_PRAYER = 102; private const val ID_PERSONAL = 103; private const val ID_TODO = 104; private const val ID_SAAD = 105; private const val ID_OCC = 106; const val ID_SAL = 107; private const val ID_AYAT = 108
-    @Volatile var zone: ZoneId = ZoneId.of("Asia/Tehran")
+    @Volatile var zone: ZoneId = ZoneId.systemDefault()
     fun zone(s: Settings): ZoneId = AppZone.of(s).also { zone = it }
 
     fun mode(s: Settings) = if (s.scorpioMode == 1) ScorpioMode.CONSTELLATION else ScorpioMode.SIGN
@@ -54,9 +54,18 @@ object Alerts {
      *  setAndAllowWhileIdle (Doze may batch them a few minutes). */
     private class Ent(val rc: Int, val kind: String, val at: Long, val extra: Long, val type: Int)   // type 0 clock · 1 exact · 2 idle · 3 quiet
     private val plan = java.util.TreeMap<Int, Ent>()
+    /** v12.4 (review N1): an alarm delivers only the entries that are really due (a small tolerance for an alarm that arrives a
+     *  moment early). Before v12.4 everything within 60 s was fired together, so an adhan could sound up to a minute early and then
+     *  again at its real time after the re-plan. */
+    private const val DUE_TOLERANCE_MS = 2_000L
     private const val BATCH_MS = 60_000L
-    private const val RC_NEXT = 19; private const val RC_QUIET = 18
+    /** v12.4 (review N2): one alarm per class — strong (alarm clock / exact) and informational (idle) never stand in for each other. */
+    private const val RC_NEXT = 19; private const val RC_QUIET = 18; private const val RC_IDLE = 17
     private val LEGACY_RC = intArrayOf(20, 30, 31, 32, 40, 50, 51, 52, 53, 54, 55, 56, 57, 58)
+    /** v12.4 (review N3): one lock for the whole plan — planning, committing and consuming never interleave. */
+    private val planLock = Any()
+    /** A pending «آزمایش» alarm; survives the plan reset at the start of [scheduleAll]. */
+    @Volatile private var pendingTest: Ent? = null
     private fun setClock(ctx: Context, rc: Int, kind: String, at: Long, extra: Long = 0) {
         val s = Notifier.settings(ctx)
         val audible = (kind == "prayer" || kind == "test") && (s.kv.int("adhan.sound", 0) in 1..2 || s.kv.int("adhan.display", 0) == 1)
@@ -70,37 +79,57 @@ object Alerts {
     private fun dec(x: String): List<Ent> = x.split(';').mapNotNull { e -> val p = e.split(','); if (p.size < 5) null else try { Ent(p[0].toInt(), p[1], p[2].toLong(), p[3].toLong(), p[4].toInt()) } catch (_: Throwable) { null } }
     private fun piNext(ctx: Context, rc: Int, at: Long) = PendingIntent.getBroadcast(ctx, rc, Intent(ctx, AlertReceiver::class.java).setAction(ACTION).putExtra("kind", "plan").putExtra("at", at),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    /** Registers the single wake-up (and one optional quiet refresh) for the current [plan]; persists the plan for the receiver. */
-    private fun commit(ctx: Context) {
+    /** Keys («kind@at») of entries already delivered in the last day; a re-plan never puts them back (no double adhan). */
+    private fun firedKeys(sp: android.content.SharedPreferences, now: Long): MutableSet<String> =
+        (sp.getString("alarm.fired", "") ?: "").split(';').filter { it.isNotEmpty() && (it.substringAfter('@').toLongOrNull() ?: 0L) > now - 86_400_000L }.toMutableSet()
+    /** Registers the wake-ups (strong, informational, quiet) for the current [plan]; persists the plan for the receiver. */
+    private fun commit(ctx: Context) = synchronized(planLock) {
         val am = ctx.getSystemService(AlarmManager::class.java); val now = System.currentTimeMillis()
         val sp = ctx.getSharedPreferences("nojum", Context.MODE_PRIVATE)
         if (!sp.getBoolean("alarm.v122", false)) { for (rc in LEGACY_RC) try { am.cancel(pi(ctx, rc, "", 0)) } catch (_: Throwable) {}; sp.edit().putBoolean("alarm.v122", true).apply() }
+        val fired = firedKeys(sp, now)
         val keep = dec(sp.getString("alarm.plan", "") ?: "").filter { it.kind == "test" && it.at > now }   // a pending test alarm survives a re-plan
-        val all = synchronized(plan) { plan.values.filter { it.at > now }.toList() } + keep.filter { k -> synchronized(plan) { plan.values.none { it.kind == "test" } } }
-        sp.edit().putString("alarm.plan", enc(all)).apply()
-        val wake = all.filter { it.type != 3 }.minByOrNull { it.at }
-        if (wake == null) am.cancel(piNext(ctx, RC_NEXT, 0)) else {
-            // the strongest type needed by anything sharing this wake-up decides how it is registered
-            val type = all.filter { it.type != 3 && it.at - wake.at < BATCH_MS }.minOf { it.type }; val p = piNext(ctx, RC_NEXT, wake.at)
-            try { when (type) {
-                0 -> am.setAlarmClock(AlarmManager.AlarmClockInfo(wake.at, PendingIntent.getActivity(ctx, 90 + RC_NEXT, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)), p)
-                1 -> if (Notifier.canExact(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, wake.at, p) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, wake.at, p)
-                else -> am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, wake.at, p) }
-            } catch (t: Throwable) { Log.w(NjApp.TAG, "next alarm", t); try { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, wake.at, p) } catch (_: Throwable) {} }
-            sp.edit().putLong("diag.alarm.next", wake.at).putString("diag.alarm.nextKind", wake.kind).apply()
+        val planned = synchronized(plan) { plan.values.filter { it.at > now - DUE_TOLERANCE_MS }.toList() }
+        val all = (planned + keep.filter { k -> planned.none { it.kind == "test" } && k.rc !in planned.map { it.rc } })
+            .filter { "${it.kind}@${it.at}" !in fired }
+        val e = sp.edit().putString("alarm.plan", enc(all))
+        // review N4: the diagnostics page reads the next adhan / pre-adhan time per kind
+        e.putLong("diag.alarm.prayer", all.firstOrNull { it.kind == "prayer" }?.at ?: 0L).putLong("diag.alarm.prayer_pre", all.firstOrNull { it.kind == "prayer_pre" }?.at ?: 0L)
+        fun register(rc: Int, ent: Ent?, strong: Boolean) {
+            if (ent == null) { try { am.cancel(piNext(ctx, rc, 0)) } catch (_: Throwable) {}; return }
+            val p = piNext(ctx, rc, ent.at)
+            try { when {
+                strong && ent.type == 0 -> am.setAlarmClock(AlarmManager.AlarmClockInfo(ent.at, PendingIntent.getActivity(ctx, 90 + RC_NEXT, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)), p)
+                strong -> if (Notifier.canExact(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ent.at, p) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ent.at, p)
+                else -> am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ent.at, p) }
+            } catch (t: Throwable) { Log.w(NjApp.TAG, "alarm $rc", t); try { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ent.at, p) } catch (_: Throwable) {} }
         }
+        // strong class: the earliest alarm-clock/exact entry; an alarm-clock entry due at the same moment upgrades it
+        val strong = all.filter { it.type <= 1 }.minWithOrNull(compareBy<Ent>({ it.at }, { it.type }))
+        register(RC_NEXT, strong, true)
+        val idle = all.filter { it.type == 2 && (strong == null || it.at < strong.at - DUE_TOLERANCE_MS) }.minByOrNull { it.at }
+        register(RC_IDLE, idle, false)
+        val wake = listOfNotNull(strong, idle).minByOrNull { it.at }
+        if (wake != null) e.putLong("diag.alarm.next", wake.at).putString("diag.alarm.nextKind", wake.kind)
+        e.apply()
         val quiet = all.filter { it.type == 3 && (wake == null || it.at < wake.at - BATCH_MS) }.minByOrNull { it.at }
         if (quiet == null) am.cancel(piNext(ctx, RC_QUIET, 0)) else try { am.set(AlarmManager.RTC, quiet.at, piNext(ctx, RC_QUIET, quiet.at)) } catch (_: Throwable) {}
     }
-    /** Called by the receiver for the single plan alarm: the kinds due now (within [BATCH_MS]), earliest first, each fired once. */
-    fun due(ctx: Context): List<Triple<String, Long, Long>> {
+    /** Called by the receiver for a plan alarm: the kinds due now (never early), earliest first, each fired exactly once. */
+    fun due(ctx: Context): List<Triple<String, Long, Long>> = synchronized(planLock) {
         val sp = ctx.getSharedPreferences("nojum", Context.MODE_PRIVATE); val now = System.currentTimeMillis()
         val l = dec(sp.getString("alarm.plan", "") ?: "")
-        val d = l.filter { it.at <= now + BATCH_MS }.sortedBy { it.at }
-        if (d.isNotEmpty()) sp.edit().putString("alarm.plan", enc(l - d.toSet())).apply()
-        return d.map { Triple(it.kind, it.at, it.extra) }
+        val fired = firedKeys(sp, now)
+        val d = l.filter { it.at <= now + DUE_TOLERANCE_MS }.sortedBy { it.at }
+        if (d.isNotEmpty()) {
+            val fresh = d.filter { fired.add("${it.kind}@${it.at}") }
+            synchronized(plan) { for (x in d) if (plan[x.rc]?.at == x.at) plan.remove(x.rc) }
+            if (d.any { it.kind == "test" }) pendingTest = null
+            sp.edit().putString("alarm.plan", enc(l - d.toSet())).putString("alarm.fired", fired.joinToString(";")).commit()
+            return fresh.map { Triple(it.kind, it.at, it.extra) }
+        }
+        emptyList()
     }
-
     fun fmt(ms: Long): String { val t = Instant.ofEpochMilli(ms).atZone(zone); return Fa.time(t.hour, t.minute) }
     fun fmtDay(ms: Long): String {
         val t = Instant.ofEpochMilli(ms).atZone(zone)
@@ -111,7 +140,12 @@ object Alerts {
     /** Plans every alarm from now. Call off the UI thread (it searches ephemerides). */
     fun scheduleAll(ctx: Context) {
         NjApp.warmUpBlocking(ctx)
+        synchronized(planLock) { scheduleAllLocked(ctx) }
+    }
+    private fun scheduleAllLocked(ctx: Context) {
         val s = Notifier.prefs(ctx); val now = System.currentTimeMillis(); zone(s)
+        // review N3: start from an empty plan, so an entry whose planner failed this time is not fired from stale data
+        synchronized(plan) { plan.clear(); pendingTest?.let { if (it.at > now) plan[it.rc] = it else pendingTest = null } }
         // ---- planetary hour boundary (also keeps the ongoing notification's hour current)
         if ((s.ongoingNotification && s.notifShowHour) || s.kv.int("icon.mode", 0) == 1 || s.hourAlertSaad || s.hourAlertNahs || s.hourAlertMixed) {
             val next = try { Real.planetaryHours(now, s.lat.toDouble(), s.lon.toDouble(), zone).firstOrNull { it.start > now + 1000 } } catch (t: Throwable) { Log.w(NjApp.TAG, "hours", t); null }
@@ -184,7 +218,9 @@ object Alerts {
     }
 
     /** v12 «آزمایش»: a real alarm through the exact same path as the adhan, [secs] from now. */
-    fun scheduleTest(ctx: Context, secs: Int) { val at = System.currentTimeMillis() + secs * 1000L; setClock(ctx, RC_TEST, "test", at, PrayerTime.DHUHR.ordinal.toLong()); Thread { try { scheduleAll(ctx) } catch (t: Throwable) { Log.w(NjApp.TAG, "test plan", t) } }.start() }
+    fun scheduleTest(ctx: Context, secs: Int) { val at = System.currentTimeMillis() + secs * 1000L
+        setClock(ctx, RC_TEST, "test", at, PrayerTime.DHUHR.ordinal.toLong()); pendingTest = synchronized(plan) { plan[RC_TEST] }
+        Thread { try { scheduleAll(ctx) } catch (t: Throwable) { Log.w(NjApp.TAG, "test plan", t) } }.start() }
 
     /** Legacy entry (kept for callers outside Alerts): a plain message of type [type]. */
     fun post(ctx: Context, id: Int, channel: String, title: String, text: String, big: String = text, type: String = "reminder") {

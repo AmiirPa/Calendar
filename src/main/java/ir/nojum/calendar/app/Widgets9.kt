@@ -11,8 +11,8 @@ abstract class W9(val kind: String) : ArtWidget() {
     override val defW get() = k.w
     override val defH get() = k.h
     override fun paint(g: G2, w: Float, h: Float, s: Settings) {
-        val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), s.kv.str("place.tz", "Asia/Tehran").ifEmpty { "Asia/Tehran" })
-        WidgetsV9.paint(kind, g, w, h, s, t, s.kv.str("place.tz", "Asia/Tehran").ifEmpty { "Asia/Tehran" })
+        val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id)
+        WidgetsV9.paint(kind, g, w, h, s, t, ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id)
     }
     companion object {
         val ALL: List<Class<out ArtWidget>> = listOf(W9Prayer6::class.java, W9Prayer32::class.java, W9Pill::class.java, W9Triple::class.java, W9Month::class.java, W9Day::class.java,

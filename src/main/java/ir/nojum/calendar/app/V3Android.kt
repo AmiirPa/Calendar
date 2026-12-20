@@ -170,7 +170,7 @@ object WArt3 {
     /** Astro: moon phase & sign, Scorpio state, planetary hour, sa'd/nahs of the day, sunrise/sunset. */
     fun astro(g: G2, w: Float, h: Float, s: Settings) {
         bg(g, w, h, s); val ac = tint(s)
-        val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble())
+        val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id)
         val r = min(h * .3f, w * .16f)
         try { g.planet("tex/moon.jpg", r + 16f, h * .42f, r, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat(), 0f) } catch (_: Throwable) { g.circle(r + 16f, h * .42f, r, 0xFFCCCCCC.toInt()) }
         g.text("${Fa.d((t.moonIllum * 100).toInt())}٪ · ${Fa.d(t.moonAgeDays.toInt())} روزه", r + 16f, h * .42f + r + 14f, 10.5f, Theme.TEXT2, 0, 0)
@@ -184,7 +184,7 @@ object WArt3 {
     /** Three calendars + this week's strip + next occasion. */
     fun triple(g: G2, w: Float, h: Float, s: Settings) {
         bg(g, w, h, s); val ac = tint(s)
-        val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble())
+        val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id)
         val big = when (cal(s)) { 1 -> Fa.d(t.hijri.d); 2 -> Fa.d(t.gregorian.d); else -> Fa.d(t.jalali.d) }
         g.glowText(big, w - 46f, h * .36f, min(64f, h * .42f), ac, C.a(ac, .55f), 14f, 0, 2)
         g.text(Fa.weekdays[t.weekday], w - 46f, h * .36f + min(64f, h * .42f) * .62f, 12f, if (t.isHolidayToday) Theme.RED else Theme.TEXT2, 0, 1)

@@ -86,7 +86,7 @@ data class TodayInfo(
     val isha: Int = -1,
 )
 interface TodayProvider {
-    fun today(utcMillis: Long, lat: Double, lon: Double, zone: String = "Asia/Tehran"): TodayInfo
+    fun today(utcMillis: Long, lat: Double, lon: Double, zone: String): TodayInfo   // v12.4: no default zone — every caller passes the app zone
     /** Month grid info: days in Jalali month, weekday (0=Sat) of day 1, and holiday flags per day (1-based index). */
     fun month(jy: Int, jm: Int): MonthInfo
 }

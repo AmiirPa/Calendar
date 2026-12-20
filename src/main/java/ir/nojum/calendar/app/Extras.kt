@@ -49,6 +49,11 @@ object PrayerPlan {
 class AdhanService : Service() {
     private var mp: MediaPlayer? = null
     private var playFile: String? = null
+    /** v12.4 (review H10/N1): what is playing now, so a second start for the same adhan does not restart the audio. */
+    private var playingTitle: String? = null
+    private val h by lazy { android.os.Handler(mainLooper) }
+    private val stopper = Runnable { stopSelf() }
+    private var focus: Any? = null
     companion object {
         const val CH = "adhan_play"
         fun start(ctx: Context, title: String, text: String) {
@@ -73,6 +78,9 @@ class AdhanService : Service() {
             .addAction(Notification.Action.Builder(null, "قطع اذان", stopPi).build()).setDeleteIntent(stopPi).setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC)
             .also { b -> NFont.plain(this, b, intent?.getStringExtra("title") ?: "اذان", intent?.getStringExtra("text") ?: "", "adhan") }.build()
         try { if (Build.VERSION.SDK_INT >= 29) startForeground(55, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) else startForeground(55, n) } catch (t: Throwable) { Log.w(NjApp.TAG, "startForeground", t); stopSelf(); return START_NOT_STICKY }
+        val title = intent?.getStringExtra("title") ?: "اذان"
+        if (title == playingTitle && mp?.isPlaying == true) return START_NOT_STICKY   // duplicate start for the same alert
+        playingTitle = title
         playFile = intent?.getStringExtra("file")
         play()
         return START_NOT_STICKY
@@ -81,9 +89,15 @@ class AdhanService : Service() {
         val s = Notifier.settings(this)
         val vol = s.kv.int("adhan.volume", 100) / 100f
         try {
-            mp?.release()
+            h.removeCallbacks(stopper)
+            mp?.let { try { it.stop() } catch (_: Throwable) {}; it.release() }; mp = null
             val p = MediaPlayer()
-            p.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+            val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+            p.setAudioAttributes(attrs)
+            try { p.setWakeMode(this, android.os.PowerManager.PARTIAL_WAKE_LOCK) } catch (_: Throwable) {}
+            if (focus == null && Build.VERSION.SDK_INT >= 26) try {
+                val fr = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(attrs).build()
+                getSystemService(android.media.AudioManager::class.java).requestAudioFocus(fr); focus = fr } catch (_: Throwable) {}
             val f = s.kv.str("adhan.file", "")
             val pf = playFile
             if (pf != null && java.io.File(pf).exists()) { p.setDataSource(pf); p.setVolume(vol, vol); p.setOnCompletionListener { stopSelf() }; p.prepare(); p.start(); mp = p; return }
@@ -91,10 +105,12 @@ class AdhanService : Service() {
             else if (s.kv.int("adhan.sound", 0) == 2 && f.isNotEmpty() && java.io.File(f).exists()) p.setDataSource(f)
             else p.setDataSource(this, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
             p.setVolume(vol, vol); p.setOnCompletionListener { stopSelf() }; p.prepare(); p.start(); mp = p
-            if (s.kv.int("adhan.sound", 0) != 2) android.os.Handler(mainLooper).postDelayed({ stopSelf() }, 20_000)
+            if (s.kv.int("adhan.sound", 0) != 2) h.postDelayed(stopper, 20_000)
         } catch (t: Throwable) { Log.w(NjApp.TAG, "adhan play", t); stopSelf() }
     }
-    override fun onDestroy() { try { mp?.stop(); mp?.release() } catch (_: Throwable) {}; mp = null; super.onDestroy() }
+    override fun onDestroy() { h.removeCallbacks(stopper); try { mp?.stop(); mp?.release() } catch (_: Throwable) {}; mp = null; playingTitle = null
+        if (Build.VERSION.SDK_INT >= 26) try { (focus as? android.media.AudioFocusRequest)?.let { getSystemService(android.media.AudioManager::class.java).abandonAudioFocusRequest(it) } } catch (_: Throwable) {}
+        focus = null; super.onDestroy() }
 }
 
 /** Day / night launcher icon via two activity-aliases (opt-in). */
@@ -110,7 +126,7 @@ object IconSwitcher {
         }
         try {
             if (mode == 3) {   // v6: today's day number on the launcher icon (one alias per day 1..31)
-                val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble())
+                val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id)
                 val dn = when (s.kv.int("icon.dayCal", 0)) { 1 -> t.hijri.d; 2 -> t.gregorian.d; else -> t.jalali.d }.coerceIn(1, 31)
                 val st = s.kv.int("icon.dayStyle", 0).coerceIn(0, 3)   // v12.0.9: 0 classic, 1 astrolabe night ۱۲, 2 astrolabe day ۱۲, 3 astrolabe night 12
                 fun alias(style: Int, k: Int) = ComponentName(ctx, if (style == 0) "ir.nojum.calendar.LauncherD$k" else "ir.nojum.calendar.LauncherS${style}D$k")
@@ -122,7 +138,7 @@ object IconSwitcher {
             if (wantDay) { set(day, true); set(night, false) } else { set(night, true); set(day, false) } } catch (t: Throwable) { Log.w(NjApp.TAG, "icon", t) }
     }
     fun isDay(s: Settings): Boolean = try {
-        val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble())
+        val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id)
         val z = AppZone.of(s); val n = Instant.now().atZone(z); val m = n.hour * 60 + n.minute; m in t.sunrise until t.sunset
     } catch (_: Throwable) { val h = Instant.now().atZone(AppZone.of(s)).hour; h in 6..18 }
 }
@@ -147,7 +163,7 @@ object WArt {
     }
     fun moon(g: G2, w: Float, h: Float, s: Settings) {
         bg(g, w, h, s)
-        val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble())
+        val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id)
         val r = minOf(h * .34f, w * .2f)
         try { g.planet("tex/moon.jpg", r + 16f, h / 2, r, 0f, t.moonIllum.toFloat(), 0f) } catch (_: Throwable) { g.circle(r + 16f, h / 2, r, 0xFFCCCCCC.toInt()) }
         g.text(t.moonPhaseName, w - 14f, h * .28f, 16f, Theme.TEXT, 1, 2)
@@ -166,7 +182,7 @@ object WArt {
             g.text(if (d == 0) "امروز" else "${Fa.d(d)} روز", 14f, y, 15f, it.color, -1, 2) }
     }
     fun clockDate(g: G2, w: Float, h: Float, s: Settings) {
-        val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble())
+        val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id)
         val det = s.kv.int("widget.detail", 1)
         g.text("${Fa.weekdays[t.weekday]} ${Fa.d(t.jalali.d)} ${Fa.months[t.jalali.m - 1]} ${Fa.d(t.jalali.y)}", w / 2, h * (if (det >= 1) .22f else .32f), 16f, if (t.isHolidayToday) Theme.RED else Theme.TEXT, 0, 2)
         g.text("${Fa.d(t.hijri.d)} ${Fa.hMonths[t.hijri.m - 1]} · ${Fa.d(t.gregorian.d)} ${Fa.gMonths[t.gregorian.m - 1]}", w / 2, h * (if (det >= 1) .5f else .72f), 12f, Theme.TEXT2, 0, 0)
@@ -238,7 +254,7 @@ class ClockWidget : ArtWidget() {
     override val defW = 300; override val defH = 150
     override fun paint(g: G2, w: Float, h: Float, s: Settings) { WArt.bg(g, w, h, s); g.save(); g.translate(0f, h * .52f); WArt5.clockDate(g, w, h * .48f, s); g.restore() }
     override fun previewPaint(g: G2, w: Float, h: Float, s: Settings) { paint(g, w, h, s)
-        val tz = s.kv.str("place.tz", "Asia/Tehran").ifEmpty { "Asia/Tehran" }
+        val tz = ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id
         val txt = ir.nojum.calendar.gfx.ui.WClock12.timeText(s, System.currentTimeMillis(), java.time.ZoneId.of(tz))
         g.textFit(txt, w / 2, h * .26f, w - 24f, kotlin.math.min(46f, h * .36f), ir.nojum.calendar.gfx.ui.Theme.TEXT, 0, 1) }
     override fun views(ctx: Context, bmp: Bitmap): RemoteViews { val rv = RemoteViews(ctx.packageName, R.layout.widget_clock); rv.setImageViewBitmap(R.id.widget_image, bmp)
@@ -261,12 +277,12 @@ class ClockWidget : ArtWidget() {
 class W12Clock : ArtWidget() {
     override val defW = 300; override val defH = 170
     override fun paint(g: G2, w: Float, h: Float, s: Settings) {
-        val tz = s.kv.str("place.tz", "Asia/Tehran").ifEmpty { "Asia/Tehran" }; val now = System.currentTimeMillis()
+        val tz = ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id; val now = System.currentTimeMillis()
         val t = ir.nojum.calendar.gfx.data.Providers.today.today(now, s.lat.toDouble(), s.lon.toDouble(), tz)
         ir.nojum.calendar.gfx.ui.WClock12.paint(g, w, h, s, t, now, java.time.ZoneId.of(tz), false)
     }
     override fun previewPaint(g: G2, w: Float, h: Float, s: Settings) {
-        val tz = s.kv.str("place.tz", "Asia/Tehran").ifEmpty { "Asia/Tehran" }; val now = System.currentTimeMillis()
+        val tz = ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id; val now = System.currentTimeMillis()
         val t = ir.nojum.calendar.gfx.data.Providers.today.today(now, s.lat.toDouble(), s.lon.toDouble(), tz)
         ir.nojum.calendar.gfx.ui.WClock12.paint(g, w, h, s, t, now, java.time.ZoneId.of(tz), true)
     }

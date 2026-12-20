@@ -3,7 +3,7 @@
 set -e
 export JAVA_OPTS="-Xmx3g -Xss4m"
 T=${NJ_TOOLS:-/workspace/work/tools}; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
-N=${NJ_ROOT:-$(cd "$(dirname "$0")" && pwd)}; B=$N/build; mkdir -p $B/jars $B/hash
+N=${NJ_ROOT:-$(cd "$(dirname "$0")" && pwd)}; B=${NJ_BUILD:-$N/build}; mkdir -p $B/jars $B/hash
 AJ=$T/platform/android-34/android.jar; STD=$T/kotlinc/kotlinc/lib/kotlin-stdlib.jar
 name=$1; shift
 srcs=$(find "$@" -name "*.kt" | { if [ -n "$EXCLUDE" ]; then grep -v "$EXCLUDE"; else cat; fi; } | sort)

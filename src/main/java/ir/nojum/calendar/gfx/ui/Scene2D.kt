@@ -30,7 +30,7 @@ class Scene2D(val id: String, val s: Settings, val onClose: () -> Unit) : UiSurf
         g.gradRRect(0f, 0f, w, top + 90f, 0f, 0f, 0f, 0f, top + 90f, intArrayOf(0xB3000000.toInt(), 0x00000000))
         g.circle(w - 40f, top + 34f, 22f, 0x99100D1A.toInt()); GlassCard.glass(g, w - 62f, top + 12f, 44f, 44f, 22f); Icons.draw(g, "back", w - 40f, top + 34f, 20f, Theme.TEXT, 2f)
         g.glowText(title, w - 76f, top + 26f, 22f, Theme.TEXT, C.a(Theme.accent, .5f), 10f, 1, 2)
-        val t = Instant.ofEpochMilli(simMs).atZone(ZoneId.of("Asia/Tehran"))
+        val t = Instant.ofEpochMilli(simMs).atZone(Settings.primary?.let { WLegacy.zone(it) } ?: ZoneId.systemDefault())
         g.text(Fa.d(String.format("%04d/%02d/%02d  %02d:%02d", t.year, t.monthValue, t.dayOfMonth, t.hour, t.minute)) + " · نمای دوبعدی", w - 76f, top + 52f, 12f, Theme.accent, 1, 1)
         g.text("برای جابه‌جایی در زمان، افقی بکشید", w / 2, h - bottom - 24f, 12f, Theme.TEXT3, 0, 0)
     }

@@ -21,7 +21,9 @@ object WLegacy {
     /** v12: one background system for every widget (colour mode, opacity, shape, glass) — see [WStyle]. The content colours
      *  follow the same light/dark choice (ArtWidget.draw paints inside WStyle.themed), so text is never dark-on-dark. */
     fun baseBg(g: G2, w: Float, h: Float, s: Settings) = WStyle.frame(g, w, h, s)
-    fun zone(s: Settings): ZoneId = try { ZoneId.of(s.kv.str("tz.override", "").ifEmpty { s.kv.str("place.tz", "Asia/Tehran") }) } catch (_: Exception) { ZoneId.of("Asia/Tehran") }
+    /** v12.4 (review N-C1): the app's zone = manual override → the place's zone → the DEVICE zone (never a hard-coded Tehran). */
+    fun zone(s: Settings): ZoneId = zoneOf(s.kv.str("tz.override", "").ifEmpty { s.kv.str("place.tz", "") })
+    fun zoneOf(id: String?): ZoneId = try { if (id.isNullOrEmpty()) ZoneId.systemDefault() else ZoneId.of(id) } catch (_: Exception) { ZoneId.systemDefault() }
     val PRAYERS = listOf(PrayerTime.IMSAK, PrayerTime.FAJR, PrayerTime.SUNRISE, PrayerTime.DHUHR, PrayerTime.ASR, PrayerTime.SUNSET, PrayerTime.MAGHRIB, PrayerTime.ISHA, PrayerTime.MIDNIGHT)
     fun adj(s: Settings, p: PrayerTime) = s.kv.int("adhan.adj.${p.name}", 0)
     /** (prayer, epoch ms incl. the user's per-prayer correction) for today and tomorrow, sorted. */

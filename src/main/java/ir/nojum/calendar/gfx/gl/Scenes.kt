@@ -110,7 +110,7 @@ class SolarSystemScene(e: Engine) : Scene(e) {
         proj(sun)?.let { lab += Label3D("خورشید", it[0], it[1] + 40f, 0xFFFFD27A.toInt(), 12f) }
         e.post.bloomStrength = 1.0f; e.post.end()
         labels = lab
-        val d = java.time.Instant.ofEpochMilli(simMs).atZone(java.time.ZoneId.of("Asia/Tehran")).toLocalDate()
+        val d = java.time.Instant.ofEpochMilli(simMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
         info = listOf("تاریخ شبیه‌سازی: " + d.toString(), if (focus >= 0) "کانون: " + Body.values()[focus].fa else "برای تمرکز روی سیاره بزنید")
     }
 

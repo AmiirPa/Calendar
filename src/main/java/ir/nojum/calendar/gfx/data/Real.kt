@@ -159,7 +159,7 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
             if (ph != null) hourFa = "ساعت ${ph.planet.fa}"
             // v12.2: day line from the sourced engine (Makarim al-Akhlaq 1/474–475 + Bihar 59/54) on the app's own Hijri date — no score.
             SaadBridge.mode = hijriMode
-            saad = SaadBridge.dayShort(jdn, SaadBridge.place("", lat, lon), offMin / 60.0)
+            saad = SaadBridge.dayShortFor(h.month, h.day)
         } catch (t: Throwable) { synchronized(warned) { if (warned.add("ikh")) log("ikh", t) } }
         // ---- visible planets (elongation > 18° from the Sun)
         val vis = ArrayList<String>()
@@ -187,7 +187,7 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
     }
 
     /** Planetary hours covering [fromMs]..+36 h at (lat, lon) — yesterday's night through tomorrow. */
-    fun planetaryHours(fromMs: Long, lat: Double, lon: Double, zone: ZoneId = ZoneId.of("Asia/Tehran")): List<ir.nojum.calendar.ikh.PlanetaryHour> {
+    fun planetaryHours(fromMs: Long, lat: Double, lon: Double, zone: ZoneId = ZoneId.systemDefault()): List<ir.nojum.calendar.ikh.PlanetaryHour> {
         val off = zone.rules.getOffset(Instant.ofEpochMilli(fromMs)).totalSeconds / 60
         val jdn = CalMath.jdnOfMillis(fromMs, off)
         val out = ArrayList<ir.nojum.calendar.ikh.PlanetaryHour>()

@@ -49,14 +49,14 @@ object WidgetsV9 {
         var sz = size * k; while (sz > 7f && g.textWidth(s, sz, wt) > maxW) sz -= .5f
         if (p.transparent) g.glowText(s, x, y, sz, c, 0xB0000000.toInt(), 5f, a, wt) else g.text(s, x, y, sz, c, a, wt)
     }
-    private fun nowMin(zone: String): Int { val z = try { java.time.ZoneId.of(zone) } catch (_: Exception) { java.time.ZoneId.of("Asia/Tehran") }; val n = java.time.ZonedDateTime.now(z); return n.hour * 60 + n.minute }
+    private fun nowMin(zone: String): Int { val z = WLegacy.zoneOf(zone); val n = java.time.ZonedDateTime.now(z); return n.hour * 60 + n.minute }
     private val SHORT = listOf("صبح", "طلوع", "ظهر", "غروب", "مغرب", "نیمه‌شب")
     private fun numeric() = curS.get()?.kv?.int("widget.numeric", 0) == 1
     private fun line1(t: TodayInfo) = if (numeric()) "${Fa.weekdays[t.weekday]} ${WNum.j(t)}" else "${Fa.weekdays[t.weekday]} ${Fa.d(t.jalali.d)} ${Fa.months[t.jalali.m - 1]} ${Fa.d(t.jalali.y)}"
     private fun line2(t: TodayInfo) = if (numeric()) "${WNum.h(t)}   ${WNum.g(t)}" else "${Fa.d(t.hijri.d)} ${Fa.hMonths[t.hijri.m - 1]} ${Fa.d(t.hijri.y)}   ${Fa.d(t.gregorian.d)} ${Fa.gMonths[t.gregorian.m - 1]} ${Fa.d(t.gregorian.y)}"
     private fun next(t: TodayInfo, nm: Int): Int { for (i in 0 until min(6, t.prayer.size)) { val m = t.prayer[i].minutesOfDay.let { if (i == 5 && it < 720) it + 1440 else it }; if (m > nm) return i }; return 0 }
 
-    fun paint(id: String, g: G2, w: Float, h: Float, s: Settings, t: TodayInfo, zone: String = "Asia/Tehran") {
+    fun paint(id: String, g: G2, w: Float, h: Float, s: Settings, t: TodayInfo, zone: String = WLegacy.zone(s).id) {
         val p = pal(s); curS.set(s)
         try { paint0(id, g, w, h, p, t, zone) } finally { curS.set(null) }
     }

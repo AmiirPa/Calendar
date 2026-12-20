@@ -42,7 +42,7 @@ class WidgetConfigUi(val title: String, val defW: Float, val defH: Float, base: 
         body.items.clear()
         fun card(vararg n: Node) = GlassCard(Column(n.toMutableList(), gap = 10f), pad = 14f)
         if (clockStyles) body.items += card(SectionTitle("سبک ساعت و تاریخ", "پیش‌نمایش زنده‌ی هر سبک؛ ساعت روی گوشی با ساعت خود اندروید (TextClock/AnalogClock) می‌چرخد و برنامه را بیدار نمی‌کند"),
-            ClockStylePicker(s, WClock12.style(s), System.currentTimeMillis(), try { java.time.ZoneId.of(s.kv.str("place.tz", "Asia/Tehran").ifEmpty { "Asia/Tehran" }) } catch (_: Throwable) { java.time.ZoneId.of("Asia/Tehran") }) { kv.put("widget.cstyle", it); rebuild() },
+            ClockStylePicker(s, WClock12.style(s), System.currentTimeMillis(), WLegacy.zone(s)) { kv.put("widget.cstyle", it); rebuild() },
             ListItem("نمایش ثانیه", "ثانیه‌شمار با TextClock/عقربه‌ی ثانیه‌ی خود اندروید", "clock", trailing = Switch(WClock12.seconds(s)) { kv.put("widget.sec", it); rebuild() }))
         body.items += card(ListItem("پس‌زمینه", "نمایش کارت پشت ویجت", "eye", trailing = Switch(WStyle.bg(s)) { kv.put("widget.bg", it); rebuild() }))
         if (WStyle.bg(s)) body.items += card(SectionTitle("شفافیت پس‌زمینه", "${Fa.d((WStyle.alpha(s) * 100).toInt())}٪ مات"),

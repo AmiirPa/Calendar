@@ -212,7 +212,7 @@ class NojumApp(val host: UiHost) : UiSurface {
     /** Called after the user's font, theme or size changed. */
     fun restyle() { applyPrefs(); val pos = screens[current]?.pos ?: 0f; for (i in screens.indices) screens[i] = null; ensure(current); screens[current]?.pos = pos; if (pages.isNotEmpty()) rebuildFeature(); Ui.frame() }
 
-    val today get() = Providers.today.today(nowMs(), s.lat.toDouble(), s.lon.toDouble())
+    val today get() = Providers.today.today(nowMs(), s.lat.toDouble(), s.lon.toDouble(), WLegacy.zone(s).id)
 }
 
 /** Back header of a feature page: round back button (right, RTL) + title and subtitle. */

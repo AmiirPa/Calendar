@@ -26,7 +26,7 @@ object Notif13A {
     private val SAME: Notification by lazy { Notification() }
     fun build(ctx: Context, s: Settings, now: Long, skipSig: String? = null): Pair<Notification, String>? {
         val kv = s.kv
-        val t = Providers.today.today(now, s.lat.toDouble(), s.lon.toDouble())
+        val t = Providers.today.today(now, s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id)
         val z = AppZone.of(s); Notif13.zone = z
         val d0 = java.time.Instant.ofEpochMilli(now).atZone(z).toLocalDate()
         val names = setOf("FAJR", "SUNRISE", "DHUHR", "MAGHRIB", "ISHA", "MIDNIGHT")
@@ -157,7 +157,7 @@ class DateService : Service() {
     /** Minimal date notification for the first second after a restart (no astronomy engine needed). */
     private fun quick(): Notification {
         Notifier.channels(this)
-        val kv = Notifier.settings(this).kv; val z = try { AppZone.of(Notifier.settings(this)) } catch (_: Throwable) { java.time.ZoneId.of("Asia/Tehran") }
+        val kv = Notifier.settings(this).kv; val z = try { AppZone.of(Notifier.settings(this)) } catch (_: Throwable) { java.time.ZoneId.systemDefault() }
         val off = z.rules.getOffset(java.time.Instant.now()).totalSeconds / 60
         val jdn = ir.nojum.calendar.cal.CalMath.jdnOfMillis(System.currentTimeMillis(), off); val j = ir.nojum.calendar.cal.Jalali.fromJdn(jdn)
         val fa = when (kv.int("notif.iconDigits", 0)) { 1 -> true; 2 -> false; else -> Fa.persian }

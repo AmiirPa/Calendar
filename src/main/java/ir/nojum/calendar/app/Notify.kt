@@ -29,7 +29,7 @@ object Notifier {
     const val CH_TODAY = "date_v1203"; const val CH_TODAY_V12 = "date_v12"; const val CH_STATUS = "status_v1203"; const val CH_TODAY_OLD = "today"; const val CH_TODAY_V9 = "date_v9"; const val CH_PRAYER = "prayer"; const val CH_QAMAR = "qamar"; const val CH_EVENTS = "events"; const val CH_HOURS = "hours"; const val CH_PRAYER_SILENT = "prayer_silent"
     const val ID_TODAY = 1
     const val ACTION_REFRESH = "ir.nojum.calendar.REFRESH"
-    val zone: ZoneId = ZoneId.of("Asia/Tehran")
+    val zone: ZoneId get() = ZoneId.systemDefault()   // v12.4: legacy field; real code uses WLegacy.zone(settings)
 
     fun channels(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
@@ -172,10 +172,10 @@ object Notifier {
         if (!s.ongoingNotification) { if (DateService.running) try { ctx.stopService(Intent(ctx, DateService::class.java)) } catch (_: Throwable) {}; nm.cancel(ID_TODAY); return }
         if (!notifAllowed(ctx)) return
         // v12.0.11: one engine (Notif13) for the date notification; the older paths below run only if it throws
-        try { if (Notif13A.post(ctx, s, force)) { StatusItems.post(ctx, s, Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble()), System.currentTimeMillis()); return } }
+        try { if (Notif13A.post(ctx, s, force)) { StatusItems.post(ctx, s, Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id), System.currentTimeMillis()); return } }
         catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "notif13", t) }
         val now = System.currentTimeMillis()
-        val t = Providers.today.today(now, s.lat.toDouble(), s.lon.toDouble())
+        val t = Providers.today.today(now, s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id)
         val wd = if (kv.bool("notif.weekday", true)) Fa.weekdays[t.weekday] + " " else ""
         val jal = "${Fa.d(t.jalali.d)} ${Fa.months[t.jalali.m - 1]} ${Fa.d(t.jalali.y)}"
         val greg = "${Fa.d(t.gregorian.d)} ${Fa.gMonths[t.gregorian.m - 1]} ${Fa.d(t.gregorian.y)}"
@@ -399,7 +399,7 @@ object Notifier {
     fun directBoot(ctx: Context) {
         if (!notifAllowed(ctx)) return
         val d = DayChange.dp(ctx); if (!d.getBoolean("notif.ongoing", true)) return
-        val tz = d.getString("place.tz", "Asia/Tehran") ?: "Asia/Tehran"
+        val tz = d.getString("place.tz", "") ?: ""
         val z = DayMath.zone(tz); val off = z.rules.getOffset(java.time.Instant.now()).totalSeconds / 60
         val jdn = CalMath.jdnOfMillis(System.currentTimeMillis(), off); val j = ir.nojum.calendar.cal.Jalali.fromJdn(jdn)
         Fa.persian = d.getBoolean("ui.faDigits", true)
@@ -492,7 +492,7 @@ class DateWidget : AppWidgetProvider() {
             val g = AndroidG2(ctx, c, d, wDp.toFloat(), hDp.toFloat())
             val ws = Settings(WidgetKV(s.kv, id))
             if (s.widgetStyle == 0 || s.widgetStyle == 2) WArt5.date(g, wDp.toFloat(), hDp.toFloat(), ws, s.widgetStyle == 2)
-            else { val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble()); WidgetArt.dateWidget(g, wDp.toFloat(), hDp.toFloat(), t, s.widgetStyle) }
+            else { val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id); WidgetArt.dateWidget(g, wDp.toFloat(), hDp.toFloat(), t, s.widgetStyle) }
             val rv = RemoteViews(ctx.packageName, R.layout.widget_date)
             rv.setImageViewBitmap(R.id.widget_image, bmp)
             rv.setOnClickPendingIntent(R.id.widget_image, PendingIntent.getActivity(ctx, 1, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))

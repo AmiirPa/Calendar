@@ -112,7 +112,7 @@ object FT {
     val TEHRAN: ZoneId = ZoneId.of("Asia/Tehran")
     /** App-wide time zone: the user's override (World clock page) or the chosen place's zone. */
     @Volatile @JvmStatic var override: String = ""
-    fun zone(): ZoneId = try { ZoneId.of(override.ifEmpty { PlaceStore.current.tz }) } catch (_: Exception) { TEHRAN }
+    fun zone(): ZoneId = ir.nojum.calendar.gfx.ui.WLegacy.zoneOf(override.ifEmpty { PlaceStore.current.tz })
     fun zdt(ms: Long, z: ZoneId = zone()): ZonedDateTime = Instant.ofEpochMilli(ms).atZone(z)
     fun hm(ms: Long, z: ZoneId = zone()): String { val t = zdt(ms, z); return DateFmt.time(t.hour, t.minute) }
     fun hms(ms: Long, z: ZoneId = zone()): String { val t = zdt(ms, z); return Fa.time(t.hour, t.minute) + ":" + Fa.two(t.second) }

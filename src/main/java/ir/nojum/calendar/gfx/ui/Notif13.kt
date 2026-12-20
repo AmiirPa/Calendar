@@ -98,7 +98,7 @@ object Notif13 {
         return Model(day, title, sub, t.isHolidayToday && c.holidayRed, vs, ps, next, nextLine, tgt?.third ?: 0L, lines, moon)
     }
     /** Clock time of [ms] in the app zone. */
-    @JvmStatic var zone: java.time.ZoneId = java.time.ZoneId.of("Asia/Tehran")
+    @JvmStatic var zone: java.time.ZoneId = java.time.ZoneId.systemDefault()
     fun fmtTime(ms: Long): String { val z = java.time.Instant.ofEpochMilli(ms).atZone(zone); return DateFmt.time(z.hour, z.minute) }
     private fun hm(min: Int) = DateFmt.time((min / 60) % 24, min % 60)
 

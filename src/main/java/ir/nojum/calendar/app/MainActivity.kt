@@ -74,6 +74,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         handleOpen(intent)
         if (!kv.sp.getBoolean("first.perms.asked", false)) {
             kv.put("first.perms.asked", true)
+            offerMigration()
             askFirstRunPermissions()
         } else updateLocationIfAuto()
     }
@@ -133,6 +134,19 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
             return }
         val o = i?.getStringExtra("open") ?: return; i.removeExtra("open")
         try { if (o == "month") { app?.select(0); CleanHome.view = 0; app?.rebuild() } else app?.openFeature(o) } catch (t: Throwable) { Log.w(NjApp.TAG, "open $o", t) } }
+    /** review N14 (v12.4): the package name and the signing key changed, so this build cannot update an older install and its data
+     *  is not carried over. On a fresh install, offer the existing backup import once (to-dos, personal dates, settings) and remind
+     *  the user to remove the old app so the date notification and adhans are not doubled. */
+    private fun offerMigration() { try {
+        if (kv.sp.getBoolean("migrate.offered", false)) return
+        kv.sp.edit().putBoolean("migrate.offered", true).apply()
+        val tv = android.widget.TextView(this).apply { textSize = 15f; setPadding(48, 24, 48, 8); setLineSpacing(0f, 1.25f); textDirection = View.TEXT_DIRECTION_RTL
+            text = "اگر نسخه‌ی قبلی تقویم نجومی روی این گوشی نصب است، این نسخه جدا نصب شده و داده‌های آن را ندارد.\n\n" +
+                "۱. در نسخه‌ی قبلی: تنظیمات › پشتیبان › «ذخیره‌ی فایل پشتیبان».\n۲. این‌جا «بازیابی از فایل» را بزنید.\n۳. سپس نسخه‌ی قبلی را حذف کنید تا اعلان تاریخ و اذان دو بار نیاید."
+            try { typeface = FontManager.face(0) } catch (_: Throwable) {} }
+        android.app.AlertDialog.Builder(this).setTitle("انتقال از نسخه‌ی قبلی").setView(tv)
+            .setPositiveButton("بازیابی از فایل") { _, _ -> action("backupImport", "") }.setNegativeButton("نصب تازه است", null).show()
+    } catch (t: Throwable) { Log.w(NjApp.TAG, "migration hint", t) } }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); handleOpen(i) }
 
     override fun onResume() {
@@ -140,7 +154,8 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         try { if (DynamicColor.install(this) && Theme.useDynamic) { app?.restyle(); Thread { Notifier.refreshAll(applicationContext) }.start() } } catch (_: Throwable) {}
         // the day may have changed while we were in the background
         val key = (System.currentTimeMillis() / 3_600_000).toString()
-        if (lastDayKey.isNotEmpty() && lastDayKey != key) app?.rebuild()
+        val dayNow = try { ir.nojum.calendar.gfx.ui.DayCache.todayJdn(settings, System.currentTimeMillis()) } catch (_: Throwable) { 0 }
+        if ((lastDayKey.isNotEmpty() && lastDayKey != key) || (ir.nojum.calendar.gfx.ui.CleanHome.builtJdn != 0 && dayNow != ir.nojum.calendar.gfx.ui.CleanHome.builtJdn)) app?.rebuild()
         lastDayKey = key
         lastFeat = null; ticker.removeCallbacksAndMessages(null); ticker.post(tick); applyFullscreen()
         backdrop?.onResume(); try { Perf.onResume(this) } catch (_: Throwable) {}
@@ -178,10 +193,14 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
             lastFeat = f
         }
         // review H6 / #133 (v12.2): one redraw at each minute boundary, so time-based cards (prayer countdown, next prayer) never freeze
-        val m = System.currentTimeMillis() / 60_000L; if (m != lastMinute) { lastMinute = m; view?.invalidate() }
+        val m = System.currentTimeMillis() / 60_000L; if (m != lastMinute) { lastMinute = m
+            // review N-H1 (v12.4): a new local day (midnight, zone or place change) rebuilds the screens; otherwise just redraw
+            val j = try { ir.nojum.calendar.gfx.ui.DayCache.todayJdn(settings, System.currentTimeMillis()) } catch (_: Throwable) { 0 }
+            val b = lastTickJdn; lastTickJdn = j
+            if (j != 0 && b != 0 && j != b) app?.rebuild() else view?.invalidate() }
         ticker.postDelayed(this, 1000)   // v12.0.6: 1 s (only while resumed: removed in onPause)
     } }
-    private var lastMinute = 0L
+    private var lastMinute = 0L; private var lastTickJdn = 0
     private fun featStatic(cls: String, m: String, vararg a: Any?): Any? = try {
         Class.forName("ir.nojum.calendar.gfx.ui.feat.$cls").methods.firstOrNull { it.name == m && it.parameterTypes.size == a.size }?.invoke(null, *a)
     } catch (t: Throwable) { Log.w(NjApp.TAG, "hook $cls.$m", t); null }
@@ -406,13 +425,17 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         if (loc == null) return
         val lat = loc.latitude; val lon = loc.longitude
         Thread {
-            val name = try { ir.nojum.calendar.places.PlaceDb.displayPlaceFor(lat, lon)?.place?.displayName } catch (t: Throwable) { Log.w(NjApp.TAG, "nearest", t); null }
+            val near = try { ir.nojum.calendar.places.PlaceDb.displayPlaceFor(lat, lon)?.place } catch (t: Throwable) { Log.w(NjApp.TAG, "nearest", t); null }
+            val name = near?.displayName
+            // review cal-H1 (v12.4): the zone follows the fix (place record → country polygon → device zone), never the previous place's
+            val tz = near?.tz?.takeIf { it.isNotEmpty() } ?: try { ir.nojum.calendar.places.PlaceDb.zoneFor(lat, lon) } catch (_: Throwable) { null } ?: ""
+            val cc = near?.countryCode ?: (try { ir.nojum.calendar.places.PlaceDb.countryAt(lat, lon) } catch (_: Throwable) { null } ?: "")
             runOnUiThread {
                 val changed = kotlin.math.abs(settings.lat - lat) > 0.01 || kotlin.math.abs(settings.lon - lon) > 0.01
                 val nm = name ?: "مکان من"
                 val renamed = nm != settings.placeName
                 settings.lat = lat.toFloat(); settings.lon = lon.toFloat(); settings.placeName = nm; kv.put("place.autoName", nm)
-                if (changed || renamed) { kv.put("place.id", "0"); kv.put("place.sub", ""); kv.put("place.elev", 0f); app?.rebuild(); refreshNotification() }
+                if (changed || renamed) { kv.put("place.id", "0"); kv.put("place.sub", ""); kv.put("place.elev", 0f); kv.put("place.tz", tz); kv.put("place.cc", cc); app?.rebuild(); refreshNotification() }
             }
         }.start()
     }

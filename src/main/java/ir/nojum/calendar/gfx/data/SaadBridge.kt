@@ -32,12 +32,16 @@ object SaadBridge {
     /** Runs [f] with the engine's clock offset set for [tzHours] (the engine keeps one global offset). */
     fun <T> at(tzHours: Double, f: () -> T): T = synchronized(lock) { install(); SaadCalendar.tzHours = tzHours; f() }
 
-    /** Short day line for cards / notifications: the Makarim keyword in the book's own words, plus the yearly nahs day. */
-    fun dayShort(jdn: Int, pl: Place, tzHours: Double): String = at(tzHours) {
-        val h = SaadCalendar.hijri(jdn, pl); val md = SaadCalendar.makarim(h.d)
-        val y = SaadCalendar.isYearlyNahs(h)
-        (if (y) "روز نحس سال (بحار) · " else "") + "مکارم: «" + md.keyword + "»"
+    /** Short day line for cards / notifications: the Makarim keyword in the book's own words, plus the yearly nahs day.
+     *  v12.4 (review N-H3 / core N2/N3): lock-free table lookup on the Hijri date the card SHOWS (so it follows «روز قمری از
+     *  مغرب» too); it no longer waits for a running sa'd finder search. */
+    fun dayShortFor(hm: Int, hd: Int): String {   // hm: 1-based Hijri month (the app's convention)
+        val md = SaadCalendar.makarim(hd)
+        val y = Sources.YEARLY_NAHS[hm - 1] == hd
+        return (if (y) "روز نحس سال (بحار) · " else "") + "مکارم: «" + md.keyword + "»"
     }
+    fun dayShort(jdn: Int, pl: Place, tzHours: Double): String = try { val h = Hijri.fromJdn(jdn, mode); dayShortFor(h.month, h.day) }
+        catch (_: Throwable) { at(tzHours) { val h = SaadCalendar.hijri(jdn, pl); dayShortFor(h.m + 1, h.d) } }
     fun verdictFa(v: Verdict) = when (v) {
         Verdict.GOOD -> "متن، روز را نیک شمرده"
         Verdict.GOOD_WITH_EXCEPTION -> "نیک، با استثنایی که متن نام برده"

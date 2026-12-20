@@ -207,7 +207,7 @@ object ClockStudioPage : FPage() {
             val t = FT.zdt(Feat.now); val date = FT.jLong(FT.todayJdn())
             if (analog) { ClockArt.analog(g, w / 2, h / 2 - 20f, min(w, h) * .4f, t.hour, t.minute, t.second + t.nano / 1e9f, aStyle, Theme.accent, aod); g.text(date, w / 2, h - 22f, 14f, if (aod) 0x99FFFFFF.toInt() else Theme.TEXT2, 0, 1) }
             else ClockArt.digital(g, 0f, 40f, w, h - 80f, t.hour, t.minute, t.second, date, if (aod) 5 else dStyle, Theme.accent)
-            if (aod) { val tt = FT.zdt(Feat.now); g.text("${Fa.d(tt.dayOfMonth)} · قمر در ${try { ir.nojum.calendar.gfx.data.Providers.today.today(Feat.now, PlaceStore.current.lat, PlaceStore.current.lon).moonSignFa } catch (_: Throwable) { "" }}", w / 2, 24f, 12f, 0x77FFFFFF, 0, 0) }
+            if (aod) { val tt = FT.zdt(Feat.now); g.text("${Fa.d(tt.dayOfMonth)} · قمر در ${try { ir.nojum.calendar.gfx.data.Providers.today.today(Feat.now, PlaceStore.current.lat, PlaceStore.current.lon, FT.zone().id).moonSignFa } catch (_: Throwable) { "" }}", w / 2, 24f, 12f, 0x77FFFFFF, 0, 0) }
             Ui.ambient()
         }
         out += SelChips(listOf("عقربه‌ای", "دیجیتال"), if (analog) 0 else 1) { analog = it == 0; refresh() }

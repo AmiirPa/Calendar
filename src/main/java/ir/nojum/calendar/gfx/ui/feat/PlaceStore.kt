@@ -35,10 +35,10 @@ object PlaceStore {
         val kv = s.kv
         FT.override = kv.str("tz.override", "")
         current = Cur(kv.str("place.id", "0").toLongOrNull() ?: 0L, s.placeName, kv.str("place.sub", if (s.placeName == "تهران") "استان تهران" else ""),
-            s.lat.toDouble(), s.lon.toDouble(), kv.float("place.elev", if (s.placeName == "تهران") 1190f else 0f).toDouble(), kv.str("place.tz", "Asia/Tehran"), kv.str("place.cc", "IR"))
+            s.lat.toDouble(), s.lon.toDouble(), kv.float("place.elev", if (s.placeName == "تهران") 1190f else 0f).toDouble(), kv.str("place.tz", "").ifEmpty { ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id }, kv.str("place.cc", "IR"))
     }
 
-    fun set(p: Place) = set(Cur(p.id, p.displayName, p.subtitleFa, p.lat, p.lon, (p.elevation ?: 0).toDouble(), p.tz.ifEmpty { "Asia/Tehran" }, p.countryCode))
+    fun set(p: Place) = set(Cur(p.id, p.displayName, p.subtitleFa, p.lat, p.lon, (p.elevation ?: 0).toDouble(), p.tz.ifEmpty { java.time.ZoneId.systemDefault().id }, p.countryCode))
 
     fun set(c: Cur) {
         current = c

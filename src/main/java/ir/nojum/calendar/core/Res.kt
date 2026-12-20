@@ -3,10 +3,10 @@ package ir.nojum.calendar.core
 import java.io.File
 import java.io.InputStream
 
-/** Asset access shared by pure modules. JVM default reads /workspace/work/nj/assets; Android sets [provider]. */
+/** Asset access shared by pure modules. JVM default reads ./assets (or -Dnj.assets); Android sets [provider]. */
 object Res {
     @JvmStatic
-    var provider: (String) -> InputStream = { p -> File(System.getProperty("nj.assets") ?: "/workspace/work/nj/assets", p).inputStream() }
+    var provider: (String) -> InputStream = { p -> File(System.getProperty("nj.assets") ?: "assets", p).inputStream() }
     fun open(path: String): InputStream { IoWatch.io("asset:" + path); return provider(path) }
     fun bytes(path: String): ByteArray = open(path).use { it.readBytes() }
     fun text(path: String): String = String(bytes(path), Charsets.UTF_8)

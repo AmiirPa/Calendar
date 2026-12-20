@@ -17,7 +17,7 @@ object PlacesPage : FPage() {
     @JvmStatic fun gpsFix(lat: Double, lon: Double) {
         Feat.bg("gps") {
             val p = PlaceDb.nearest(lat, lon, 1, 50.0).firstOrNull()?.place
-            if (p != null) PlaceStore.set(p.copy(lat = lat, lon = lon)) else PlaceStore.set(PlaceStore.Cur(0, "موقعیت من", "${FT.num(lat, 3)}، ${FT.num(lon, 3)}", lat, lon, 0.0, PlaceStore.current.tz, ""))
+            if (p != null) PlaceStore.set(p.copy(lat = lat, lon = lon)) else PlaceStore.set(PlaceStore.Cur(0, "موقعیت من", "${FT.num(lat, 3)}، ${FT.num(lon, 3)}", lat, lon, 0.0, PlaceDb.zoneFor(lat, lon) ?: java.time.ZoneId.systemDefault().id, PlaceDb.countryAt(lat, lon) ?: ""))
             refreshAsync()
         }
     }

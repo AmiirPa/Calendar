@@ -23,8 +23,14 @@ object PlaceDb {
     }
 
     val iran: PlaceFile get() = irF ?: synchronized(this) { irF ?: PlaceFile(irSource(), "ir").also { irF = it } }
-    val world: PlaceFile get() = worldF ?: synchronized(this) { worldF ?: PlaceFile(worldSource(), "world").also { worldF = it } }
+    /** v12.4 (review N1/N12): world.bin is optional. A missing or broken file is detected ONCE and the database degrades to
+     *  Iran-only (search, nearest, byId); nothing throws on every keystroke any more. */
+    @Volatile private var worldFailed = false
+    val worldOrNull: PlaceFile? get() = worldF ?: if (worldFailed) null else synchronized(this) {
+        worldF ?: try { PlaceFile(worldSource(), "world").also { worldF = it } } catch (_: Throwable) { worldFailed = true; null } }
+    val world: PlaceFile get() = worldOrNull ?: throw IllegalStateException("world.bin not available in this build")
     val isWorldLoaded: Boolean get() = worldF != null
+    val hasWorld: Boolean get() = worldOrNull != null
 
     enum class Scope { ALL, IRAN, WORLD }
 
@@ -42,8 +48,8 @@ object PlaceDb {
         val files = when {
             area != null -> listOf(area.file)
             scope == Scope.IRAN -> listOf(iran)
-            scope == Scope.WORLD -> listOf(world)
-            else -> listOf(iran, world)
+            scope == Scope.WORLD -> listOfNotNull(worldOrNull)
+            else -> listOfNotNull(iran, worldOrNull)
         }
         for (f in files) {
             val filter: ((Int) -> Boolean)? = if (area == null) null else { r ->
@@ -68,12 +74,18 @@ object PlaceDb {
         val acceptOf = { f: PlaceFile -> { r: Int -> (includeApprox || !f.approx(r)) && f.kindOrd(r) <= minKind.ordinal } }
         val ir = iran
         var irBest = Double.MAX_VALUE
-        if (ir.inGrid(lat, lon)) {
+        // review cal-H1 (v12.4): a fix inside a neighbouring country (Natural Earth polygons) never resolves to an Iranian village
+        // across the border — and so never to Asia/Tehran. The polygon test runs only inside Iran's grid box (border areas).
+        val inIrGrid = ir.inGrid(lat, lon)
+        val cc = if (inIrGrid) countryAt(lat, lon) else null
+        val abroad = cc != null && cc != "IR"
+        if (inIrGrid && !abroad) {
             for ((r, d) in ir.nearest(lat, lon, limit, maxKm, acceptOf(ir))) { out.add(NearPlace(ir.place(r), d)); irBest = minOf(irBest, d) }
         }
-        if (!ir.inGrid(lat, lon) || irBest > borderKm || out.size < limit) {
-            val w = world
-            for ((r, d) in w.nearest(lat, lon, limit, maxKm, acceptOf(w))) out.add(NearPlace(w.place(r), d))
+        if (!inIrGrid || abroad || irBest > borderKm || out.size < limit) {
+            val w = worldOrNull
+            if (w != null) for ((r, d) in w.nearest(lat, lon, limit, maxKm, acceptOf(w))) {
+                val p = w.place(r); if (abroad && p.countryCode == "IR") continue; out.add(NearPlace(p, d)) }
         }
         out.sortBy { it.distanceKm }
         return out.take(limit)
@@ -98,9 +110,23 @@ object PlaceDb {
 
     var borderKm = 25.0
 
+    /** ISO-2 code of the country containing the point (Natural Earth, assets/v12/ne_geo.bin), or null (sea / data missing). */
+    fun countryAt(lat: Double, lon: Double): String? = try { Data12.countryAt(lat, lon)?.code?.takeIf { it.length == 2 } } catch (_: Throwable) { null }
+    /** Zones of Iran's neighbours and the region (single-zone countries), for a GPS fix with no place record. */
+    val COUNTRY_TZ = mapOf("IR" to "Asia/Tehran", "AZ" to "Asia/Baku", "AM" to "Asia/Yerevan", "TR" to "Europe/Istanbul", "IQ" to "Asia/Baghdad",
+        "AF" to "Asia/Kabul", "PK" to "Asia/Karachi", "TM" to "Asia/Ashgabat", "GE" to "Asia/Tbilisi", "KW" to "Asia/Kuwait", "SA" to "Asia/Riyadh",
+        "AE" to "Asia/Dubai", "OM" to "Asia/Muscat", "QA" to "Asia/Qatar", "BH" to "Asia/Bahrain", "SY" to "Asia/Damascus", "JO" to "Asia/Amman",
+        "LB" to "Asia/Beirut", "TJ" to "Asia/Dushanbe", "UZ" to "Asia/Tashkent", "KG" to "Asia/Bishkek", "IN" to "Asia/Kolkata", "CN" to "Asia/Shanghai",
+        "YE" to "Asia/Aden", "EG" to "Africa/Cairo", "IL" to "Asia/Jerusalem", "PS" to "Asia/Hebron", "CY" to "Asia/Nicosia", "GB" to "Europe/London",
+        "DE" to "Europe/Berlin", "FR" to "Europe/Paris", "IT" to "Europe/Rome", "ES" to "Europe/Madrid", "NL" to "Europe/Amsterdam", "SE" to "Europe/Stockholm",
+        "NO" to "Europe/Oslo", "AT" to "Europe/Vienna", "CH" to "Europe/Zurich", "BE" to "Europe/Brussels", "DK" to "Europe/Copenhagen", "FI" to "Europe/Helsinki",
+        "GR" to "Europe/Athens", "MY" to "Asia/Kuala_Lumpur", "JP" to "Asia/Tokyo", "KR" to "Asia/Seoul", "TH" to "Asia/Bangkok", "BD" to "Asia/Dhaka", "LK" to "Asia/Colombo")
+    /** v12.4: the zone for a coordinate without a place record (country → zone; null = unknown, the caller keeps the device zone). */
+    fun zoneFor(lat: Double, lon: Double): String? = countryAt(lat, lon)?.let { COUNTRY_TZ[it] }
+
     fun byId(id: Long): Place? {
         iran.recById(id).let { if (it >= 0) return iran.place(it) }
-        world.recById(id).let { if (it >= 0) return world.place(it) }
+        worldOrNull?.let { w -> w.recById(id).let { if (it >= 0) return w.place(it) } }
         return null
     }
 
@@ -132,12 +158,12 @@ object PlaceDb {
     }
 
     /** World countries (Persian + English names). */
-    fun countries(): List<Country> = world.let { f -> (0 until f.countryCount()).map { f.country(it) } }
+    fun countries(): List<Country> = worldOrNull?.let { f -> (0 until f.countryCount()).map { f.country(it) } } ?: emptyList()
 
     /** First-level regions of a world country (ISO-2), e.g. "TR". */
-    fun regions(countryCode: String): List<Admin> = world.let { f ->
+    fun regions(countryCode: String): List<Admin> = worldOrNull?.let { f ->
         (0 until f.adminCount()).mapNotNull { f.admin(it) }.filter { it.countryCode == countryCode }
-    }
+    } ?: emptyList()
 
     fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double = Geo.hav(lat1, lon1, lat2, lon2)
 

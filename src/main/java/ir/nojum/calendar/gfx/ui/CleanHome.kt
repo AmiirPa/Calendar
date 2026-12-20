@@ -18,17 +18,18 @@ object DayCache {
     private val m = ConcurrentHashMap<Int, TodayInfo>()
     private val pending = ConcurrentHashMap.newKeySet<Int>()
     @Volatile var key = ""
-    fun zone(s: Settings): java.time.ZoneId = try { java.time.ZoneId.of(s.kv.str("place.tz", "Asia/Tehran").ifEmpty { "Asia/Tehran" }) } catch (_: Exception) { java.time.ZoneId.of("Asia/Tehran") }
+    fun zone(s: Settings): java.time.ZoneId = WLegacy.zone(s)
     fun noonMs(s: Settings, jdn: Int): Long { val g = CalMath.jdnToGregorian(jdn); return java.time.LocalDate.of(g[0], g[1], g[2]).atTime(12, 0).atZone(zone(s)).toInstant().toEpochMilli() }
     fun todayJdn(s: Settings, now: Long): Int { val z = zone(s); val off = z.rules.getOffset(java.time.Instant.ofEpochMilli(now)).totalSeconds / 60; return CalMath.jdnOfMillis(now, off) }
     /** Cached day info, or null while it is computed on a worker thread (the UI redraws when it lands). */
     fun get(s: Settings, jdn: Int): TodayInfo? {
-        val k = "${s.lat},${s.lon},${s.kv.int("prayer.method", 0)},${s.hijriMethod},${ir.nojum.calendar.gfx.data.Terms.on}"
+        // review N-M7: the key covers every input of the day data (place, zone, all prayer preferences, hijri method)
+        val k = "${s.lat},${s.lon},${zone(s).id},${s.kv.int("prayer.method", 0)},${ir.nojum.calendar.gfx.data.Real.prayerSettings.hashCode()},${s.kv.float("place.elev", 0f)},${s.hijriMethod},${ir.nojum.calendar.gfx.data.Terms.on}"
         if (k != key) { key = k; m.clear() }
         m[jdn]?.let { return it }
         if (pending.add(jdn)) Thread({
             try { m[jdn] = Providers.today.today(noonMs(s, jdn), s.lat.toDouble(), s.lon.toDouble(), zone(s).id) } catch (_: Throwable) {}
-            finally { pending.remove(jdn); Ui.frame(); Ui.poke?.invoke() }
+            finally { pending.remove(jdn); Ui.cacheGen++; Ui.frame(); Ui.poke?.invoke() }
         }, "day-$jdn").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1; start() }
         return null
     }
@@ -153,13 +154,19 @@ object CleanHome {
     fun nowMinutes(app: NojumApp): Int { val z = DayCache.zone(app.s); val t = java.time.Instant.ofEpochMilli(app.nowMs()).atZone(z); return t.hour * 60 + t.minute }
     val shortPrayer = listOf("صبح", "طلوع", "ظهر", "غروب", "مغرب", "نیمه‌شب")
 
+    /** v12.4 (review N-H1): the local day this screen was last built for; the host rebuilds when it changes. */
+    @Volatile var builtJdn = 0
     fun build(app: NojumApp): MutableList<Node> {
         val s = app.s
         val t = app.today
         val today = DayCache.todayJdn(s, app.nowMs())
         if (cal < 0) cal = s.calPrimary.coerceIn(0, 2)
         Tri.loadWeekend(s)
+        // midnight rollover: a selection that followed "today" moves on with it
+        if (builtJdn != 0 && builtJdn != today && selJdn == builtJdn) { selJdn = today; val d = Tri.ymd(s, cal, today); shownY = d[0]; shownM = d[1] }
+        builtJdn = today
         if (selJdn == 0) selJdn = today
+        DayCache.get(s, today + 1)   // review N-H2: tomorrow's times are requested at build, not first at the evening switch
         if (shownY == 0) { val d = Tri.ymd(s, cal, selJdn); shownY = d[0]; shownM = d[1] }
         val out = ArrayList<Node>()
         out += topBar(app)
@@ -254,11 +261,13 @@ object CleanHome {
         return trig >= 720 && nowMin >= trig
     }
     private fun prayerCard(app: NojumApp, t: TodayInfo): Node {
-        val today = DayCache.todayJdn(app.s, app.nowMs())
         val c = Custom(130f, { openOr(app, "prayer", "اوقات شرعی") }) { g, w, h ->
+            val today = DayCache.todayJdn(app.s, app.nowMs())
             val nowMin = nowMinutes(app)
-            val tmrw = showTomorrow(app, t, nowMin)
-            val tt = if (tmrw) DayCache.get(app.s, today + 1) ?: t else t
+            // review N-H2: «اوقات فردا» only when tomorrow's data is really there; otherwise today's row keeps its own label
+            val tomorrow = if (showTomorrow(app, t, nowMin)) DayCache.get(app.s, today + 1) else null
+            val tmrw = tomorrow != null
+            val tt = tomorrow ?: t
             val cells = cells7(tt)
             // next: first cell later than now (tomorrow mode: the first cell of tomorrow); a midnight before 12:00 is after 24:00
             var ni = -1

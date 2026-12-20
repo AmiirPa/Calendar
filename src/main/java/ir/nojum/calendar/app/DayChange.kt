@@ -52,12 +52,14 @@ object DayChange {
         e.apply()
     }
 
+    /** v12.4: the effective zone id (manual override → place zone; "" = device zone). */
+    fun tzId(p: android.content.SharedPreferences): String = (p.getString("tz.override", "") ?: "").ifEmpty { p.getString("place.tz", "") ?: "" }
     /** Mirror for direct boot. */
     fun mirror(ctx: Context) {
         try { val s = sp(ctx); val d = dp(ctx).edit()
             for (k in listOf("notif.ongoing", "ui.faDigits")) d.putBoolean(k, s.getBoolean(k, true))
             for (k in listOf("notif.iconStyle", "notif.iconDigits", "notif.lockMode")) d.putInt(k, s.getInt(k, if (k == "notif.iconStyle") 1 else 0))
-            d.putString("place.tz", s.getString("place.tz", "Asia/Tehran")); d.apply() } catch (_: Throwable) {}
+            d.putString("place.tz", tzId(s)); d.apply() } catch (_: Throwable) {}
     }
 
     /** Process-alive extras: DATE_CHANGED, SCREEN_ON / USER_PRESENT (only checks the local day; full refresh when it changed).
@@ -67,7 +69,7 @@ object DayChange {
     fun registerLive(app: Context) {
         if (registered) return; registered = true
         val r = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) {
-            val tz = sp(c).getString("place.tz", "Asia/Tehran") ?: "Asia/Tehran"
+            val tz = tzId(sp(c))
             val day = DayMath.dayKey(System.currentTimeMillis(), tz)
             if ((i.action == Intent.ACTION_SCREEN_ON || i.action == Intent.ACTION_USER_PRESENT) && day == sp(c).getLong("diag.postedDay", -1L)) return
             Notifier.async(this, c) { Notifier.refreshAll(c, "live:" + (i.action?.substringAfterLast('.') ?: "")) }
@@ -80,7 +82,7 @@ object DayChange {
     fun onProcessStart(ctx: Context) {
         Thread({
             try {
-                val tz = sp(ctx).getString("place.tz", "Asia/Tehran") ?: "Asia/Tehran"
+                val tz = tzId(sp(ctx))
                 val nm = ctx.getSystemService(NotificationManager::class.java)
                 val active = try { nm.activeNotifications.any { it.id == Notifier.ID_TODAY } } catch (_: Throwable) { false }
                 val stale = sp(ctx).getLong("diag.postedDay", -1L) != DayMath.dayKey(System.currentTimeMillis(), tz)
