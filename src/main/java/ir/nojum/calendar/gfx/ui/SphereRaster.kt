@@ -34,7 +34,7 @@ object SphereRaster {
                 val lat = asin(-sy); val lon = atan2(sx, nz) + rot
                 var u = (lon / (2 * PI.toFloat()) + 0.5f) % 1f; if (u < 0) u += 1f
                 val v = (0.5f - lat / PI.toFloat()).coerceIn(0f, 0.9999f)
-                val c = tex[(v * th).toInt() * tw + (u * tw).toInt().coerceIn(0, tw - 1)]
+                val c = bilinear(tex, tw, th, u, v)   // v13: bilinear (was nearest texel → blocky / shimmering planets)
                 val ndl = sx * lx + sy * ly + nz * lz
                 val lit = smooth(-0.06f, 0.16f, ndl) * (0.55f + 0.75f * max(ndl, 0f)).coerceAtMost(1.15f) + earthshine * (1f - smooth(-0.2f, 0.1f, ndl))
                 val limb = 0.75f + 0.25f * nz
@@ -47,6 +47,17 @@ object SphereRaster {
             out[py * size + px] = ((cov / 4f * 255).toInt() shl 24) or ((accR / n).toInt().coerceIn(0, 255) shl 16) or ((accG / n).toInt().coerceIn(0, 255) shl 8) or (accB / n).toInt().coerceIn(0, 255)
         }
         return out
+    }
+    private fun bilinear(t: IntArray, tw: Int, th: Int, u: Float, v: Float): Int {
+        val fx = u * tw - .5f; val fy = (v * th - .5f).coerceIn(0f, th - 1f)
+        var x0 = floor(fx).toInt(); val y0 = fy.toInt(); val y1 = (y0 + 1).coerceAtMost(th - 1); val ax = fx - floor(fx); val ay = fy - y0
+        if (x0 < 0) x0 += tw; if (x0 >= tw) x0 -= tw; val x1 = if (x0 + 1 >= tw) 0 else x0 + 1
+        val p = t[y0 * tw + x0]; val q = t[y0 * tw + x1]; val r = t[y1 * tw + x0]; val s = t[y1 * tw + x1]
+        var o = 0xFF shl 24
+        for (k in 0..2) { val sh = 16 - 8 * k
+            val top = ((p shr sh) and 255) * (1 - ax) + ((q shr sh) and 255) * ax; val bot = ((r shr sh) and 255) * (1 - ax) + ((s shr sh) and 255) * ax
+            o = o or ((top * (1 - ay) + bot * ay).toInt().coerceIn(0, 255) shl sh) }
+        return o
     }
     private fun smooth(a: Float, b: Float, x: Float): Float { val t = ((x - a) / (b - a)).coerceIn(0f, 1f); return t * t * (3 - 2 * t) }
 }
