@@ -19,7 +19,10 @@ object Apparent {
     const val C_AU_PER_DAY = 173.1446326846693
     class Frame(val jde: Double, val n: DoubleArray /* mean-of-date eq → true-of-date eq */, val vx: Double, val vy: Double, val vz: Double /* v/c, true eq of date */)
 
-    fun frame(jde: Double): Frame {
+    /** v12.4 perf (astro review #2): one frame per instant — star lists call this once per star for the same jde (2 VSOP Earths + nutation each). */
+    fun frame(jde: Double): Frame { val c = last; if (c != null && c.jde == jde) return c; return frame0(jde).also { last = it } }
+    @Volatile private var last: Frame? = null
+    private fun frame0(jde: Double): Frame {
         val nut = EarthFrame.nutation(jde); val e0 = EarthFrame.meanObliquity(jde); val e = e0 + nut.dEps; val dp = nut.dPsi
         // N = R1(−ε) · R3(−Δψ) · R1(ε₀)   (column-vector convention, R1(a) = rotation about x by a)
         fun r1(a: Double) = doubleArrayOf(1.0, 0.0, 0.0, 0.0, cos(a), sin(a), 0.0, -sin(a), cos(a))

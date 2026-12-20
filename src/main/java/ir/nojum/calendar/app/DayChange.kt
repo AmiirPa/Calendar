@@ -102,13 +102,16 @@ class RestartReceiver : BroadcastReceiver() {
         if (a == Intent.ACTION_LOCKED_BOOT_COMPLETED) { val pr = goAsync(); Thread { try { Notifier.directBoot(ctx) } catch (t: Throwable) { Log.w(NjApp.TAG, "direct boot", t) } finally { pr.finish() } }.start(); return }
         // v12.0.11 (bug 6, Samsung): show the date at once — the foreground service posts a quick date line before the astronomy
         // engine is warm; the full card replaces it (forced re-post, never kept as «same content»)
-        // #81: widgets must come back after a reboot without opening the app — a JobScheduler job is not bound by the receiver's time limit
-        try { Jobs.widgetsNow(ctx) } catch (t: Throwable) { Log.w(NjApp.TAG, "boot widgets", t) }
+        // #81: widgets must come back after a reboot without opening the app — a JobScheduler job is not bound by the receiver's time limit.
+        // v12.4 (review N8): only after a boot, and then refreshAll below leaves the widgets to that job (each widget drawn once, not twice
+        // concurrently); time/zone/locale changes redraw them in refreshAll as before.
+        val boot = a == Intent.ACTION_BOOT_COMPLETED || a.endsWith("QUICKBOOT_POWERON")
+        if (boot) try { Jobs.widgetsNow(ctx) } catch (t: Throwable) { Log.w(NjApp.TAG, "boot widgets", t) }
         if (a == Intent.ACTION_BOOT_COMPLETED || a == Intent.ACTION_MY_PACKAGE_REPLACED || a.endsWith("QUICKBOOT_POWERON")) try {
             Notifier.channels(ctx)
             if (Notifier.settings(ctx).let { it.ongoingNotification && it.kv.bool("nt.fgs", false) } && Notifier.notifAllowed(ctx) && !DateService.running) {
                 val i = Intent(ctx, DateService::class.java); if (android.os.Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i) }
         } catch (t: Throwable) { Log.w(NjApp.TAG, "boot fgs", t) }
-        Notifier.async(this, ctx) { Notifier.channels(ctx); Notifier.refreshAll(ctx, a.substringAfterLast('.').lowercase()) }
+        Notifier.async(this, ctx) { Notifier.channels(ctx); Notifier.refreshAll(ctx, a.substringAfterLast('.').lowercase(), widgets = !boot) }
     }
 }

@@ -50,6 +50,16 @@ object Vsop87 {
 
     /** Heliocentric L, B (rad), R (AU) of [planet] at TT jde. */
     fun heliocentric(planet: Int, jde: Double): Spherical {
+        // v12.4 perf (astro review #8/#22): the Earth (621 terms) is evaluated again for every body, every phase angle and every
+        // illuminated fraction at the same instant; keep the last few Earth results (immutable Spherical, tiny lock).
+        if (planet == 2) synchronized(earthLock) { for (k in 0 until EC) if (ejd[k] == jde && eval[k] != null) return eval[k]!! }
+        val r = heliocentric0(planet, jde)
+        if (planet == 2) synchronized(earthLock) { ejd[epos] = jde; eval[epos] = r; epos = (epos + 1) % EC }
+        return r
+    }
+    private const val EC = 6
+    private val earthLock = Any(); private val ejd = DoubleArray(EC) { Double.NaN }; private val eval = arrayOfNulls<Spherical>(EC); private var epos = 0
+    private fun heliocentric0(planet: Int, jde: Double): Spherical {
         val tau = (jde - AstroTime.J2000) / 365250.0
         val s = series[planet]
         return Spherical(AMath.norm2Pi(sum(s[0], tau)), sum(s[1], tau), sum(s[2], tau))

@@ -6,6 +6,10 @@ import kotlin.math.exp
 /** Frame clock + redraw requests shared by the whole toolkit. The host sets [now]/[dt] every frame. */
 object Ui {
     var now = 0L          // ms
+    /** v12.4 (review N-M1): animation clock in seconds relative to the process start. `epochMs / 1000f` is ~1.8e9 and a Float
+     *  only resolves 128 s there, so every `now / 1000f` animation was frozen. Subtract first (Long), then convert; wraps every 11.5 days. */
+    private val secBase = System.currentTimeMillis()
+    fun sec(ms: Long = now): Float = (((ms - secBase) % 1_000_000_000L) / 1000.0).toFloat()
     var dt = 16f / 1000f  // seconds since previous frame (8.3ms at 120Hz)
     var needFrame = false
     /** Background-only animation (twinkle, clock hands): redrawn at a capped rate instead of every vsync. */

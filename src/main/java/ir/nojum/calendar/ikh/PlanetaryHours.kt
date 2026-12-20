@@ -18,7 +18,7 @@ data class PlanetaryHour(
  * ساعات کواکب (planetary hours): unequal hours. Day = sunrise..sunset / 12, night = sunset..next sunrise / 12.
  * First day hour ruled by the weekday ruler (Sun=Sunday ... Saturn=Saturday); following hours in Chaldean order
  * Saturn → Jupiter → Mars → Sun → Venus → Mercury → Moon.
- * Convention: Saturn = نحس اکبر, Mars = نحس اصغر, Jupiter = سعد اکبر, Venus = سعد اصغر, Sun/Mercury/Moon = ممتزج.
+ * v12.4 (core review N4): no sa'd/nahs labels; hours carry only their planet.
  */
 object PlanetaryHours {
     val CHALDEAN = Body.CLASSICAL
@@ -27,7 +27,8 @@ object PlanetaryHours {
         DayOfWeek.WEDNESDAY -> Body.MERCURY; DayOfWeek.THURSDAY -> Body.JUPITER; DayOfWeek.FRIDAY -> Body.VENUS
         DayOfWeek.SATURDAY -> Body.SATURN
     }
-    val convention: String get() = J.s(IkhData.moon["hourConvention"])
+    /** Neutral description of how the hours are counted (the old verdict paragraph from moon.json was unsourced). */
+    const val convention: String = "ساعات نامساوی: روز از طلوع تا غروب و شب از غروب تا طلوع بعد، هر کدام دوازده بخش. ساعت نخست روز از آنِ حاکم روز هفته است و ساعات بعدی به ترتیب کلدانی می‌آیند: زحل، مشتری، مریخ، خورشید، زهره، عطارد، قمر."
 
     private fun info(p: Body): Map<String, Any?> = J.m(J.m(IkhData.moon["planets7"])[p.name])
 

@@ -299,14 +299,6 @@ object Alerts {
         try { val z = snoozes(s.kv).minOfOrNull { it.at }
             if (z != null) setClock(ctx, RC_SNOOZE, "snooze", maxOf(z, now + 2_000L)) else cancel(ctx, RC_SNOOZE) } catch (t: Throwable) { Log.w(NjApp.TAG, "snooze", t) } }
 
-    /** Traditional text of a planetary hour from assets/ikh/moon.json (planets7.<PLANET>.text) — the existing source, unchanged. */
-    @Volatile private var planetTexts: Map<String, String>? = null
-    fun planetText(ctx: Context, planet: String): String {
-        val m = planetTexts ?: try { val o = org.json.JSONObject(ctx.assets.open("ikh/moon.json").bufferedReader().readText()).getJSONObject("planets7")
-            o.keys().asSequence().associateWith { k -> o.getJSONObject(k).optString("text", "") } } catch (_: Throwable) { emptyMap() }
-        planetTexts = m; return m[planet] ?: ""
-    }
-
     /** Handles one fired alarm, then re-plans. */
     fun fire(ctx: Context, kind: String, at: Long, x: Long) {
         val s = Notifier.prefs(ctx); val now = System.currentTimeMillis(); zone(s)

@@ -158,6 +158,8 @@ object CleanHome {
     @Volatile var builtJdn = 0
     fun build(app: NojumApp): MutableList<Node> {
         val s = app.s
+        // review N-M2 (v12.4): the occasion scene follows the user's Hijri method, like the day cards
+        try { ir.nojum.calendar.gfx.ui.occasion.OccMap.hijriMode = Tri.hmode(s) } catch (_: Throwable) {}
         val t = app.today
         val today = DayCache.todayJdn(s, app.nowMs())
         if (cal < 0) cal = s.calPrimary.coerceIn(0, 2)

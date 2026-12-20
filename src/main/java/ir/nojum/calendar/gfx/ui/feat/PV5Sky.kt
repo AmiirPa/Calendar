@@ -573,7 +573,7 @@ object LiveSkyCard {
         if (app.s.kv.bool("home.sky.clouds", true) && !Ui.lite) {
             val day = ((sun.alt + 6) / 16).toFloat().coerceIn(0f, 1f); val cc = C.mix(0xFF2A2E48.toInt(), 0xFFFFFFFF.toInt(), day)
             g.save(); g.clipRRect(0f, 0f, w, h, 20f)
-            for (i in 0 until app.s.kv.float("home.sky.cloudN", 6f).toInt().coerceIn(0, 6)) { val sp = 6f + clouds[i] * 10f; val x = ((clouds[i + 6] * w + Ui.now / 1000f * sp) % (w + 240f)) - 120f; val y = h * (.12f + clouds[i + 12] * .35f)
+            for (i in 0 until app.s.kv.float("home.sky.cloudN", 6f).toInt().coerceIn(0, 6)) { val sp = 6f + clouds[i] * 10f; val x = ((clouds[i + 6] * w + Ui.sec() * sp) % (w + 240f)) - 120f; val y = h * (.12f + clouds[i + 12] * .35f)
                 for (k in 0 until 4) g.radial(x + k * 26f - 40f, y + (if (k % 2 == 0) 0f else -8f), 34f, intArrayOf(C.a(cc, .16f), C.a(cc, 0f))) }
             g.restore(); Ui.ambient()
         }

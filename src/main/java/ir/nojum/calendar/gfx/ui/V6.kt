@@ -112,7 +112,7 @@ class SeasonParticles {
             if (SeasonFx.rain && (se == 2 || se == 3)) repeat(((if (se == 2) 70 else 40) * SeasonFx.density.coerceAtMost(2f) * SeasonFx.quality).toInt().coerceIn(0, CAP - ps.size)) { drops += P(rnd.nextFloat() * w, rnd.nextFloat() * h, -60f, 620f + rnd.nextFloat() * 260f, 0f, 0f, 10f + rnd.nextFloat() * 12f, 0, 0f, 9).also { it.ph2 = .45f + rnd.nextFloat() * .55f } } }
         val k = SeasonFx.speed * Theme.animIntensity.coerceIn(.2f, 2f)
         acc = (acc + dt0.coerceIn(0f, 1f / 15f)).coerceAtMost(4f / 120f)
-        val t = now / 1000f
+        val t = Ui.sec(now)
         val step = 1f / 120f
         while (acc >= step) { acc -= step; sim(step * k, t, se, w, h) }
         for (p in ps) {

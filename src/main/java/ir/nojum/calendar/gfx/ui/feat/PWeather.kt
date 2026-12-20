@@ -235,7 +235,7 @@ object WxScene {
     fun card(r: OpenMeteo.WeatherReport): Node {
         val cur = r.current
         return GlassCard(Custom(210f) { g, w, h ->
-            val key = cur?.icon ?: "unknown"; val day = cur?.isDay != false; val t = Ui.now / 1000f
+            val key = cur?.icon ?: "unknown"; val day = cur?.isDay != false; val t = Ui.sec()
             val cloud = ((cur?.cloudCover ?: 30.0) / 100.0).toFloat(); val wind = ((cur?.windSpeed ?: 5.0) / 40.0).toFloat().coerceIn(.05f, 1.5f)
             val sky = if (day) intArrayOf(C.mix(0xFF2E7BD6.toInt(), 0xFF5B6475.toInt(), cloud), C.mix(0xFF8CC8FF.toInt(), 0xFF9AA3B0.toInt(), cloud)) else intArrayOf(0xFF04061A.toInt(), C.mix(0xFF1A2050.toInt(), 0xFF2A2D3A.toInt(), cloud))
             g.save(); g.clipRRect(0f, 0f, w, h, 18f); g.gradRRect(0f, 0f, w, h, 18f, 0f, 0f, 0f, h, sky)

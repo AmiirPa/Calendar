@@ -34,6 +34,13 @@ data class Horizontal(val azimuthDeg: Double, val altitudeDeg: Double)
 object EarthFrame {
     /** IAU 1980 nutation, 63 terms (Meeus Table 22.A). Accuracy ≈0.0003" vs. series, ≈0.05" vs IAU2000A. */
     fun nutation(jde: Double): Nutation {
+        // v12.4 perf (astro review #7/#8): one ephemeris call computes nutation 2–4× for the same instant (positionJd, gast,
+        // obliquity, light-time passes); a last-value cache makes the repeats free. Nutation is immutable → safe to share.
+        val c = lastNut; if (c != null && c.first == jde) return c.second
+        return nutation0(jde).also { lastNut = jde to it }
+    }
+    @Volatile private var lastNut: Pair<Double, Nutation>? = null
+    private fun nutation0(jde: Double): Nutation {
         val t = AstroTime.centuries(jde)
         val d = AMath.horner(t, 297.85036, 445267.111480, -0.0019142, 1.0 / 189474) * DEG
         val m = AMath.horner(t, 357.52772, 35999.050340, -0.0001603, -1.0 / 300000) * DEG

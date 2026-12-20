@@ -81,6 +81,17 @@ object Lunar {
 
     /** Exact time (jde) of the phase nearest to the Meeus lunation number k (k=0 → 2000-01-06 new moon). */
     private fun phaseJde(k: Double, type: PhaseType): Double {
+        // v12.4 perf (astro review #3): phase instants never change; memoise them by quarter-lunation index (each costs up to
+        // 8 × (Moon + Sun + nutation) evaluations and is asked for again by every calendar cell / list refresh).
+        val key = Math.round(k * 4.0)
+        synchronized(phaseMemo) { phaseMemo[key]?.let { return it } }
+        val v = phaseJde0(k, type)
+        synchronized(phaseMemo) { phaseMemo[key] = v }
+        return v
+    }
+    private val phaseMemo = object : java.util.LinkedHashMap<Long, Double>(256, .75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, Double>?) = size > 1024 }
+    private fun phaseJde0(k: Double, type: PhaseType): Double {
         val t = k / 1236.85
         var jde = 2451550.09766 + SYNODIC_MONTH * k + 0.00015437 * t * t
         repeat(8) {
@@ -138,8 +149,9 @@ object Lunar {
         val el = AMath.norm360(m.lonDeg - s.lonDeg)
         val chi = AMath.norm360(atan2(cos(s.decDeg * DEG) * sin((s.raDeg - m.raDeg) * DEG),
             sin(s.decDeg * DEG) * cos(m.decDeg * DEG) - cos(s.decDeg * DEG) * sin(m.decDeg * DEG) * cos((s.raDeg - m.raDeg) * DEG)) * RAD)
-        val prevNew = previousPhase(epochMs + 1, PhaseType.NEW)
-        val age = (epochMs - prevNew.epochMs) / 86400000.0
+        // v12.4 perf (astro review #3): only the previous new moon is needed — estimate its lunation number from the elongation
+        // and solve that one phase (memoised), instead of a full 32-day four-phase search on every call.
+        val age = (epochMs - previousNewMoonMs(epochMs, m.jde, el)) / 86400000.0
         val (ll, lb) = libration(m.jde, m.lonDeg, m.latDeg)
         val idx = when {
             el < 6.0 || el >= 354.0 -> 0
@@ -153,6 +165,17 @@ object Lunar {
         }
         return MoonInfo(epochMs, k, i, el, psi, el < 180.0, age, chi, ll, lb, dKm,
             2 * asin(AMath.MOON_RADIUS_KM / dKm) * RAD * 3600, idx)
+    }
+
+    private fun nmMs(k: Double) = AstroTime.millisFromJd(AstroTime.jdFromJde(phaseJde(k, PhaseType.NEW)))
+    /** Epoch ms of the last new moon at or before [epochMs] (same result as previousPhase(epochMs + 1, NEW)). */
+    fun previousNewMoonMs(epochMs: Long, jde: Double, elongDeg: Double): Long {
+        var k = Math.round((jde - 2451550.09766) / SYNODIC_MONTH - elongDeg / 360.0).toDouble()
+        var t = nmMs(k)
+        var guard = 0
+        while (t > epochMs && guard++ < 3) { k -= 1.0; t = nmMs(k) }
+        while (guard++ < 6) { val n = nmMs(k + 1.0); if (n <= epochMs) { k += 1.0; t = n } else break }
+        return t
     }
 
     /** Meeus ch.53: total libration (l, b) in degrees for apparent λ, β (deg) at TT jde. */

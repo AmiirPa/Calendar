@@ -142,7 +142,7 @@ object SkyPage : FPage() {
         fun x(az: Double) = (w / 2 + (az - 180.0) / 180.0 * (w / 2)).toFloat()
         fun y(alt: Double) = (hz - alt.coerceAtLeast(-5.0) / 90.0 * (hz - 10f)).toFloat()
         g.gradRRect(0f, 0f, w, hz, 14f, 0f, 0f, 0f, hz, intArrayOf(0xFF050818.toInt(), 0xFF0C1438.toInt(), 0xFF1A2050.toInt()))
-        val t = Ui.now / 1000f
+        val t = Ui.sec()
         for (k in 0 until 90) { val sx = ((k * 7919) % 1000) / 1000f * w; val sy = ((k * 104729) % 1000) / 1000f * (hz - 4f)
             val tw = .45f + .45f * sin(t * (1.3f + k % 5) + k).toFloat(); g.circle(sx, sy, .6f + (k % 3) * .35f, C.a(-1, tw)) }
         for (a in listOf(30.0, 60.0)) g.line(0f, y(a), w, y(a), .6f, 0x22FFFFFF)

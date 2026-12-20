@@ -50,7 +50,7 @@ class Starfield(seed: Long = 1405L) {
         // which, with the nebula and star layers, overflowed the render-thread layer budget (8 M px) on a 1080×2340 screen, so every frame
         // evicted and re-drew a full-screen layer (6 000 grain dots + rings) → the classic style stuttered on every screen.
         g.cached("nebula-${Theme.paletteKey}-${w.toInt()}x${h.toInt()}", 0f, 0f, w, h) { c -> nebula(c, w, h, neb); if (Theme.kvOrnate) AstralArt.nightInto(c, w, h) }
-        val t = now / 1000f * Theme.animIntensity.coerceIn(0.05f, 2f)
+        val t = Ui.sec(now) * Theme.animIntensity.coerceIn(0.05f, 2f)
         val n = (stars.size * (Theme.starDensity / 2f).coerceIn(0f, 1f) * (if (Ui.lite) .35f else 1f)).toInt().coerceIn(0, stars.size)
         // static stars live in one cached layer (drawn twice for the parallax wrap); only the bright ones twinkle live
         val off = ((scroll * 0.04f) % h + h) % h

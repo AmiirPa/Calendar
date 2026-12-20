@@ -166,7 +166,10 @@ object Ephemeris {
             val p = Vsop87.heliocentric(idx, jde - tau)
             helio = p.r
             v = rect(p) - e0
-            tau = C_LIGHT * v.norm()
+            val t2 = C_LIGHT * v.norm()
+            // v12.4 perf (astro review #8): the third pass only refined an unused τ; stop once τ is converged (< 0.1 ms)
+            if (i > 0 && kotlin.math.abs(t2 - tau) < 1e-9) break
+            tau = t2
         }
         var lon = v.lon(); var lat = v.lat()
         val fk5 = fk5(lon, lat, jde); lon += fk5.first; lat += fk5.second
@@ -184,7 +187,9 @@ object Ephemeris {
             val (l, b) = EarthFrame.precessEcliptic(p.lon, p.lat, AstroTime.J2000, jde)
             helio = p.r
             v = Vec3.fromSpherical(l, b, p.r) - e0
-            tau = C_LIGHT * v.norm()
+            val t2 = C_LIGHT * v.norm()
+            if (i > 0 && kotlin.math.abs(t2 - tau) < 1e-9) break
+            tau = t2
         }
         var lon = v.lon(); var lat = v.lat()
         val ab = aberration(lon, lat, jde, e.lon + Math.PI)

@@ -45,7 +45,7 @@ object RemainingPage : FPage() {
 
     /** Draws [style] inside the box (x, y, s × s). [f] = fraction elapsed. [span] gives the unit grid for style 8. */
     fun draw(g: G2, style: Int, x: Float, y: Float, s: Float, f: Float, col: Int, span: Span? = null, all: List<Pair<Float, Int>>? = null) {
-        val cx = x + s / 2; val cy = y + s / 2; val r = s / 2 * .9f; val tt = Ui.now / 1000f
+        val cx = x + s / 2; val cy = y + s / 2; val r = s / 2 * .9f; val tt = Ui.sec()
         when (style) {
             0 -> { val sw = r * .16f; g.strokeCircle(cx, cy, r - sw / 2, sw, track())
                 if (f > .002f) { g.strokeArc(cx, cy, r - sw / 2, -90f, 360f * f, sw, C.a(col, .55f)); g.strokeArc(cx, cy, r - sw / 2, -90f + 360f * f * .35f, 360f * f * .65f, sw, col) }
@@ -133,7 +133,7 @@ object RemainingPage : FPage() {
             g.save(); g.clipPathOr(dn); g.fillPath(p, sand); g.line(cx, base - ch, cx - bw * .5f, base - ch * .45f, 1f, sandDk); g.restore()
             // falling stream + grains
             if (rem > .003f) { val sy = base - ch; g.line(cx, cy - 1f, cx, sy, max(1f, neck * .7f), sand)
-                if (!Ui.lite) { val t = Ui.now / 1000f; for (k in 0 until 6) { val ph = (t * 1.8f + k / 6f) % 1f; g.circle(cx + (if (k % 2 == 0) .6f else -.6f), cy + (sy - cy) * ph, .9f, sandDk) } } } }
+                if (!Ui.lite) { val t = Ui.sec(); for (k in 0 until 6) { val ph = (t * 1.8f + k / 6f) % 1f; g.circle(cx + (if (k % 2 == 0) .6f else -.6f), cy + (sy - cy) * ph, .9f, sandDk) } } } }
         // glass outline + highlight
         g.strokePath(up, max(1.2f, r * .03f), C.a(0xFFE8F1FF.toInt(), .55f)); g.strokePath(dn, max(1.2f, r * .03f), C.a(0xFFE8F1FF.toInt(), .55f))
         g.line(cx - bw * .55f, gTop + upH * .22f, cx - bw * .6f, gTop + upH * .62f, max(1.2f, r * .035f), C.a(-1, .35f))

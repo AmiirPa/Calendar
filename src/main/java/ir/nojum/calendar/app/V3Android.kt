@@ -198,19 +198,29 @@ object WArt3 {
                 if (d == 0) g.rrect(xx - cw / 2 + 2f, yy - 14f, cw - 4f, 26f, 10f, C.a(ac, .3f))
                 g.text(Fa.weekdays[i].take(1), xx, yy - 2f, 10f, if (i == 6) Theme.RED else Theme.TEXT3, 0, 0) } }
     }
-    /** Weather from the app's cached Open-Meteo report (fetched here if older than 30 min). */
+    /** Weather from the app's cached Open-Meteo report. The widget never uses the network (v12.2): it shows the forecast cached when
+     *  the weather screen was last opened. v12.4 (review N7): the reading's time is shown, days before today are dropped, and a reading
+     *  older than 6 h is labelled «قدیمی» (older than 3 days: values hidden). */
     fun weather(ctx: Context, g: G2, w: Float, h: Float, s: Settings) {
         bg(g, w, h, s); val ac = tint(s)
-        val rep = try { OpenMeteo({ _ -> throw java.io.IOException("v12.2: widgets never use the network") }, FileCache(java.io.File(ctx.cacheDir, "nojum_net")), Long.MAX_VALUE / 4).forecast(s.lat.toDouble(), s.lon.toDouble()).data } catch (t: Throwable) { null }
+        val f = try { OpenMeteo({ _ -> throw java.io.IOException("v12.2: widgets never use the network") }, FileCache(java.io.File(ctx.cacheDir, "nojum_net")), Long.MAX_VALUE / 4).forecast(s.lat.toDouble(), s.lon.toDouble()) } catch (t: Throwable) { null }
+        val nowMs = System.currentTimeMillis(); val age = if (f == null) Long.MAX_VALUE else nowMs - f.fetchedAtMs
+        val rep = if (f == null || age > 3 * 86_400_000L) null else f.data
         val c = rep?.current
         if (rep == null || c == null) { g.text("آب‌وهوا · ${s.placeName}", w / 2, h * .4f, 14f, Theme.TEXT, 0, 2); g.text("برای دریافت، برنامه را با اینترنت باز کنید", w / 2, h * .65f, 11f, Theme.TEXT3, 0, 0); return }
         val ic = c.info.icon; val cx = 44f; val cy = h * .42f
         icon(g, ic, c.isDay, cx, cy, min(30f, h * .22f))
         g.glowText("${Fa.d(c.temperature.roundToInt())}°", w - 14f, h * .3f, min(40f, h * .3f), Theme.TEXT, C.a(ac, .5f), 10f, 1, 2)
         g.text("${c.info.fa} · ${s.placeName}", w - 14f, h * .3f + min(40f, h * .3f) * .7f, 12f, Theme.TEXT2, 1, 1)
-        val d0 = rep.daily.firstOrNull()
+        val zone = ir.nojum.calendar.gfx.ui.WLegacy.zone(s); val today = java.time.Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+        val daily = rep.daily.filter { !it.date.isBefore(today) }
+        run { val at = java.time.Instant.ofEpochMilli(f!!.fetchedAtMs).atZone(zone)
+            val stale = age > 6 * 3_600_000L
+            g.text((if (stale) "قدیمی · " else "") + (if (at.toLocalDate() == today) "" else "${Fa.d(at.dayOfMonth)} ${Fa.gMonths[at.monthValue - 1]} ") + Fa.time(at.hour, at.minute),
+                14f, h - 14f, 10f, if (stale) Theme.RED else Theme.TEXT3, -1, 0) }
+        val d0 = daily.firstOrNull()
         if (d0 != null) g.text("بیشینه ${Fa.d(d0.tMax.roundToInt())}° · کمینه ${Fa.d(d0.tMin.roundToInt())}° · احتمال بارش ${Fa.d(d0.precipProbMax.roundToInt())}٪", w - 14f, h * .3f + min(40f, h * .3f) * .7f + 20f, 11f, Theme.TEXT3, 1, 0)
-        if (detail(s) >= 1 && h > 140) { val days = rep.daily.drop(1).take(5); val cw = (w - 28f) / max(1, days.size); val yy = h - 40f
+        if (detail(s) >= 1 && h > 140) { val days = daily.drop(1).take(5); val cw = (w - 28f) / max(1, days.size); val yy = h - 40f
             for ((i, d) in days.withIndex()) { val xx = w - 14f - (i + .5f) * cw
                 g.text(Fa.weekdays[(d.date.dayOfWeek.value + 1) % 7].take(3), xx, yy - 10f, 10f, Theme.TEXT3, 0, 0)
                 g.text("${Fa.d(d.tMax.roundToInt())}°/${Fa.d(d.tMin.roundToInt())}°", xx, yy + 10f, 11f, Theme.TEXT, 0, 1) } }

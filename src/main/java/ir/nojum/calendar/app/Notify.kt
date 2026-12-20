@@ -422,13 +422,13 @@ object Notifier {
     /** Reasons after which the date notification is re-posted even when its content looks unchanged (a placeholder from direct boot,
      *  a killed process, or a settings change must never be kept because of the «same content» shortcut). */
     val FORCE_WHY = setOf("settings", "boot_completed", "locked_boot_completed", "quickboot_poweron", "my_package_replaced", "process", "user_unlocked")
-    fun refreshAll(ctx: Context, why: String) {
+    fun refreshAll(ctx: Context, why: String, widgets: Boolean = true) {
         try { if (why.isNotEmpty()) DayChange.mark(ctx, why) } catch (_: Throwable) {}
         // v12.0.11: the notification first (it is what the user sees), alarms after
         try { showToday(ctx, why in FORCE_WHY) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "notification", t) }
         // #81: widgets right after the notification (before alarms), so a slow boot never leaves them blank
-        try { DateWidget.updateAll(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "widget", t) }
-        try { ArtWidget.updateAll(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "widgets", t) }
+        if (widgets) { try { DateWidget.updateAll(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "widget", t) }
+            try { ArtWidget.updateAll(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "widgets", t) } }
         try { Alerts.scheduleAll(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "alerts", t) }
         try { Notif6.showAll(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "notif6", t) }
         try { IconSwitcher.apply(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "icon", t) }

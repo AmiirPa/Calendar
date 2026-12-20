@@ -28,13 +28,21 @@ object Jobs {
         if (js.getPendingJob(WG) != null) return
         try { js.schedule(JobInfo.Builder(WG, ComponentName(ctx, NjJob::class.java)).setPeriodic(6 * 3600_000L, 60 * 60_000L).setPersisted(true).build()) } catch (t: Throwable) { Log.w(NjApp.TAG, "wg job", t) }
     }
-    /** v12.2 «zero battery when closed»: no periodic jobs at all. Widgets are redrawn by the day-change alarm and the prayer-boundary
-     *  refresh; the weather widget shows the forecast cached when the user last opened the weather screen (no background network). */
+    /** v12.2 «zero battery when closed»: no network job (the weather widget shows the forecast cached when the user last opened the
+     *  weather screen). v12.4 (review N8): one persisted, inexact daily widget redraw is kept while any widget exists — it is the only
+     *  thing that brings widgets back after a reboot on phones whose OEM blocks BOOT_COMPLETED (MIUI / One UI auto-start off). */
     fun schedule(ctx: Context) {
         val js = ctx.getSystemService(JobScheduler::class.java) ?: return
-        try { js.cancel(WG); js.cancel(WX) } catch (_: Throwable) {}
-        return
+        try { js.cancel(WX) } catch (_: Throwable) {}
+        if (!hasWidgets(ctx)) { try { js.cancel(WG) } catch (_: Throwable) {}; return }
+        val cur = try { js.getPendingJob(WG) } catch (_: Throwable) { null }
+        if (cur != null && cur.intervalMillis == 24 * 3600_000L) return
+        try { js.schedule(JobInfo.Builder(WG, ComponentName(ctx, NjJob::class.java)).setPeriodic(24 * 3600_000L, 6 * 3600_000L).setPersisted(true).build()) } catch (t: Throwable) { Log.w(NjApp.TAG, "wg job", t) }
     }
+    fun hasWidgets(ctx: Context): Boolean = try { val mgr = AppWidgetManager.getInstance(ctx)
+        (listOf(DateWidget::class.java, PrayerWidget::class.java, MoonWidget::class.java, CountdownWidget::class.java, ClockWidget::class.java, W12Clock::class.java,
+            AstroWidget::class.java, TripleWidget::class.java, WeatherWidget::class.java) + W9.ALL).any { mgr.getAppWidgetIds(ComponentName(ctx, it)).isNotEmpty() }
+    } catch (_: Throwable) { true }
     @Suppress("unused") private fun scheduleLegacy(ctx: Context) {
         val js = ctx.getSystemService(JobScheduler::class.java) ?: return
         scheduleWidgets(ctx, js)

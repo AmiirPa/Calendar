@@ -142,7 +142,7 @@ object Aod6 {
         y += 60f
         if (kv.bool("aod.events", true)) { val ev = V6Events.forJdn(kv, jdn).take(3); for (e in ev) { g.text(g.ellip(e.title, w - 60f, 12f), w / 2, y, 12f, C.a(e.color, .7f), 0, 0); y += 22f } }
         if (kv.bool("aod.hour", false)) try { val hr = hoursAt(now).firstOrNull { now >= it.start && now < it.end }
-            if (hr != null) { g.text("ساعت ${hr.planet.fa}", w / 2, y + 8f, 12f, C.a(FW.qualityColor(hr.quality), .7f), 0, 1) } } catch (_: Throwable) {}
+            if (hr != null) { g.text("ساعت ${hr.planet.fa}", w / 2, y + 8f, 12f, C.a(FW.planetColor(hr.planet), .7f), 0, 1) } } catch (_: Throwable) {}
         g.restore()
         Ui.ambient()
     }
@@ -376,7 +376,7 @@ object Notif6Page : FPage() {
             else { val n = MoonInScorpio.next(now, sm, ay); out += "قمر در عقرب بعدی: ${FT.jNoYear(FT.jdnOf(n.startMs))} ساعت ${FT.hm(n.startMs)}" to FW.BLUE } } catch (_: Throwable) {}
         // v12.2: unsourced day verdict removed
         if (kv.bool("n6.qhour", true)) try { val hr = hoursAt(now).firstOrNull { now >= it.start && now < it.end }
-            if (hr != null) out += "ساعت ${hr.planet.fa} تا ${FT.hm(hr.end)}" to FW.qualityColor(hr.quality) } catch (_: Throwable) {}
+            if (hr != null) out += "ساعت ${hr.planet.fa} تا ${FT.hm(hr.end)}" to FW.planetColor(hr.planet) } catch (_: Throwable) {}
         return out
     }
 }
@@ -431,9 +431,9 @@ object HomeCards6 {
             val now = Feat.now; val hrs = hoursAt(now)
             val cur = hrs.firstOrNull { now >= it.start && now < it.end }; val cx = 60f; val cy = h / 2
             if (hrs.size == 24) { val t0 = hrs[0].start; val span = (hrs[23].end - t0).toFloat()
-                for (ph in hrs) { val a0 = -90f + (ph.start - t0) / span * 360f; val sw = (ph.end - ph.start) / span * 360f; g.strokeArc(cx, cy, 44f, a0, sw - 1f, if (ph === cur) 14f else 9f, C.a(FW.qualityColor(ph.quality), if (ph === cur) 1f else .45f), false) }
+                for (ph in hrs) { val a0 = -90f + (ph.start - t0) / span * 360f; val sw = (ph.end - ph.start) / span * 360f; g.strokeArc(cx, cy, 44f, a0, sw - 1f, if (ph === cur) 14f else 9f, C.a(FW.planetColor(ph.planet), if (ph === cur) 1f else .45f), false) }
                 val ang = Math.toRadians((-90f + (now - t0) / span * 360f).toDouble()); g.circle(cx + 44f * cos(ang).toFloat(), cy + 44f * sin(ang).toFloat(), 4f + sin(Ui.now / 300.0).toFloat(), -1) }
-            if (cur != null) { g.text("ساعت ${cur.planet.fa}", w - 4f, 30f, 17f, FW.qualityColor(cur.quality), 1, 2); g.text(if (cur.isDay) "ساعت روز" else "ساعت شب", w - 4f, 58f, 13f, Theme.TEXT, 1, 1); g.text("تا ${FT.hm(cur.end)} · ${FT.dur(cur.end - now)} مانده", w - 4f, 84f, 11.5f, Theme.TEXT3, 1, 0) }
+            if (cur != null) { g.text("ساعت ${cur.planet.fa}", w - 4f, 30f, 17f, FW.planetColor(cur.planet), 1, 2); g.text(if (cur.isDay) "ساعت روز" else "ساعت شب", w - 4f, 58f, 13f, Theme.TEXT, 1, 1); g.text("تا ${FT.hm(cur.end)} · ${FT.dur(cur.end - now)} مانده", w - 4f, 84f, 11.5f, Theme.TEXT3, 1, 0) }
             Ui.ambient()
         }, pad = 12f, onTap = { Feat.openFeature(a, "hourwheel") }) }
         HomeHooks.extra["qamar6"] = { a -> GlassCard(Custom(92f) { g, w, h ->
@@ -442,7 +442,7 @@ object HomeCards6 {
             val pulse = (sin(Ui.now / 500.0) * .5 + .5).toFloat(); g.radial(24f, h / 2, 22f + pulse * 6f, intArrayOf(C.a(Theme.RED, .35f), 0x00000000)); Icons.draw(g, "moon", 24f, h / 2, 22f, Theme.RED, 2f); Ui.ambient()
         }, pad = 12f, onTap = { Feat.openFeature(a, "qamar6") }) }
         HomeHooks.extra["season"] = { a -> GlassCard(Custom(150f) { g, w, h ->
-            val se = SeasonFx.currentSeason(); val t = Ui.now / 1000f
+            val se = SeasonFx.currentSeason(); val t = Ui.sec()
             val sky = when (se) { 0 -> intArrayOf(0xFF6FB6FF.toInt(), 0xFFFFD9E8.toInt()); 1 -> intArrayOf(0xFF2E86DE.toInt(), 0xFFFFE29A.toInt()); 2 -> intArrayOf(0xFF4A3B5C.toInt(), 0xFFE8A86B.toInt()); else -> intArrayOf(0xFF27364F.toInt(), 0xFFB8C9DE.toInt()) }
             g.save(); g.clipRRect(0f, 0f, w, h, 18f); g.gradRRect(0f, 0f, w, h, 0f, 0f, 0f, 0f, h, sky)
             val sx = w * .2f + sin(t * .05f) * 10f; g.radial(sx, 40f, 46f, intArrayOf(0xCCFFF6DA.toInt(), 0x00FFF6DA)); g.circle(sx, 40f, 16f, 0xFFFFF3C4.toInt())

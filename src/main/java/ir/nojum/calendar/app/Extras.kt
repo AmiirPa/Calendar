@@ -199,7 +199,11 @@ abstract class ArtWidget : AppWidgetProvider() {
     open fun views(ctx: Context, bmp: Bitmap): RemoteViews { val rv = RemoteViews(ctx.packageName, R.layout.widget_date); rv.setImageViewBitmap(R.id.widget_image, bmp)
         rv.setOnClickPendingIntent(R.id.widget_image, PendingIntent.getActivity(ctx, 2, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)); return rv }
     /** v12.0.6: per-widget settings available to the RemoteViews builder (clock styles). */
-    open fun views2(ctx: Context, bmp: Bitmap, s: Settings): RemoteViews = views(ctx, bmp)
+    open fun views2(ctx: Context, bmp: Bitmap, s: Settings, wDp: Float, hDp: Float): RemoteViews = views(ctx, bmp)
+    /** v12.4 (review N5): every input that lives only in the RemoteViews (TextClock format, seconds, colours, style) must change the
+     *  skip signature, or a settings toggle never reaches the launcher while the artwork stays the same. */
+    open fun rvKey(ctx: Context, s: Settings): Int { val g = Notifier.settings(ctx).kv
+        return (if (g.bool("sec.widget", false)) 1 else 0) + (if (g.bool("fmt.h12", false)) 2 else 0) + 4 * s.kv.int("widget.tap", 0) }
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) { for (id in ids) forget(id); Notifier.async(this, ctx) { for (id in ids) draw(ctx, mgr, id) } }
     override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, o: android.os.Bundle?) { forget(id); Notifier.async(this, ctx) { draw(ctx, mgr, id) } }
     fun draw(ctx: Context, mgr: AppWidgetManager, id: Int) {
@@ -212,7 +216,7 @@ abstract class ArtWidget : AppWidgetProvider() {
             val bmp = Bitmap.createBitmap((wDp * d).toInt().coerceAtLeast(1), (hDp * d).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888); val c = Canvas(bmp); c.scale(d, d)
             WStyle.sysNight = (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
             FontManager.withWidgetFont(ctx, WStyle.font(s)) { WStyle.themed(s, this is W9) { paint(AndroidG2(ctx, c, d, wDp.toFloat(), hDp.toFloat()), wDp.toFloat(), hDp.toFloat(), s) } }
-            val rv = views2(ctx, bmp, s)
+            val rv = views2(ctx, bmp, s, wDp.toFloat(), hDp.toFloat())   // review N6: the real dp size, not the downscaled bitmap's
             // v12: per-widget tap action (configuration screen)
             when (s.kv.int("widget.tap", 0)) {
                 1, 2 -> rv.setOnClickPendingIntent(R.id.widget_image, PendingIntent.getActivity(ctx, 9000 + id, Intent(ctx, MainActivity::class.java).putExtra("open", if (s.kv.int("widget.tap", 0) == 1) "month" else "prayer")
@@ -223,7 +227,7 @@ abstract class ArtWidget : AppWidgetProvider() {
             try { rv.setOnClickPendingIntent(R.id.w_refresh, PendingIntent.getBroadcast(ctx, 9800, Intent(Notifier.ACTION_REFRESH).setClass(ctx, DailyReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)) } catch (_: Throwable) {}
             // v12.2 battery (M9): identical pixels + same tap config → no RemoteViews IPC / launcher redraw
             val sig = run { val px = IntArray(bmp.width * bmp.height); bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
-                31 * px.contentHashCode() + (s.kv.int("widget.tap", 0) * 7 + bmp.width * 13 + bmp.height) }
+                31 * (31 * px.contentHashCode() + rvKey(ctx, s)) + (bmp.width * 13 + bmp.height) }
             if (drawn[id] == sig) { bmp.recycle(); return }
             mgr.updateAppWidget(id, rv); drawn[id] = sig
         } catch (t: Throwable) { Log.e(NjApp.TAG, "widget ${javaClass.simpleName}", t) }
@@ -234,14 +238,14 @@ abstract class ArtWidget : AppWidgetProvider() {
         fun forget(id: Int) { drawn.remove(id) }
         fun updateClasses(ctx: Context, l: List<Class<out ArtWidget>>) {
             val mgr = AppWidgetManager.getInstance(ctx); lastCtx = ctx.applicationContext
-            for (cls in l) { val ids = mgr.getAppWidgetIds(ComponentName(ctx, cls)); if (ids.isEmpty()) continue; val w = cls.newInstance(); for (id in ids) w.draw(ctx, mgr, id) }
+            for (cls in l) { val ids = mgr.getAppWidgetIds(ComponentName(ctx, cls)); if (ids.isEmpty()) continue; val w = cls.getDeclaredConstructor().newInstance(); for (id in ids) w.draw(ctx, mgr, id) }
         }
         @Volatile var lastCtx: Context? = null
         fun updateAll(ctx: Context) {
             val mgr = AppWidgetManager.getInstance(ctx); lastCtx = ctx.applicationContext
             for (cls in listOf(PrayerWidget::class.java, MoonWidget::class.java, CountdownWidget::class.java, ClockWidget::class.java, W12Clock::class.java, AstroWidget::class.java, TripleWidget::class.java, WeatherWidget::class.java) + W9.ALL) {
                 val ids = mgr.getAppWidgetIds(ComponentName(ctx, cls)); if (ids.isEmpty()) continue
-                val w = cls.newInstance(); for (id in ids) w.draw(ctx, mgr, id)
+                val w = cls.getDeclaredConstructor().newInstance(); for (id in ids) w.draw(ctx, mgr, id)
             }
         }
     }
@@ -286,9 +290,10 @@ class W12Clock : ArtWidget() {
         val t = ir.nojum.calendar.gfx.data.Providers.today.today(now, s.lat.toDouble(), s.lon.toDouble(), tz)
         ir.nojum.calendar.gfx.ui.WClock12.paint(g, w, h, s, t, now, java.time.ZoneId.of(tz), true)
     }
-    override fun views2(ctx: Context, bmp: Bitmap, s: Settings): RemoteViews {
-        val W = ir.nojum.calendar.gfx.ui.WClock12; val st = W.style(s); val d = ctx.resources.displayMetrics.density
-        val wDp = bmp.width / d; val hDp = bmp.height / d
+    override fun rvKey(ctx: Context, s: Settings): Int { val W = ir.nojum.calendar.gfx.ui.WClock12
+        return super.rvKey(ctx, s) * 31 + W.style(s) * 7 + (if (W.seconds(s)) 1 else 0) }
+    override fun views2(ctx: Context, bmp: Bitmap, s: Settings, wDp: Float, hDp: Float): RemoteViews {
+        val W = ir.nojum.calendar.gfx.ui.WClock12; val st = W.style(s)
         val col = ir.nojum.calendar.gfx.ui.WStyle.themed(s) { ir.nojum.calendar.gfx.ui.Theme.TEXT } or 0xFF000000.toInt()   // #81: never transparent
         val acc = ir.nojum.calendar.gfx.ui.WStyle.themed(s) { ir.nojum.calendar.gfx.ui.Theme.accent } or 0xFF000000.toInt()
         val rv: RemoteViews

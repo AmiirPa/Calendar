@@ -74,7 +74,7 @@ object WClock12 {
         val sz = timeSize(w - 16f, bh, timeChars(s))
         g.text(timeText(s, nowMs, zone), w / 2, (y0 + y1) / 2, sz, Theme.TEXT, 0, if (thin) 0 else 1)
     }
-    private fun dateLines(g: G2, x: Float, y: Float, bw: Float, bh: Float, t: TodayInfo, n: Int, s: Settings) {
+    private fun dateLines(g: G2, x: Float, y: Float, bw: Float, bh: Float, t: TodayInfo, n: Int, @Suppress("UNUSED_PARAMETER") s: Settings?) {
         val l1 = "${Fa.weekdays[t.weekday]} ${Fa.d(t.jalali.d)} ${Fa.months[t.jalali.m - 1]} ${Fa.d(t.jalali.y)}"
         val l2 = "${Fa.d(t.hijri.d)} ${Fa.hMonths[t.hijri.m - 1]} ${Fa.d(t.hijri.y)}  •  ${Fa.d(t.gregorian.d)} ${Fa.gMonths[t.gregorian.m - 1]} ${Fa.d(t.gregorian.y)}"
         val rows = if (n >= 2) listOf(l1, l2) else listOf(l1)
@@ -164,7 +164,7 @@ object WClock12 {
             if (i < 2) g.line(16f, y + rh, w - 16f, y + rh, .6f, Theme.HAIRLINE) }
     }
     private fun prayer(g: G2, w: Float, h: Float, t: TodayInfo, nowMs: Long, zone: ZoneId) {
-        dateLines(g, 14f, h * .41f, w - 28f, h * .2f, t, 1, Settings(MemKV()))
+        dateLines(g, 14f, h * .41f, w - 28f, h * .2f, t, 1, null)   // review N-L8: no throw-away Settings per draw
         val z = Instant.ofEpochMilli(nowMs).atZone(zone); val nowMin = z.hour * 60 + z.minute
         val five = t.prayer.filter { it.name.contains("صبح") || it.name.contains("ظهر") || it.name.contains("مغرب") || it.name.contains("طلوع") || it.name.contains("غروب") || it.name.contains("نیمه") }.take(5)
         val list = if (five.size >= 3) five else t.prayer.take(5)

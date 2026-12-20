@@ -57,6 +57,8 @@ enum class Occ(val tone: Int /*0 calm 1 festive 2 mourning 3 spiritual 4 nationa
 class DayCtx {
     @JvmField var jdn = 0; @JvmField var jy = 0; @JvmField var jm = 1; @JvmField var jd = 1; @JvmField var doy = 1
     @JvmField var hm = 1; @JvmField var hd = 1
+    /** v12.4 (review N-M2): Hijri method and UTC offset the day fields were computed with; a change recomputes them. */
+    @JvmField var mode: HijriMode? = null; @JvmField var off = Int.MIN_VALUE
     @JvmField var occ = Occ.DAILY; @JvmField var variant = 0
     /** real sun altitude (deg) at the user's place now; 0..1 night→day light level derived from it. */
     @JvmField var sunAlt = 30f; @JvmField var light = 1f
@@ -153,8 +155,8 @@ object OccMap {
     fun fill(c: DayCtx, ms: Long, offMin: Int) {
         val jdn = CalMath.jdnOfMillis(ms, offMin)
         val jd0 = CalMath.millisToJd(ms)
-        if (jdn != c.jdn) {
-            c.jdn = jdn; val j = Jalali.fromJdn(jdn); c.jy = j.year; c.jm = j.month; c.jd = j.day
+        if (jdn != c.jdn || c.mode != hijriMode || c.off != offMin) {
+            c.jdn = jdn; c.mode = hijriMode; c.off = offMin; val j = Jalali.fromJdn(jdn); c.jy = j.year; c.jm = j.month; c.jd = j.day
             c.doy = (if (j.month <= 6) (j.month - 1) * 31 else 186 + (j.month - 7) * 30) + j.day
             val h = try { Hijri.fromJdn(jdn, hijriMode) } catch (_: Throwable) { Hijri.fromJdn(jdn, HijriMode.TABULAR) }; c.hm = h.month; c.hd = h.day
             c.variant = 0; c.occ = occasionOf(jdn, c)
