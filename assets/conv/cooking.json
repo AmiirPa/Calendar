@@ -1,0 +1,377 @@
+{
+"note": "Densities approximate, from grams per US cup (King Arthur Baking ingredient weight chart).",
+"ingredients": [
+{
+"id": "water",
+"fa": "آب",
+"en": "Water",
+"gml": 1.00005
+},
+{
+"id": "milk",
+"fa": "شیر",
+"en": "Milk",
+"gml": 1.02287
+},
+{
+"id": "yogurt",
+"fa": "ماست",
+"en": "Yogurt",
+"gml": 1.03555
+},
+{
+"id": "cream",
+"fa": "خامه",
+"en": "Heavy cream",
+"gml": 1.00597
+},
+{
+"id": "oil",
+"fa": "روغن مایع",
+"en": "Vegetable oil",
+"gml": 0.92143
+},
+{
+"id": "butter",
+"fa": "کره",
+"en": "Butter",
+"gml": 0.95947
+},
+{
+"id": "ghee",
+"fa": "روغن حیوانی (گی)",
+"en": "Ghee",
+"gml": 0.90875
+},
+{
+"id": "honey",
+"fa": "عسل",
+"en": "Honey",
+"gml": 1.4371
+},
+{
+"id": "syrup",
+"fa": "شیره / سیروپ",
+"en": "Syrup",
+"gml": 1.36101
+},
+{
+"id": "tomato_paste",
+"fa": "رب گوجه‌فرنگی",
+"en": "Tomato paste",
+"gml": 1.10741
+},
+{
+"id": "flour",
+"fa": "آرد سفید (همه‌منظوره)",
+"en": "All-purpose flour",
+"gml": 0.52834
+},
+{
+"id": "bread_flour",
+"fa": "آرد نان",
+"en": "Bread flour",
+"gml": 0.5368
+},
+{
+"id": "ww_flour",
+"fa": "آرد سبوس‌دار",
+"en": "Whole-wheat flour",
+"gml": 0.50721
+},
+{
+"id": "rice_flour",
+"fa": "آرد برنج",
+"en": "Rice flour",
+"gml": 0.66783
+},
+{
+"id": "chickpea_flour",
+"fa": "آرد نخودچی",
+"en": "Chickpea flour",
+"gml": 0.38041
+},
+{
+"id": "cornstarch",
+"fa": "نشاسته ذرت",
+"en": "Cornstarch",
+"gml": 0.50721
+},
+{
+"id": "sugar",
+"fa": "شکر",
+"en": "Granulated sugar",
+"gml": 0.84535
+},
+{
+"id": "powdered_sugar",
+"fa": "پودر قند",
+"en": "Powdered sugar",
+"gml": 0.50721
+},
+{
+"id": "brown_sugar",
+"fa": "شکر قهوه‌ای",
+"en": "Brown sugar (packed)",
+"gml": 0.9003
+},
+{
+"id": "cocoa",
+"fa": "پودر کاکائو",
+"en": "Cocoa powder",
+"gml": 0.35927
+},
+{
+"id": "salt",
+"fa": "نمک",
+"en": "Table salt",
+"gml": 1.23421
+},
+{
+"id": "baking_powder",
+"fa": "بیکینگ پودر",
+"en": "Baking powder",
+"gml": 0.81154
+},
+{
+"id": "baking_soda",
+"fa": "جوش شیرین",
+"en": "Baking soda",
+"gml": 1.2173
+},
+{
+"id": "rice",
+"fa": "برنج خام",
+"en": "Rice (uncooked)",
+"gml": 0.80308
+},
+{
+"id": "lentils",
+"fa": "عدس",
+"en": "Lentils",
+"gml": 0.81154
+},
+{
+"id": "split_peas",
+"fa": "لپه",
+"en": "Split peas",
+"gml": 0.84535
+},
+{
+"id": "chickpeas",
+"fa": "نخود خشک",
+"en": "Dried chickpeas",
+"gml": 0.84535
+},
+{
+"id": "beans",
+"fa": "لوبیا خشک",
+"en": "Dried beans",
+"gml": 0.77772
+},
+{
+"id": "oats",
+"fa": "جو دوسر",
+"en": "Rolled oats",
+"gml": 0.38041
+},
+{
+"id": "walnuts",
+"fa": "گردوی خردشده",
+"en": "Chopped walnuts",
+"gml": 0.47762
+},
+{
+"id": "almonds",
+"fa": "بادام",
+"en": "Almonds (whole)",
+"gml": 0.60443
+},
+{
+"id": "pistachios",
+"fa": "پسته",
+"en": "Pistachios",
+"gml": 0.51989
+},
+{
+"id": "raisins",
+"fa": "کشمش",
+"en": "Raisins",
+"gml": 0.62979
+},
+{
+"id": "sesame",
+"fa": "کنجد",
+"en": "Sesame seeds",
+"gml": 0.6002
+},
+{
+"id": "coconut",
+"fa": "نارگیل رنده‌شده",
+"en": "Shredded coconut",
+"gml": 0.35927
+},
+{
+"id": "cheese",
+"fa": "پنیر رنده‌شده",
+"en": "Grated cheese",
+"gml": 0.47762
+},
+{
+"id": "breadcrumbs",
+"fa": "پودر سوخاری",
+"en": "Breadcrumbs",
+"gml": 0.4734
+},
+{
+"id": "coffee",
+"fa": "قهوه آسیاب‌شده",
+"en": "Ground coffee",
+"gml": 0.35927
+}
+],
+"volume": [
+{
+"id": "ml",
+"fa": "میلی‌لیتر",
+"en": "Millilitre",
+"sym": "mL",
+"ml": 1
+},
+{
+"id": "l",
+"fa": "لیتر",
+"en": "Litre",
+"sym": "L",
+"ml": 1000
+},
+{
+"id": "tsp",
+"fa": "قاشق چای‌خوری",
+"en": "Teaspoon",
+"sym": "tsp",
+"ml": 5
+},
+{
+"id": "dsp",
+"fa": "قاشق مرباخوری",
+"en": "Dessert spoon",
+"sym": "dsp",
+"ml": 10
+},
+{
+"id": "tbsp",
+"fa": "قاشق غذاخوری",
+"en": "Tablespoon",
+"sym": "tbsp",
+"ml": 15
+},
+{
+"id": "estekan",
+"fa": "استکان (تقریبی)",
+"en": "Tea glass (approx.)",
+"sym": "استکان",
+"ml": 100
+},
+{
+"id": "cup_ir",
+"fa": "پیمانه",
+"en": "Cup (Iranian recipes, 240 mL)",
+"sym": "پیمانه",
+"ml": 240
+},
+{
+"id": "glass_ir",
+"fa": "لیوان",
+"en": "Glass (250 mL)",
+"sym": "لیوان",
+"ml": 250
+},
+{
+"id": "cup_us",
+"fa": "پیمانه آمریکایی",
+"en": "US cup",
+"sym": "cup",
+"ml": 236.5882365
+},
+{
+"id": "cup_m",
+"fa": "پیمانه متریک",
+"en": "Metric cup",
+"sym": "cup m",
+"ml": 250
+},
+{
+"id": "tsp_us",
+"fa": "قاشق چای‌خوری آمریکایی",
+"en": "US teaspoon",
+"sym": "tsp US",
+"ml": 4.92892159375
+},
+{
+"id": "tbsp_us",
+"fa": "قاشق غذاخوری آمریکایی",
+"en": "US tablespoon",
+"sym": "tbsp US",
+"ml": 14.78676478125
+},
+{
+"id": "floz",
+"fa": "اونس مایع",
+"en": "US fluid ounce",
+"sym": "fl oz",
+"ml": 29.5735295625
+},
+{
+"id": "pint",
+"fa": "پاینت آمریکایی",
+"en": "US pint",
+"sym": "pt",
+"ml": 473.176473
+}
+],
+"mass": [
+{
+"id": "g",
+"fa": "گرم",
+"en": "Gram",
+"sym": "g",
+"g": 1
+},
+{
+"id": "kg",
+"fa": "کیلوگرم",
+"en": "Kilogram",
+"sym": "kg",
+"g": 1000
+},
+{
+"id": "oz",
+"fa": "اونس",
+"en": "Ounce",
+"sym": "oz",
+"g": 28.349523125
+},
+{
+"id": "lb",
+"fa": "پوند",
+"en": "Pound",
+"sym": "lb",
+"g": 453.59237
+},
+{
+"id": "mesghal",
+"fa": "مثقال",
+"en": "Mesghal",
+"sym": "مثقال",
+"g": 4.608
+},
+{
+"id": "sir",
+"fa": "سیر",
+"en": "Sir",
+"sym": "سیر",
+"g": 75
+}
+]
+}

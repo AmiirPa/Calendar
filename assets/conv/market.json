@@ -1,0 +1,342 @@
+{
+"source": "https://call1.tgju.org/ajax.json",
+"unit": "IRR",
+"items": [
+{
+"key": "price_dollar_rl",
+"code": "USD",
+"fa": "دلار آمریکا",
+"en": "US Dollar",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_eur",
+"code": "EUR",
+"fa": "یورو",
+"en": "Euro",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_gbp",
+"code": "GBP",
+"fa": "پوند انگلیس",
+"en": "British Pound",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_aed",
+"code": "AED",
+"fa": "درهم امارات",
+"en": "UAE Dirham",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_try",
+"code": "TRY",
+"fa": "لیر ترکیه",
+"en": "Turkish Lira",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_cny",
+"code": "CNY",
+"fa": "یوان چین",
+"en": "Chinese Yuan",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_jpy",
+"code": "JPY",
+"fa": "ین ژاپن (۱۰۰ ین)",
+"en": "Japanese Yen (100)",
+"per": 100,
+"kind": "currency"
+},
+{
+"key": "price_chf",
+"code": "CHF",
+"fa": "فرانک سوئیس",
+"en": "Swiss Franc",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_cad",
+"code": "CAD",
+"fa": "دلار کانادا",
+"en": "Canadian Dollar",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_aud",
+"code": "AUD",
+"fa": "دلار استرالیا",
+"en": "Australian Dollar",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_rub",
+"code": "RUB",
+"fa": "روبل روسیه",
+"en": "Russian Ruble",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_iqd",
+"code": "IQD",
+"fa": "دینار عراق",
+"en": "Iraqi Dinar",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_afn",
+"code": "AFN",
+"fa": "افغانی",
+"en": "Afghan Afghani",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_kwd",
+"code": "KWD",
+"fa": "دینار کویت",
+"en": "Kuwaiti Dinar",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_sar",
+"code": "SAR",
+"fa": "ریال عربستان",
+"en": "Saudi Riyal",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_qar",
+"code": "QAR",
+"fa": "ریال قطر",
+"en": "Qatari Riyal",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_omr",
+"code": "OMR",
+"fa": "ریال عمان",
+"en": "Omani Rial",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_inr",
+"code": "INR",
+"fa": "روپیه هند",
+"en": "Indian Rupee",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_amd",
+"code": "AMD",
+"fa": "درام ارمنستان",
+"en": "Armenian Dram",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_azn",
+"code": "AZN",
+"fa": "منات آذربایجان",
+"en": "Azerbaijani Manat",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_gel",
+"code": "GEL",
+"fa": "لاری گرجستان",
+"en": "Georgian Lari",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_sek",
+"code": "SEK",
+"fa": "کرون سوئد",
+"en": "Swedish Krona",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_nok",
+"code": "NOK",
+"fa": "کرون نروژ",
+"en": "Norwegian Krone",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_dkk",
+"code": "DKK",
+"fa": "کرون دانمارک",
+"en": "Danish Krone",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_myr",
+"code": "MYR",
+"fa": "رینگیت مالزی",
+"en": "Malaysian Ringgit",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_thb",
+"code": "THB",
+"fa": "بات تایلند",
+"en": "Thai Baht",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_hkd",
+"code": "HKD",
+"fa": "دلار هنگ‌کنگ",
+"en": "Hong Kong Dollar",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_sgd",
+"code": "SGD",
+"fa": "دلار سنگاپور",
+"en": "Singapore Dollar",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_pkr",
+"code": "PKR",
+"fa": "روپیه پاکستان",
+"en": "Pakistani Rupee",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "price_bhd",
+"code": "BHD",
+"fa": "دینار بحرین",
+"en": "Bahraini Dinar",
+"per": 1,
+"kind": "currency"
+},
+{
+"key": "sekee",
+"code": "COIN_EMAMI",
+"fa": "سکه امامی",
+"en": "Emami gold coin",
+"per": 1,
+"kind": "coin"
+},
+{
+"key": "sekeb",
+"code": "COIN_BAHAR",
+"fa": "سکه بهار آزادی",
+"en": "Bahar Azadi coin",
+"per": 1,
+"kind": "coin"
+},
+{
+"key": "nim",
+"code": "COIN_HALF",
+"fa": "نیم سکه",
+"en": "Half coin",
+"per": 1,
+"kind": "coin"
+},
+{
+"key": "rob",
+"code": "COIN_QUARTER",
+"fa": "ربع سکه",
+"en": "Quarter coin",
+"per": 1,
+"kind": "coin"
+},
+{
+"key": "gerami",
+"code": "COIN_GRAM",
+"fa": "سکه گرمی",
+"en": "Gerami coin",
+"per": 1,
+"kind": "coin"
+},
+{
+"key": "geram18",
+"code": "GOLD18",
+"fa": "طلای ۱۸ عیار (گرم)",
+"en": "Gold 18k per gram",
+"per": 1,
+"kind": "gold"
+},
+{
+"key": "geram24",
+"code": "GOLD24",
+"fa": "طلای ۲۴ عیار (گرم)",
+"en": "Gold 24k per gram",
+"per": 1,
+"kind": "gold"
+},
+{
+"key": "mesghal",
+"code": "MESGHAL",
+"fa": "مثقال طلا (آبشده)",
+"en": "Gold mesghal (melted, 705)",
+"per": 1,
+"kind": "gold"
+},
+{
+"key": "ons",
+"code": "XAU_USD",
+"fa": "انس طلا (دلار)",
+"en": "Gold ounce (USD)",
+"per": 1,
+"kind": "global"
+},
+{
+"key": "silver",
+"code": "XAG_USD",
+"fa": "انس نقره (دلار)",
+"en": "Silver ounce (USD)",
+"per": 1,
+"kind": "global"
+},
+{
+"key": "platinum",
+"code": "XPT_USD",
+"fa": "انس پلاتین (دلار)",
+"en": "Platinum ounce (USD)",
+"per": 1,
+"kind": "global"
+},
+{
+"key": "palladium",
+"code": "XPD_USD",
+"fa": "انس پالادیوم (دلار)",
+"en": "Palladium ounce (USD)",
+"per": 1,
+"kind": "global"
+}
+]
+}

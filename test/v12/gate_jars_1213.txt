@@ -1,0 +1,13 @@
+fe88f779eab4246d1dd970b8756f5bb4  app.jar
+5b6e85146858fdfcf1e5099cd00a05d6  astro.jar
+88fc3772dde20b98e3c642bb47df7851  cal.jar
+394025a18c73a40134cdb95c75785cb0  conv.jar
+d23bee0ccfb36ea26b22939ae92391a4  core.jar
+2de48154bd434cd66e0e01e0669241c5  data.jar
+a817f6fbbcb10d24a9bbacc86c2c7aaf  feat.jar
+de0c5b49a7c584ffbdee9efd6bd6b96c  feat9.jar
+fb743f9c3cbadf7808a66a565d6a9f88  gl.jar
+db74e51c6b88942464a02bb6d90175c5  ikh.jar
+a0c0786d9b4b50a3de45cc9c435042fe  places.jar
+cb2ffb6fbafaf3d67cf77e42116757a4  r.jar
+db75a6dd32547580afa85fa4f921b377  ui.jar

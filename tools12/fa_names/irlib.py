@@ -1,0 +1,25 @@
+"""Shared readers for the Persian-name fix (v12.0.13 #55). NJPL v1 reader (assets/places/ir.bin, world.bin)."""
+import struct, sys, re, collections
+sys.path.insert(0, '/workspace/work/nj/tools/places')
+from norm import faKey, latKey, skelFa, skelLat, fixFa, FA_LETTERS, hasFa, faNorm
+N = '/workspace/work/nj'
+REC = 40
+class NJPL:
+    def __init__(self, path):
+        self.path = path
+        d = open(path, 'rb').read(); assert d[:4] == b'NJPL'
+        self.ver, self.cnt, self.ns = struct.unpack_from('<iii', d, 4)
+        offs = [struct.unpack_from('<ii', d, 16 + 8 * i) for i in range(self.ns)]
+        self.secs = [bytearray(d[o:o + l]) for o, l in offs]
+        self.pm = None
+    def gs(self, off):
+        if off == 0: return ''
+        p = self.secs[0]; n = struct.unpack_from('<H', p, off)[0]; return p[off + 2:off + 2 + n].decode('utf-8')
+    def rec(self, i):
+        rid, lat, lon, nf, ne, pop, ele, adm, kind, flags = struct.unpack_from('<qiiiiihHBB', self.secs[1], REC * i)
+        return dict(i=i, id=rid, lat=lat / 1e6, lon=lon / 1e6, fa=self.gs(nf), en=self.gs(ne), pop=pop, adm=adm, kind=kind, flags=flags)
+    def adm(self, a):
+        if a == 0xFFFF: return None
+        nf, ne, par, lev = struct.unpack_from('<iiHB', self.secs[2], 16 * a)
+        return dict(fa=self.gs(nf), en=self.gs(ne), par=par, lev=lev, nf=nf)
+    def nadm(self): return len(self.secs[2]) // 16

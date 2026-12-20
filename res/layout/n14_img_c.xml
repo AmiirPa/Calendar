@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v12.0.11: notification body drawn by Notif13 (app fonts); scaleType keeps the chosen alignment when the system area is wider/narrower -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<ImageView android:id="@+id/n14_img" android:layout_width="match_parent" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitCenter"/>
+<LinearLayout android:id="@+id/n14_crow" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layoutDirection="rtl" android:gravity="center_vertical" android:visibility="gone" android:paddingTop="2dp">
+<TextView android:id="@+id/n14_clabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="@android:style/TextAppearance.Material.Notification" android:fontFamily="@font/nj_vazir_r" android:textSize="13sp"/>
+<Chronometer android:id="@+id/n14_chrono" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:textAppearance="@android:style/TextAppearance.Material.Notification" android:textSize="13sp" android:textStyle="bold"/>
+</LinearLayout>
+</LinearLayout>

@@ -1,0 +1,33 @@
+PASS 1 · 1405/09/30 Jupiter-hour moment — 2026-12-21 hijri 11/7/1448; 14:45 (14:41–14:50) مشتری 14:41–15:29 dist 0.00
+     makarim day 11 GOOD_WITH_EXCEPTION «ما خلا الدخول على السلطان», combined GOOD_WITH_EXCEPTION
+PASS 2 · 2026-12-19 void moon 20:09–23:59 — 20:09→23:59 (2026-12-19)
+PASS 3 · finder GENERAL ordering & rules — 21 hits in 40 ms 
+     #1 1405/9/29 (2026-12-20) 14:04 زهره moon ثور ld 10
+     #2 1405/9/30 (2026-12-21) 14:45 مشتری moon ثور ld 11
+     #3 1405/10/18 (2027-1-8) 07:55 زهره moon جدی ld 29
+     #4 1405/10/19 (2027-1-9) 08:33 مشتری moon دلو ld 30
+     #5 1405/10/20 (2027-1-10) 09:07 زهره moon دلو ld 1
+PASS 3 · finder TRAVEL ordering & rules — 17 hits in 16 ms 
+     #1 1405/9/30 (2026-12-21) 14:45 مشتری moon ثور ld 11 [named: والسفر / للسفر]
+     #2 1405/10/18 (2027-1-8) 07:55 زهره moon جدی ld 29 [named: ومن سافر فيه أصاب مالا كثيرا]
+     #3 1405/10/20 (2027-1-10) 09:07 زهره moon دلو ld 1 [named: والسفر / للسفر]
+     #4 1405/12/27 (2027-3-18) 14:02 مشتری moon اسد ld 9 [named: ومن سافر فيه رزق مالا]
+     #5 1406/1/21 (2027-4-10) 07:57 مشتری moon جوزا ld 2 [named: والسفر / للسفر]
+PASS 3 · finder MARRIAGE ordering & rules — 21 hits in 16 ms 
+     #1 1405/10/19 (2027-1-9) 08:33 مشتری moon دلو ld 30 [named: وتزويج]
+     #2 1405/10/23 (2027-1-13) 10:34 مشتری moon حوت ld 4 [named: يصلح للتزويج]
+     #3 1405/10/25 (2027-1-15) 11:30 مشتری moon حمل ld 6 [named: يصلح للتزويج]
+     #4 1406/1/19 (2027-4-8) 06:39 مشتری moon ثور ld 30 [named: وتزويج]
+     #5 1406/3/19 (2027-6-9) 09:53 مشتری moon اسد ld 4 [named: يصلح للتزويج]
+PASS 3 · finder TRADE ordering & rules — 21 hits in 14 ms 
+     #1 1405/9/29 (2026-12-20) 14:04 زهره moon ثور ld 10 [named: وهو جيد للشراء والبيع]
+     #2 1405/9/30 (2026-12-21) 14:45 مشتری moon ثور ld 11 [named: يصلح للشراء والبيع]
+     #3 1405/10/19 (2027-1-9) 08:33 مشتری moon دلو ld 30 [named: من شراء وبيع]
+     #4 1405/10/20 (2027-1-10) 09:07 زهره moon دلو ld 1 [named: والشراء والبيع]
+     #5 1406/1/19 (2027-4-8) 06:39 مشتری moon ثور ld 30 [named: من شراء وبيع]
+PASS hijri estimate month starts (as v5.1) — 2026-12-11=1 رجب, 2027-1-10=1 شعبان, 2027-2-8=1 رمضان, 2027-3-10=1 شوال, 2027-4-9=1 ذی‌القعده, 2027-5-8=1 ذی‌الحجه, 2027-6-6=1 محرم
+PASS official Hijri override — 12 رجب estimated=false
+PASS Shamsi/Gregorian round trip 1990–2060 — 1405/09/30 = 2026-12-21
+PASS sourced data counts — 30 Makarim days, 12 yearly nahs
+PASS sweep (3 places × 2 sunrise modes) — 792 days, 0 problems, 314 ms
+ALL PASS

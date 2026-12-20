@@ -1,0 +1,10 @@
+Proposed 3-line change for the UI/build agent (NOT applied — src/ is owned by nojum-1212 during its build).
+Why: 5,014 Iranian records still have only a machine transliteration of their romanized GeoNames name (flag bit 2,
+`transliterated = true`). Place.displayName shows Iranian names Persian-only, so such a guess is presented as if it were the
+official spelling (project rule 87). With this change they read «خلقددی | Khaleqdadi» and the subtitle already appends «آوانگاری».
+
+--- a/src/main/java/ir/nojum/calendar/places/Place.kt
++++ b/src/main/java/ir/nojum/calendar/places/Place.kt
+@@
+-    val displayName: String get() = bilingual(nameFa, nameEn, isIran)
++    val displayName: String get() = bilingual(nameFa, nameEn, isIran && !transliterated)

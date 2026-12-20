@@ -1,0 +1,22 @@
+file	rule	old	new
+src/main/java/ir/nojum/calendar/app/V3Android.kt	phrase: ویجت	تنظیم ویجت	تنظیم ابزارک
+src/main/java/ir/nojum/calendar/app/V3Android.kt	phrase: ویجت	تقویم اصلی ویجت	تقویم اصلی ابزارک
+src/main/java/ir/nojum/calendar/conv/Converters.kt	phrase: سایز	سایز کفش و لباس و انگشتر	اندازه کفش و لباس و انگشتر
+src/main/java/ir/nojum/calendar/gfx/ui/Screens.kt	phrase: BMI و بدن	BMI و بدن	شاخص توده‌ی بدن
+src/main/java/ir/nojum/calendar/gfx/ui/Screens.kt	phrase: گیج گرافیکی	گیج گرافیکی	نمودار عقربه‌ای
+src/main/java/ir/nojum/calendar/gfx/ui/Screens.kt	phrase: ویجت	ظاهر، ویجت و آیکون پویا	ظاهر، ابزارک و آیکون پویا
+src/main/java/ir/nojum/calendar/gfx/ui/feat/FeatureIndex.kt	phrase: ویجت	ظاهر و ویجت‌ها	ظاهر و ابزارک‌ها
+src/main/java/ir/nojum/calendar/gfx/ui/feat/FeatureIndex.kt	phrase: ویجت	شکل تاریخ، شیشه‌ای، آیکون و ویجت	شکل تاریخ، شیشه‌ای، آیکون و ابزارک
+src/main/java/ir/nojum/calendar/gfx/ui/feat/PSettings2.kt	phrase: ویجت	برنامه هیچ سرویس همیشه‌روشنی ندارد: اعلان و ویجت‌ها فقط در لحظه‌های لازم (نیمه‌شب، آغاز ساعت سیاره‌ای، اذان) با هشدار سیستمی به‌روز می‌شوند. برای کمترین مصرف، ساعات سعد و نحس را از اعلان بردارید و کیفیت سه‌بعدی را «متوسط» بگذارید.	برنامه هیچ سرویس همیشه‌روشنی ندارد: اعلان و ابزارک‌ها فقط در لحظه‌های لازم (نیمه‌شب، آغاز ساعت سیاره‌ای، اذان) با هشدار سیستمی به‌روز می‌شوند. برای کمترین مصرف، ساعات سعد و نحس را از اعلان بردارید و کیفیت سه‌بعدی را «متوسط» بگذارید.
+src/main/java/ir/nojum/calendar/gfx/ui/feat/PSettings2.kt	phrase: ویجت	ویجت‌ها	ابزارک‌ها
+src/main/java/ir/nojum/calendar/gfx/ui/feat/PSettings2.kt	phrase: ویجت	روی همه‌ی ویجت‌ها اعمال می‌شود	روی همه‌ی ابزارک‌ها اعمال می‌شود
+src/main/java/ir/nojum/calendar/gfx/ui/feat/PSettings2.kt	phrase: ویجت	تصویر ماه در ویجت تاریخ	تصویر ماه در ابزارک تاریخ
+src/main/java/ir/nojum/calendar/gfx/ui/feat/PSettings2.kt	phrase: ویجت	ویجت‌ها در اندازه‌ی واقعی صفحه رسم می‌شوند تا متن تیز بماند. برای تنظیم جدا برای هر ویجت، ویجت را نگه دارید و «تنظیمات ویجت» را بزنید.	ابزارک‌ها در اندازه‌ی واقعی صفحه رسم می‌شوند تا متن تیز بماند. برای تنظیم جدا برای هر ابزارک، ابزارک را نگه دارید و «تنظیمات ابزارک» را بزنید.
+src/main/java/ir/nojum/calendar/gfx/ui/feat/PSettings2.kt	phrase: ویجت	اعمال روی ویجت‌ها	اعمال روی ابزارک‌ها
+src/main/java/ir/nojum/calendar/gfx/ui/feat/PSettings2.kt	phrase: ویجت	ویجت‌ها به‌روز شدند	ابزارک‌ها به‌روز شدند
+src/main/java/ir/nojum/calendar/gfx/ui/feat/PSettings2.kt	phrase: ویجت	حذف تنظیمات جداگانه‌ی ویجت‌ها	حذف تنظیمات جداگانه‌ی ابزارک‌ها
+src/main/java/ir/nojum/calendar/gfx/ui/feat/PSettings2.kt	phrase: ویجت	همه‌ی ویجت‌ها از این تنظیمات پیروی می‌کنند	همه‌ی ابزارک‌ها از این تنظیمات پیروی می‌کنند
+src/main/java/ir/nojum/calendar/gfx/ui/feat/PV6Cal.kt	phrase: ویجت	نمایش در ماه، روز، اعلان و ویجت	نمایش در ماه، روز، اعلان و ابزارک
+src/main/java/ir/nojum/calendar/gfx/ui/feat/PV6Cal.kt	phrase: ویجت	ارقام در ویجت و اعلان	ارقام در ابزارک و اعلان
+src/main/java/ir/nojum/calendar/gfx/ui/feat/PV6Look.kt	phrase: ویجت	ظاهر، اعلان‌ها، تقویم و ویجت‌ها به حالت پیش‌فرض برمی‌گردند. یادداشت‌ها، رویدادها، اقساط، حساب‌ها و مکان حفظ می‌شوند.	ظاهر، اعلان‌ها، تقویم و ابزارک‌ها به حالت پیش‌فرض برمی‌گردند. یادداشت‌ها، رویدادها، اقساط، حساب‌ها و مکان حفظ می‌شوند.
+src/main/java/ir/nojum/calendar/gfx/ui/feat/PV6Look.kt	phrase: ویجت	برای اذان، اعلان‌ها و ویجت‌های دقیق، برنامه نباید «خوابانده» شود	برای اذان، اعلان‌ها و ابزارک‌های دقیق، برنامه نباید «خوابانده» شود

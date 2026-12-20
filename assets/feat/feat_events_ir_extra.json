@@ -1,0 +1,192 @@
+{
+ "meta": {
+  "about": "Extra Iranian commemorative days not in cal/events.json (feature agent). category: defense (دفاع مقدس) | cultural (مفاخر و فرهنگی). Dates are anniversaries of the historical events per the cited sources; not official holidays.",
+  "generated": "2026-11-15"
+ },
+ "events": [
+  {
+   "calendar": "solar",
+   "month": 11,
+   "day": 20,
+   "title": "آغاز عملیات والفجر ۸ و فتح فاو (۱۳۶۴ ه‍.ش)",
+   "category": "defense",
+   "src": "https://fa.wikipedia.org/wiki/عملیات_والفجر_۸"
+  },
+  {
+   "calendar": "solar",
+   "month": 10,
+   "day": 19,
+   "title": "آغاز عملیات کربلای ۵ (۱۳۶۵ ه‍.ش)",
+   "category": "defense",
+   "src": "https://fa.wikipedia.org/wiki/عملیات_کربلای_۵"
+  },
+  {
+   "calendar": "solar",
+   "month": 12,
+   "day": 17,
+   "title": "شهادت سردار محمدابراهیم همت (۱۳۶۲ ه‍.ش)",
+   "category": "defense",
+   "src": "https://fa.wikipedia.org/wiki/محمدابراهیم_همت"
+  },
+  {
+   "calendar": "solar",
+   "month": 12,
+   "day": 25,
+   "title": "شهادت سردار مهدی باکری در عملیات بدر (۱۳۶۳ ه‍.ش)",
+   "category": "defense",
+   "src": "https://fa.wikipedia.org/wiki/مهدی_باکری"
+  },
+  {
+   "calendar": "solar",
+   "month": 6,
+   "day": 31,
+   "title": "آغاز جنگ تحمیلی عراق علیه ایران (۱۳۵۹ ه‍.ش)",
+   "category": "defense",
+   "src": "https://fa.wikipedia.org/wiki/جنگ_ایران_و_عراق"
+  },
+  {
+   "calendar": "solar",
+   "month": 5,
+   "day": 29,
+   "title": "پایان جنگ تحمیلی و برقراری آتش‌بس (۱۳۶۷ ه‍.ش)",
+   "category": "defense",
+   "src": "https://fa.wikipedia.org/wiki/قطعنامه_۵۹۸_شورای_امنیت"
+  },
+  {
+   "calendar": "solar",
+   "month": 8,
+   "day": 21,
+   "title": "زادروز نیما یوشیج، پدر شعر نو (۱۲۷۶ ه‍.ش)",
+   "category": "cultural",
+   "src": "https://fa.wikipedia.org/wiki/نیما_یوشیج"
+  },
+  {
+   "calendar": "solar",
+   "month": 8,
+   "day": 8,
+   "title": "عملیات طریق‌القدس و آزادسازی بستان (۱۳۶۰ ه‍.ش)",
+   "category": "defense",
+   "src": "https://fa.wikipedia.org/wiki/عملیات_طریق‌القدس"
+  },
+  {
+   "calendar": "solar",
+   "month": 12,
+   "day": 20,
+   "title": "آغاز عملیات خیبر (۱۳۶۲ ه‍.ش)",
+   "category": "defense",
+   "src": "https://fa.wikipedia.org/wiki/عملیات_خیبر"
+  },
+  {
+   "calendar": "solar",
+   "month": 4,
+   "day": 9,
+   "title": "حمله‌ی ناو آمریکایی وینسنس به هواپیمای مسافربری ایران‌ایر (۱۳۶۷ ه‍.ش)",
+   "category": "defense",
+   "src": "https://fa.wikipedia.org/wiki/پرواز_۶۵۵_ایران‌ایر"
+  },
+  {
+   "calendar": "solar",
+   "month": 5,
+   "day": 5,
+   "title": "عملیات مرصاد (۱۳۶۷ ه‍.ش)",
+   "category": "defense",
+   "src": "https://fa.wikipedia.org/wiki/عملیات_مرصاد"
+  },
+  {
+   "calendar": "solar",
+   "month": 10,
+   "day": 18,
+   "title": "حمله‌ی موشکی سپاه به پایگاه عین‌الاسد (۱۳۹۸ ه‍.ش)",
+   "category": "contemporary",
+   "src": "https://fa.wikipedia.org/wiki/حمله_به_پایگاه_عین‌الاسد"
+  },
+  {
+   "calendar": "solar",
+   "month": 1,
+   "day": 26,
+   "title": "عملیات وعده‌ی صادق ۱ (۱۴۰۳ ه‍.ش)",
+   "category": "contemporary",
+   "src": "https://fa.wikipedia.org/wiki/عملیات_وعده_صادق"
+  },
+  {
+   "calendar": "solar",
+   "month": 7,
+   "day": 10,
+   "title": "عملیات وعده‌ی صادق ۲ (۱۴۰۳ ه‍.ش)",
+   "category": "contemporary",
+   "src": "https://fa.wikipedia.org/wiki/عملیات_وعده_صادق_۲"
+  },
+  {
+   "calendar": "solar",
+   "month": 2,
+   "day": 30,
+   "title": "شهادت رئیس‌جمهور سید ابراهیم رئیسی و همراهان (۱۴۰۳ ه‍.ش)",
+   "category": "contemporary",
+   "src": "https://fa.wikipedia.org/wiki/سقوط_بالگرد_رئیس‌جمهور_ایران_در_۱۴۰۳"
+  },
+  {
+   "calendar": "solar",
+   "month": 3,
+   "day": 23,
+   "title": "آغاز جنگ ۱۲ روزه با حمله‌ی رژیم صهیونیستی (۱۴۰۴ ه‍.ش)",
+   "category": "contemporary",
+   "src": "https://fa.wikipedia.org/wiki/جنگ_ایران_و_اسرائیل"
+  },
+  {
+   "calendar": "solar",
+   "month": 4,
+   "day": 1,
+   "title": "حمله‌ی آمریکا به تأسیسات هسته‌ای فردو، نطنز و اصفهان (۱۴۰۴ ه‍.ش)",
+   "category": "contemporary",
+   "src": "https://fa.wikipedia.org/wiki/جنگ_ایران_و_اسرائیل"
+  },
+  {
+   "calendar": "solar",
+   "month": 4,
+   "day": 2,
+   "title": "حمله‌ی موشکی ایران به پایگاه العدید (۱۴۰۴ ه‍.ش)",
+   "category": "contemporary",
+   "src": "https://fa.wikipedia.org/wiki/جنگ_ایران_و_اسرائیل"
+  },
+  {
+   "calendar": "solar",
+   "month": 4,
+   "day": 3,
+   "title": "پایان جنگ ۱۲ روزه و برقراری آتش‌بس (۱۴۰۴ ه‍.ش)",
+   "category": "contemporary",
+   "src": "https://fa.wikipedia.org/wiki/جنگ_ایران_و_اسرائیل"
+  },
+  {
+   "calendar": "solar",
+   "month": 12,
+   "day": 9,
+   "title": "شهادت رهبر انقلاب اسلامی آیت‌الله سید علی خامنه‌ای و آغاز جنگ ۱۴۰۴ (۱۴۰۴ ه‍.ش)",
+   "category": "contemporary",
+   "src": "https://en.irna.ir/news/86181449"
+  },
+  {
+   "calendar": "solar",
+   "month": 12,
+   "day": 17,
+   "title": "انتخاب آیت‌الله سید مجتبی خامنه‌ای به رهبری (۱۴۰۴ ه‍.ش)",
+   "category": "contemporary",
+   "src": "https://fa.wikipedia.org/wiki/مجتبی_خامنه‌ای"
+  },
+  {
+   "calendar": "solar",
+   "month": 1,
+   "day": 19,
+   "title": "برقراری آتش‌بس موقت جنگ ۱۴۰۴ (۱۴۰۵ ه‍.ش)",
+   "category": "contemporary",
+   "src": "https://en.wikipedia.org/wiki/2026_Iran_war_ceasefire"
+  },
+  {
+   "calendar": "solar",
+   "month": 10,
+   "day": 5,
+   "title": "روز ایمنی در برابر زلزله · سالروز زلزله‌ی بم (۱۳۸۲ ه‍.ش)",
+   "category": "contemporary",
+   "src": ""
+  }
+ ]
+}

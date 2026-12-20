@@ -1,0 +1,9 @@
+#!/bin/bash
+# v9 JVM preview: test/v9/run.sh <outdir> "<script>"
+set -e
+T=/workspace/work/tools; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
+N=/workspace/work/nj; B=${NJ_PREV:-/tmp/v9prev}; mkdir -p $B; J=${NJ_JARS:-$N/build/jars}; STD=$T/kotlinc/kotlinc/lib/kotlin-stdlib.jar
+CP=$J/core.jar:$J/astro.jar:$J/cal.jar:$J/places.jar:$J/ikh.jar:$J/conv.jar:$J/data.jar:$J/gl.jar:$J/ui.jar:$J/feat.jar:$J/feat9.jar
+if [ ! -f $B/c/ok ] || [ $N/test/v9/Shots.kt -nt $B/c/ok ]; then rm -rf $B/c; mkdir -p $B/c
+$T/kotlinc/kotlinc/bin/kotlinc -jvm-target 17 -nowarn -cp $CP -d $B/c $N/test/F/AwtG2.kt $N/test/v9/Shots.kt $N/test/v12/SqlJvm.kt 2>&1 | grep -E "error" -A2 | head -20; touch $B/c/ok; fi
+java -Djava.awt.headless=true ${CHECK:+-Dcheck=$CHECK} -Dnow=${NOW:-1795069800000} -cp $B/c:$CP:$STD:$T/sqlite-jdbc.jar ir.nojum.calendar.test.v9.Shots "$@"

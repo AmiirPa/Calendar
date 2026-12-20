@@ -1,0 +1,68 @@
+load ir.bin: 430 ms (99849 places), world.bin: 408 ms (234112 places)
+PASS normalization parity Kotlin vs builder: 8911/8911
+PASS search 'تهران' -> [تهران/CAPITAL/تهران/ایران, تهران/VILLAGE/تهران/ایران, تهرانی/VILLAGE/فارس/ایران]
+PASS search 'تهر' -> [تهران/CAPITAL/تهران/ایران, ⁨تهر⁩ | ⁨Thairé⁩/CITY/نوول آکویتین/فرانسه, طهر/VILLAGE/هرمزگان/ایران]
+PASS search 'شيراز' -> [شیراز/PROVINCE_CAPITAL/فارس/ایران, شیراز/VILLAGE/آذربایجان شرقی/ایران, شیرازک/VILLAGE/قزوین/ایران]
+PASS search 'كرمانشاه' -> [کرمانشاه/PROVINCE_CAPITAL/کرمانشاه/ایران, کرمانشاه/VILLAGE/یزد/ایران, گرماشا/VILLAGE/کهگیلویه و بویراحمد/ایران]
+PASS search 'مشهد' -> [مشهد/PROVINCE_CAPITAL/خراسان رضوی/ایران, ⁨مشهد⁩ | ⁨Mashhad⁩/COUNTY_SEAT/ولایت بدخشان/افغانستان, مشهد/VILLAGE/قزوین/ایران]
+PASS search 'اصفهان' -> [اصفهان/PROVINCE_CAPITAL/اصفهان/ایران, اصفهانک/VILLAGE/اصفهان/ایران, اصفهانجیق/VILLAGE/آذربایجان شرقی/ایران]
+PASS search 'قم' -> [قم/PROVINCE_CAPITAL/قم/ایران, قم/VILLAGE/خراسان رضوی/ایران, شهرضا/COUNTY_SEAT/اصفهان/ایران]
+PASS search 'tehran' -> [تهران/CAPITAL/تهران/ایران, تیران/COUNTY_SEAT/اصفهان/ایران, تیغ رعنا/VILLAGE/سمنان/ایران]
+PASS search 'isfahan' -> [اصفهان/PROVINCE_CAPITAL/اصفهان/ایران, اصفهانجیق/VILLAGE/آذربایجان شرقی/ایران, اصفهانک/VILLAGE/مرکزی/ایران]
+PASS search 'esfahan' -> [اصفهان/PROVINCE_CAPITAL/اصفهان/ایران, اصفهانک/VILLAGE/اصفهان/ایران, اصفهانجیق/VILLAGE/آذربایجان شرقی/ایران]
+PASS search 'mashad' -> [مشهد/PROVINCE_CAPITAL/خراسان رضوی/ایران, مشهد بارزجان/VILLAGE/مرکزی/ایران, مَشهَد/VILLAGE/سیستان و بلوچستان/ایران]
+PASS search 'ابیانه' -> [ابیانه/VILLAGE/اصفهان/ایران]
+PASS search 'abyaneh' -> [ابیانه/VILLAGE/اصفهان/ایران, ⁨بونیا⁩ | ⁨Bunia⁩/PROVINCE_CAPITAL/استان ایتوری/کنگو - کینشاسا, بانه/COUNTY_SEAT/کردستان/ایران]
+PASS search 'ماسوله' -> [ماسوله/CITY/گیلان/ایران, ماسوله خانی/VILLAGE/گیلان/ایران, کُهنِه ماسولِه/VILLAGE/گیلان/ایران]
+PASS search 'کندوان' in آذربایجان شرقی -> [کندوان/VILLAGE/آذربایجان شرقی/ایران, کندوان/VILLAGE/آذربایجان شرقی/ایران, کندوان/VILLAGE/آذربایجان شرقی/ایران]
+PASS search 'london' -> [⁨لندن⁩ | ⁨London⁩/CAPITAL/انگلستان/انگلستان, ⁨لندن⁩ | ⁨London⁩/COUNTY_SEAT/اوهایو/ایالات متحده, ⁨لندن⁩ | ⁨London⁩/COUNTY_SEAT/کنتاکی/ایالات متحده]
+PASS search 'لندن' -> [⁨لندن⁩ | ⁨London⁩/CAPITAL/انگلستان/انگلستان, ⁨لندن⁩ | ⁨London⁩/COUNTY_SEAT/اوهایو/ایالات متحده, ⁨لندن⁩ | ⁨London⁩/COUNTY_SEAT/کنتاکی/ایالات متحده]
+PASS search 'istanbul' -> [⁨استانبول⁩ | ⁨Istanbul⁩/PROVINCE_CAPITAL/استانبول/ترکیه, ویستان بالا/VILLAGE/زنجان/ایران, سیستان علیا/VILLAGE/فارس/ایران]
+PASS search 'نجف' -> [⁨نجف⁩ | ⁨Najaf⁩/PROVINCE_CAPITAL/استان نجف/عراق, نجف/VILLAGE/خراسان شمالی/ایران, نجف/VILLAGE/سیستان و بلوچستان/ایران]
+PASS ZWNJ/space/Arabic-yeh variants give identical results (50)
+PASS Finglish 'hoseinabad' finds حسین‌آباد villages (41/50)
+PASS province filter: 'آباد' in فارس -> 100 hits, all in فارس
+PASS provinces() = 31: [آذربایجان شرقی, آذربایجان غربی, اردبیل, اصفهان, البرز, ایلام]…
+PASS counties total = 484
+PASS placesIn(شمیرانات) = 145 places, has تجریش & فشم
+INFO Maymand village: 30.2295,55.3756 (6.8 km from landscape centroid)
+PASS ref ابیانه (اصفهان, Wikidata Q336409): 0.19 km off, elev=2208 pop=301 county=نطنز approx=false
+PASS ref ماسوله (گیلان, Wikidata Q862310): 0.03 km off, elev=1050 pop=393 county=فومن approx=false
+PASS ref کندوان (آذربایجان شرقی, Wikidata Q1818028): 0.06 km off, elev=2224 pop=450 county=اسکو approx=false
+PASS ref ماخونیک (خراسان جنوبی, Wikidata Q6739444): 0.14 km off, elev=1598 pop=787 county=سربیشه approx=false
+PASS ref پالنگان (کردستان, Wikidata Q5858551): 0.03 km off, elev=992 pop=809 county=کامیاران approx=false
+PASS ref اصفهک (خراسان جنوبی, Wikidata Q5726158): 0.05 km off, elev=1054 pop=763 county=طبس approx=false
+PASS ref خرانق (یزد, Wikidata Q2626865): 0.18 km off, elev=1765 pop=null county=اردکان approx=false
+PASS ref فیلبند (مازندران, Wikidata Q5720718): 0.10 km off, elev=2300 pop=148 county=بابل approx=false
+PASS ref ورکانه (همدان, Wikidata Q3663520): 0.02 km off, elev=2234 pop=713 county=همدان approx=false
+PASS ref نیاسر (اصفهان, Wikidata Q4359629): 0.39 km off, elev=1636 pop=2319 county=کاشان approx=false
+PASS ref سرآقاسید (چهارمحال و بختیاری, Wikidata Q5363556): 0.01 km off, elev=2086 pop=1698 county=کوهرنگ approx=false
+PASS ref انجدان (مرکزی, Wikidata Q551374): 0.10 km off, elev=1986 pop=296 county=اراک approx=false
+PASS ref تهران (تهران, Wikidata Q3616): 0.06 km off, elev=1170 pop=8693706 county=تهران approx=false
+PASS ref مشهد (خراسان رضوی, Wikidata Q121157): 1.50 km off, elev=980 pop=3001184 county=مشهد approx=false
+PASS nearest(Azadi tower) = [طرشت 1.2km, فرودگاه بین المللی مهرآباد 1.4km, چهارراه تیموری 1.5km]
+PASS nearestCity(Azadi tower) = تهران
+PASS nearest(Istanbul) = [⁨سولتاناهمت⁩ | ⁨Sultanahmet⁩/Europe/Istanbul 0.5km]
+PASS nearest(Masuleh coords) = [ماسوله 0.03km]
+PASS nearest(Sydney) = [⁨سیدنی⁩ | ⁨Sydney⁩/Australia/Sydney]
+PASS nearest(Fairbanks) = [Fairbanks 1.6km]
+PASS byId(112931) round-trip
+PASS byId(world 2643743) round-trip
+search latency over 28 queries (ir+world, limit 20): avg 10.8 ms, max 31.0 ms (ت)
+PASS search max latency < 150 ms on JVM
+nearest(): 0.062 ms/query (2000 random points in Iran, 2000 found)
+ir.bin: 99849 places, Persian names 99847, approx 18083, with population 61439, kinds [(CAPITAL, 1), (PROVINCE_CAPITAL, 29), (COUNTY_SEAT, 435), (CITY, 1112), (VILLAGE, 93998), (HAMLET, 1368), (LOCALITY, 2906)]
+world.bin: 234112 places, Persian names 234112, countries 252
+PASS v11: every foreign place has a Persian name (234112/234112)
+PASS search 'لندن' -> ⁨لندن⁩ | ⁨London⁩/GB
+PASS search 'London' -> لندن/GB
+PASS displayName isolates «لندن | London»
+PASS world search 'پاریس' -> پاریس | Paris
+PASS world search 'Paris' -> پاریس | Paris
+PASS world search 'استانبول' -> استانبول | Istanbul
+PASS world search 'توکیو' -> توکیو | Tokyo
+PASS world search 'نیویورک' -> نیویورک | New York City
+   translit miss: 1688161	PH	Santa Fe	سانتا ف	1 fa=true en=false
+transliterated sample found in both scripts: 44/45
+PASS transliterated names searchable in both scripts (>=90 % of sample; common names can rank below 20 namesakes)
+ALL PASS

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/widget_image" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:contentDescription="@string/w12_clock"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:layoutDirection="ltr">
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="54"/>
+        <AnalogClock android:id="@+id/c_analog" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="46"
+            android:dial="@drawable/c12_dial" android:hand_hour="@drawable/c12_classic_h" android:hand_minute="@drawable/c12_classic_m"/>
+    </LinearLayout>
+    <!-- #87: tap = refresh this widget now -->
+    <ImageView android:id="@+id/w_refresh" android:layout_width="30dp" android:layout_height="30dp" android:layout_gravity="top|left"
+        android:padding="7dp" android:src="@drawable/ic_w_refresh" android:alpha="0.55" android:tint="#FF8A8FA8" android:contentDescription="@string/widget_name"/>
+</FrameLayout>

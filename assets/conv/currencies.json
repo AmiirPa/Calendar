@@ -1,0 +1,448 @@
+{
+"currencies": [
+{
+"code": "USD",
+"fa": "دلار آمریکا",
+"en": "US Dollar",
+"sym": "$"
+},
+{
+"code": "EUR",
+"fa": "یورو",
+"en": "Euro",
+"sym": "€"
+},
+{
+"code": "GBP",
+"fa": "پوند انگلیس",
+"en": "British Pound",
+"sym": "£"
+},
+{
+"code": "IRR",
+"fa": "ریال ایران",
+"en": "Iranian Rial",
+"sym": "﷼"
+},
+{
+"code": "AED",
+"fa": "درهم امارات",
+"en": "UAE Dirham",
+"sym": "د.إ"
+},
+{
+"code": "TRY",
+"fa": "لیر ترکیه",
+"en": "Turkish Lira",
+"sym": "₺"
+},
+{
+"code": "CNY",
+"fa": "یوان چین",
+"en": "Chinese Yuan",
+"sym": "¥"
+},
+{
+"code": "JPY",
+"fa": "ین ژاپن",
+"en": "Japanese Yen",
+"sym": "¥"
+},
+{
+"code": "CHF",
+"fa": "فرانک سوئیس",
+"en": "Swiss Franc",
+"sym": "Fr"
+},
+{
+"code": "CAD",
+"fa": "دلار کانادا",
+"en": "Canadian Dollar",
+"sym": "$"
+},
+{
+"code": "AUD",
+"fa": "دلار استرالیا",
+"en": "Australian Dollar",
+"sym": "$"
+},
+{
+"code": "NZD",
+"fa": "دلار نیوزیلند",
+"en": "New Zealand Dollar",
+"sym": "$"
+},
+{
+"code": "RUB",
+"fa": "روبل روسیه",
+"en": "Russian Ruble",
+"sym": "₽"
+},
+{
+"code": "INR",
+"fa": "روپیه هند",
+"en": "Indian Rupee",
+"sym": "₹"
+},
+{
+"code": "PKR",
+"fa": "روپیه پاکستان",
+"en": "Pakistani Rupee",
+"sym": "₨"
+},
+{
+"code": "AFN",
+"fa": "افغانی افغانستان",
+"en": "Afghan Afghani",
+"sym": "؋"
+},
+{
+"code": "IQD",
+"fa": "دینار عراق",
+"en": "Iraqi Dinar",
+"sym": "ع.د"
+},
+{
+"code": "KWD",
+"fa": "دینار کویت",
+"en": "Kuwaiti Dinar",
+"sym": "د.ك"
+},
+{
+"code": "SAR",
+"fa": "ریال عربستان",
+"en": "Saudi Riyal",
+"sym": "﷼"
+},
+{
+"code": "QAR",
+"fa": "ریال قطر",
+"en": "Qatari Riyal",
+"sym": "﷼"
+},
+{
+"code": "OMR",
+"fa": "ریال عمان",
+"en": "Omani Rial",
+"sym": "﷼"
+},
+{
+"code": "BHD",
+"fa": "دینار بحرین",
+"en": "Bahraini Dinar",
+"sym": "BD"
+},
+{
+"code": "AMD",
+"fa": "درام ارمنستان",
+"en": "Armenian Dram",
+"sym": "֏"
+},
+{
+"code": "AZN",
+"fa": "منات آذربایجان",
+"en": "Azerbaijani Manat",
+"sym": "₼"
+},
+{
+"code": "GEL",
+"fa": "لاری گرجستان",
+"en": "Georgian Lari",
+"sym": "₾"
+},
+{
+"code": "TMT",
+"fa": "منات ترکمنستان",
+"en": "Turkmen Manat",
+"sym": "m"
+},
+{
+"code": "TJS",
+"fa": "سامانی تاجیکستان",
+"en": "Tajik Somoni",
+"sym": "SM"
+},
+{
+"code": "KZT",
+"fa": "تنگه قزاقستان",
+"en": "Kazakh Tenge",
+"sym": "₸"
+},
+{
+"code": "UZS",
+"fa": "سوم ازبکستان",
+"en": "Uzbek Som",
+"sym": "soʻm"
+},
+{
+"code": "SEK",
+"fa": "کرون سوئد",
+"en": "Swedish Krona",
+"sym": "kr"
+},
+{
+"code": "NOK",
+"fa": "کرون نروژ",
+"en": "Norwegian Krone",
+"sym": "kr"
+},
+{
+"code": "DKK",
+"fa": "کرون دانمارک",
+"en": "Danish Krone",
+"sym": "kr"
+},
+{
+"code": "PLN",
+"fa": "زلوتی لهستان",
+"en": "Polish Zloty",
+"sym": "zł"
+},
+{
+"code": "CZK",
+"fa": "کرون چک",
+"en": "Czech Koruna",
+"sym": "Kč"
+},
+{
+"code": "HUF",
+"fa": "فورینت مجارستان",
+"en": "Hungarian Forint",
+"sym": "Ft"
+},
+{
+"code": "RON",
+"fa": "لئو رومانی",
+"en": "Romanian Leu",
+"sym": "lei"
+},
+{
+"code": "BGN",
+"fa": "لف بلغارستان",
+"en": "Bulgarian Lev",
+"sym": "лв"
+},
+{
+"code": "UAH",
+"fa": "گریونا اوکراین",
+"en": "Ukrainian Hryvnia",
+"sym": "₴"
+},
+{
+"code": "BYN",
+"fa": "روبل بلاروس",
+"en": "Belarusian Ruble",
+"sym": "Br"
+},
+{
+"code": "HKD",
+"fa": "دلار هنگ‌کنگ",
+"en": "Hong Kong Dollar",
+"sym": "$"
+},
+{
+"code": "SGD",
+"fa": "دلار سنگاپور",
+"en": "Singapore Dollar",
+"sym": "$"
+},
+{
+"code": "MYR",
+"fa": "رینگیت مالزی",
+"en": "Malaysian Ringgit",
+"sym": "RM"
+},
+{
+"code": "THB",
+"fa": "بات تایلند",
+"en": "Thai Baht",
+"sym": "฿"
+},
+{
+"code": "IDR",
+"fa": "روپیه اندونزی",
+"en": "Indonesian Rupiah",
+"sym": "Rp"
+},
+{
+"code": "KRW",
+"fa": "وون کره جنوبی",
+"en": "South Korean Won",
+"sym": "₩"
+},
+{
+"code": "PHP",
+"fa": "پزو فیلیپین",
+"en": "Philippine Peso",
+"sym": "₱"
+},
+{
+"code": "VND",
+"fa": "دانگ ویتنام",
+"en": "Vietnamese Dong",
+"sym": "₫"
+},
+{
+"code": "BRL",
+"fa": "رئال برزیل",
+"en": "Brazilian Real",
+"sym": "R$"
+},
+{
+"code": "MXN",
+"fa": "پزو مکزیک",
+"en": "Mexican Peso",
+"sym": "$"
+},
+{
+"code": "ARS",
+"fa": "پزو آرژانتین",
+"en": "Argentine Peso",
+"sym": "$"
+},
+{
+"code": "ZAR",
+"fa": "راند آفریقای جنوبی",
+"en": "South African Rand",
+"sym": "R"
+},
+{
+"code": "EGP",
+"fa": "پوند مصر",
+"en": "Egyptian Pound",
+"sym": "£"
+},
+{
+"code": "SYP",
+"fa": "پوند سوریه",
+"en": "Syrian Pound",
+"sym": "£"
+},
+{
+"code": "LBP",
+"fa": "پوند لبنان",
+"en": "Lebanese Pound",
+"sym": "£"
+},
+{
+"code": "JOD",
+"fa": "دینار اردن",
+"en": "Jordanian Dinar",
+"sym": "JD"
+},
+{
+"code": "ILS",
+"fa": "شِکِل",
+"en": "Israeli Shekel",
+"sym": "₪"
+},
+{
+"code": "MAD",
+"fa": "درهم مراکش",
+"en": "Moroccan Dirham",
+"sym": "د.م."
+},
+{
+"code": "TND",
+"fa": "دینار تونس",
+"en": "Tunisian Dinar",
+"sym": "د.ت"
+},
+{
+"code": "DZD",
+"fa": "دینار الجزایر",
+"en": "Algerian Dinar",
+"sym": "د.ج"
+},
+{
+"code": "LKR",
+"fa": "روپیه سریلانکا",
+"en": "Sri Lankan Rupee",
+"sym": "Rs"
+},
+{
+"code": "BDT",
+"fa": "تاکای بنگلادش",
+"en": "Bangladeshi Taka",
+"sym": "৳"
+},
+{
+"code": "NPR",
+"fa": "روپیه نپال",
+"en": "Nepalese Rupee",
+"sym": "Rs"
+},
+{
+"code": "ISK",
+"fa": "کرون ایسلند",
+"en": "Icelandic Krona",
+"sym": "kr"
+},
+{
+"code": "NGN",
+"fa": "نایرا نیجریه",
+"en": "Nigerian Naira",
+"sym": "₦"
+},
+{
+"code": "KES",
+"fa": "شیلینگ کنیا",
+"en": "Kenyan Shilling",
+"sym": "KSh"
+},
+{
+"code": "CLP",
+"fa": "پزو شیلی",
+"en": "Chilean Peso",
+"sym": "$"
+},
+{
+"code": "COP",
+"fa": "پزو کلمبیا",
+"en": "Colombian Peso",
+"sym": "$"
+},
+{
+"code": "TWD",
+"fa": "دلار تایوان",
+"en": "New Taiwan Dollar",
+"sym": "NT$"
+},
+{
+"code": "KGS",
+"fa": "سوم قرقیزستان",
+"en": "Kyrgyz Som",
+"sym": "с"
+},
+{
+"code": "MNT",
+"fa": "توگریک مغولستان",
+"en": "Mongolian Tögrög",
+"sym": "₮"
+},
+{
+"code": "YER",
+"fa": "ریال یمن",
+"en": "Yemeni Rial",
+"sym": "﷼"
+},
+{
+"code": "LYD",
+"fa": "دینار لیبی",
+"en": "Libyan Dinar",
+"sym": "ل.د"
+},
+{
+"code": "XAU",
+"fa": "اونس طلا",
+"en": "Gold (troy oz)",
+"sym": "XAU"
+},
+{
+"code": "XAG",
+"fa": "اونس نقره",
+"en": "Silver (troy oz)",
+"sym": "XAG"
+}
+]
+}

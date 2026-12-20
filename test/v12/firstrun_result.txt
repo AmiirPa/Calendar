@@ -1,0 +1,45 @@
+ok   first-run copy mafatih.sqlite method=DEFLATED 679936 B identical=true
+ok   first-run copy occasions_wiki.sqlite method=DEFLATED 606208 B identical=true
+ok   first-run copy places_lite.sqlite method=DEFLATED 55169024 B identical=true
+ok   first-run copy quran.sqlite method=DEFLATED 3375104 B identical=true
+ok   stream assets/astro/const_bounds.bin method=DEFLATED 14847 B
+ok   stream assets/astro/const_lines.bin method=DEFLATED 4366 B
+ok   stream assets/astro/elpmpp02.bin method=DEFLATED 233480 B
+ok   stream assets/astro/stars.bin method=DEFLATED 309929 B
+ok   stream assets/astro/vsop87d.bin method=DEFLATED 321744 B
+ok   stream assets/feat/coast.bin method=DEFLATED 235880 B
+ok   stream assets/geo/world50.bin method=DEFLATED 322087 B
+ok   stream assets/places/ir.bin method=DEFLATED 14592756 B
+ok   stream assets/places/world.bin method=DEFLATED 28228608 B
+ok   stream assets/v12/cliopatria.njhm method=DEFLATED 29822066 B
+ok   stream assets/v12/const88.bin method=DEFLATED 22811 B
+ok   stream assets/v12/ne_geo.bin method=DEFLATED 5165201 B
+ok   stream assets/v12/shrines.bin method=DEFLATED 36655 B
+ok   stream assets/v12/tzdb.bin method=DEFLATED 364772 B
+ok   stream assets/v12/wmm2025.bin method=DEFLATED 1464 B
+ok   PlaceDb(ir.bin from APK) تهران -> Place(id=112931, nameFa=تهران, nameEn=Tehran, province=تهران, provinceEn=Tehran, county=تهران, countyEn=Tehran, country=ایران, countryEn=Iran, countryCode=IR, lat=35.68925, lon=51.3896, elevation=1170, tz=Asia/Tehran, population=8693706, kind=CAPITAL, approximate=false, transliterated=false)
+ok   VSOP87 (vsop87d.bin from APK) Mars lon JD2461000.5 = 251.92290112303272
+FIRSTRUN stream/copy failures: 0
+ok   NjNorm: 29275 vectors, 0 mismatches
+ok   NjNorm samples
+ok   places: تهران -> تهران
+ok   places: مشه -> Mashhad
+ok   places: kerbala -> Karbala
+ok   places: constantinople -> Istanbul
+ok   places_lite count 279701
+ok   shrines 343
+ok   const88 88
+ok   ne_geo seas 8
+ok   Tehran nearest sea دریای مازندران 108 km
+ok   Karbala in IQ
+ok   WMM Tehran D=4.9691052903571125
+ok   tzdb Tehran 2026 offset 12600
+     hist -500: شاهنشاهی هخامنشی
+     hist 1000: آل بویه
+     hist 1600: دودمان صفوی
+     hist 1900: دودمان قاجار
+ok   Buyid override (3 names)
+ok   Ghomshei ayas 6236
+ok   mafatih sections 81
+ok   wiki: event 269 -> محیط‌بان
+DATA12 PASS

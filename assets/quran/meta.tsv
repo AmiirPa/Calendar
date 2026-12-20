@@ -1,0 +1,114 @@
+1	7	0	الفاتحة	Al-Faatiha	The Opening	Meccan	5
+2	286	7	البقرة	Al-Baqara	The Cow	Medinan	87
+3	200	293	آل عمران	Aal-i-Imraan	The Family of Imraan	Medinan	89
+4	176	493	النساء	An-Nisaa	The Women	Medinan	92
+5	120	669	المائدة	Al-Maaida	The Table	Medinan	112
+6	165	789	الأنعام	Al-An'aam	The Cattle	Meccan	55
+7	206	954	الأعراف	Al-A'raaf	The Heights	Meccan	39
+8	75	1160	الأنفال	Al-Anfaal	The Spoils of War	Medinan	88
+9	129	1235	التوبة	At-Tawba	The Repentance	Medinan	113
+10	109	1364	يونس	Yunus	Jonas	Meccan	51
+11	123	1473	هود	Hud	Hud	Meccan	52
+12	111	1596	يوسف	Yusuf	Joseph	Meccan	53
+13	43	1707	الرعد	Ar-Ra'd	The Thunder	Medinan	96
+14	52	1750	ابراهيم	Ibrahim	Abraham	Meccan	72
+15	99	1802	الحجر	Al-Hijr	The Rock	Meccan	54
+16	128	1901	النحل	An-Nahl	The Bee	Meccan	70
+17	111	2029	الإسراء	Al-Israa	The Night Journey	Meccan	50
+18	110	2140	الكهف	Al-Kahf	The Cave	Meccan	69
+19	98	2250	مريم	Maryam	Mary	Meccan	44
+20	135	2348	طه	Taa-Haa	Taa-Haa	Meccan	45
+21	112	2483	الأنبياء	Al-Anbiyaa	The Prophets	Meccan	73
+22	78	2595	الحج	Al-Hajj	The Pilgrimage	Medinan	103
+23	118	2673	المؤمنون	Al-Muminoon	The Believers	Meccan	74
+24	64	2791	النور	An-Noor	The Light	Medinan	102
+25	77	2855	الفرقان	Al-Furqaan	The Criterion	Meccan	42
+26	227	2932	الشعراء	Ash-Shu'araa	The Poets	Meccan	47
+27	93	3159	النمل	An-Naml	The Ant	Meccan	48
+28	88	3252	القصص	Al-Qasas	The Stories	Meccan	49
+29	69	3340	العنكبوت	Al-Ankaboot	The Spider	Meccan	85
+30	60	3409	الروم	Ar-Room	The Romans	Meccan	84
+31	34	3469	لقمان	Luqman	Luqman	Meccan	57
+32	30	3503	السجدة	As-Sajda	The Prostration	Meccan	75
+33	73	3533	الأحزاب	Al-Ahzaab	The Clans	Medinan	90
+34	54	3606	سبإ	Saba	Sheba	Meccan	58
+35	45	3660	فاطر	Faatir	The Originator	Meccan	43
+36	83	3705	يس	Yaseen	Yaseen	Meccan	41
+37	182	3788	الصافات	As-Saaffaat	Those drawn up in Ranks	Meccan	56
+38	88	3970	ص	Saad	The letter Saad	Meccan	38
+39	75	4058	الزمر	Az-Zumar	The Groups	Meccan	59
+40	85	4133	غافر	Al-Ghaafir	The Forgiver	Meccan	60
+41	54	4218	فصلت	Fussilat	Explained in detail	Meccan	61
+42	53	4272	الشورى	Ash-Shura	Consultation	Meccan	62
+43	89	4325	الزخرف	Az-Zukhruf	Ornaments of gold	Meccan	63
+44	59	4414	الدخان	Ad-Dukhaan	The Smoke	Meccan	64
+45	37	4473	الجاثية	Al-Jaathiya	Crouching	Meccan	65
+46	35	4510	الأحقاف	Al-Ahqaf	The Dunes	Meccan	66
+47	38	4545	محمد	Muhammad	Muhammad	Medinan	95
+48	29	4583	الفتح	Al-Fath	The Victory	Medinan	111
+49	18	4612	الحجرات	Al-Hujuraat	The Inner Apartments	Medinan	106
+50	45	4630	ق	Qaaf	The letter Qaaf	Meccan	34
+51	60	4675	الذاريات	Adh-Dhaariyat	The Winnowing Winds	Meccan	67
+52	49	4735	الطور	At-Tur	The Mount	Meccan	76
+53	62	4784	النجم	An-Najm	The Star	Meccan	23
+54	55	4846	القمر	Al-Qamar	The Moon	Meccan	37
+55	78	4901	الرحمن	Ar-Rahmaan	The Beneficent	Medinan	97
+56	96	4979	الواقعة	Al-Waaqia	The Inevitable	Meccan	46
+57	29	5075	الحديد	Al-Hadid	The Iron	Medinan	94
+58	22	5104	المجادلة	Al-Mujaadila	The Pleading Woman	Medinan	105
+59	24	5126	الحشر	Al-Hashr	The Exile	Medinan	101
+60	13	5150	الممتحنة	Al-Mumtahana	She that is to be examined	Medinan	91
+61	14	5163	الصف	As-Saff	The Ranks	Medinan	109
+62	11	5177	الجمعة	Al-Jumu'a	Friday	Medinan	110
+63	11	5188	المنافقون	Al-Munaafiqoon	The Hypocrites	Medinan	104
+64	18	5199	التغابن	At-Taghaabun	Mutual Disillusion	Medinan	108
+65	12	5217	الطلاق	At-Talaaq	Divorce	Medinan	99
+66	12	5229	التحريم	At-Tahrim	The Prohibition	Medinan	107
+67	30	5241	الملك	Al-Mulk	The Sovereignty	Meccan	77
+68	52	5271	القلم	Al-Qalam	The Pen	Meccan	2
+69	52	5323	الحاقة	Al-Haaqqa	The Reality	Meccan	78
+70	44	5375	المعارج	Al-Ma'aarij	The Ascending Stairways	Meccan	79
+71	28	5419	نوح	Nooh	Noah	Meccan	71
+72	28	5447	الجن	Al-Jinn	The Jinn	Meccan	40
+73	20	5475	المزمل	Al-Muzzammil	The Enshrouded One	Meccan	3
+74	56	5495	المدثر	Al-Muddaththir	The Cloaked One	Meccan	4
+75	40	5551	القيامة	Al-Qiyaama	The Resurrection	Meccan	31
+76	31	5591	الانسان	Al-Insaan	Man	Medinan	98
+77	50	5622	المرسلات	Al-Mursalaat	The Emissaries	Meccan	33
+78	40	5672	النبإ	An-Naba	The Announcement	Meccan	80
+79	46	5712	النازعات	An-Naazi'aat	Those who drag forth	Meccan	81
+80	42	5758	عبس	Abasa	He frowned	Meccan	24
+81	29	5800	التكوير	At-Takwir	The Overthrowing	Meccan	7
+82	19	5829	الإنفطار	Al-Infitaar	The Cleaving	Meccan	82
+83	36	5848	المطففين	Al-Mutaffifin	Defrauding	Meccan	86
+84	25	5884	الإنشقاق	Al-Inshiqaaq	The Splitting Open	Meccan	83
+85	22	5909	البروج	Al-Burooj	The Constellations	Meccan	27
+86	17	5931	الطارق	At-Taariq	The Morning Star	Meccan	36
+87	19	5948	الأعلى	Al-A'laa	The Most High	Meccan	8
+88	26	5967	الغاشية	Al-Ghaashiya	The Overwhelming	Meccan	68
+89	30	5993	الفجر	Al-Fajr	The Dawn	Meccan	10
+90	20	6023	البلد	Al-Balad	The City	Meccan	35
+91	15	6043	الشمس	Ash-Shams	The Sun	Meccan	26
+92	21	6058	الليل	Al-Lail	The Night	Meccan	9
+93	11	6079	الضحى	Ad-Dhuhaa	The Morning Hours	Meccan	11
+94	8	6090	الشرح	Ash-Sharh	The Consolation	Meccan	12
+95	8	6098	التين	At-Tin	The Fig	Meccan	28
+96	19	6106	العلق	Al-Alaq	The Clot	Meccan	1
+97	5	6125	القدر	Al-Qadr	The Power, Fate	Meccan	25
+98	8	6130	البينة	Al-Bayyina	The Evidence	Medinan	100
+99	8	6138	الزلزلة	Az-Zalzala	The Earthquake	Medinan	93
+100	11	6146	العاديات	Al-Aadiyaat	The Chargers	Meccan	14
+101	11	6157	القارعة	Al-Qaari'a	The Calamity	Meccan	30
+102	8	6168	التكاثر	At-Takaathur	Competition	Meccan	16
+103	3	6176	العصر	Al-Asr	The Declining Day, Epoch	Meccan	13
+104	9	6179	الهمزة	Al-Humaza	The Traducer	Meccan	32
+105	5	6188	الفيل	Al-Fil	The Elephant	Meccan	19
+106	4	6193	قريش	Quraish	Quraysh	Meccan	29
+107	7	6197	الماعون	Al-Maa'un	Almsgiving	Meccan	17
+108	3	6204	الكوثر	Al-Kawthar	Abundance	Meccan	15
+109	6	6207	الكافرون	Al-Kaafiroon	The Disbelievers	Meccan	18
+110	3	6213	النصر	An-Nasr	Divine Support	Medinan	114
+111	5	6216	المسد	Al-Masad	The Palm Fibre	Meccan	6
+112	4	6221	الإخلاص	Al-Ikhlaas	Sincerity	Meccan	22
+113	5	6225	الفلق	Al-Falaq	The Dawn	Meccan	20
+114	6	6230	الناس	An-Naas	Mankind	Meccan	21

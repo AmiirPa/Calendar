@@ -1,0 +1,213 @@
+package ir.nojum.calendar.gfx.ui
+
+import kotlin.math.abs
+import kotlin.math.exp
+
+/** Frame clock + redraw requests shared by the whole toolkit. The host sets [now]/[dt] every frame. */
+object Ui {
+    var now = 0L          // ms
+    var dt = 16f / 1000f  // seconds since previous frame (8.3ms at 120Hz)
+    var needFrame = false
+    /** Background-only animation (twinkle, clock hands): redrawn at a capped rate instead of every vsync. */
+    var needAmbient = false
+    /** Lite mode: no glow/blur/shadow, static backdrop, ambient at 1 fps. */
+    @JvmStatic var lite = false
+    var lastTouch = 0L
+    /** Current scroll velocity of the active scroll view (dp/s); heavy decor may simplify while it is high. */
+    @JvmStatic var scrollVel = 0f
+    /** A child that pans (planetarium, maps) sets this while the finger is down so scroll containers don't steal the drag. */
+    @JvmStatic var holdScroll = false
+    var host: UiHost? = null
+    /** Counts redraw requests; a node whose draw adds none is static and may be served from a cached layer. */
+    @JvmStatic var reqCount = 0L
+    /** Bumped on every touch release and content rebuild: cached card layers are re-rendered. */
+    @JvmStatic var cacheGen = 0
+    /** Set while drawing into a cached layer (no nested caching). */
+    @JvmStatic var inCache = false
+    /** Render cache for static cards (Settings › performance). */
+    @JvmStatic var renderCache = true
+    /** v7 battery: ambient (decorative) frame rate and idle stop delay (0 = never stop). */
+    @JvmStatic var ambientFps = 30
+    /** v12.3 (redesign §6): reduce motion — springs and fades jump to their end state; ambient motion off. Settings or the
+     *  phone's «remove animations» (animator duration scale 0, set by the host in [systemReduceMotion]). */
+    @JvmStatic var reduceMotion = false
+    @JvmStatic var systemReduceMotion = false
+    @JvmStatic var idleStopMs = 10_000L   // v12.2 battery: was 2 min
+    /** v12.0.11 (item 40b): scroll animation style, Settings › ظاهر › «انیمیشن پیمایش» (applies on the next frame, every page):
+     *  0 standard (hard stop + edge glow), 1 stretch overscroll (Android 12+), 2 bounce / spring (iOS-like rubber band),
+     *  3 fade-in items, 4 scale / parallax cards, 5 none (no overscroll, no item effects — weak phones / battery). */
+    @JvmStatic var scrollFx = 0
+    /** Set by the ScrollView being drawn: the node whose children get the per-item effect, its screen y origin and the viewport. */
+    @JvmStatic var fxList: Node? = null
+    @JvmStatic var fxTop = 0f
+    @JvmStatic var fxH = 0f
+    @JvmStatic var fxInset = 0f
+    fun frame() { needFrame = true; reqCount++ }
+    fun ambient() { needAmbient = true; reqCount++ }
+    /** Wakes the render loop from a worker thread (set by the Android host view). */
+    @JvmStatic var poke: (() -> Unit)? = null
+    fun haptic() { host?.haptic() }
+}
+
+/** Services the platform provides to the pure UI (Android Activity or JVM harness). */
+interface UiHost {
+    val settings: Settings
+    fun haptic() {}
+    /** Starts the system file picker for a .ttf/.otf; result arrives via App.onFontPicked. */
+    fun pickFont() {}
+    fun resetFont() {}
+    /** Imported fonts: (stored file name, display name). */
+    fun listFonts(): List<Pair<String, String>> = emptyList()
+    fun selectFont(file: String) {}
+    fun deleteFont(file: String) {}
+    /** Re-schedules every alarm (scorpio, planetary hours, prayer) and refreshes notification + widgets. */
+    fun rescheduleAlerts() { refreshNotification() }
+    fun applyFont() {}
+    /** Opens a full-screen OpenGL scene: "solar", "moon", "earth", "sky". */
+    fun openScene(id: String) {}
+    fun requestNotificationPermission() {}
+    fun requestExactAlarm() {}
+    fun exactAlarmAllowed(): Boolean = true
+    fun refreshNotification() {}
+    fun toast(s: String) {}
+    fun back() {}
+    /** Platform actions by name (pickAdhan, testAdhan, stopAdhan, notifSettings, channel:<id>, battery, iconMode). Returns false when unsupported. */
+    fun action(name: String, arg: String = ""): Boolean = false
+}
+
+/** Something a platform view can host: the main app or a 3D scene HUD. Sizes in dp. */
+interface UiSurface {
+    fun layout(wDp: Float, hDp: Float, top: Float, bottom: Float)
+    fun draw(g: G2)
+    fun touch(e: TouchEvent): Boolean
+    fun back(): Boolean
+}
+
+enum class Ev { DOWN, MOVE, UP, CANCEL }
+class TouchEvent(val type: Ev, val x: Float, val y: Float, val time: Long)
+
+/** Critically-damped spring for buttery 120 Hz motion. */
+class Spring(var value: Float, var stiffness: Float = 220f, var damping: Float = 26f) {
+    var target = value
+    var vel = 0f
+    fun step(): Float {
+        if (Ui.reduceMotion) { value = target; vel = 0f; return value }
+        val dt = Ui.dt.coerceAtMost(0.05f)
+        if (abs(target - value) < 0.0005f && abs(vel) < 0.0005f) { value = target; vel = 0f; return value }
+        // semi-implicit Euler, sub-stepped for stability
+        var t = dt; while (t > 0f) { val h = minOf(t, 1f / 240f); val a = stiffness * (target - value) - damping * vel; vel += a * h; value += vel * h; t -= h }
+        Ui.frame(); return value
+    }
+    fun snap(v: Float) { value = v; target = v; vel = 0f }
+}
+
+/** Exponential approach (for simple fades). */
+fun approach(cur: Float, target: Float, rate: Float = 14f): Float {
+    if (Ui.reduceMotion || abs(cur - target) < 0.002f) return target
+    Ui.frame(); return target + (cur - target) * exp(-rate * Ui.dt)
+}
+
+fun easeOutCubic(t: Float) = 1 - (1 - t).let { it * it * it }
+fun easeInOut(t: Float) = if (t < .5f) 4 * t * t * t else 1 - (-2 * t + 2).let { it * it * it } / 2
+
+/**
+ * Base of the custom-drawn view tree. Positions are relative to the parent's content origin, in dp.
+ * Layout is single-pass: parent calls measure(width) which returns the height.
+ */
+abstract class Node {
+    var x = 0f; var y = 0f; var w = 0f; var h = 0f
+    var visible = true
+    open val kids: List<Node> get() = emptyList()
+    /** Content scroll offset applied to children (ScrollView). */
+    open val scrollY: Float get() = 0f
+    open fun measure(width: Float): Float { w = width; return h }
+    abstract fun draw(g: G2)
+    /** Return true to become the touch target for this gesture. Coordinates are local. */
+    open fun onTouch(e: TouchEvent): Boolean = false
+    /** Ancestors may steal an in-progress gesture (scrolling). */
+    open fun intercept(e: TouchEvent): Boolean = false
+    /** Called on every node under the finger at DOWN (before targeting), so scroll containers can track the gesture start. */
+    open fun preDown(e: TouchEvent) {}
+    fun hit(px: Float, py: Float) = px >= 0 && py >= 0 && px <= w && py <= h
+
+    fun drawKids(g: G2) {
+        val sy = scrollY
+        for (k in kids) {
+            if (!k.visible) continue
+            if (k.y - sy > h + 400 || k.y + k.h - sy < -400) continue // cull
+            if (!g.visible(k.x - 24f, k.y - sy - 24f, k.w + 48f, k.h + 48f)) continue // outside the scroll viewport (clip)
+            g.save(); g.translate(k.x, k.y - sy)
+            if (this === Ui.fxList) itemFx(g, k)
+            g.setFit(-6f, k.w + 6f); k.draw(g); g.restore()
+        }
+    }
+    /** v12.0.11 (item 40b): per-item scroll effect — pure transforms/alpha on the already-saved canvas, no allocation, no layers. */
+    private fun itemFx(g: G2, k: Node) {
+        val top = Ui.fxTop + k.y; val vh = Ui.fxH
+        when (Ui.scrollFx) {
+            3 -> {   // fade-in: items rise 16 dp and fade in over the last 150 dp above the bottom edge (and out under the top band)
+                val inB = ((vh - top) / 150f).coerceIn(0f, 1f); val inT = ((top + k.h - Ui.fxInset) / 150f).coerceIn(0f, 1f)
+                val e = minOf(inB, inT); if (e >= 1f) return
+                val ee = e * e * (3f - 2f * e)
+                g.alphaLayer(.2f + .8f * ee); if (inB < 1f) g.translate(0f, 16f * (1f - ee))
+            }
+            4 -> {   // scale / parallax: cards shrink a little and lag towards the edges, full size at the centre
+                if (k.h > vh * .9f) return
+                val d = ((top + k.h / 2f) - vh / 2f) / vh
+                val sc = 1f - .055f * kotlin.math.min(1f, abs(d) * 1.6f)
+                g.translate(k.w / 2f, k.h / 2f - d * 14f); g.scale(sc, sc); g.translate(-k.w / 2f, -k.h / 2f)
+            }
+        }
+    }
+}
+
+/** Routes pointer events through the tree: deepest accepting node wins, scrolling ancestors may intercept. */
+class TouchRouter(val root: () -> Node) {
+    private class Entry(val node: Node, val ox: Float, val oy: Float)
+    private var target: Entry? = null
+    private val chain = ArrayList<Entry>()
+
+    fun dispatch(e: TouchEvent): Boolean {
+        when (e.type) {
+            Ev.DOWN -> {
+                chain.clear(); target = null
+                collect(root(), e.x, e.y, 0f, 0f)
+                for (en in chain) en.node.preDown(TouchEvent(Ev.DOWN, e.x - en.ox, e.y - en.oy, e.time))
+                for (i in chain.indices.reversed()) {
+                    val en = chain[i]
+                    if (en.node.onTouch(TouchEvent(Ev.DOWN, e.x - en.ox, e.y - en.oy, e.time))) { target = en; break }
+                }
+                return target != null
+            }
+            else -> {
+                val t = target ?: return false
+                if (e.type == Ev.MOVE) {
+                    val ti = chain.indexOf(t)
+                    for (i in 0 until ti) {
+                        val en = chain[i]
+                        if (en.node.intercept(TouchEvent(Ev.MOVE, e.x - en.ox, e.y - en.oy, e.time))) {
+                            t.node.onTouch(TouchEvent(Ev.CANCEL, e.x - t.ox, e.y - t.oy, e.time))
+                            target = en
+                            en.node.onTouch(TouchEvent(Ev.MOVE, e.x - en.ox, e.y - en.oy, e.time))
+                            return true
+                        }
+                    }
+                }
+                t.node.onTouch(TouchEvent(e.type, e.x - t.ox, e.y - t.oy, e.time))
+                if (e.type == Ev.UP || e.type == Ev.CANCEL) { if (t.node !is ScrollView && e.type == Ev.UP) Ui.cacheGen++; target = null }
+                Ui.frame()
+                return true
+            }
+        }
+    }
+
+    private fun collect(n: Node, px: Float, py: Float, ox: Float, oy: Float) {
+        if (!n.visible || !n.hit(px - ox, py - oy)) return
+        chain += Entry(n, ox, oy)
+        val sy = n.scrollY
+        for (k in n.kids.reversed()) {
+            val kx = ox + k.x; val ky = oy + k.y - sy
+            if (k.visible && k.hit(px - kx, py - ky)) { collect(k, px, py, kx, ky); return }
+        }
+    }
+}

@@ -1,0 +1,6 @@
+PASS place without init — شیراز 29.610000610351562,52.53110122680664 (Tehran would be 35.6892,51.389)
+FAIL same minute FAJR — TodayInfo 326 vs PrayerPrefs path 324
+FAIL same minute SUNRISE — TodayInfo 410 vs PrayerPrefs path 409
+PASS same minute DHUHR — TodayInfo 717 vs PrayerPrefs path 717
+PASS same minute SUNSET — TodayInfo 1024 vs PrayerPrefs path 1024
+PASS same minute MAGHRIB — TodayInfo 1043 vs PrayerPrefs path 1043

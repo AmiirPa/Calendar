@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/widget_image" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:contentDescription="@string/w12_clock"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="6"/>
+        <TextClock android:id="@+id/c_time" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="50" android:gravity="center"
+            android:maxLines="1" android:includeFontPadding="false" android:fontFamily="@font/nj_vazir_b" android:format24Hour="HH:mm" android:format12Hour="h:mm" android:textColor="#FFF1F0FA" android:textSize="40dp"/>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="44"/>
+    </LinearLayout>
+    <!-- #87: tap = refresh this widget now -->
+    <ImageView android:id="@+id/w_refresh" android:layout_width="30dp" android:layout_height="30dp" android:layout_gravity="top|left"
+        android:padding="7dp" android:src="@drawable/ic_w_refresh" android:alpha="0.55" android:tint="#FF8A8FA8" android:contentDescription="@string/widget_name"/>
+</FrameLayout>

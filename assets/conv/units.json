@@ -1,0 +1,3470 @@
+{
+"version": 1,
+"categories": [
+{
+"id": "length",
+"fa": "طول",
+"en": "Length",
+"base": "m",
+"icon": "ruler",
+"units": [
+{
+"id": "pm",
+"fa": "پیکومتر",
+"en": "Picometre",
+"sym": "pm",
+"f": 1e-12
+},
+{
+"id": "angstrom",
+"fa": "آنگستروم",
+"en": "Ångström",
+"sym": "Å",
+"f": 1e-10
+},
+{
+"id": "nm",
+"fa": "نانومتر",
+"en": "Nanometre",
+"sym": "nm",
+"f": 1e-09
+},
+{
+"id": "um",
+"fa": "میکرومتر",
+"en": "Micrometre",
+"sym": "µm",
+"f": 1e-06
+},
+{
+"id": "mm",
+"fa": "میلی‌متر",
+"en": "Millimetre",
+"sym": "mm",
+"f": 0.001
+},
+{
+"id": "cm",
+"fa": "سانتی‌متر",
+"en": "Centimetre",
+"sym": "cm",
+"f": 0.01
+},
+{
+"id": "dm",
+"fa": "دسی‌متر",
+"en": "Decimetre",
+"sym": "dm",
+"f": 0.1
+},
+{
+"id": "m",
+"fa": "متر",
+"en": "Metre",
+"sym": "m",
+"f": 1
+},
+{
+"id": "km",
+"fa": "کیلومتر",
+"en": "Kilometre",
+"sym": "km",
+"f": 1000
+},
+{
+"id": "thou",
+"fa": "هزارم اینچ",
+"en": "Thou (mil)",
+"sym": "thou",
+"f": 2.54e-05
+},
+{
+"id": "in",
+"fa": "اینچ",
+"en": "Inch",
+"sym": "in",
+"f": 0.0254
+},
+{
+"id": "hand",
+"fa": "هند",
+"en": "Hand",
+"sym": "hh",
+"f": 0.1016
+},
+{
+"id": "ft",
+"fa": "فوت",
+"en": "Foot",
+"sym": "ft",
+"f": 0.3048
+},
+{
+"id": "yd",
+"fa": "یارد",
+"en": "Yard",
+"sym": "yd",
+"f": 0.9144
+},
+{
+"id": "fathom",
+"fa": "فاتوم (قلاج)",
+"en": "Fathom",
+"sym": "ftm",
+"f": 1.8288
+},
+{
+"id": "chain",
+"fa": "زنجیر",
+"en": "Chain",
+"sym": "ch",
+"f": 20.1168
+},
+{
+"id": "furlong",
+"fa": "فرلانگ",
+"en": "Furlong",
+"sym": "fur",
+"f": 201.168
+},
+{
+"id": "mi",
+"fa": "مایل",
+"en": "Mile",
+"sym": "mi",
+"f": 1609.344
+},
+{
+"id": "league",
+"fa": "لیگ",
+"en": "League",
+"sym": "lea",
+"f": 4828.032
+},
+{
+"id": "nmi",
+"fa": "مایل دریایی",
+"en": "Nautical mile",
+"sym": "NM",
+"f": 1852
+},
+{
+"id": "au",
+"fa": "واحد نجومی",
+"en": "Astronomical unit",
+"sym": "au",
+"f": 149597870700
+},
+{
+"id": "ly",
+"fa": "سال نوری",
+"en": "Light-year",
+"sym": "ly",
+"f": 9460730472580800
+},
+{
+"id": "pc",
+"fa": "پارسک",
+"en": "Parsec",
+"sym": "pc",
+"f": 3.085677581491367e+16
+},
+{
+"id": "re",
+"fa": "شعاع زمین",
+"en": "Earth radius",
+"sym": "R⊕",
+"f": 6371008.8
+},
+{
+"id": "ir_bahr",
+"fa": "بهر",
+"en": "Bahr",
+"sym": "بهر",
+"f": 0.0325,
+"trad": true
+},
+{
+"id": "ir_bandangosht",
+"fa": "بند انگشت",
+"en": "Finger joint",
+"sym": "بند",
+"f": 0.02,
+"trad": true
+},
+{
+"id": "ir_gereh",
+"fa": "گره",
+"en": "Gereh",
+"sym": "گره",
+"f": 0.065,
+"trad": true
+},
+{
+"id": "ir_vajab",
+"fa": "وجب",
+"en": "Vajab (span)",
+"sym": "وجب",
+"f": 0.225,
+"trad": true
+},
+{
+"id": "ir_charak",
+"fa": "چارک (طول)",
+"en": "Charak (¼ zar)",
+"sym": "چارک",
+"f": 0.26,
+"trad": true
+},
+{
+"id": "ir_arash",
+"fa": "ارش",
+"en": "Arash",
+"sym": "ارش",
+"f": 0.52,
+"trad": true
+},
+{
+"id": "ir_zar",
+"fa": "ذرع (گز)",
+"en": "Zar / Gaz",
+"sym": "ذرع",
+"f": 1.04,
+"trad": true
+},
+{
+"id": "ir_gam",
+"fa": "گام",
+"en": "Gam (pace)",
+"sym": "گام",
+"f": 0.75,
+"trad": true
+},
+{
+"id": "ir_mil",
+"fa": "میل",
+"en": "Mil (⅓ farsang)",
+"sym": "میل",
+"f": 2000,
+"trad": true
+},
+{
+"id": "ir_farsang",
+"fa": "فرسنگ (فرسخ)",
+"en": "Farsang (parasang)",
+"sym": "فرسنگ",
+"f": 6000,
+"trad": true
+},
+{
+"id": "ir_farsang_old",
+"fa": "فرسنگ قدیم (۶۰۰۰ ذرع)",
+"en": "Farsang (6000 zar)",
+"sym": "فرسنگ ق",
+"f": 6240,
+"trad": true
+}
+]
+},
+{
+"id": "area",
+"fa": "مساحت",
+"en": "Area",
+"base": "m2",
+"icon": "area",
+"units": [
+{
+"id": "mm2",
+"fa": "میلی‌متر مربع",
+"en": "Square millimetre",
+"sym": "mm²",
+"f": 1e-06
+},
+{
+"id": "cm2",
+"fa": "سانتی‌متر مربع",
+"en": "Square centimetre",
+"sym": "cm²",
+"f": 0.0001
+},
+{
+"id": "dm2",
+"fa": "دسی‌متر مربع",
+"en": "Square decimetre",
+"sym": "dm²",
+"f": 0.01
+},
+{
+"id": "m2",
+"fa": "متر مربع",
+"en": "Square metre",
+"sym": "m²",
+"f": 1
+},
+{
+"id": "are",
+"fa": "آر",
+"en": "Are",
+"sym": "a",
+"f": 100
+},
+{
+"id": "ha",
+"fa": "هکتار",
+"en": "Hectare",
+"sym": "ha",
+"f": 10000.0
+},
+{
+"id": "km2",
+"fa": "کیلومتر مربع",
+"en": "Square kilometre",
+"sym": "km²",
+"f": 1000000.0
+},
+{
+"id": "in2",
+"fa": "اینچ مربع",
+"en": "Square inch",
+"sym": "in²",
+"f": 0.00064516
+},
+{
+"id": "ft2",
+"fa": "فوت مربع",
+"en": "Square foot",
+"sym": "ft²",
+"f": 0.09290304
+},
+{
+"id": "yd2",
+"fa": "یارد مربع",
+"en": "Square yard",
+"sym": "yd²",
+"f": 0.83612736
+},
+{
+"id": "acre",
+"fa": "ایکر (جریب فرنگی)",
+"en": "Acre",
+"sym": "ac",
+"f": 4046.8564224
+},
+{
+"id": "mi2",
+"fa": "مایل مربع",
+"en": "Square mile",
+"sym": "mi²",
+"f": 2589988.110336
+},
+{
+"id": "ir_zar2",
+"fa": "ذرع مربع",
+"en": "Square zar",
+"sym": "ذرع²",
+"f": 1.0816,
+"trad": true
+},
+{
+"id": "ir_jarib",
+"fa": "جریب",
+"en": "Jarib (Iran, = 1 ha)",
+"sym": "جریب",
+"f": 10000,
+"trad": true
+},
+{
+"id": "ir_qasab",
+"fa": "قصب",
+"en": "Qasab",
+"sym": "قصب",
+"f": 14.4,
+"trad": true
+}
+]
+},
+{
+"id": "volume",
+"fa": "حجم",
+"en": "Volume",
+"base": "m3",
+"icon": "beaker",
+"units": [
+{
+"id": "mm3",
+"fa": "میلی‌متر مکعب",
+"en": "Cubic millimetre",
+"sym": "mm³",
+"f": 1e-09
+},
+{
+"id": "ml",
+"fa": "میلی‌لیتر (سی‌سی)",
+"en": "Millilitre (cc)",
+"sym": "mL",
+"f": 1e-06
+},
+{
+"id": "cl",
+"fa": "سانتی‌لیتر",
+"en": "Centilitre",
+"sym": "cL",
+"f": 1e-05
+},
+{
+"id": "dl",
+"fa": "دسی‌لیتر",
+"en": "Decilitre",
+"sym": "dL",
+"f": 0.0001
+},
+{
+"id": "l",
+"fa": "لیتر",
+"en": "Litre",
+"sym": "L",
+"f": 0.001
+},
+{
+"id": "m3",
+"fa": "متر مکعب",
+"en": "Cubic metre",
+"sym": "m³",
+"f": 1
+},
+{
+"id": "km3",
+"fa": "کیلومتر مکعب",
+"en": "Cubic kilometre",
+"sym": "km³",
+"f": 1000000000.0
+},
+{
+"id": "tsp_us",
+"fa": "قاشق چای‌خوری (آمریکا)",
+"en": "US teaspoon",
+"sym": "tsp",
+"f": 4.92892159375e-06
+},
+{
+"id": "tbsp_us",
+"fa": "قاشق غذاخوری (آمریکا)",
+"en": "US tablespoon",
+"sym": "tbsp",
+"f": 1.478676478125e-05
+},
+{
+"id": "floz_us",
+"fa": "اونس مایع (آمریکا)",
+"en": "US fluid ounce",
+"sym": "fl oz",
+"f": 2.95735295625e-05
+},
+{
+"id": "cup_us",
+"fa": "پیمانه (آمریکا)",
+"en": "US cup",
+"sym": "cup",
+"f": 0.0002365882365
+},
+{
+"id": "pt_us",
+"fa": "پاینت (آمریکا)",
+"en": "US pint",
+"sym": "pt",
+"f": 0.000473176473
+},
+{
+"id": "qt_us",
+"fa": "کوارت (آمریکا)",
+"en": "US quart",
+"sym": "qt",
+"f": 0.000946352946
+},
+{
+"id": "gal_us",
+"fa": "گالن (آمریکا)",
+"en": "US gallon",
+"sym": "gal",
+"f": 0.003785411784
+},
+{
+"id": "floz_uk",
+"fa": "اونس مایع (بریتانیا)",
+"en": "Imperial fluid ounce",
+"sym": "fl oz UK",
+"f": 2.84130625e-05
+},
+{
+"id": "pt_uk",
+"fa": "پاینت (بریتانیا)",
+"en": "Imperial pint",
+"sym": "pt UK",
+"f": 0.00056826125
+},
+{
+"id": "qt_uk",
+"fa": "کوارت (بریتانیا)",
+"en": "Imperial quart",
+"sym": "qt UK",
+"f": 0.0011365225
+},
+{
+"id": "gal_uk",
+"fa": "گالن (بریتانیا)",
+"en": "Imperial gallon",
+"sym": "gal UK",
+"f": 0.00454609
+},
+{
+"id": "tsp_m",
+"fa": "قاشق چای‌خوری (متریک)",
+"en": "Metric teaspoon",
+"sym": "tsp m",
+"f": 5e-06
+},
+{
+"id": "tbsp_m",
+"fa": "قاشق غذاخوری (متریک)",
+"en": "Metric tablespoon",
+"sym": "tbsp m",
+"f": 1.5e-05
+},
+{
+"id": "cup_m",
+"fa": "پیمانه (متریک)",
+"en": "Metric cup",
+"sym": "cup m",
+"f": 0.00025
+},
+{
+"id": "in3",
+"fa": "اینچ مکعب",
+"en": "Cubic inch",
+"sym": "in³",
+"f": 1.6387064e-05
+},
+{
+"id": "ft3",
+"fa": "فوت مکعب",
+"en": "Cubic foot",
+"sym": "ft³",
+"f": 0.028316846592
+},
+{
+"id": "yd3",
+"fa": "یارد مکعب",
+"en": "Cubic yard",
+"sym": "yd³",
+"f": 0.764554857984
+},
+{
+"id": "bbl",
+"fa": "بشکه نفت",
+"en": "Oil barrel",
+"sym": "bbl",
+"f": 0.158987294928
+},
+{
+"id": "acft",
+"fa": "ایکر-فوت",
+"en": "Acre-foot",
+"sym": "ac·ft",
+"f": 1233.48183754752
+}
+]
+},
+{
+"id": "mass",
+"fa": "جرم و وزن",
+"en": "Mass / Weight",
+"base": "kg",
+"icon": "scale",
+"units": [
+{
+"id": "da",
+"fa": "دالتون",
+"en": "Dalton (u)",
+"sym": "Da",
+"f": 1.6605390666e-27
+},
+{
+"id": "ug",
+"fa": "میکروگرم",
+"en": "Microgram",
+"sym": "µg",
+"f": 1e-09
+},
+{
+"id": "mg",
+"fa": "میلی‌گرم",
+"en": "Milligram",
+"sym": "mg",
+"f": 1e-06
+},
+{
+"id": "ct",
+"fa": "قیراط (جواهر)",
+"en": "Carat",
+"sym": "ct",
+"f": 0.0002
+},
+{
+"id": "g",
+"fa": "گرم",
+"en": "Gram",
+"sym": "g",
+"f": 0.001
+},
+{
+"id": "kg",
+"fa": "کیلوگرم",
+"en": "Kilogram",
+"sym": "kg",
+"f": 1
+},
+{
+"id": "q",
+"fa": "کوینتال",
+"en": "Quintal",
+"sym": "q",
+"f": 100
+},
+{
+"id": "t",
+"fa": "تن",
+"en": "Tonne",
+"sym": "t",
+"f": 1000
+},
+{
+"id": "gr",
+"fa": "گرین",
+"en": "Grain",
+"sym": "gr",
+"f": 6.479891e-05
+},
+{
+"id": "dr",
+"fa": "درم (آوردوپوا)",
+"en": "Dram",
+"sym": "dr",
+"f": 0.0017718451953125
+},
+{
+"id": "oz",
+"fa": "اونس",
+"en": "Ounce",
+"sym": "oz",
+"f": 0.028349523125
+},
+{
+"id": "ozt",
+"fa": "اونس تروا",
+"en": "Troy ounce",
+"sym": "oz t",
+"f": 0.0311034768
+},
+{
+"id": "lb",
+"fa": "پوند",
+"en": "Pound",
+"sym": "lb",
+"f": 0.45359237
+},
+{
+"id": "lbt",
+"fa": "پوند تروا",
+"en": "Troy pound",
+"sym": "lb t",
+"f": 0.3732417216
+},
+{
+"id": "st",
+"fa": "استون",
+"en": "Stone",
+"sym": "st",
+"f": 6.35029318
+},
+{
+"id": "ton_us",
+"fa": "تن کوتاه (آمریکا)",
+"en": "Short ton",
+"sym": "sh tn",
+"f": 907.18474
+},
+{
+"id": "ton_uk",
+"fa": "تن بلند (بریتانیا)",
+"en": "Long ton",
+"sym": "LT",
+"f": 1016.0469088
+},
+{
+"id": "ir_gandom",
+"fa": "گندم",
+"en": "Gandom (¼ nokhod)",
+"sym": "گندم",
+"f": 4.8e-05,
+"trad": true
+},
+{
+"id": "ir_jo",
+"fa": "جو",
+"en": "Jo (⅓ nokhod)",
+"sym": "جو",
+"f": 6.4e-05,
+"trad": true
+},
+{
+"id": "ir_nokhod",
+"fa": "نخود",
+"en": "Nokhod",
+"sym": "نخود",
+"f": 0.000192,
+"trad": true
+},
+{
+"id": "ir_dang",
+"fa": "دانگ",
+"en": "Dang (⅙ mesghal)",
+"sym": "دانگ",
+"f": 0.000768,
+"trad": true
+},
+{
+"id": "ir_mesghal_shari",
+"fa": "مثقال شرعی",
+"en": "Mesghal (shar'i, 18 nokhod)",
+"sym": "مثقال ش",
+"f": 0.003456,
+"trad": true
+},
+{
+"id": "ir_mesghal",
+"fa": "مثقال (صیرفی)",
+"en": "Mesghal (sayrafi, 24 nokhod)",
+"sym": "مثقال",
+"f": 0.004608,
+"trad": true
+},
+{
+"id": "ir_mesghal_moamoli",
+"fa": "مثقال معمولی (¹⁄₁₆ سیر)",
+"en": "Mesghal (common, 1/16 sir)",
+"sym": "مثقال م",
+"f": 0.0046875,
+"trad": true
+},
+{
+"id": "ir_sir",
+"fa": "سیر",
+"en": "Sir",
+"sym": "سیر",
+"f": 0.075,
+"trad": true
+},
+{
+"id": "ir_charak",
+"fa": "چارک",
+"en": "Charak (¼ man)",
+"sym": "چارک",
+"f": 0.75,
+"trad": true
+},
+{
+"id": "ir_man",
+"fa": "من تبریز",
+"en": "Man (Tabriz)",
+"sym": "من",
+"f": 3,
+"trad": true
+},
+{
+"id": "ir_man_shah",
+"fa": "من شاه (اصفهان)",
+"en": "Man-e Shah",
+"sym": "من شاه",
+"f": 6,
+"trad": true
+},
+{
+"id": "ir_man_rey",
+"fa": "من ری",
+"en": "Man-e Rey",
+"sym": "ری",
+"f": 12,
+"trad": true
+},
+{
+"id": "ir_put",
+"fa": "پوت",
+"en": "Put (pood)",
+"sym": "پوت",
+"f": 16.38,
+"trad": true
+},
+{
+"id": "ir_kharvar",
+"fa": "خروار",
+"en": "Kharvar (100 man)",
+"sym": "خروار",
+"f": 300,
+"trad": true
+}
+]
+},
+{
+"id": "temperature",
+"fa": "دما",
+"en": "Temperature",
+"base": "K",
+"icon": "thermometer",
+"units": [
+{
+"id": "c",
+"fa": "سلسیوس",
+"en": "Celsius",
+"sym": "°C",
+"f": 1,
+"o": 273.15
+},
+{
+"id": "f",
+"fa": "فارنهایت",
+"en": "Fahrenheit",
+"sym": "°F",
+"f": 0.5555555555555556,
+"o": 255.3722222222222
+},
+{
+"id": "k",
+"fa": "کلوین",
+"en": "Kelvin",
+"sym": "K",
+"f": 1
+},
+{
+"id": "r",
+"fa": "رانکین",
+"en": "Rankine",
+"sym": "°R",
+"f": 0.5555555555555556
+},
+{
+"id": "re",
+"fa": "رئومور",
+"en": "Réaumur",
+"sym": "°Ré",
+"f": 1.25,
+"o": 273.15
+},
+{
+"id": "de",
+"fa": "دلیسل",
+"en": "Delisle",
+"sym": "°De",
+"f": -0.6666666666666666,
+"o": 373.15
+},
+{
+"id": "n",
+"fa": "نیوتن",
+"en": "Newton",
+"sym": "°N",
+"f": 3.0303030303030303,
+"o": 273.15
+},
+{
+"id": "ro",
+"fa": "رومر",
+"en": "Rømer",
+"sym": "°Rø",
+"f": 1.9047619047619047,
+"o": 258.8642857142857
+}
+]
+},
+{
+"id": "speed",
+"fa": "سرعت",
+"en": "Speed",
+"base": "m/s",
+"icon": "speed",
+"units": [
+{
+"id": "mms",
+"fa": "میلی‌متر بر ثانیه",
+"en": "Millimetre/second",
+"sym": "mm/s",
+"f": 0.001
+},
+{
+"id": "cms",
+"fa": "سانتی‌متر بر ثانیه",
+"en": "Centimetre/second",
+"sym": "cm/s",
+"f": 0.01
+},
+{
+"id": "ms",
+"fa": "متر بر ثانیه",
+"en": "Metre/second",
+"sym": "m/s",
+"f": 1
+},
+{
+"id": "kmh",
+"fa": "کیلومتر بر ساعت",
+"en": "Kilometre/hour",
+"sym": "km/h",
+"f": 0.2777777777777778
+},
+{
+"id": "kms",
+"fa": "کیلومتر بر ثانیه",
+"en": "Kilometre/second",
+"sym": "km/s",
+"f": 1000
+},
+{
+"id": "ins",
+"fa": "اینچ بر ثانیه",
+"en": "Inch/second",
+"sym": "in/s",
+"f": 0.0254
+},
+{
+"id": "fts",
+"fa": "فوت بر ثانیه",
+"en": "Foot/second",
+"sym": "ft/s",
+"f": 0.3048
+},
+{
+"id": "mph",
+"fa": "مایل بر ساعت",
+"en": "Mile/hour",
+"sym": "mph",
+"f": 0.44704
+},
+{
+"id": "kn",
+"fa": "گره دریایی",
+"en": "Knot",
+"sym": "kn",
+"f": 0.5144444444444445
+},
+{
+"id": "mach",
+"fa": "ماخ (سطح دریا)",
+"en": "Mach (ISA sea level)",
+"sym": "M",
+"f": 340.294
+},
+{
+"id": "c",
+"fa": "سرعت نور",
+"en": "Speed of light",
+"sym": "c",
+"f": 299792458
+}
+]
+},
+{
+"id": "acceleration",
+"fa": "شتاب",
+"en": "Acceleration",
+"base": "m/s2",
+"icon": "rocket",
+"units": [
+{
+"id": "ms2",
+"fa": "متر بر مجذور ثانیه",
+"en": "Metre/second²",
+"sym": "m/s²",
+"f": 1
+},
+{
+"id": "cms2",
+"fa": "سانتی‌متر بر مجذور ثانیه",
+"en": "Centimetre/second²",
+"sym": "cm/s²",
+"f": 0.01
+},
+{
+"id": "gal",
+"fa": "گال",
+"en": "Gal",
+"sym": "Gal",
+"f": 0.01
+},
+{
+"id": "fts2",
+"fa": "فوت بر مجذور ثانیه",
+"en": "Foot/second²",
+"sym": "ft/s²",
+"f": 0.3048
+},
+{
+"id": "g0",
+"fa": "شتاب گرانش (g)",
+"en": "Standard gravity",
+"sym": "g",
+"f": 9.80665
+},
+{
+"id": "kmhs",
+"fa": "کیلومتر بر ساعت بر ثانیه",
+"en": "km/h per second",
+"sym": "km/h/s",
+"f": 0.2777777777777778
+}
+]
+},
+{
+"id": "time",
+"fa": "زمان",
+"en": "Time",
+"base": "s",
+"icon": "clock",
+"units": [
+{
+"id": "ns",
+"fa": "نانوثانیه",
+"en": "Nanosecond",
+"sym": "ns",
+"f": 1e-09
+},
+{
+"id": "us",
+"fa": "میکروثانیه",
+"en": "Microsecond",
+"sym": "µs",
+"f": 1e-06
+},
+{
+"id": "ms",
+"fa": "میلی‌ثانیه",
+"en": "Millisecond",
+"sym": "ms",
+"f": 0.001
+},
+{
+"id": "s",
+"fa": "ثانیه",
+"en": "Second",
+"sym": "s",
+"f": 1
+},
+{
+"id": "min",
+"fa": "دقیقه",
+"en": "Minute",
+"sym": "min",
+"f": 60
+},
+{
+"id": "h",
+"fa": "ساعت",
+"en": "Hour",
+"sym": "h",
+"f": 3600
+},
+{
+"id": "d",
+"fa": "روز",
+"en": "Day",
+"sym": "d",
+"f": 86400
+},
+{
+"id": "sidd",
+"fa": "روز نجومی",
+"en": "Sidereal day",
+"sym": "sd",
+"f": 86164.0905
+},
+{
+"id": "wk",
+"fa": "هفته",
+"en": "Week",
+"sym": "wk",
+"f": 604800
+},
+{
+"id": "fortnight",
+"fa": "دو هفته",
+"en": "Fortnight",
+"sym": "fn",
+"f": 1209600
+},
+{
+"id": "synmo",
+"fa": "ماه قمری (هلالی)",
+"en": "Synodic month",
+"sym": "syn mo",
+"f": 2551442.8768992
+},
+{
+"id": "mo",
+"fa": "ماه (میانگین گریگوری)",
+"en": "Month (avg Gregorian)",
+"sym": "mo",
+"f": 2629746.0
+},
+{
+"id": "yr",
+"fa": "سال (گریگوری)",
+"en": "Year (Gregorian)",
+"sym": "yr",
+"f": 31556952.0
+},
+{
+"id": "yr_j",
+"fa": "سال ژولینی",
+"en": "Julian year",
+"sym": "a",
+"f": 31557600.0
+},
+{
+"id": "yr_trop",
+"fa": "سال خورشیدی (حقیقی)",
+"en": "Tropical year",
+"sym": "yr t",
+"f": 31556925.216
+},
+{
+"id": "yr_lunar",
+"fa": "سال قمری",
+"en": "Lunar year (12 synodic months)",
+"sym": "yr q",
+"f": 30617314.522790402
+},
+{
+"id": "decade",
+"fa": "دهه",
+"en": "Decade",
+"sym": "dec",
+"f": 315569520.0
+},
+{
+"id": "century",
+"fa": "سده (قرن)",
+"en": "Century",
+"sym": "c",
+"f": 3155695200.0
+},
+{
+"id": "millennium",
+"fa": "هزاره",
+"en": "Millennium",
+"sym": "ka",
+"f": 31556952000.0
+}
+]
+},
+{
+"id": "pressure",
+"fa": "فشار",
+"en": "Pressure",
+"base": "Pa",
+"icon": "gauge",
+"units": [
+{
+"id": "pa",
+"fa": "پاسکال",
+"en": "Pascal",
+"sym": "Pa",
+"f": 1
+},
+{
+"id": "hpa",
+"fa": "هکتوپاسکال",
+"en": "Hectopascal",
+"sym": "hPa",
+"f": 100
+},
+{
+"id": "kpa",
+"fa": "کیلوپاسکال",
+"en": "Kilopascal",
+"sym": "kPa",
+"f": 1000
+},
+{
+"id": "mpa",
+"fa": "مگاپاسکال",
+"en": "Megapascal",
+"sym": "MPa",
+"f": 1000000.0
+},
+{
+"id": "mbar",
+"fa": "میلی‌بار",
+"en": "Millibar",
+"sym": "mbar",
+"f": 100
+},
+{
+"id": "bar",
+"fa": "بار",
+"en": "Bar",
+"sym": "bar",
+"f": 100000.0
+},
+{
+"id": "atm",
+"fa": "اتمسفر",
+"en": "Atmosphere",
+"sym": "atm",
+"f": 101325
+},
+{
+"id": "at",
+"fa": "اتمسفر فنی (kgf/cm²)",
+"en": "Technical atmosphere",
+"sym": "at",
+"f": 98066.5
+},
+{
+"id": "psi",
+"fa": "پوند بر اینچ مربع",
+"en": "PSI",
+"sym": "psi",
+"f": 6894.757293168361
+},
+{
+"id": "ksi",
+"fa": "کیلو پوند بر اینچ مربع",
+"en": "KSI",
+"sym": "ksi",
+"f": 6894757.293168361
+},
+{
+"id": "mmhg",
+"fa": "میلی‌متر جیوه",
+"en": "mmHg",
+"sym": "mmHg",
+"f": 133.322387415
+},
+{
+"id": "torr",
+"fa": "تور",
+"en": "Torr",
+"sym": "Torr",
+"f": 133.32236842105263
+},
+{
+"id": "inhg",
+"fa": "اینچ جیوه",
+"en": "inHg",
+"sym": "inHg",
+"f": 3386.389
+},
+{
+"id": "cmh2o",
+"fa": "سانتی‌متر آب",
+"en": "cmH₂O",
+"sym": "cmH₂O",
+"f": 98.0665
+},
+{
+"id": "inh2o",
+"fa": "اینچ آب",
+"en": "inH₂O",
+"sym": "inH₂O",
+"f": 249.08891
+}
+]
+},
+{
+"id": "energy",
+"fa": "انرژی",
+"en": "Energy",
+"base": "J",
+"icon": "bolt",
+"units": [
+{
+"id": "ev",
+"fa": "الکترون‌ولت",
+"en": "Electronvolt",
+"sym": "eV",
+"f": 1.602176634e-19
+},
+{
+"id": "erg",
+"fa": "ارگ",
+"en": "Erg",
+"sym": "erg",
+"f": 1e-07
+},
+{
+"id": "j",
+"fa": "ژول",
+"en": "Joule",
+"sym": "J",
+"f": 1
+},
+{
+"id": "kj",
+"fa": "کیلوژول",
+"en": "Kilojoule",
+"sym": "kJ",
+"f": 1000.0
+},
+{
+"id": "mj",
+"fa": "مگاژول",
+"en": "Megajoule",
+"sym": "MJ",
+"f": 1000000.0
+},
+{
+"id": "gj",
+"fa": "گیگاژول",
+"en": "Gigajoule",
+"sym": "GJ",
+"f": 1000000000.0
+},
+{
+"id": "cal",
+"fa": "کالری",
+"en": "Calorie (thermochemical)",
+"sym": "cal",
+"f": 4.184
+},
+{
+"id": "kcal",
+"fa": "کیلوکالری",
+"en": "Kilocalorie",
+"sym": "kcal",
+"f": 4184
+},
+{
+"id": "wh",
+"fa": "وات‌ساعت",
+"en": "Watt-hour",
+"sym": "Wh",
+"f": 3600
+},
+{
+"id": "kwh",
+"fa": "کیلووات‌ساعت",
+"en": "Kilowatt-hour",
+"sym": "kWh",
+"f": 3600000.0
+},
+{
+"id": "mwh",
+"fa": "مگاوات‌ساعت",
+"en": "Megawatt-hour",
+"sym": "MWh",
+"f": 3600000000.0
+},
+{
+"id": "btu",
+"fa": "بی‌تی‌یو",
+"en": "BTU (IT)",
+"sym": "BTU",
+"f": 1055.05585262
+},
+{
+"id": "therm",
+"fa": "ترم",
+"en": "Therm (EC)",
+"sym": "thm",
+"f": 105505585.262
+},
+{
+"id": "ftlbf",
+"fa": "فوت-پوند",
+"en": "Foot-pound force",
+"sym": "ft·lbf",
+"f": 1.3558179483314003
+},
+{
+"id": "ttnt",
+"fa": "تن تی‌ان‌تی",
+"en": "Ton of TNT",
+"sym": "tTNT",
+"f": 4184000000.0
+},
+{
+"id": "toe",
+"fa": "تن معادل نفت",
+"en": "Tonne of oil equivalent",
+"sym": "toe",
+"f": 41868000000.0
+}
+]
+},
+{
+"id": "power",
+"fa": "توان",
+"en": "Power",
+"base": "W",
+"icon": "power",
+"units": [
+{
+"id": "mw",
+"fa": "میلی‌وات",
+"en": "Milliwatt",
+"sym": "mW",
+"f": 0.001
+},
+{
+"id": "w",
+"fa": "وات",
+"en": "Watt",
+"sym": "W",
+"f": 1
+},
+{
+"id": "kw",
+"fa": "کیلووات",
+"en": "Kilowatt",
+"sym": "kW",
+"f": 1000.0
+},
+{
+"id": "megaw",
+"fa": "مگاوات",
+"en": "Megawatt",
+"sym": "MW",
+"f": 1000000.0
+},
+{
+"id": "gw",
+"fa": "گیگاوات",
+"en": "Gigawatt",
+"sym": "GW",
+"f": 1000000000.0
+},
+{
+"id": "hp",
+"fa": "اسب بخار (مکانیکی)",
+"en": "Horsepower (mechanical)",
+"sym": "hp",
+"f": 745.6998715822702
+},
+{
+"id": "ps",
+"fa": "اسب بخار (متریک)",
+"en": "Metric horsepower",
+"sym": "PS",
+"f": 735.49875
+},
+{
+"id": "btuh",
+"fa": "بی‌تی‌یو بر ساعت",
+"en": "BTU/hour",
+"sym": "BTU/h",
+"f": 0.29307107017
+},
+{
+"id": "kcalh",
+"fa": "کیلوکالری بر ساعت",
+"en": "kcal/hour",
+"sym": "kcal/h",
+"f": 1.1622222222222223
+},
+{
+"id": "ftlbfs",
+"fa": "فوت-پوند بر ثانیه",
+"en": "ft·lbf/s",
+"sym": "ft·lbf/s",
+"f": 1.3558179483314003
+},
+{
+"id": "tr",
+"fa": "تن تبرید",
+"en": "Ton of refrigeration",
+"sym": "TR",
+"f": 3516.8528420667
+},
+{
+"id": "dbm",
+"fa": "دسی‌بل میلی‌وات",
+"en": "dBm",
+"sym": "dBm",
+"fn": "dbm"
+},
+{
+"id": "dbw",
+"fa": "دسی‌بل وات",
+"en": "dBW",
+"sym": "dBW",
+"fn": "dbw"
+}
+]
+},
+{
+"id": "force",
+"fa": "نیرو",
+"en": "Force",
+"base": "N",
+"icon": "force",
+"units": [
+{
+"id": "dyn",
+"fa": "داین",
+"en": "Dyne",
+"sym": "dyn",
+"f": 1e-05
+},
+{
+"id": "mn",
+"fa": "میلی‌نیوتن",
+"en": "Millinewton",
+"sym": "mN",
+"f": 0.001
+},
+{
+"id": "n",
+"fa": "نیوتن",
+"en": "Newton",
+"sym": "N",
+"f": 1
+},
+{
+"id": "kn",
+"fa": "کیلونیوتن",
+"en": "Kilonewton",
+"sym": "kN",
+"f": 1000.0
+},
+{
+"id": "kgf",
+"fa": "کیلوگرم-نیرو",
+"en": "Kilogram-force",
+"sym": "kgf",
+"f": 9.80665
+},
+{
+"id": "tf",
+"fa": "تن-نیرو",
+"en": "Tonne-force",
+"sym": "tf",
+"f": 9806.65
+},
+{
+"id": "lbf",
+"fa": "پوند-نیرو",
+"en": "Pound-force",
+"sym": "lbf",
+"f": 4.4482216152605
+},
+{
+"id": "pdl",
+"fa": "پوندال",
+"en": "Poundal",
+"sym": "pdl",
+"f": 0.138254954376
+},
+{
+"id": "kip",
+"fa": "کیپ",
+"en": "Kip",
+"sym": "kip",
+"f": 4448.2216152605
+}
+]
+},
+{
+"id": "torque",
+"fa": "گشتاور",
+"en": "Torque",
+"base": "N·m",
+"icon": "wrench",
+"units": [
+{
+"id": "nm",
+"fa": "نیوتن‌متر",
+"en": "Newton-metre",
+"sym": "N·m",
+"f": 1
+},
+{
+"id": "knm",
+"fa": "کیلونیوتن‌متر",
+"en": "Kilonewton-metre",
+"sym": "kN·m",
+"f": 1000.0
+},
+{
+"id": "ncm",
+"fa": "نیوتن‌سانتی‌متر",
+"en": "Newton-centimetre",
+"sym": "N·cm",
+"f": 0.01
+},
+{
+"id": "dyncm",
+"fa": "داین‌سانتی‌متر",
+"en": "Dyne-centimetre",
+"sym": "dyn·cm",
+"f": 1e-07
+},
+{
+"id": "kgfm",
+"fa": "کیلوگرم‌نیرو-متر",
+"en": "Kilogram-force metre",
+"sym": "kgf·m",
+"f": 9.80665
+},
+{
+"id": "lbfft",
+"fa": "پوند-فوت",
+"en": "Pound-foot",
+"sym": "lbf·ft",
+"f": 1.3558179483314003
+},
+{
+"id": "lbfin",
+"fa": "پوند-اینچ",
+"en": "Pound-inch",
+"sym": "lbf·in",
+"f": 0.1129848290276167
+},
+{
+"id": "ozfin",
+"fa": "اونس-اینچ",
+"en": "Ounce-inch",
+"sym": "ozf·in",
+"f": 0.00706155181422604
+}
+]
+},
+{
+"id": "frequency",
+"fa": "بسامد (فرکانس)",
+"en": "Frequency",
+"base": "Hz",
+"icon": "wave",
+"units": [
+{
+"id": "hz",
+"fa": "هرتز",
+"en": "Hertz",
+"sym": "Hz",
+"f": 1
+},
+{
+"id": "khz",
+"fa": "کیلوهرتز",
+"en": "Kilohertz",
+"sym": "kHz",
+"f": 1000.0
+},
+{
+"id": "mhz",
+"fa": "مگاهرتز",
+"en": "Megahertz",
+"sym": "MHz",
+"f": 1000000.0
+},
+{
+"id": "ghz",
+"fa": "گیگاهرتز",
+"en": "Gigahertz",
+"sym": "GHz",
+"f": 1000000000.0
+},
+{
+"id": "thz",
+"fa": "تراهرتز",
+"en": "Terahertz",
+"sym": "THz",
+"f": 1000000000000.0
+},
+{
+"id": "rpm",
+"fa": "دور بر دقیقه",
+"en": "Revolutions/minute",
+"sym": "rpm",
+"f": 0.016666666666666666
+},
+{
+"id": "bpm",
+"fa": "ضربه بر دقیقه",
+"en": "Beats/minute",
+"sym": "bpm",
+"f": 0.016666666666666666
+},
+{
+"id": "rads",
+"fa": "رادیان بر ثانیه",
+"en": "Radian/second",
+"sym": "rad/s",
+"f": 0.15915494309189535
+},
+{
+"id": "degs",
+"fa": "درجه بر ثانیه",
+"en": "Degree/second",
+"sym": "°/s",
+"f": 0.002777777777777778
+}
+]
+},
+{
+"id": "angle",
+"fa": "زاویه",
+"en": "Angle",
+"base": "rad",
+"icon": "angle",
+"units": [
+{
+"id": "mas",
+"fa": "میلی‌ثانیه قوسی",
+"en": "Milliarcsecond",
+"sym": "mas",
+"f": 4.8481368110953594e-09
+},
+{
+"id": "arcsec",
+"fa": "ثانیه قوسی",
+"en": "Arcsecond",
+"sym": "″",
+"f": 4.84813681109536e-06
+},
+{
+"id": "arcmin",
+"fa": "دقیقه قوسی",
+"en": "Arcminute",
+"sym": "′",
+"f": 0.0002908882086657216
+},
+{
+"id": "deg",
+"fa": "درجه",
+"en": "Degree",
+"sym": "°",
+"f": 0.017453292519943295
+},
+{
+"id": "grad",
+"fa": "گراد",
+"en": "Gradian",
+"sym": "gon",
+"f": 0.015707963267948967
+},
+{
+"id": "rad",
+"fa": "رادیان",
+"en": "Radian",
+"sym": "rad",
+"f": 1
+},
+{
+"id": "mrad",
+"fa": "میلی‌رادیان",
+"en": "Milliradian",
+"sym": "mrad",
+"f": 0.001
+},
+{
+"id": "mil",
+"fa": "میل ناتو",
+"en": "NATO mil",
+"sym": "mil",
+"f": 0.0009817477042468104
+},
+{
+"id": "hourang",
+"fa": "ساعت زاویه‌ای",
+"en": "Hour angle",
+"sym": "h",
+"f": 0.2617993877991494
+},
+{
+"id": "sign",
+"fa": "برج (۳۰ درجه)",
+"en": "Zodiac sign (30°)",
+"sym": "برج",
+"f": 0.5235987755982988
+},
+{
+"id": "quad",
+"fa": "ربع دایره",
+"en": "Quadrant",
+"sym": "quad",
+"f": 1.5707963267948966
+},
+{
+"id": "turn",
+"fa": "دور کامل",
+"en": "Turn",
+"sym": "tr",
+"f": 6.283185307179586
+}
+]
+},
+{
+"id": "data",
+"fa": "حجم داده",
+"en": "Data storage",
+"base": "bit",
+"icon": "storage",
+"units": [
+{
+"id": "bit",
+"fa": "بیت",
+"en": "Bit",
+"sym": "b",
+"f": 1
+},
+{
+"id": "nibble",
+"fa": "نیبل",
+"en": "Nibble",
+"sym": "nibble",
+"f": 4
+},
+{
+"id": "byte",
+"fa": "بایت",
+"en": "Byte",
+"sym": "B",
+"f": 8
+},
+{
+"id": "kbit",
+"fa": "کیلوبیت",
+"en": "Kilobit",
+"sym": "kb",
+"f": 1000.0
+},
+{
+"id": "mbit",
+"fa": "مگابیت",
+"en": "Megabit",
+"sym": "Mb",
+"f": 1000000.0
+},
+{
+"id": "gbit",
+"fa": "گیگابیت",
+"en": "Gigabit",
+"sym": "Gb",
+"f": 1000000000.0
+},
+{
+"id": "tbit",
+"fa": "ترابیت",
+"en": "Terabit",
+"sym": "Tb",
+"f": 1000000000000.0
+},
+{
+"id": "kb",
+"fa": "کیلوبایت",
+"en": "Kilobyte",
+"sym": "kB",
+"f": 8000.0
+},
+{
+"id": "mb",
+"fa": "مگابایت",
+"en": "Megabyte",
+"sym": "MB",
+"f": 8000000.0
+},
+{
+"id": "gb",
+"fa": "گیگابایت",
+"en": "Gigabyte",
+"sym": "GB",
+"f": 8000000000.0
+},
+{
+"id": "tb",
+"fa": "ترابایت",
+"en": "Terabyte",
+"sym": "TB",
+"f": 8000000000000.0
+},
+{
+"id": "pb",
+"fa": "پتابایت",
+"en": "Petabyte",
+"sym": "PB",
+"f": 8000000000000000.0
+},
+{
+"id": "eb",
+"fa": "اگزابایت",
+"en": "Exabyte",
+"sym": "EB",
+"f": 8e+18
+},
+{
+"id": "kib",
+"fa": "کیبی‌بایت",
+"en": "Kibibyte",
+"sym": "KiB",
+"f": 8192
+},
+{
+"id": "mib",
+"fa": "مبی‌بایت",
+"en": "Mebibyte",
+"sym": "MiB",
+"f": 8388608
+},
+{
+"id": "gib",
+"fa": "گیبی‌بایت",
+"en": "Gibibyte",
+"sym": "GiB",
+"f": 8589934592
+},
+{
+"id": "tib",
+"fa": "تبی‌بایت",
+"en": "Tebibyte",
+"sym": "TiB",
+"f": 8796093022208
+},
+{
+"id": "pib",
+"fa": "پبی‌بایت",
+"en": "Pebibyte",
+"sym": "PiB",
+"f": 9007199254740992
+},
+{
+"id": "eib",
+"fa": "اگزبی‌بایت",
+"en": "Exbibyte",
+"sym": "EiB",
+"f": 9223372036854775808
+}
+]
+},
+{
+"id": "datarate",
+"fa": "سرعت انتقال داده",
+"en": "Data rate",
+"base": "bit/s",
+"icon": "wifi",
+"units": [
+{
+"id": "bps",
+"fa": "بیت بر ثانیه",
+"en": "Bit/second",
+"sym": "bps",
+"f": 1
+},
+{
+"id": "kbps",
+"fa": "کیلوبیت بر ثانیه",
+"en": "Kilobit/second",
+"sym": "kbps",
+"f": 1000.0
+},
+{
+"id": "mbps",
+"fa": "مگابیت بر ثانیه",
+"en": "Megabit/second",
+"sym": "Mbps",
+"f": 1000000.0
+},
+{
+"id": "gbps",
+"fa": "گیگابیت بر ثانیه",
+"en": "Gigabit/second",
+"sym": "Gbps",
+"f": 1000000000.0
+},
+{
+"id": "tbps",
+"fa": "ترابیت بر ثانیه",
+"en": "Terabit/second",
+"sym": "Tbps",
+"f": 1000000000000.0
+},
+{
+"id": "bytes",
+"fa": "بایت بر ثانیه",
+"en": "Byte/second",
+"sym": "B/s",
+"f": 8
+},
+{
+"id": "kbs",
+"fa": "کیلوبایت بر ثانیه",
+"en": "Kilobyte/second",
+"sym": "kB/s",
+"f": 8000.0
+},
+{
+"id": "mbs",
+"fa": "مگابایت بر ثانیه",
+"en": "Megabyte/second",
+"sym": "MB/s",
+"f": 8000000.0
+},
+{
+"id": "gbs",
+"fa": "گیگابایت بر ثانیه",
+"en": "Gigabyte/second",
+"sym": "GB/s",
+"f": 8000000000.0
+},
+{
+"id": "kibs",
+"fa": "کیبی‌بایت بر ثانیه",
+"en": "KiB/second",
+"sym": "KiB/s",
+"f": 8192
+},
+{
+"id": "mibs",
+"fa": "مبی‌بایت بر ثانیه",
+"en": "MiB/second",
+"sym": "MiB/s",
+"f": 8388608
+},
+{
+"id": "gibs",
+"fa": "گیبی‌بایت بر ثانیه",
+"en": "GiB/second",
+"sym": "GiB/s",
+"f": 8589934592
+}
+]
+},
+{
+"id": "fuel",
+"fa": "مصرف سوخت",
+"en": "Fuel economy",
+"base": "L/100km",
+"icon": "fuel",
+"units": [
+{
+"id": "l100km",
+"fa": "لیتر در ۱۰۰ کیلومتر",
+"en": "Litres/100 km",
+"sym": "L/100km",
+"f": 1
+},
+{
+"id": "kml",
+"fa": "کیلومتر بر لیتر",
+"en": "Kilometres/litre",
+"sym": "km/L",
+"r": 100
+},
+{
+"id": "mpg_us",
+"fa": "مایل بر گالن (آمریکا)",
+"en": "Miles/US gallon",
+"sym": "mpg US",
+"r": 235.2145833333333
+},
+{
+"id": "mpg_uk",
+"fa": "مایل بر گالن (بریتانیا)",
+"en": "Miles/imperial gallon",
+"sym": "mpg UK",
+"r": 282.48093633182214
+},
+{
+"id": "mpl",
+"fa": "مایل بر لیتر",
+"en": "Miles/litre",
+"sym": "mi/L",
+"r": 62.13711922373339
+},
+{
+"id": "gal100mi",
+"fa": "گالن در ۱۰۰ مایل (آمریکا)",
+"en": "US gallons/100 mi",
+"sym": "gal/100mi",
+"f": 2.352145833333333
+}
+]
+},
+{
+"id": "density",
+"fa": "چگالی",
+"en": "Density",
+"base": "kg/m3",
+"icon": "density",
+"units": [
+{
+"id": "kgm3",
+"fa": "کیلوگرم بر متر مکعب",
+"en": "kg/m³",
+"sym": "kg/m³",
+"f": 1
+},
+{
+"id": "gl",
+"fa": "گرم بر لیتر",
+"en": "g/L",
+"sym": "g/L",
+"f": 1
+},
+{
+"id": "gml",
+"fa": "گرم بر میلی‌لیتر",
+"en": "g/mL",
+"sym": "g/mL",
+"f": 1000
+},
+{
+"id": "gcm3",
+"fa": "گرم بر سانتی‌متر مکعب",
+"en": "g/cm³",
+"sym": "g/cm³",
+"f": 1000
+},
+{
+"id": "kgl",
+"fa": "کیلوگرم بر لیتر",
+"en": "kg/L",
+"sym": "kg/L",
+"f": 1000
+},
+{
+"id": "tm3",
+"fa": "تن بر متر مکعب",
+"en": "t/m³",
+"sym": "t/m³",
+"f": 1000
+},
+{
+"id": "mgl",
+"fa": "میلی‌گرم بر لیتر",
+"en": "mg/L",
+"sym": "mg/L",
+"f": 0.001
+},
+{
+"id": "lbft3",
+"fa": "پوند بر فوت مکعب",
+"en": "lb/ft³",
+"sym": "lb/ft³",
+"f": 16.018463373960138
+},
+{
+"id": "lbin3",
+"fa": "پوند بر اینچ مکعب",
+"en": "lb/in³",
+"sym": "lb/in³",
+"f": 27679.904710203125
+},
+{
+"id": "lbgal",
+"fa": "پوند بر گالن (آمریکا)",
+"en": "lb/US gal",
+"sym": "lb/gal",
+"f": 119.82642731689663
+},
+{
+"id": "ozin3",
+"fa": "اونس بر اینچ مکعب",
+"en": "oz/in³",
+"sym": "oz/in³",
+"f": 1729.9940443876953
+}
+]
+},
+{
+"id": "flow",
+"fa": "دبی حجمی",
+"en": "Volumetric flow",
+"base": "m3/s",
+"icon": "flow",
+"units": [
+{
+"id": "m3s",
+"fa": "متر مکعب بر ثانیه",
+"en": "m³/s",
+"sym": "m³/s",
+"f": 1
+},
+{
+"id": "m3h",
+"fa": "متر مکعب بر ساعت",
+"en": "m³/h",
+"sym": "m³/h",
+"f": 0.0002777777777777778
+},
+{
+"id": "m3d",
+"fa": "متر مکعب بر روز",
+"en": "m³/day",
+"sym": "m³/d",
+"f": 1.1574074074074073e-05
+},
+{
+"id": "ls",
+"fa": "لیتر بر ثانیه",
+"en": "Litre/second",
+"sym": "L/s",
+"f": 0.001
+},
+{
+"id": "lmin",
+"fa": "لیتر بر دقیقه",
+"en": "Litre/minute",
+"sym": "L/min",
+"f": 1.6666666666666667e-05
+},
+{
+"id": "lh",
+"fa": "لیتر بر ساعت",
+"en": "Litre/hour",
+"sym": "L/h",
+"f": 2.7777777777777776e-07
+},
+{
+"id": "mlmin",
+"fa": "میلی‌لیتر بر دقیقه",
+"en": "mL/minute",
+"sym": "mL/min",
+"f": 1.6666666666666667e-08
+},
+{
+"id": "gpm",
+"fa": "گالن بر دقیقه (آمریکا)",
+"en": "US gallon/minute",
+"sym": "gpm",
+"f": 6.30901964e-05
+},
+{
+"id": "cfm",
+"fa": "فوت مکعب بر دقیقه",
+"en": "ft³/minute",
+"sym": "cfm",
+"f": 0.0004719474432
+},
+{
+"id": "cfs",
+"fa": "فوت مکعب بر ثانیه",
+"en": "ft³/second",
+"sym": "cfs",
+"f": 0.028316846592
+},
+{
+"id": "bpd",
+"fa": "بشکه در روز",
+"en": "Barrel/day",
+"sym": "bbl/d",
+"f": 1.8401307283333336e-06
+}
+]
+},
+{
+"id": "massflow",
+"fa": "دبی جرمی",
+"en": "Mass flow",
+"base": "kg/s",
+"icon": "flow",
+"units": [
+{
+"id": "kgs",
+"fa": "کیلوگرم بر ثانیه",
+"en": "kg/s",
+"sym": "kg/s",
+"f": 1
+},
+{
+"id": "kgh",
+"fa": "کیلوگرم بر ساعت",
+"en": "kg/h",
+"sym": "kg/h",
+"f": 0.0002777777777777778
+},
+{
+"id": "gs",
+"fa": "گرم بر ثانیه",
+"en": "g/s",
+"sym": "g/s",
+"f": 0.001
+},
+{
+"id": "th",
+"fa": "تن بر ساعت",
+"en": "t/h",
+"sym": "t/h",
+"f": 0.2777777777777778
+},
+{
+"id": "lbs",
+"fa": "پوند بر ثانیه",
+"en": "lb/s",
+"sym": "lb/s",
+"f": 0.45359237
+},
+{
+"id": "lbh",
+"fa": "پوند بر ساعت",
+"en": "lb/h",
+"sym": "lb/h",
+"f": 0.00012599788055555556
+}
+]
+},
+{
+"id": "viscosity",
+"fa": "گرانروی دینامیکی",
+"en": "Dynamic viscosity",
+"base": "Pa·s",
+"icon": "drop",
+"units": [
+{
+"id": "pas",
+"fa": "پاسکال‌ثانیه",
+"en": "Pascal-second",
+"sym": "Pa·s",
+"f": 1
+},
+{
+"id": "mpas",
+"fa": "میلی‌پاسکال‌ثانیه",
+"en": "Millipascal-second",
+"sym": "mPa·s",
+"f": 0.001
+},
+{
+"id": "p",
+"fa": "پواز",
+"en": "Poise",
+"sym": "P",
+"f": 0.1
+},
+{
+"id": "cp",
+"fa": "سانتی‌پواز",
+"en": "Centipoise",
+"sym": "cP",
+"f": 0.001
+},
+{
+"id": "lbfts",
+"fa": "پوند بر فوت‌ثانیه",
+"en": "lb/(ft·s)",
+"sym": "lb/(ft·s)",
+"f": 1.4881639435695537
+}
+]
+},
+{
+"id": "kinviscosity",
+"fa": "گرانروی سینماتیکی",
+"en": "Kinematic viscosity",
+"base": "m2/s",
+"icon": "drop",
+"units": [
+{
+"id": "m2s",
+"fa": "متر مربع بر ثانیه",
+"en": "m²/s",
+"sym": "m²/s",
+"f": 1
+},
+{
+"id": "st",
+"fa": "استوکس",
+"en": "Stokes",
+"sym": "St",
+"f": 0.0001
+},
+{
+"id": "cst",
+"fa": "سانتی‌استوکس",
+"en": "Centistokes",
+"sym": "cSt",
+"f": 1e-06
+},
+{
+"id": "mm2s",
+"fa": "میلی‌متر مربع بر ثانیه",
+"en": "mm²/s",
+"sym": "mm²/s",
+"f": 1e-06
+},
+{
+"id": "ft2s",
+"fa": "فوت مربع بر ثانیه",
+"en": "ft²/s",
+"sym": "ft²/s",
+"f": 0.09290304
+}
+]
+},
+{
+"id": "illuminance",
+"fa": "شدت روشنایی (روشنایی‌دهی)",
+"en": "Illuminance",
+"base": "lx",
+"icon": "bulb",
+"units": [
+{
+"id": "lx",
+"fa": "لوکس",
+"en": "Lux",
+"sym": "lx",
+"f": 1
+},
+{
+"id": "klx",
+"fa": "کیلولوکس",
+"en": "Kilolux",
+"sym": "klx",
+"f": 1000.0
+},
+{
+"id": "nox",
+"fa": "ناکس",
+"en": "Nox",
+"sym": "nx",
+"f": 0.001
+},
+{
+"id": "fc",
+"fa": "فوت-کندل",
+"en": "Foot-candle",
+"sym": "fc",
+"f": 10.763910416709722
+},
+{
+"id": "ph",
+"fa": "فوت",
+"en": "Phot",
+"sym": "ph",
+"f": 10000.0
+}
+]
+},
+{
+"id": "luminance",
+"fa": "درخشندگی",
+"en": "Luminance",
+"base": "cd/m2",
+"icon": "bulb",
+"units": [
+{
+"id": "nit",
+"fa": "نیت (cd/m²)",
+"en": "Nit",
+"sym": "nt",
+"f": 1
+},
+{
+"id": "sb",
+"fa": "استیلب",
+"en": "Stilb",
+"sym": "sb",
+"f": 10000.0
+},
+{
+"id": "lambert",
+"fa": "لامبرت",
+"en": "Lambert",
+"sym": "L",
+"f": 3183.098861837907
+},
+{
+"id": "fl",
+"fa": "فوت-لامبرت",
+"en": "Foot-lambert",
+"sym": "fL",
+"f": 3.4262590996353905
+}
+]
+},
+{
+"id": "dose_eq",
+"fa": "دوز معادل پرتو",
+"en": "Radiation equivalent dose",
+"base": "Sv",
+"icon": "radiation",
+"units": [
+{
+"id": "sv",
+"fa": "سیورت",
+"en": "Sievert",
+"sym": "Sv",
+"f": 1
+},
+{
+"id": "msv",
+"fa": "میلی‌سیورت",
+"en": "Millisievert",
+"sym": "mSv",
+"f": 0.001
+},
+{
+"id": "usv",
+"fa": "میکروسیورت",
+"en": "Microsievert",
+"sym": "µSv",
+"f": 1e-06
+},
+{
+"id": "rem",
+"fa": "رم",
+"en": "Rem",
+"sym": "rem",
+"f": 0.01
+},
+{
+"id": "mrem",
+"fa": "میلی‌رم",
+"en": "Millirem",
+"sym": "mrem",
+"f": 1e-05
+}
+]
+},
+{
+"id": "dose_abs",
+"fa": "دوز جذبی پرتو",
+"en": "Absorbed dose",
+"base": "Gy",
+"icon": "radiation",
+"units": [
+{
+"id": "gy",
+"fa": "گری",
+"en": "Gray",
+"sym": "Gy",
+"f": 1
+},
+{
+"id": "mgy",
+"fa": "میلی‌گری",
+"en": "Milligray",
+"sym": "mGy",
+"f": 0.001
+},
+{
+"id": "ugy",
+"fa": "میکروگری",
+"en": "Microgray",
+"sym": "µGy",
+"f": 1e-06
+},
+{
+"id": "rad",
+"fa": "راد",
+"en": "Rad",
+"sym": "rad",
+"f": 0.01
+},
+{
+"id": "jkg",
+"fa": "ژول بر کیلوگرم",
+"en": "Joule/kilogram",
+"sym": "J/kg",
+"f": 1
+}
+]
+},
+{
+"id": "radioactivity",
+"fa": "پرتوزایی (اکتیویته)",
+"en": "Radioactivity",
+"base": "Bq",
+"icon": "radiation",
+"units": [
+{
+"id": "bq",
+"fa": "بکرل",
+"en": "Becquerel",
+"sym": "Bq",
+"f": 1
+},
+{
+"id": "kbq",
+"fa": "کیلوبکرل",
+"en": "Kilobecquerel",
+"sym": "kBq",
+"f": 1000.0
+},
+{
+"id": "mbq",
+"fa": "مگابکرل",
+"en": "Megabecquerel",
+"sym": "MBq",
+"f": 1000000.0
+},
+{
+"id": "gbq",
+"fa": "گیگابکرل",
+"en": "Gigabecquerel",
+"sym": "GBq",
+"f": 1000000000.0
+},
+{
+"id": "ci",
+"fa": "کوری",
+"en": "Curie",
+"sym": "Ci",
+"f": 37000000000.0
+},
+{
+"id": "mci",
+"fa": "میلی‌کوری",
+"en": "Millicurie",
+"sym": "mCi",
+"f": 37000000.0
+},
+{
+"id": "uci",
+"fa": "میکروکوری",
+"en": "Microcurie",
+"sym": "µCi",
+"f": 37000.0
+},
+{
+"id": "rd",
+"fa": "رادرفورد",
+"en": "Rutherford",
+"sym": "Rd",
+"f": 1000000.0
+},
+{
+"id": "dpm",
+"fa": "واپاشی در دقیقه",
+"en": "Disintegrations/min",
+"sym": "dpm",
+"f": 0.016666666666666666
+}
+]
+},
+{
+"id": "exposure",
+"fa": "پرتوگیری (اکسپوژر)",
+"en": "Radiation exposure",
+"base": "C/kg",
+"icon": "radiation",
+"units": [
+{
+"id": "ckg",
+"fa": "کولن بر کیلوگرم",
+"en": "Coulomb/kilogram",
+"sym": "C/kg",
+"f": 1
+},
+{
+"id": "mckg",
+"fa": "میلی‌کولن بر کیلوگرم",
+"en": "mC/kg",
+"sym": "mC/kg",
+"f": 0.001
+},
+{
+"id": "r",
+"fa": "رونتگن",
+"en": "Roentgen",
+"sym": "R",
+"f": 0.000258
+},
+{
+"id": "mr",
+"fa": "میلی‌رونتگن",
+"en": "Milliroentgen",
+"sym": "mR",
+"f": 2.58e-07
+}
+]
+},
+{
+"id": "voltage",
+"fa": "ولتاژ (اختلاف پتانسیل)",
+"en": "Voltage",
+"base": "V",
+"icon": "electric",
+"units": [
+{
+"id": "uv",
+"fa": "میکروولت",
+"en": "Microvolt",
+"sym": "µV",
+"f": 1e-06
+},
+{
+"id": "mv",
+"fa": "میلی‌ولت",
+"en": "Millivolt",
+"sym": "mV",
+"f": 0.001
+},
+{
+"id": "v",
+"fa": "ولت",
+"en": "Volt",
+"sym": "V",
+"f": 1
+},
+{
+"id": "kv",
+"fa": "کیلوولت",
+"en": "Kilovolt",
+"sym": "kV",
+"f": 1000.0
+},
+{
+"id": "megav",
+"fa": "مگاولت",
+"en": "Megavolt",
+"sym": "MV",
+"f": 1000000.0
+},
+{
+"id": "abv",
+"fa": "آب‌ولت",
+"en": "Abvolt",
+"sym": "abV",
+"f": 1e-08
+},
+{
+"id": "statv",
+"fa": "استات‌ولت",
+"en": "Statvolt",
+"sym": "statV",
+"f": 299.792458
+}
+]
+},
+{
+"id": "current",
+"fa": "جریان الکتریکی",
+"en": "Electric current",
+"base": "A",
+"icon": "electric",
+"units": [
+{
+"id": "ua",
+"fa": "میکروآمپر",
+"en": "Microampere",
+"sym": "µA",
+"f": 1e-06
+},
+{
+"id": "ma",
+"fa": "میلی‌آمپر",
+"en": "Milliampere",
+"sym": "mA",
+"f": 0.001
+},
+{
+"id": "a",
+"fa": "آمپر",
+"en": "Ampere",
+"sym": "A",
+"f": 1
+},
+{
+"id": "ka",
+"fa": "کیلوآمپر",
+"en": "Kiloampere",
+"sym": "kA",
+"f": 1000.0
+},
+{
+"id": "aba",
+"fa": "آب‌آمپر (بیوت)",
+"en": "Abampere",
+"sym": "abA",
+"f": 10
+},
+{
+"id": "stata",
+"fa": "استات‌آمپر",
+"en": "Statampere",
+"sym": "statA",
+"f": 3.33564095198152e-10
+}
+]
+},
+{
+"id": "resistance",
+"fa": "مقاومت الکتریکی",
+"en": "Electric resistance",
+"base": "ohm",
+"icon": "electric",
+"units": [
+{
+"id": "uohm",
+"fa": "میکرواهم",
+"en": "Microohm",
+"sym": "µΩ",
+"f": 1e-06
+},
+{
+"id": "mohm",
+"fa": "میلی‌اهم",
+"en": "Milliohm",
+"sym": "mΩ",
+"f": 0.001
+},
+{
+"id": "ohm",
+"fa": "اهم",
+"en": "Ohm",
+"sym": "Ω",
+"f": 1
+},
+{
+"id": "kohm",
+"fa": "کیلواهم",
+"en": "Kiloohm",
+"sym": "kΩ",
+"f": 1000.0
+},
+{
+"id": "megohm",
+"fa": "مگااهم",
+"en": "Megaohm",
+"sym": "MΩ",
+"f": 1000000.0
+},
+{
+"id": "gohm",
+"fa": "گیگااهم",
+"en": "Gigaohm",
+"sym": "GΩ",
+"f": 1000000000.0
+},
+{
+"id": "abohm",
+"fa": "آب‌اهم",
+"en": "Abohm",
+"sym": "abΩ",
+"f": 1e-09
+},
+{
+"id": "statohm",
+"fa": "استات‌اهم",
+"en": "Statohm",
+"sym": "statΩ",
+"f": 898755178736.818
+}
+]
+},
+{
+"id": "conductance",
+"fa": "رسانایی الکتریکی",
+"en": "Conductance",
+"base": "S",
+"icon": "electric",
+"units": [
+{
+"id": "s",
+"fa": "زیمنس",
+"en": "Siemens",
+"sym": "S",
+"f": 1
+},
+{
+"id": "ms",
+"fa": "میلی‌زیمنس",
+"en": "Millisiemens",
+"sym": "mS",
+"f": 0.001
+},
+{
+"id": "us",
+"fa": "میکروزیمنس",
+"en": "Microsiemens",
+"sym": "µS",
+"f": 1e-06
+},
+{
+"id": "mho",
+"fa": "مو",
+"en": "Mho",
+"sym": "℧",
+"f": 1
+}
+]
+},
+{
+"id": "charge",
+"fa": "بار الکتریکی",
+"en": "Electric charge",
+"base": "C",
+"icon": "battery",
+"units": [
+{
+"id": "e",
+"fa": "بار بنیادی",
+"en": "Elementary charge",
+"sym": "e",
+"f": 1.602176634e-19
+},
+{
+"id": "statc",
+"fa": "استات‌کولن",
+"en": "Statcoulomb (Fr)",
+"sym": "statC",
+"f": 3.33564095198152e-10
+},
+{
+"id": "nc",
+"fa": "نانوکولن",
+"en": "Nanocoulomb",
+"sym": "nC",
+"f": 1e-09
+},
+{
+"id": "uc",
+"fa": "میکروکولن",
+"en": "Microcoulomb",
+"sym": "µC",
+"f": 1e-06
+},
+{
+"id": "mc",
+"fa": "میلی‌کولن",
+"en": "Millicoulomb",
+"sym": "mC",
+"f": 0.001
+},
+{
+"id": "c",
+"fa": "کولن",
+"en": "Coulomb",
+"sym": "C",
+"f": 1
+},
+{
+"id": "abc",
+"fa": "آب‌کولن",
+"en": "Abcoulomb",
+"sym": "abC",
+"f": 10
+},
+{
+"id": "mah",
+"fa": "میلی‌آمپر‌ساعت",
+"en": "Milliampere-hour",
+"sym": "mAh",
+"f": 3.6
+},
+{
+"id": "ah",
+"fa": "آمپر‌ساعت",
+"en": "Ampere-hour",
+"sym": "Ah",
+"f": 3600
+},
+{
+"id": "faraday",
+"fa": "فارادی",
+"en": "Faraday",
+"sym": "F",
+"f": 96485.33212331001
+}
+]
+},
+{
+"id": "capacitance",
+"fa": "ظرفیت خازنی",
+"en": "Capacitance",
+"base": "F",
+"icon": "electric",
+"units": [
+{
+"id": "pf",
+"fa": "پیکوفاراد",
+"en": "Picofarad",
+"sym": "pF",
+"f": 1e-12
+},
+{
+"id": "nf",
+"fa": "نانوفاراد",
+"en": "Nanofarad",
+"sym": "nF",
+"f": 1e-09
+},
+{
+"id": "uf",
+"fa": "میکروفاراد",
+"en": "Microfarad",
+"sym": "µF",
+"f": 1e-06
+},
+{
+"id": "mf",
+"fa": "میلی‌فاراد",
+"en": "Millifarad",
+"sym": "mF",
+"f": 0.001
+},
+{
+"id": "f",
+"fa": "فاراد",
+"en": "Farad",
+"sym": "F",
+"f": 1
+},
+{
+"id": "abf",
+"fa": "آب‌فاراد",
+"en": "Abfarad",
+"sym": "abF",
+"f": 1000000000.0
+},
+{
+"id": "statf",
+"fa": "استات‌فاراد",
+"en": "Statfarad",
+"sym": "statF",
+"f": 1.1126500560536185e-12
+}
+]
+},
+{
+"id": "inductance",
+"fa": "القاوری (اندوکتانس)",
+"en": "Inductance",
+"base": "H",
+"icon": "electric",
+"units": [
+{
+"id": "nh",
+"fa": "نانوهانری",
+"en": "Nanohenry",
+"sym": "nH",
+"f": 1e-09
+},
+{
+"id": "uh",
+"fa": "میکروهانری",
+"en": "Microhenry",
+"sym": "µH",
+"f": 1e-06
+},
+{
+"id": "mh",
+"fa": "میلی‌هانری",
+"en": "Millihenry",
+"sym": "mH",
+"f": 0.001
+},
+{
+"id": "h",
+"fa": "هانری",
+"en": "Henry",
+"sym": "H",
+"f": 1
+},
+{
+"id": "abh",
+"fa": "آب‌هانری",
+"en": "Abhenry",
+"sym": "abH",
+"f": 1e-09
+}
+]
+},
+{
+"id": "magflux_density",
+"fa": "چگالی شار مغناطیسی",
+"en": "Magnetic flux density",
+"base": "T",
+"icon": "magnet",
+"units": [
+{
+"id": "t",
+"fa": "تسلا",
+"en": "Tesla",
+"sym": "T",
+"f": 1
+},
+{
+"id": "mt",
+"fa": "میلی‌تسلا",
+"en": "Millitesla",
+"sym": "mT",
+"f": 0.001
+},
+{
+"id": "ut",
+"fa": "میکروتسلا",
+"en": "Microtesla",
+"sym": "µT",
+"f": 1e-06
+},
+{
+"id": "ntesla",
+"fa": "نانوتسلا",
+"en": "Nanotesla",
+"sym": "nT",
+"f": 1e-09
+},
+{
+"id": "g",
+"fa": "گاوس",
+"en": "Gauss",
+"sym": "G",
+"f": 0.0001
+},
+{
+"id": "mg",
+"fa": "میلی‌گاوس",
+"en": "Milligauss",
+"sym": "mG",
+"f": 1e-07
+},
+{
+"id": "gamma",
+"fa": "گاما",
+"en": "Gamma",
+"sym": "γ",
+"f": 1e-09
+}
+]
+},
+{
+"id": "magflux",
+"fa": "شار مغناطیسی",
+"en": "Magnetic flux",
+"base": "Wb",
+"icon": "magnet",
+"units": [
+{
+"id": "wb",
+"fa": "وبر",
+"en": "Weber",
+"sym": "Wb",
+"f": 1
+},
+{
+"id": "mwb",
+"fa": "میلی‌وبر",
+"en": "Milliweber",
+"sym": "mWb",
+"f": 0.001
+},
+{
+"id": "uwb",
+"fa": "میکرووبر",
+"en": "Microweber",
+"sym": "µWb",
+"f": 1e-06
+},
+{
+"id": "mx",
+"fa": "ماکسول",
+"en": "Maxwell",
+"sym": "Mx",
+"f": 1e-08
+},
+{
+"id": "vs",
+"fa": "ولت‌ثانیه",
+"en": "Volt-second",
+"sym": "V·s",
+"f": 1
+}
+]
+},
+{
+"id": "magfield",
+"fa": "شدت میدان مغناطیسی",
+"en": "Magnetic field strength",
+"base": "A/m",
+"icon": "magnet",
+"units": [
+{
+"id": "am",
+"fa": "آمپر بر متر",
+"en": "Ampere/metre",
+"sym": "A/m",
+"f": 1
+},
+{
+"id": "kam",
+"fa": "کیلوآمپر بر متر",
+"en": "Kiloampere/metre",
+"sym": "kA/m",
+"f": 1000.0
+},
+{
+"id": "oe",
+"fa": "اورستد",
+"en": "Oersted",
+"sym": "Oe",
+"f": 79.57747154594767
+}
+]
+},
+{
+"id": "sound",
+"fa": "فشار صوت",
+"en": "Sound pressure",
+"base": "Pa",
+"icon": "sound",
+"units": [
+{
+"id": "upa",
+"fa": "میکروپاسکال",
+"en": "Micropascal",
+"sym": "µPa",
+"f": 1e-06
+},
+{
+"id": "mpa",
+"fa": "میلی‌پاسکال",
+"en": "Millipascal",
+"sym": "mPa",
+"f": 0.001
+},
+{
+"id": "pa",
+"fa": "پاسکال",
+"en": "Pascal",
+"sym": "Pa",
+"f": 1
+},
+{
+"id": "dbspl",
+"fa": "دسی‌بل فشار صوت (SPL)",
+"en": "Decibel SPL (re 20 µPa)",
+"sym": "dB SPL",
+"fn": "dbspl"
+}
+],
+"note": "dB SPL = 20·log10(p / 20 µPa)"
+},
+{
+"id": "sound_intensity",
+"fa": "شدت صوت",
+"en": "Sound intensity",
+"base": "W/m2",
+"icon": "sound",
+"units": [
+{
+"id": "wm2",
+"fa": "وات بر متر مربع",
+"en": "Watt/m²",
+"sym": "W/m²",
+"f": 1
+},
+{
+"id": "mwm2",
+"fa": "میلی‌وات بر متر مربع",
+"en": "mW/m²",
+"sym": "mW/m²",
+"f": 0.001
+},
+{
+"id": "uwcm2",
+"fa": "میکروات بر سانتی‌متر مربع",
+"en": "µW/cm²",
+"sym": "µW/cm²",
+"f": 0.01
+},
+{
+"id": "dbsil",
+"fa": "دسی‌بل شدت صوت (SIL)",
+"en": "Decibel SIL (re 1 pW/m²)",
+"sym": "dB SIL",
+"fn": "dbsil"
+}
+],
+"note": "dB SIL = 10·log10(I / 1e-12 W/m²)"
+},
+{
+"id": "level",
+"fa": "نسبت لگاریتمی (سطح)",
+"en": "Level ratio",
+"base": "dB",
+"icon": "sound",
+"units": [
+{
+"id": "db",
+"fa": "دسی‌بل",
+"en": "Decibel",
+"sym": "dB",
+"f": 1
+},
+{
+"id": "bel",
+"fa": "بل",
+"en": "Bel",
+"sym": "B",
+"f": 10
+},
+{
+"id": "np",
+"fa": "نپر",
+"en": "Neper (field)",
+"sym": "Np",
+"f": 8.685889638065035
+},
+{
+"id": "powratio",
+"fa": "نسبت توان",
+"en": "Power ratio",
+"sym": "×P",
+"fn": "powratio"
+},
+{
+"id": "ampratio",
+"fa": "نسبت دامنه",
+"en": "Amplitude ratio",
+"sym": "×A",
+"fn": "ampratio"
+}
+]
+},
+{
+"id": "typography",
+"fa": "حروف‌نگاری و نمایشگر",
+"en": "Typography",
+"base": "m",
+"icon": "font",
+"units": [
+{
+"id": "pt",
+"fa": "پوینت",
+"en": "Point (1/72 in)",
+"sym": "pt",
+"f": 0.00035277777777777776
+},
+{
+"id": "pica",
+"fa": "پایکا",
+"en": "Pica",
+"sym": "pc",
+"f": 0.004233333333333333
+},
+{
+"id": "px96",
+"fa": "پیکسل (۹۶ dpi)",
+"en": "Pixel @96dpi",
+"sym": "px",
+"f": 0.0002645833333333333
+},
+{
+"id": "twip",
+"fa": "تویپ",
+"en": "Twip",
+"sym": "twip",
+"f": 1.763888888888889e-05
+},
+{
+"id": "mm",
+"fa": "میلی‌متر",
+"en": "Millimetre",
+"sym": "mm",
+"f": 0.001
+},
+{
+"id": "in",
+"fa": "اینچ",
+"en": "Inch",
+"sym": "in",
+"f": 0.0254
+},
+{
+"id": "q",
+"fa": "کیو (¼ میلی‌متر)",
+"en": "Q (quarter-mm)",
+"sym": "Q",
+"f": 0.00025
+}
+]
+},
+{
+"id": "heatflux",
+"fa": "شار گرمایی",
+"en": "Heat flux & thermal",
+"base": "W/m2",
+"icon": "fire",
+"units": [
+{
+"id": "wm2",
+"fa": "وات بر متر مربع",
+"en": "W/m²",
+"sym": "W/m²",
+"f": 1
+},
+{
+"id": "kwm2",
+"fa": "کیلووات بر متر مربع",
+"en": "kW/m²",
+"sym": "kW/m²",
+"f": 1000.0
+},
+{
+"id": "btuhft2",
+"fa": "بی‌تی‌یو بر ساعت فوت مربع",
+"en": "BTU/(h·ft²)",
+"sym": "BTU/h·ft²",
+"f": 3.154590745
+},
+{
+"id": "calcm2s",
+"fa": "کالری بر سانتی‌متر مربع ثانیه",
+"en": "cal/(cm²·s)",
+"sym": "cal/cm²s",
+"f": 41840
+}
+]
+},
+{
+"id": "concentration",
+"fa": "غلظت جرمی محلول",
+"en": "Mass concentration",
+"base": "kg/m3",
+"icon": "flask",
+"units": [
+{
+"id": "gl",
+"fa": "گرم بر لیتر",
+"en": "g/L",
+"sym": "g/L",
+"f": 1
+},
+{
+"id": "mgl",
+"fa": "میلی‌گرم بر لیتر (≈ppm آب)",
+"en": "mg/L",
+"sym": "mg/L",
+"f": 0.001
+},
+{
+"id": "ugl",
+"fa": "میکروگرم بر لیتر",
+"en": "µg/L",
+"sym": "µg/L",
+"f": 1e-06
+},
+{
+"id": "ugm3",
+"fa": "میکروگرم بر متر مکعب",
+"en": "µg/m³",
+"sym": "µg/m³",
+"f": 1e-09
+},
+{
+"id": "mgdl",
+"fa": "میلی‌گرم بر دسی‌لیتر",
+"en": "mg/dL",
+"sym": "mg/dL",
+"f": 0.01
+},
+{
+"id": "gdl",
+"fa": "گرم بر دسی‌لیتر",
+"en": "g/dL",
+"sym": "g/dL",
+"f": 10
+}
+]
+}
+]
+}

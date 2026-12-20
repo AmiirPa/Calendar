@@ -1,0 +1,3 @@
+#id	status	evidence
+#132	PARTIAL	source only (not in APK 12.1.0 build of 22:47 UTC): app/Notif13A.kt tomorrow-row after shar'i midnight/Isha/Maghrib/hour, setting in PV6Look «اوقات شرعیِ فردا در شب»; live preview not updated; not compiled-verified
+#133	PARTIAL	source only, not in APK: Tehran fallback (PlaceStore→Settings.last, test/v121/prayer_unify_result.txt PASS place), 1-min split (rounding default NEAREST, notif process gets PrayerPrefs+elevation, Placeholder path uses PrayerCalc — last fix not yet re-tested), «اذان اذان», nested parens (flatParens), ممتزج/احدب unified, hub hero no repeated title. Stale countdowns NOT DONE.

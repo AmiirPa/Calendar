@@ -1,0 +1,5 @@
+CONSTELLATION/NONE: ref intervals=29
+SIGN/LAHIRI: ref intervals=29
+CONSTELLATION/LAHIRI: ref intervals=29
+windows=180 failures=0
+cached 90-day query ms=0.065052

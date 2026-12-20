@@ -1,0 +1,410 @@
+package ir.nojum.calendar.app
+
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.util.Log
+import ir.nojum.calendar.astro.MoonInScorpio
+import ir.nojum.calendar.astro.ScorpioMode
+import ir.nojum.calendar.cal.CalMath
+import ir.nojum.calendar.cal.PrayerCalc
+import ir.nojum.calendar.cal.PrayerTime
+import ir.nojum.calendar.gfx.data.Real
+import ir.nojum.calendar.gfx.ui.Fa
+import ir.nojum.calendar.gfx.ui.Settings
+import ir.nojum.calendar.gfx.ui.Theme
+import ir.nojum.calendar.gfx.ui.Personal
+import ir.nojum.calendar.gfx.ui.NotifTypes
+import ir.nojum.calendar.ikh.Quality
+import java.time.Instant
+import java.time.ZoneId
+
+/**
+ * Exact alarms for: moon-in-Scorpio (pre-alert with user lead time, start, end), the start of each planetary hour
+ * (refreshes the ongoing notification and optionally alerts per sa'd / nahs / mixed), and prayer times.
+ * Times come from the verified modules: astro.MoonInScorpio (bisection, < 1 s) and ikh.PlanetaryHours over cal.PrayerCalc.
+ * Exact when permitted (USE_EXACT_ALARM on 13+, SCHEDULE_EXACT_ALARM ≤ 12), otherwise inexact while-idle.
+ * Everything is re-planned after each alarm, at boot, on time/zone change and whenever a setting changes.
+ */
+object Alerts {
+    const val ACTION = "ir.nojum.calendar.ALERT"
+    private const val RC_HOUR = 20; private const val RC_SC_PRE = 30; private const val RC_SC_START = 31; private const val RC_SC_END = 32; private const val RC_PRAYER = 40; private const val RC_PERSONAL = 50; private const val RC_TODO = 51; private const val RC_TEST = 52; private const val RC_SAAD = 53; private const val RC_OCC = 54; const val RC_SAL = 55; private const val RC_AYAT = 56; private const val RC_SNOOZE = 57; private const val RC_WPRAY = 58
+    const val ACTION_ACT = "ir.nojum.calendar.ALERT_ACT"
+    private const val ID_SC = 100; private const val ID_HOUR = 101; private const val ID_PRAYER = 102; private const val ID_PERSONAL = 103; private const val ID_TODO = 104; private const val ID_SAAD = 105; private const val ID_OCC = 106; const val ID_SAL = 107; private const val ID_AYAT = 108
+    @Volatile var zone: ZoneId = ZoneId.of("Asia/Tehran")
+    fun zone(s: Settings): ZoneId = AppZone.of(s).also { zone = it }
+
+    fun mode(s: Settings) = if (s.scorpioMode == 1) ScorpioMode.CONSTELLATION else ScorpioMode.SIGN
+
+    private fun pi(ctx: Context, rc: Int, kind: String, at: Long, extra: Long = 0) =
+        PendingIntent.getBroadcast(ctx, rc, Intent(ctx, AlertReceiver::class.java).setAction(ACTION).putExtra("kind", kind).putExtra("at", at).putExtra("x", extra),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+    // ---------------------------------------------------------------- v12.2 battery: ONE next-event alarm
+    /** Every planner below only *records* its next time in [plan]; [commit] then registers a single waking alarm for the earliest
+     *  entry (plus at most one non-waking RTC alarm for refresh-only entries). All entries due within [BATCH_MS] of that alarm fire
+     *  together on the same wake-up, then everything is re-planned. Before v12.2 up to 14 separate alarms were registered.
+     *  Alarm type (review M3): setAlarmClock only for an adhan that plays audio / opens the full-screen view (and the test alarm);
+     *  every other user-facing alert is setExactAndAllowWhileIdle; informational ones (hour, Scorpio, daily sa'd/occasion) are
+     *  setAndAllowWhileIdle (Doze may batch them a few minutes). */
+    private class Ent(val rc: Int, val kind: String, val at: Long, val extra: Long, val type: Int)   // type 0 clock · 1 exact · 2 idle · 3 quiet
+    private val plan = java.util.TreeMap<Int, Ent>()
+    private const val BATCH_MS = 60_000L
+    private const val RC_NEXT = 19; private const val RC_QUIET = 18
+    private val LEGACY_RC = intArrayOf(20, 30, 31, 32, 40, 50, 51, 52, 53, 54, 55, 56, 57, 58)
+    private fun setClock(ctx: Context, rc: Int, kind: String, at: Long, extra: Long = 0) {
+        val s = Notifier.settings(ctx)
+        val audible = (kind == "prayer" || kind == "test") && (s.kv.int("adhan.sound", 0) in 1..2 || s.kv.int("adhan.display", 0) == 1)
+        synchronized(plan) { plan[rc] = Ent(rc, kind, at, extra, if (audible && s.kv.bool("adhan.alarmClock", true)) 0 else 1) }
+    }
+    private fun set(ctx: Context, rc: Int, kind: String, at: Long, extra: Long = 0, wake: Boolean = true, windowMs: Long = 0L) {
+        synchronized(plan) { plan[rc] = Ent(rc, kind, at, extra, if (!wake) 3 else 2) }
+    }
+    private fun cancel(ctx: Context, rc: Int) { synchronized(plan) { plan.remove(rc) } }
+    private fun enc(l: Collection<Ent>) = l.joinToString(";") { "${it.rc},${it.kind},${it.at},${it.extra},${it.type}" }
+    private fun dec(x: String): List<Ent> = x.split(';').mapNotNull { e -> val p = e.split(','); if (p.size < 5) null else try { Ent(p[0].toInt(), p[1], p[2].toLong(), p[3].toLong(), p[4].toInt()) } catch (_: Throwable) { null } }
+    private fun piNext(ctx: Context, rc: Int, at: Long) = PendingIntent.getBroadcast(ctx, rc, Intent(ctx, AlertReceiver::class.java).setAction(ACTION).putExtra("kind", "plan").putExtra("at", at),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    /** Registers the single wake-up (and one optional quiet refresh) for the current [plan]; persists the plan for the receiver. */
+    private fun commit(ctx: Context) {
+        val am = ctx.getSystemService(AlarmManager::class.java); val now = System.currentTimeMillis()
+        val sp = ctx.getSharedPreferences("nojum", Context.MODE_PRIVATE)
+        if (!sp.getBoolean("alarm.v122", false)) { for (rc in LEGACY_RC) try { am.cancel(pi(ctx, rc, "", 0)) } catch (_: Throwable) {}; sp.edit().putBoolean("alarm.v122", true).apply() }
+        val keep = dec(sp.getString("alarm.plan", "") ?: "").filter { it.kind == "test" && it.at > now }   // a pending test alarm survives a re-plan
+        val all = synchronized(plan) { plan.values.filter { it.at > now }.toList() } + keep.filter { k -> synchronized(plan) { plan.values.none { it.kind == "test" } } }
+        sp.edit().putString("alarm.plan", enc(all)).apply()
+        val wake = all.filter { it.type != 3 }.minByOrNull { it.at }
+        if (wake == null) am.cancel(piNext(ctx, RC_NEXT, 0)) else {
+            // the strongest type needed by anything sharing this wake-up decides how it is registered
+            val type = all.filter { it.type != 3 && it.at - wake.at < BATCH_MS }.minOf { it.type }; val p = piNext(ctx, RC_NEXT, wake.at)
+            try { when (type) {
+                0 -> am.setAlarmClock(AlarmManager.AlarmClockInfo(wake.at, PendingIntent.getActivity(ctx, 90 + RC_NEXT, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)), p)
+                1 -> if (Notifier.canExact(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, wake.at, p) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, wake.at, p)
+                else -> am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, wake.at, p) }
+            } catch (t: Throwable) { Log.w(NjApp.TAG, "next alarm", t); try { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, wake.at, p) } catch (_: Throwable) {} }
+            sp.edit().putLong("diag.alarm.next", wake.at).putString("diag.alarm.nextKind", wake.kind).apply()
+        }
+        val quiet = all.filter { it.type == 3 && (wake == null || it.at < wake.at - BATCH_MS) }.minByOrNull { it.at }
+        if (quiet == null) am.cancel(piNext(ctx, RC_QUIET, 0)) else try { am.set(AlarmManager.RTC, quiet.at, piNext(ctx, RC_QUIET, quiet.at)) } catch (_: Throwable) {}
+    }
+    /** Called by the receiver for the single plan alarm: the kinds due now (within [BATCH_MS]), earliest first, each fired once. */
+    fun due(ctx: Context): List<Triple<String, Long, Long>> {
+        val sp = ctx.getSharedPreferences("nojum", Context.MODE_PRIVATE); val now = System.currentTimeMillis()
+        val l = dec(sp.getString("alarm.plan", "") ?: "")
+        val d = l.filter { it.at <= now + BATCH_MS }.sortedBy { it.at }
+        if (d.isNotEmpty()) sp.edit().putString("alarm.plan", enc(l - d.toSet())).apply()
+        return d.map { Triple(it.kind, it.at, it.extra) }
+    }
+
+    fun fmt(ms: Long): String { val t = Instant.ofEpochMilli(ms).atZone(zone); return Fa.time(t.hour, t.minute) }
+    fun fmtDay(ms: Long): String {
+        val t = Instant.ofEpochMilli(ms).atZone(zone)
+        val j = ir.nojum.calendar.cal.Jalali.fromJdn(CalMath.gregorianToJdn(t.year, t.monthValue, t.dayOfMonth))
+        return "${Fa.weekdays[CalMath.weekdaySat0(j.jdn)]} ${Fa.d(j.day)} ${Fa.months[j.month - 1]} ساعت ${fmt(ms)}"
+    }
+
+    /** Plans every alarm from now. Call off the UI thread (it searches ephemerides). */
+    fun scheduleAll(ctx: Context) {
+        NjApp.warmUpBlocking(ctx)
+        val s = Notifier.prefs(ctx); val now = System.currentTimeMillis(); zone(s)
+        // ---- planetary hour boundary (also keeps the ongoing notification's hour current)
+        if ((s.ongoingNotification && s.notifShowHour) || s.kv.int("icon.mode", 0) == 1 || s.hourAlertSaad || s.hourAlertNahs || s.hourAlertMixed) {
+            val next = try { Real.planetaryHours(now, s.lat.toDouble(), s.lon.toDouble(), zone).firstOrNull { it.start > now + 1000 } } catch (t: Throwable) { Log.w(NjApp.TAG, "hours", t); null }
+            if (next != null) set(ctx, RC_HOUR, "hour", next.start, 0, wake = s.hourAlertSaad || s.hourAlertNahs || s.hourAlertMixed) else cancel(ctx, RC_HOUR)
+        } else cancel(ctx, RC_HOUR)
+        // ---- moon in Scorpio
+        if (s.qamarAlerts) try {
+            val m = mode(s)
+            val cur = MoonInScorpio.current(now, m)
+            val nxt = MoonInScorpio.next(now, m)
+            val lead = s.scorpioLeadMin.coerceIn(0, 24 * 60) * 60_000L
+            if (lead > 0 && nxt.startMs - lead > now) set(ctx, RC_SC_PRE, "sc_pre", nxt.startMs - lead, nxt.endMs) else cancel(ctx, RC_SC_PRE)
+            if (nxt.startMs > now) set(ctx, RC_SC_START, "sc_start", nxt.startMs, nxt.endMs)
+            val end = cur?.endMs ?: nxt.endMs
+            if (s.scorpioEndAlert && end > now) set(ctx, RC_SC_END, "sc_end", end) else cancel(ctx, RC_SC_END)
+            ctx.getSharedPreferences("nojum", Context.MODE_PRIVATE).edit().putLong("sc.nextStart", nxt.startMs).putLong("sc.nextEnd", nxt.endMs).apply()
+        } catch (t: Throwable) { Log.e(NjApp.TAG, "scorpio", t) }
+        else { cancel(ctx, RC_SC_PRE); cancel(ctx, RC_SC_START); cancel(ctx, RC_SC_END) }
+        // ---- prayer: every enabled time + its pre-alert; one alarm for the earliest, re-planned after it fires
+        if (s.prayerAlerts) try {
+            var best: Triple<String, Long, Long>? = null
+            for ((p, t) in PrayerPlan.times(s, now)) {
+                if (PrayerPlan.enabled(s, p) && t > now + 1000 && (best == null || t < best.second)) best = Triple("prayer", t, p.ordinal.toLong())
+                val pre = PrayerPlan.pre(s, p)
+                if (pre > 0 && (PrayerPlan.enabled(s, p) || s.kv.bool("adhan.preAlone", false)) && t - pre * 60_000L > now + 1000 && (best == null || t - pre * 60_000L < best.second))
+                    best = Triple("prayer_pre", t - pre * 60_000L, p.ordinal * 10_000L + pre)
+            }
+            best?.let { setClock(ctx, RC_PRAYER, it.first, it.second, it.third) } ?: cancel(ctx, RC_PRAYER)
+        } catch (t: Throwable) { Log.e(NjApp.TAG, "prayer", t) }
+        else cancel(ctx, RC_PRAYER)
+        // ---- personal reminders (birthdays / countdowns): checked at 09:00 local each day
+        try {
+            val z9 = java.time.LocalDate.now(zone(s)).atTime(NotifTypes.at(s.kv, "reminder") / 60, NotifTypes.at(s.kv, "reminder") % 60).atZone(zone(s)).toInstant().toEpochMilli()
+            val at = if (z9 > now + 1000) z9 else z9 + 86_400_000L
+            if (Personal.items(s.kv).any { it.remind }) setClock(ctx, RC_PERSONAL, "personal", at) else cancel(ctx, RC_PERSONAL)
+        } catch (t: Throwable) { Log.w(NjApp.TAG, "personal", t) }
+        // ---- v12: to-do reminders (todo.items lines «text|done|dueMs»): the earliest future due time
+        try {
+            var tl = ir.nojum.calendar.gfx.data.Todo12.parse(s.kv.str("todo.items", ""))
+            if (tl.any { it.repeat.isNotEmpty() && it.due in 1..now }) { tl = ir.nojum.calendar.gfx.data.Todo12.advance(tl, now, zone(s), s.lat.toDouble(), s.lon.toDouble()); s.kv.put("todo.items", ir.nojum.calendar.gfx.data.Todo12.format(tl)) }
+            val due = tl.filter { !it.done && it.due > now + 1000 }.minOfOrNull { it.due }
+            if (due != null) setClock(ctx, RC_TODO, "todo", due) else cancel(ctx, RC_TODO)
+        } catch (t: Throwable) { Log.w(NjApp.TAG, "todo", t) }
+        // ---- v12.0.6: snoozed reminders (notification action)
+        planSnooze(ctx, s)
+        // ---- v12.0.6: «تاریخ و اذان» clock-widget style highlights the next prayer → one NON-waking refresh at the next prayer time
+        try { val ids = android.appwidget.AppWidgetManager.getInstance(ctx).getAppWidgetIds(android.content.ComponentName(ctx, W12Clock::class.java))
+            val need = ids.any { id -> ir.nojum.calendar.gfx.ui.WClock12.style(Settings(WidgetKV(s.kv, id))) == 5 }
+            val z = zone(s); val t = ir.nojum.calendar.gfx.data.Providers.today.today(now, s.lat.toDouble(), s.lon.toDouble(), z.id)
+            val d0 = java.time.LocalDate.now(z).atStartOfDay(z).toInstant().toEpochMilli()
+            val nx = t.prayer.map { d0 + it.minutesOfDay * 60_000L + 30_000L }.filter { it > now }.minOrNull()
+            if (need && nx != null) set(ctx, RC_WPRAY, "wrefresh", nx, 0, wake = false) else cancel(ctx, RC_WPRAY)
+        } catch (t: Throwable) { Log.w(NjApp.TAG, "wpray", t) }
+        // ---- v12.0.3: daily notifications at the user's time (sa'd/nahs of the day, today's occasions) + صلوات خاصه
+        for ((t, rc) in listOf("saad" to RC_SAAD, "occasion" to RC_OCC)) try {
+            if (NotifTypes.on(s.kv, t)) { val m = NotifTypes.at(s.kv, t); val d0 = java.time.LocalDate.now(zone(s)).atTime(m / 60, m % 60).atZone(zone(s)).toInstant().toEpochMilli()
+                set(ctx, rc, t, if (d0 > now + 1000) d0 else d0 + 86_400_000L, windowMs = 5 * 60_000L) } else cancel(ctx, rc)
+        } catch (e: Throwable) { Log.w(NjApp.TAG, t, e) }
+        try { Salawat.next(s, now)?.let { (at, slot) -> setClock(ctx, RC_SAL, "salawat", at, slot.toLong()) } ?: cancel(ctx, RC_SAL) } catch (e: Throwable) { Log.w(NjApp.TAG, "salawat", e) }
+        // ---- v12.0.5: eclipse visible here → Salat al-Ayat alert at its local start (Shari.eclipses, cached per place and day)
+        try { val e = if (NotifTypes.on(s.kv, "ayat")) nextAyat(s, now) else null
+            if (e != null) setClock(ctx, RC_AYAT, "ayat", maxOf(e.startMs, now + 5_000L), e.endMs) else cancel(ctx, RC_AYAT) } catch (e: Throwable) { Log.w(NjApp.TAG, "ayat", e) }
+        commit(ctx)
+    }
+    private var ayatKey = ""; private var ayatList: List<ir.nojum.calendar.gfx.data.Shari.Ecl> = emptyList()
+    private fun nextAyat(s: Settings, now: Long): ir.nojum.calendar.gfx.data.Shari.Ecl? {
+        val key = "${s.lat}|${s.lon}|${now / 86_400_000L}"
+        if (key != ayatKey) { ayatList = ir.nojum.calendar.gfx.data.Shari.eclipses(now - 6 * 3_600_000L, ir.nojum.calendar.astro.Observer(s.lat.toDouble(), s.lon.toDouble()), 2); ayatKey = key }
+        return ayatList.firstOrNull { it.ayat && it.endMs > now }
+    }
+
+    /** v12 «آزمایش»: a real alarm through the exact same path as the adhan, [secs] from now. */
+    fun scheduleTest(ctx: Context, secs: Int) { val at = System.currentTimeMillis() + secs * 1000L; setClock(ctx, RC_TEST, "test", at, PrayerTime.DHUHR.ordinal.toLong()); Thread { try { scheduleAll(ctx) } catch (t: Throwable) { Log.w(NjApp.TAG, "test plan", t) } }.start() }
+
+    /** Legacy entry (kept for callers outside Alerts): a plain message of type [type]. */
+    fun post(ctx: Context, id: Int, channel: String, title: String, text: String, big: String = text, type: String = "reminder") {
+        val ls = big.split('\n').filter { it.isNotBlank() }; val src = ls.lastOrNull()?.takeIf { it.startsWith("تفسیر سنتی") || it.startsWith("منبع") }
+        postT(ctx, id, NotifTypes.Msg(type, title, NotifTypes.type(type).title, "", (if (src != null) ls.dropLast(1) else ls).joinToString("\n"), "", src ?: "", System.currentTimeMillis()), channel)
+    }
+    /** v12.0.3: every Nojum alert goes through here — per-type channel (sound), lock-screen visibility, the clean graphical layout
+     *  (NText.alert), the day-number small icon, setOnlyAlertOnce, a stable id/group/sort key per type (never re-ranks the date card). */
+    fun postT(ctx: Context, id: Int, m: NotifTypes.Msg, channel: String? = null, key: String = "") {
+        if (!Notifier.notifAllowed(ctx)) return
+        val s = Notifier.settings(ctx); val kv = s.kv
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val ch = channel ?: Notifier.alertChannel(ctx, m.type, NotifTypes.sound(kv, m.type))
+        val open = PendingIntent.getActivity(ctx, id, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val jd = try { val z = zone(s); val t = Instant.ofEpochMilli(System.currentTimeMillis()).atZone(z); ir.nojum.calendar.cal.Jalali.fromJdn(CalMath.gregorianToJdn(t.year, t.monthValue, t.dayOfMonth)).day } catch (_: Throwable) { 1 }
+        val b = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, ch) else @Suppress("DEPRECATION") Notification.Builder(ctx))
+            .setSmallIcon(Notifier.appIcon(ctx))   /* #104 */.setContentTitle(NFont.dig(kv, m.title)).setContentText(NFont.dig(kv, m.body))
+            .setAutoCancel(true).setContentIntent(open).setColor(NotifTypes.accent(s.kv, m.type)).setShowWhen(false).setWhen(0L)   /* #108: One UI still drew `when` («08:00», Latin) in the header despite showWhen=false; when=0 → no header time (AOSP/One UI showsTime() needs when≠0) and ranking falls back to the post time */   /* #103: SystemUI draws `when` in the system font + Latin digits; the time is in our bitmap */   /* v12.0.11 (bug 36): never a future time in the header */
+            .setOnlyAlertOnce(true).setGroup(GROUP).setSortKey("5nojum.${m.type}")
+            .setVisibility(if (NotifTypes.lock(kv, m.type)) Notification.VISIBILITY_PUBLIC else Notification.VISIBILITY_SECRET)
+        if (m.type == "adhan" || m.type == "preadhan" || m.type == "salawat") b.setCategory(Notification.CATEGORY_REMINDER)
+        try { NFont.scope(ctx) { NText.alert(ctx, s, b, m) } } catch (t: Throwable) { Log.w(NjApp.TAG, "alert layout", t); b.setStyle(Notification.BigTextStyle().bigText(m.body)) }
+        // v12.0.6: notification-action snooze for reminders/to-dos («۱۰ دقیقه بعد» · «۱ ساعت بعد» · «انجام شد» for one-off to-dos)
+        if (m.type == "reminder" && Build.VERSION.SDK_INT >= 23) try {
+            fun act(rq: Int, label: String, extra: Intent.() -> Unit): Notification.Action {
+                val i = Intent(ctx, AlertReceiver::class.java).setAction(ACTION_ACT).putExtra("nid", id).putExtra("key", key)
+                    .putExtra("m", arrayOf(m.type, m.title, m.kind, m.range, m.body, m.trad, m.src, m.place)).apply(extra)
+                val pi = PendingIntent.getBroadcast(ctx, 3000 + (id % 500) * 4 + rq, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                return Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(ctx, android.R.drawable.ic_popup_reminder), label, pi).build()
+            }
+            val mins = snoozeMinutes(kv)
+            b.addAction(act(0, snoozeLabel(mins[0])) { putExtra("act", "snooze").putExtra("min", mins[0]) })
+            b.addAction(act(1, snoozeLabel(mins[1])) { putExtra("act", "snooze").putExtra("min", mins[1]) })
+            if (key.startsWith("todo:")) b.addAction(act(2, "انجام شد") { putExtra("act", "done") })
+        } catch (t: Throwable) { Log.w(NjApp.TAG, "snooze actions", t) }
+        nm.notify(id, b.build())
+        summary(ctx, ch, jd)
+    }
+    /** v12.0.11: all alerts share ONE group with a real summary (Android 16 force-groups groups without a summary and used to swallow
+     *  the date card into a «Nojum Calendar · 2» bubble). The date notification itself has no group at all. */
+    const val GROUP = "nojum.alerts"; const val ID_SUMMARY = 9000
+    fun summary(ctx: Context, ch: String, jd: Int) { try {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val b = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, ch) else @Suppress("DEPRECATION") Notification.Builder(ctx))
+            .setSmallIcon(Notifier.appIcon(ctx))   /* #104 */.setContentTitle("هشدارهای تقویم نجومی").setGroup(GROUP).setGroupSummary(true).setAutoCancel(true)
+            .setOnlyAlertOnce(true).setShowWhen(false).setWhen(0L).setSortKey("5nojum.summary")   /* #108 */
+        NFont.plain(ctx, b, "هشدارهای تقویم نجومی", "")
+        if (Build.VERSION.SDK_INT >= 26) b.setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN)
+        nm.notify(ID_SUMMARY, b.build()) } catch (t: Throwable) { Log.w(NjApp.TAG, "alert summary", t) } }
+    /** v12.0.6 snooze lengths (KV «snooze.min» = "a,b", default 10 and 60 minutes). */
+    fun snoozeMinutes(kv: ir.nojum.calendar.gfx.ui.KV): IntArray { val p = kv.str("snooze.min", "10,60").split(',').mapNotNull { it.trim().toIntOrNull()?.coerceIn(1, 24 * 60) }
+        return intArrayOf(p.getOrElse(0) { 10 }, p.getOrElse(1) { 60 }) }
+    fun snoozeLabel(min: Int): String = if (min % 60 == 0) "${Fa.d(min / 60)} ساعت بعد" else "${Fa.d(min)} دقیقه بعد"
+    /** Snoozed alerts: KV «snooze.items», one per line «atMs|nid|key|f0..f7» (fields %-escaped). Survives reboot (re-planned in [plan]). */
+    private fun e(x: String) = x.replace("%", "%25").replace("|", "%7C").replace("\n", "%0A")
+    private fun u(x: String) = x.replace("%0A", "\n").replace("%7C", "|").replace("%25", "%")
+    class Snz(val at: Long, val nid: Int, val key: String, val f: List<String>)
+    fun snoozes(kv: ir.nojum.calendar.gfx.ui.KV): List<Snz> = kv.str("snooze.items", "").split('\n').filter { it.isNotBlank() }.mapNotNull { l -> val p = l.split('|')
+        if (p.size < 11) null else Snz(p[0].toLongOrNull() ?: return@mapNotNull null, p[1].toIntOrNull() ?: 0, u(p[2]), p.drop(3).map { u(it) }) }
+    private fun saveSnoozes(kv: ir.nojum.calendar.gfx.ui.KV, l: List<Snz>) = kv.put("snooze.items", l.joinToString("\n") { z -> (listOf(z.at.toString(), z.nid.toString(), e(z.key)) + z.f.map { e(it) }).joinToString("|") })
+    /** Handles a tap on a notification action (runs in the receiver; no ephemerides needed). */
+    fun onAction(ctx: Context, it: Intent) {
+        val s = Notifier.prefs(ctx); val nid = it.getIntExtra("nid", 0); val key = it.getStringExtra("key") ?: ""
+        try { ctx.getSystemService(NotificationManager::class.java).cancel(nid) } catch (_: Throwable) {}
+        when (it.getStringExtra("act")) {
+            "snooze" -> { val f = (it.getStringArrayExtra("m") ?: return).toList().let { l -> l + List(maxOf(0, 8 - l.size)) { "" } }
+                val at = System.currentTimeMillis() + it.getIntExtra("min", 10) * 60_000L
+                saveSnoozes(s.kv, snoozes(s.kv).filter { z -> z.nid != nid } + Snz(at, nid, key, f.take(8))) }
+            "done" -> if (key.startsWith("todo:")) { val c = key.removePrefix("todo:").toLongOrNull() ?: return
+                val l = ir.nojum.calendar.gfx.data.Todo12.parse(s.kv.str("todo.items", ""))
+                s.kv.put("todo.items", ir.nojum.calendar.gfx.data.Todo12.format(l.map { t -> if (t.created == c && t.repeat.isEmpty()) t.copy(done = true) else t })) }
+        }
+        scheduleAll(ctx)   // v12.2: the whole plan is re-committed (one alarm)
+    }
+    private fun planSnooze(ctx: Context, s: Settings) { val now = System.currentTimeMillis()
+        try { val z = snoozes(s.kv).minOfOrNull { it.at }
+            if (z != null) setClock(ctx, RC_SNOOZE, "snooze", maxOf(z, now + 2_000L)) else cancel(ctx, RC_SNOOZE) } catch (t: Throwable) { Log.w(NjApp.TAG, "snooze", t) } }
+
+    /** Traditional text of a planetary hour from assets/ikh/moon.json (planets7.<PLANET>.text) — the existing source, unchanged. */
+    @Volatile private var planetTexts: Map<String, String>? = null
+    fun planetText(ctx: Context, planet: String): String {
+        val m = planetTexts ?: try { val o = org.json.JSONObject(ctx.assets.open("ikh/moon.json").bufferedReader().readText()).getJSONObject("planets7")
+            o.keys().asSequence().associateWith { k -> o.getJSONObject(k).optString("text", "") } } catch (_: Throwable) { emptyMap() }
+        planetTexts = m; return m[planet] ?: ""
+    }
+
+    /** Handles one fired alarm, then re-plans. */
+    fun fire(ctx: Context, kind: String, at: Long, x: Long) {
+        val s = Notifier.prefs(ctx); val now = System.currentTimeMillis(); zone(s)
+        try { Notifier.channels(ctx) } catch (_: Throwable) {}
+        val late = now - at > 30 * 60_000L   // device was asleep/off far past the moment: don't post stale alerts
+        val modeFa = if (s.scorpioMode == 1) "صورت فلکی" else "برج"
+        when (kind) {
+            // v12 format: «قمر در عقرب | پنجشنبه ۲۸ آبان | ساعت ۱۰:۲۰ تا شنبه ۱۴:۰۵ | از … پرهیز شود» + تفسیر سنتی
+            // v12.0.3: every branch builds a NotifTypes.Msg (fields row · title · range · plain body · «تفسیر سنتی» tag) → postT
+            "sc_pre", "sc_start" -> if (!late && NotifTypes.on(s.kv, "qamar")) { val start = if (kind == "sc_pre") at + s.scorpioLeadMin * 60_000L else at
+                postT(ctx, ID_SC, NotifTypes.Msg("qamar", if (kind == "sc_pre") "قمر در عقرب نزدیک است" else "قمر در عقرب آغاز شد", "قمر در عقرب",
+                    "از ${fmtDay(start)} تا ${fmtDay(x)}", "حالت محاسبه: $modeFa عقرب",
+                    "«مَنْ سَافَرَ أَوْ تَزَوَّجَ وَالْقَمَرُ فِي الْعَقْرَبِ لَمْ يَرَ الْحُسْنَى» — زمان‌ها نجومی و محاسبه‌شده‌اند؛ متن روایت است، نه پیش‌بینی علمی.", "تفسیر سنتی · الکافی ج۸ ص۲۷۵ ح۴۱۶", start)) }
+            "sc_end" -> if (!late && NotifTypes.on(s.kv, "qamar")) postT(ctx, ID_SC, NotifTypes.Msg("qamar", "قمر از عقرب خارج شد", "قمر در عقرب", "پایان: ${fmtDay(at)}", "", "", "", at))
+            "hour" -> if (!late && NotifTypes.on(s.kv, "hour")) try {
+                val h = Real.planetaryHours(at + 5000, s.lat.toDouble(), s.lon.toDouble(), zone).firstOrNull { at + 5000 in it.start until it.end }
+                if (h != null) {
+                    // v12.2: alerts choose hours by planet (Venus/Jupiter, Saturn/Mars, others) and carry no unsourced «سعد/نحس» text.
+                    val ok = when (h.planet) { ir.nojum.calendar.ikh.Body.VENUS, ir.nojum.calendar.ikh.Body.JUPITER -> s.hourAlertSaad; ir.nojum.calendar.ikh.Body.SATURN, ir.nojum.calendar.ikh.Body.MARS -> s.hourAlertNahs; else -> s.hourAlertMixed }
+                    if (ok) postT(ctx, ID_HOUR, NotifTypes.Msg("hour", "ساعت ${h.planet.fa}", "ساعت ${h.planet.fa}", "از ${fmt(h.start)} تا ${fmt(h.end)}",
+                        "ساعت ${if (h.isDay) "روز" else "شب"} · ترتیب کلدانی از طلوع و غروب همین مکان", "", "محاسبه‌ی ساعات نابرابر", h.start))
+                }
+            } catch (t: Throwable) { Log.w(NjApp.TAG, "hour alert", t) }
+            "saad" -> if (!late && NotifTypes.on(s.kv, "saad")) try {
+                val t = ir.nojum.calendar.gfx.data.Providers.today.today(now, s.lat.toDouble(), s.lon.toDouble(), zone.id)
+                postT(ctx, ID_SAAD, NotifTypes.Msg("saad", "امروز: ${t.saadNahsFa}", "سعد و نحس روز (با منبع)", "", "", "${t.saadNahsFa} — متن مکارم الأخلاق ج۱ ص۴۷۴–۴۷۵ برای روز ${ir.nojum.calendar.gfx.ui.Fa.d(t.hijri.d)} ماه قمری", "تفسیر سنتی — نه پیش‌بینی علمی", at))
+            } catch (t: Throwable) { Log.w(NjApp.TAG, "saad", t) }
+            "occasion" -> if (!late && NotifTypes.on(s.kv, "occasion")) try {
+                val t = ir.nojum.calendar.gfx.data.Providers.today.today(now, s.lat.toDouble(), s.lon.toDouble(), zone.id)
+                val ev = t.occasions.filter { it.kind != 3 }
+                if (ev.isNotEmpty()) postT(ctx, ID_OCC, NotifTypes.Msg("occasion", "مناسبت‌های امروز", "مناسبت", "", ev.take(5).joinToString("\n") { (if (it.holiday) "تعطیل: " else "") + it.title }, "", "", at))
+            } catch (t: Throwable) { Log.w(NjApp.TAG, "occasion", t) }
+            "snooze" -> try { val l = snoozes(s.kv); val (due, rest) = l.partition { it.at <= now + 60_000L }
+                saveSnoozes(s.kv, rest)
+                for (z in due) postT(ctx, z.nid, NotifTypes.Msg(z.f[0], z.f[1], z.f[2], z.f[3], z.f[4], z.f[5], z.f[6], z.at, z.f[7]), null, z.key)
+            } catch (t: Throwable) { Log.w(NjApp.TAG, "snooze fire", t) }
+            "salawat" -> if (!late) Salawat.fire(ctx, s, at, x.toInt())
+            "ayat" -> if (NotifTypes.on(s.kv, "ayat") && System.currentTimeMillis() < x) try { val e = nextAyat(s, at - 60_000L)
+                if (e != null) postT(ctx, ID_AYAT, NotifTypes.Msg("ayat", e.title + " آغاز شد", "نماز آیات", "",
+                    "از ${fmt(e.startMs)} تا ${fmt(e.endMs)} (بیشینه ${fmt(e.maxMs)}) به افق شما.\nوقت نماز آیات از آغاز گرفتگی تا پایان آن است.", "",
+                    "توضیح المسائل آیت‌الله سیستانی، م. ۱۴۷۰ و ۲۰۲۶", at)) } catch (t: Throwable) { Log.w(NjApp.TAG, "ayat", t) }
+            "prayer" -> if (!late && NotifTypes.on(s.kv, "adhan")) { val p = PrayerTime.values().getOrNull(x.toInt()); if (p != null) {
+                val mode = s.kv.int("adhan.sound", 0)   // 0 notification tone, 1 alarm tone (played), 2 user's adhan file, 3 vibrate only
+                val isAdhan = p == PrayerTime.FAJR || p == PrayerTime.DHUHR || p == PrayerTime.ASR || p == PrayerTime.MAGHRIB || p == PrayerTime.ISHA
+                val title = if (isAdhan) "اذان ${p.titleFa.removePrefix("اذان ")} ${fmt(at)}" else "${p.titleFa} ${fmt(at)}"   // #133: titleFa already starts with «اذان» for صبح/ظهر/مغرب → was «اذان اذان مغرب»   // #98: the actual time in the title
+                postT(ctx, ID_PRAYER, NotifTypes.Msg("adhan", title, "اذان", "", "${p.titleFa}: ${fmt(at)} به افق ${s.placeName}", "", "", at, s.placeName), if (mode == 0) Notifier.CH_PRAYER else Notifier.CH_PRAYER_SILENT)
+                if ((mode == 1 || mode == 2) && isAdhan) AdhanService.start(ctx, title, "${fmt(at)} به افق ${s.placeName}")
+                if (isAdhan && s.kv.int("adhan.display", 0) == 1) AdhanActivity.show(ctx, title, "${fmt(at)} به افق ${s.placeName}",
+                    when (p) { PrayerTime.FAJR -> 0; PrayerTime.DHUHR -> 1; PrayerTime.ASR -> 2; PrayerTime.MAGHRIB -> 3; else -> 4 })
+                if (mode == 3) vibrate(ctx)
+            } }
+            "prayer_pre" -> if (!late && NotifTypes.on(s.kv, "preadhan")) { val p = PrayerTime.values().getOrNull((x / 10_000).toInt()); val m = (x % 10_000).toInt()
+                if (p != null) postT(ctx, ID_PRAYER + 1, NotifTypes.Msg("preadhan", "${Fa.d(m)} دقیقه تا ${p.titleFa}", "پیش از اذان", "", "${p.titleFa}: ${fmt(at + m * 60_000L)} به افق ${s.placeName}", "", "", at, s.placeName)) }
+            "todo" -> if (NotifTypes.on(s.kv, "reminder")) try {
+                // v12.0.5: Todo12 model (priority, category, subtasks, repeats); repeating tasks move to their next occurrence after posting
+                val l = ir.nojum.calendar.gfx.data.Todo12.parse(s.kv.str("todo.items", ""))
+                val dueNow = l.filter { !it.done && it.due in (at - 60_000L)..(at + 60_000L) }
+                if (!late) for ((k, t) in dueNow.withIndex()) postT(ctx, ID_TODO + k * 10, NotifTypes.Msg("reminder", if (t.prio == 3) "یادآور مهم" else "یادآور کار", "کار",
+                    listOfNotNull("سررسید: ${fmtDay(at)}", t.cat.ifEmpty { null }, if (t.repeat.isNotEmpty()) ir.nojum.calendar.gfx.data.Todo12.ruleName(t.repeat) else null).joinToString(" · "),
+                    t.text + (if (t.subs.isNotEmpty()) "\n" + t.subs.filter { !it.second }.take(4).joinToString("\n") { "• " + it.first } else ""), "", "", at), null,
+                    if (t.repeat.isEmpty()) "todo:${t.created}" else "todor:${t.created}")
+                if (l.any { it.repeat.isNotEmpty() && it.due in 1..(at + 60_000L) })
+                    s.kv.put("todo.items", ir.nojum.calendar.gfx.data.Todo12.format(ir.nojum.calendar.gfx.data.Todo12.advance(l, at, zone(s), s.lat.toDouble(), s.lon.toDouble())))
+            } catch (t: Throwable) { Log.w(NjApp.TAG, "todo fire", t) }
+            "test" -> { val title = "آزمایش اذان (${fmt(at)})"
+                val mode = s.kv.int("adhan.sound", 0)
+                postT(ctx, ID_PRAYER, NotifTypes.Msg("adhan", title, "اذان", "", "هشدار آزمایشی از همان مسیر اذان واقعی رسید.", "", "", at, s.placeName), if (mode == 0) Notifier.CH_PRAYER else Notifier.CH_PRAYER_SILENT)
+                if (mode == 1 || mode == 2) AdhanService.start(ctx, title, "پخش آزمایشی")
+                if (s.kv.int("adhan.display", 0) == 1) AdhanActivity.show(ctx, title, "${fmt(at)} به افق ${s.placeName}", 1)
+                if (mode == 3) vibrate(ctx) }
+            "personal" -> if (!late && NotifTypes.on(s.kv, "reminder")) try {
+                val off = zone.rules.getOffset(Instant.ofEpochMilli(now)).totalSeconds / 60; val today = CalMath.jdnOfMillis(now, off)
+                val lines = ArrayList<String>()
+                for (it in Personal.items(s.kv)) { if (!it.remind) continue; val d = Personal.daysLeft(it, today)
+                    if (it.kind == 1 && d == 0) lines += "امروز تولد/سالگرد «${it.title}» است (${Fa.d(Personal.age(it, today))} سالگی)"
+                    else if (it.kind == 1 && d == 1) lines += "فردا تولد/سالگرد «${it.title}» است"
+                    else if (it.kind != 1 && d == 0) lines += "امروز روز «${it.title}» است"
+                    else if (it.kind != 1 && (d == 1 || d == 7 || d == 30)) lines += "${Fa.d(d)} روز تا «${it.title}»" }
+                if (lines.isNotEmpty()) postT(ctx, ID_PERSONAL, NotifTypes.Msg("reminder", "یادآور روزشمار", "روزشمار", "", lines.joinToString("\n"), "", "", at), null, "personal")
+            } catch (t: Throwable) { Log.w(NjApp.TAG, "personal", t) }
+        }
+    }
+}
+
+private fun vibrate(ctx: Context) { try { val v = ctx.getSystemService(android.os.Vibrator::class.java); if (Build.VERSION.SDK_INT >= 26) v.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 400, 200, 400, 200, 800), -1)) } catch (_: Throwable) {} }
+
+class AlertReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        if (intent.action == Alerts.ACTION_ACT) { val pr = goAsync(); Thread { try { Alerts.onAction(ctx, intent) } catch (t: Throwable) { Log.e(NjApp.TAG, "act", t) } finally { try { pr.finish() } catch (_: Throwable) {} } }.start(); return }
+        val kind0 = intent.getStringExtra("kind") ?: return
+        // v12.2: the single plan alarm carries every alert due now; a legacy per-kind alarm (pre-update) still works
+        val jobs: List<Triple<String, Long, Long>> = if (kind0 == "plan") Alerts.due(ctx) else listOf(Triple(kind0, intent.getLongExtra("at", 0), intent.getLongExtra("x", 0)))
+        if (jobs.isEmpty()) { val pr0 = goAsync(); Thread { try { NjApp.warmUpBlocking(ctx); Alerts.scheduleAll(ctx) } catch (t: Throwable) { Log.e(NjApp.TAG, "replan", t) } finally { try { pr0.finish() } catch (_: Throwable) {} } }.start(); return }
+        val quickSet = setOf("prayer", "prayer_pre", "test", "todo", "personal", "salawat", "ayat", "snooze")
+        // v12: user-facing alerts are posted at once, BEFORE the (slow on a cold process) data warm-up, so a broadcast
+        // time-out can never swallow an adhan/reminder; the hour/scorpio alerts need the ephemerides and run after it.
+        val pr = goAsync()
+        Thread {
+            try { val e = ctx.getSharedPreferences("nojum", Context.MODE_PRIVATE).edit(); for (j in jobs) e.putLong("diag.fired.${j.first}", System.currentTimeMillis()); e.apply() } catch (_: Throwable) {}
+            for ((kind, at, x) in jobs) if (kind in quickSet) try { Alerts.fire(ctx, kind, at, x) } catch (t: Throwable) { Log.e(NjApp.TAG, "fire", t) }
+            try { NjApp.warmUpBlocking(ctx)
+                for ((kind, at, x) in jobs) if (kind !in quickSet) try { Alerts.fire(ctx, kind, at, x) } catch (t: Throwable) { Log.e(NjApp.TAG, "fire", t) }
+                // review M4: an hour boundary / widget-only wake refreshes the notification + alarms; widgets only when one shows the hour
+                if (jobs.all { it.first == "hour" || it.first == "wrefresh" }) Notifier.refreshHourOnly(ctx)
+                else Notifier.refreshAfterAlert(ctx)   // #83: notification + widgets + next alarms only (no icon-alias / job churn every hour)
+            } catch (t: Throwable) { Log.e(NjApp.TAG, "alert refresh", t) } finally { try { pr.finish() } catch (_: Throwable) {} }
+        }.start()
+    }
+}
+
+/** Material You: Android 12+ system palettes → Theme.dynamicPalette (used when the user enables dynamic colour). */
+object DynamicColor {
+    /** Re-reads the Material You palette (wallpaper may have changed); returns true if it differs from the current one. */
+    fun install(ctx: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 31) return false
+        return try {
+            val r = ctx.resources
+            fun c(id: Int) = r.getColor(id, null)
+            val p = intArrayOf(c(android.R.color.system_accent1_200), c(android.R.color.system_accent3_200),
+                c(android.R.color.system_accent1_800), c(android.R.color.system_accent2_800), c(android.R.color.system_accent3_800),
+                c(android.R.color.system_neutral1_900), c(android.R.color.system_accent1_100),
+                c(android.R.color.system_accent1_600), c(android.R.color.system_accent3_600))   // v12.0.11: tone 600 = accent on LIGHT surfaces (200 is for dark)
+            val changed = !p.contentEquals(Theme.dynamicPalette); Theme.dynamicPalette = p; changed
+        } catch (t: Throwable) { Log.w(NjApp.TAG, "dynamic colour", t); false }
+    }
+}
+
+/** #133: «… (… (…)) …» → «… (…، …) …» — an inner pair inside parentheses becomes a comma clause (hour alerts read cleanly). */
+fun flatParens(s: String): String {
+    val sb = StringBuilder(s.length); var depth = 0
+    for (ch in s) when (ch) {
+        '(' -> { if (depth == 0) sb.append(ch) else { while (sb.isNotEmpty() && sb.last() == ' ') sb.setLength(sb.length - 1); sb.append("، ") }; depth++ }
+        ')' -> { depth = (depth - 1).coerceAtLeast(0); if (depth == 0) sb.append(ch) }
+        else -> sb.append(ch)
+    }
+    return sb.toString()
+}

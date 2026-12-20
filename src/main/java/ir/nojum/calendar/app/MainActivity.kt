@@ -1,0 +1,420 @@
+package ir.nojum.calendar.app
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlarmManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.location.Location
+import android.location.LocationManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.OpenableColumns
+import android.util.Log
+import android.view.KeyEvent
+import android.view.View
+import android.view.WindowManager
+import ir.nojum.calendar.gfx.ui.*
+
+/** The single main screen: hosts the custom-drawn [NojumApp] in a [UiHostView]. */
+class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
+    private var backdrop: BackdropView? = null
+    private lateinit var kv: AndroidKV
+    override lateinit var settings: Settings
+    private var app: NojumApp? = null
+    private var view: UiHostView? = null
+    private var imeBar: ImeBar? = null
+    private var lastDayKey = ""
+
+    companion object {
+        const val REQ_FONT = 41; const val REQ_ADHAN = 44; const val REQ_PERMS = 42; const val REQ_NOTIF = 43
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        try { V6Android.install(this) } catch (_: Throwable) {}
+        NjApp.wire(this)
+        kv = AndroidKV(this); settings = Settings(kv)
+        try { ir.nojum.calendar.gfx.ui.Ui.systemReduceMotion = android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f } catch (_: Throwable) {}   // v12.3
+        Settings.primary = settings   // review UI-C1 (v12.2): only the host sets the shared settings; throw-away Settings no longer overwrite it
+        // review H1 (v12.2): device tier for the home scene (particle count / frame interval), once per start
+        try { val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            val hz = try { if (Build.VERSION.SDK_INT >= 30) display?.refreshRate ?: 60f else @Suppress("DEPRECATION") windowManager.defaultDisplay.refreshRate } catch (_: Throwable) { 60f }
+            ir.nojum.calendar.gfx.ui.occasion.OccasionFx.deviceTier = ir.nojum.calendar.gfx.ui.occasion.OccasionFx.tierFor(am.isLowRamDevice, am.memoryClass, hz, Runtime.getRuntime().availableProcessors())
+        } catch (_: Throwable) {}
+        Theme.systemDark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        DynamicColor.install(this)
+        setupWindow()
+        try { FontManager.load(this, settings) } catch (t: Throwable) { Log.e(NjApp.TAG, "font", t); settings.customFont = ""; FontManager.load(this, settings) }
+        Ui.host = this
+        val a = NojumApp(this)
+        a.onError = { m, t -> Log.e(NjApp.TAG, m, t) }
+        app = a
+        val v = UiHostView(this, a)
+        view = v
+        // v10: backdrop + particles on a render thread (TextureView) behind the transparent UI view
+        val root = android.widget.FrameLayout(this)
+        try { val bd = BackdropView(this, a); backdrop = bd; root.addView(bd, android.widget.FrameLayout.LayoutParams(-1, -1)); SeasonFx.external = true; v.onFrame = { bd.wake(); Perf.screenNow(a.currentFeature ?: SEC[a.current.coerceIn(0, 3)], Ui.lastTouch) } }
+        catch (t: Throwable) { Log.w(NjApp.TAG, "backdrop", t); SeasonFx.external = false }
+        root.addView(v, android.widget.FrameLayout.LayoutParams(-1, -1))
+        try { Perf.install(this) } catch (t: Throwable) { Log.w(NjApp.TAG, "perf", t) }   // #105 recorder
+        setContentView(root)
+        // v12.3 #135: register the feat9 index (sets the extra-occasions hook for the main calendar) off the UI thread
+        Thread { try { Class.forName("ir.nojum.calendar.gfx.ui.feat9.Index9").getField("INSTANCE").get(null); ir.nojum.calendar.gfx.ui.Ui.frame(); ir.nojum.calendar.gfx.ui.Ui.poke?.invoke() } catch (t: Throwable) { Log.w(NjApp.TAG, "index9", t) } }.start()
+        try { imeBar = ImeBar.install(this, root, v, kv) } catch (t: Throwable) { Log.w(NjApp.TAG, "imebar", t) }   // v12.3 #136
+        applyRefreshRate()
+        NjApp.warmUp(this) {
+            // real ephemeris/calendar data arrived → rebuild screens, refresh notification & widgets
+            app?.rebuild(); view?.invalidate()
+            Thread { try { Notifier.refreshAll(applicationContext) } catch (t: Throwable) { Log.e(NjApp.TAG, "refresh", t) } }.start()
+        }
+        handleOpen(intent)
+        if (!kv.sp.getBoolean("first.perms.asked", false)) {
+            kv.put("first.perms.asked", true)
+            askFirstRunPermissions()
+        } else updateLocationIfAuto()
+    }
+
+    private fun setupWindow() {
+        val w = window
+        w.statusBarColor = Color.TRANSPARENT
+        w.navigationBarColor = Color.TRANSPARENT
+        w.decorView.setBackgroundColor(Color.BLACK)
+        if (Build.VERSION.SDK_INT >= 30) {
+            w.setDecorFitsSystemWindows(false)
+        } else {
+            @Suppress("DEPRECATION")
+            w.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        }
+        if (Build.VERSION.SDK_INT >= 28) w.attributes = w.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
+        if (Build.VERSION.SDK_INT >= 29) { w.isNavigationBarContrastEnforced = false; w.isStatusBarContrastEnforced = false }
+    }
+
+    /** v12.0.11 (bug 37b/18): status- and navigation-bar icons follow the luminance of the app background (dark icons on the
+     *  light/parchment themes, light icons on dark) — before, white icons sat on the cream background and the clock vanished. */
+    private var barsLight: Boolean? = null
+    fun applyBars() { try {
+        val light = ir.nojum.calendar.gfx.ui.C.lum(ir.nojum.calendar.gfx.ui.Theme.BG) > 0.45 || ir.nojum.calendar.gfx.ui.Theme.isLight
+        if (barsLight == light) return; barsLight = light
+        val w = window
+        if (Build.VERSION.SDK_INT >= 30) { val c = w.insetsController ?: return
+            val m = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            c.setSystemBarsAppearance(if (light) m else 0, m) }
+        else if (Build.VERSION.SDK_INT >= 23) { @Suppress("DEPRECATION") run {
+            var v = w.decorView.systemUiVisibility
+            v = if (light) v or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else v and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+            if (Build.VERSION.SDK_INT >= 26) v = if (light) v or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else v and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
+            w.decorView.systemUiVisibility = v } }
+    } catch (t: Throwable) { Log.w(NjApp.TAG, "bars", t) } }
+
+    private fun applyRefreshRate() {
+        try {
+            val w = window
+            if (Build.VERSION.SDK_INT >= 30) {
+                val d = display ?: return
+                val modes = d.supportedModes
+                val cur = d.mode
+                val want = if (settings.highRefresh) modes.filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }.maxByOrNull { it.refreshRate }
+                           else modes.filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }.minByOrNull { kotlin.math.abs(it.refreshRate - 60f) }
+                if (want != null) w.attributes = w.attributes.apply { preferredDisplayModeId = want.modeId; preferredRefreshRate = want.refreshRate }
+            }
+        } catch (t: Throwable) { Log.w(NjApp.TAG, "refresh rate", t) }
+    }
+
+    /** v12: widgets can ask to open a page ("month" = calendar tab, any other value = a feature id). */
+    private fun handleOpen(i: Intent?) {
+        i?.getStringExtra("fullText")?.let { txt -> val ttl = i.getStringExtra("fullTitle") ?: ""; i.removeExtra("fullText")   // #108 «متن کامل»
+            try { val tv = android.widget.TextView(this).apply { text = txt; textSize = 17f; setTextIsSelectable(true); setPadding(40, 24, 40, 24); setLineSpacing(0f, 1.25f); textDirection = View.TEXT_DIRECTION_RTL
+                    try { typeface = FontManager.face(0) } catch (_: Throwable) {} }
+                android.app.AlertDialog.Builder(this).setTitle(ttl).setView(android.widget.ScrollView(this).apply { addView(tv) }).setPositiveButton("بستن", null).show() } catch (t: Throwable) { Log.w(NjApp.TAG, "full text", t) }
+            return }
+        val o = i?.getStringExtra("open") ?: return; i.removeExtra("open")
+        try { if (o == "month") { app?.select(0); CleanHome.view = 0; app?.rebuild() } else app?.openFeature(o) } catch (t: Throwable) { Log.w(NjApp.TAG, "open $o", t) } }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); handleOpen(i) }
+
+    override fun onResume() {
+        super.onResume()
+        try { if (DynamicColor.install(this) && Theme.useDynamic) { app?.restyle(); Thread { Notifier.refreshAll(applicationContext) }.start() } } catch (_: Throwable) {}
+        // the day may have changed while we were in the background
+        val key = (System.currentTimeMillis() / 3_600_000).toString()
+        if (lastDayKey.isNotEmpty() && lastDayKey != key) app?.rebuild()
+        lastDayKey = key
+        lastFeat = null; ticker.removeCallbacksAndMessages(null); ticker.post(tick); applyFullscreen()
+        backdrop?.onResume(); try { Perf.onResume(this) } catch (_: Throwable) {}
+        SettingsSync.ctx = applicationContext
+        ir.nojum.calendar.gfx.ui.occasion.OccasionFx.visible = true   // #83: scenes animate only while the app is on screen
+        try { ir.nojum.calendar.gfx.ui.occasion.OccasionFx.powerSave = (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode } catch (_: Throwable) {}
+        view?.invalidate()
+    }
+
+    /** #94: uiMode is in configChanges, so the activity is not recreated at the system day/night switch — apply it live
+     *  (app theme, widgets re-rendered, notifications re-posted with the matching palette). */
+    override fun onConfigurationChanged(c: android.content.res.Configuration) {
+        super.onConfigurationChanged(c)
+        val dark = (c.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        if (dark != Theme.systemDark) {
+            Theme.systemDark = dark; ir.nojum.calendar.gfx.ui.WStyle.sysNight = dark
+            try { Theme.load(settings); AndroidG2.clearCaches(); app?.restyle() } catch (t: Throwable) { Log.w(NjApp.TAG, "theme switch", t) }
+            Thread { try { Notifier.refreshAll(applicationContext, "settings") } catch (_: Throwable) {} }.start()
+        }
+    }
+
+    override fun onPause() { super.onPause(); ir.nojum.calendar.gfx.ui.occasion.OccasionFx.visible = false; backdrop?.onPause(); try { Perf.onPause(this) } catch (_: Throwable) {}; lastDayKey = (System.currentTimeMillis() / 3_600_000).toString(); ticker.removeCallbacksAndMessages(null); compass(false) }
+
+    // ------------------------------------------------------------------------------------------ feature-page hooks
+    // (feature pages live in gfx/ui/feat, owned by another agent → reached by reflection so their refactors can't break the build)
+    private val SEC = arrayOf("home", "tools", "reminders", "settings")
+    private val ticker = android.os.Handler(android.os.Looper.getMainLooper())
+    private var lastFeat: String? = null
+    private val tick = object : Runnable { override fun run() {
+        val f = app?.currentFeature
+        applyBars()
+        if (f != lastFeat) {
+            compass(f == "qibla" || f == "compass6")
+            if (f == "places") lastLocation()?.let { featStatic("PlacesPage", "gpsFix", it.latitude, it.longitude); view?.invalidate() }
+            lastFeat = f
+        }
+        // review H6 / #133 (v12.2): one redraw at each minute boundary, so time-based cards (prayer countdown, next prayer) never freeze
+        val m = System.currentTimeMillis() / 60_000L; if (m != lastMinute) { lastMinute = m; view?.invalidate() }
+        ticker.postDelayed(this, 1000)   // v12.0.6: 1 s (only while resumed: removed in onPause)
+    } }
+    private var lastMinute = 0L
+    private fun featStatic(cls: String, m: String, vararg a: Any?): Any? = try {
+        Class.forName("ir.nojum.calendar.gfx.ui.feat.$cls").methods.firstOrNull { it.name == m && it.parameterTypes.size == a.size }?.invoke(null, *a)
+    } catch (t: Throwable) { Log.w(NjApp.TAG, "hook $cls.$m", t); null }
+    private var compassOn = false
+    private fun compass(on: Boolean) {
+        val sm = getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager ?: return
+        if (on && !compassOn) { val sn = sm.getDefaultSensor(android.hardware.Sensor.TYPE_ROTATION_VECTOR) ?: return; sm.registerListener(this, sn, android.hardware.SensorManager.SENSOR_DELAY_UI)
+            sm.getDefaultSensor(android.hardware.Sensor.TYPE_MAGNETIC_FIELD)?.let { sm.registerListener(this, it, android.hardware.SensorManager.SENSOR_DELAY_UI) }
+            try { val s = app?.s; if (s != null) decl = android.hardware.GeomagneticField(s.lat, s.lon, s.kv.float("place.elev", 0f), System.currentTimeMillis()).declination } catch (_: Throwable) {}
+            compassOn = true }
+        else if (!on && compassOn) { sm.unregisterListener(this); compassOn = false; featStatic("QiblaPage", "setHeading", null as Float?); featStatic("Qibla9", "clearSensor") }
+    }
+    private val rotM = FloatArray(9); private val ori = FloatArray(3); private var smooth = Float.NaN
+    private var decl = Float.NaN; private var magAcc = -1; private var fieldUT = Float.NaN
+    override fun onSensorChanged(e: android.hardware.SensorEvent) {
+        if (e.sensor.type == android.hardware.Sensor.TYPE_MAGNETIC_FIELD) {
+            fieldUT = Math.sqrt((e.values[0] * e.values[0] + e.values[1] * e.values[1] + e.values[2] * e.values[2]).toDouble()).toFloat(); magAcc = e.accuracy; return }
+        try {
+            android.hardware.SensorManager.getRotationMatrixFromVector(rotM, e.values); android.hardware.SensorManager.getOrientation(rotM, ori)
+            var az = Math.toDegrees(ori[0].toDouble()).toFloat(); az = (az + 360f) % 360f
+            smooth = if (smooth.isNaN()) az else { var d = az - smooth; if (d > 180) d -= 360; if (d < -180) d += 360; (smooth + d * .2f + 360f) % 360f }
+            featStatic("QiblaPage", "setHeading", smooth); featStatic("Qibla9", "setSensor", az, decl, magAcc, fieldUT); V6Android.tilt = floatArrayOf(Math.toDegrees(ori[1].toDouble()).toFloat(), Math.toDegrees(ori[2].toDouble()).toFloat()); Ui.frame(); view?.postInvalidateOnAnimation()
+        } catch (_: Throwable) {}
+    }
+    override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) { if (sensor?.type == android.hardware.Sensor.TYPE_MAGNETIC_FIELD) magAcc = accuracy }
+
+    private fun lastLocation(): Location? {
+        val ok = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                 checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!ok) return null
+        return try { val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            lm.getProviders(true).mapNotNull { p -> try { @Suppress("MissingPermission") lm.getLastKnownLocation(p) } catch (_: SecurityException) { null } }.maxByOrNull { it.time } } catch (_: Throwable) { null }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        imeBar?.let { if (it.visible) { it.hide(); return } }
+        val handled = try { app?.back() ?: false } catch (t: Throwable) { false }
+        view?.invalidate()
+        if (!handled) @Suppress("DEPRECATION") super.onBackPressed()
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean = super.onKeyUp(keyCode, event)
+
+    // ------------------------------------------------------------------------------------------ UiHost
+    override fun haptic() { if (settings.haptics) view?.haptic() }
+
+    override fun pickFont() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+            .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("font/ttf", "font/otf", "font/sfnt", "application/x-font-ttf", "application/x-font-otf", "application/font-sfnt", "application/vnd.ms-opentype", "application/octet-stream"))
+        try { @Suppress("DEPRECATION") startActivityForResult(i, REQ_FONT) } catch (t: Throwable) {
+            try { @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_FONT) }
+            catch (t2: Throwable) { app?.toast("انتخاب‌گر فایل در دسترس نیست") }
+        }
+    }
+
+    override fun listFonts(): List<Pair<String, String>> = try { FontManager.list(this) } catch (_: Throwable) { emptyList() }
+    override fun selectFont(file: String) {
+        val label = listFonts().firstOrNull { it.first == file }?.second ?: file
+        settings.customFont = file; settings.customFontName = label
+        try { FontManager.load(this, settings) } catch (_: Throwable) { settings.customFont = ""; FontManager.load(this, settings) }
+        AndroidG2.clearCaches(); app?.restyle(); app?.toast("قلم «$label» فعال شد"); refreshNotification()
+    }
+    override fun deleteFont(file: String) {
+        FontManager.delete(this, file)
+        if (settings.customFont == file) resetFont() else { app?.restyle(); app?.toast("قلم حذف شد") }
+    }
+    override fun rescheduleAlerts() { refreshNotification() }
+
+    override fun resetFont() {
+        settings.customFont = ""; settings.customFontName = ""
+        FontManager.load(this, settings); AndroidG2.clearCaches(); app?.restyle(); app?.toast("قلم وزیرمتن فعال شد"); refreshNotification()
+    }
+
+    override fun applyFont() { applyRefreshRate(); applyFullscreen(); AndroidG2.clearCaches(); app?.restyle() }
+    /** v12.0.11 (bug 17): full-screen toggle (Settings › نمایش). Off → bars shown again immediately. */
+    private fun applyFullscreen() { try {
+        val on = settings.fullscreen; val w = window
+        if (Build.VERSION.SDK_INT >= 30) { val c = w.insetsController ?: return
+            if (on) { c.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; c.hide(android.view.WindowInsets.Type.systemBars()) }
+            else c.show(android.view.WindowInsets.Type.systemBars()) }
+        else @Suppress("DEPRECATION") run {
+            val base = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            val imm = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            val keep = w.decorView.systemUiVisibility and (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR)
+            w.decorView.systemUiVisibility = base or keep or (if (on) imm else 0) }
+        view?.requestApplyInsets()
+    } catch (t: Throwable) { Log.w(NjApp.TAG, "fullscreen", t) } }
+    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus && settings.fullscreen) applyFullscreen() }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        if ((requestCode == 62 || requestCode == 63) && resultCode == RESULT_OK) { val u = data?.data ?: return
+            Thread { try {
+                if (requestCode == 62) { contentResolver.openOutputStream(u)?.use { it.write(V6Android.pendingBackup.toByteArray()) }; runOnUiThread { app?.toast("پشتیبان ذخیره شد") } }
+                else { val txt = contentResolver.openInputStream(u)?.use { String(it.readBytes()) } ?: ""; val n = V6Hooks.restore(settings.kv, txt)
+                    runOnUiThread { app?.toast(if (n > 0) "${Fa.d(n)} مورد بازیابی شد" else "فایل پشتیبان معتبر نیست"); app?.restyle(); rescheduleAlerts() } }
+            } catch (t: Throwable) { runOnUiThread { app?.toast("خواندن/نوشتن فایل ممکن نشد") } } }.start(); return }
+        if (requestCode == Export12Android.REQ_PHOTO && resultCode == RESULT_OK) { val u = data?.data ?: return; Thread { try { Export12Android.onPhoto(this, u) } catch (t: Throwable) { Log.w(NjApp.TAG, "photo", t) }; runOnUiThread { app?.rebuild() } }.start(); return }
+        if (requestCode == 45 && resultCode == RESULT_OK) { val u = data?.data ?: return   // v12.0.3: صلوات audio, any quality the user owns (copied as is — never re-encoded)
+            Thread { try { val f = java.io.File(filesDir, "salawat_audio"); contentResolver.openInputStream(u)?.use { i -> f.outputStream().use { i.copyTo(it) } }
+                settings.kv.put("sal.file", f.absolutePath); settings.kv.put("sal.fileName", displayName(u) ?: "فایل صوتی"); runOnUiThread { app?.toast("صدای صلوات ذخیره شد"); app?.rebuild() } } catch (t: Throwable) { runOnUiThread { app?.toast("خواندن فایل ممکن نشد") } } }.start(); return }
+        if (requestCode == REQ_ADHAN && resultCode == RESULT_OK) { val u = data?.data ?: return
+            Thread { try { val f = java.io.File(filesDir, "adhan_audio"); contentResolver.openInputStream(u)?.use { i -> f.outputStream().use { i.copyTo(it) } }
+                settings.kv.put("adhan.sound", 2); settings.kv.put("adhan.file", f.absolutePath); runOnUiThread { app?.toast("صدای اذان ذخیره شد"); app?.rebuild() } } catch (t: Throwable) { runOnUiThread { app?.toast("خواندن فایل ممکن نشد") } } }.start(); return }
+        if (requestCode != REQ_FONT || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        val name = displayName(uri) ?: "font.ttf"
+        val low = name.lowercase()
+        if (!(low.endsWith(".ttf") || low.endsWith(".otf") || low.endsWith(".ttc"))) app?.toast("فایل باید TTF یا OTF باشد؛ تلاش می‌کنیم…")
+        Thread {
+            val stored = try { FontManager.importFont(this, uri, name) } catch (t: Throwable) { Log.e(NjApp.TAG, "font import", t); null }
+            runOnUiThread {
+                if (stored == null) { app?.toast("این فایل قلم معتبر نیست") ; return@runOnUiThread }
+                settings.customFont = stored; settings.customFontName = name.substringBeforeLast('.')
+                try { FontManager.load(this, settings) } catch (t: Throwable) { settings.customFont = ""; FontManager.load(this, settings) }
+                AndroidG2.clearCaches(); app?.restyle(); app?.toast("قلم «${settings.customFontName}» فعال شد")
+                Thread { try { Notifier.refreshAll(applicationContext) } catch (_: Throwable) {} }.start()
+            }
+        }.start()
+    }
+
+    private fun displayName(uri: Uri): String? = try {
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    } catch (t: Throwable) { null } ?: uri.lastPathSegment
+
+    override fun openScene(id: String) {
+        try { startActivity(Intent(this, SceneActivity::class.java).putExtra(SceneActivity.EXTRA_SCENE, id)) }
+        catch (t: Throwable) { Log.e(NjApp.TAG, "scene", t); app?.toast("نمای سه‌بعدی باز نشد") }
+    }
+
+    override fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF)
+    }
+
+    override fun requestExactAlarm() {
+        if (Build.VERSION.SDK_INT >= 31 && !exactAlarmAllowed()) {
+            try { startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))) }
+            catch (t: Throwable) { app?.toast("از تنظیمات گوشی اجازه‌ی هشدار دقیق را بدهید") }
+        } else app?.toast("هشدارهای دقیق مجاز است")
+    }
+
+    override fun exactAlarmAllowed(): Boolean = try { Notifier.canExact(this) } catch (_: Throwable) { false }
+
+    override fun refreshNotification() { Thread { try { Notifier.refreshAll(applicationContext, "settings") } catch (t: Throwable) { Log.e(NjApp.TAG, "notif", t) } }.start() }
+
+    override fun toast(s: String) { app?.toast(s) }
+    override fun action(name: String, arg: String): Boolean = try { when {
+        name == "alarm" -> { startActivity(Intent(android.provider.AlarmClock.ACTION_SET_ALARM).putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, arg.ifEmpty { "تقویم نجومی" })); true }
+        name == "exactAlarm" -> { if (Build.VERSION.SDK_INT >= 31) startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).setData(android.net.Uri.parse("package:" + packageName))); true }
+        name == "appDetails" -> { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(android.net.Uri.parse("package:" + packageName))); true }
+        name == "oem" -> { Oem.open(this, arg) }
+        name == "widgetsUpdate" -> { val c = applicationContext; Thread { try { ArtWidget.updateAll(c); DateWidget.updateAll(c) } catch (_: Throwable) {} }.start(); true }
+        name == "perfReport" -> { Perf.show(this); true }   // #105 «گزارش کندی»
+        name == "aod" -> { startActivity(Intent(this, AodActivity::class.java)); true }
+        name == "calendarPerm" -> { if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), 61); true }
+        name == "backupExport" -> { V6Android.pendingBackup = arg; @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, "nojum-backup-" + java.time.LocalDate.now() + ".json"), 62); true }
+        name == "backupImport" -> { @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 63); true }
+        name == "pickAdhan" -> { @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*"), REQ_ADHAN); true }
+        name == "pickSalawat" -> { @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*"), 45); true }
+        name == "testSalawat" -> { val f = settings.kv.str("sal.file", ""); if (f.isNotEmpty() && java.io.File(f).exists()) AdhanService.startFile(this, "صلوات خاصه امام رضا (ع)", "پخش آزمایشی", f) else app?.toast("هنوز فایل صوتی انتخاب نشده است"); true }
+        name == "stopSalawat" -> { AdhanService.stop(this); true }
+        name == "testAdhan" -> { AdhanService.start(this, "اذان آزمایشی", "پخش صدای انتخاب‌شده"); true }
+        name == "stopAdhan" -> { AdhanService.stop(this); true }
+        name == "notifSettings" -> { startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)); true }
+        name == "channel" -> { startActivity(Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName).putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, arg)); true }
+        name == "battery" -> { @Suppress("BatteryLife") startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).setData(android.net.Uri.parse("package:" + packageName))); true }
+        name == "iconMode" -> { Thread { IconSwitcher.apply(applicationContext) }.start(); true }
+        name == "widgets" -> { Thread { Notifier.refreshAll(applicationContext) }.start(); true }
+        name == "url" -> { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(arg))); true }
+        name == "shareImage" -> Export12Android.shareImage(this)
+        name == "sharePdf" -> Export12Android.sharePdf(this)
+        name == "pickPhoto" -> Export12Android.pickPhoto(this)
+        name == "calInsert" -> { Thread { try { Export12Android.calInsert(this) } catch (t: Throwable) { Log.w(NjApp.TAG, "cal", t); Export12.calResult = "افزودن به تقویم انجام نشد." }; runOnUiThread { app?.rebuild() } }.start(); true }
+        name == "share" -> { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, arg), "اشتراک / ذخیره")); true }
+        name == "adhanPreview" -> { startActivity(Intent(this, AdhanActivity::class.java).putExtra("title", "وقت اذان ظهر").putExtra("text", "پیش‌نمایش نمایش تمام‌صفحه").putExtra("prayer", arg.toIntOrNull() ?: 1)); true }
+        name == "testAlarm" -> { val secs = arg.toIntOrNull() ?: 60; Thread { try { Alerts.scheduleTest(applicationContext, secs) } catch (t: Throwable) { Log.w(NjApp.TAG, "test alarm", t) } }.start(); true }
+        name == "diag" -> { Diag.fill(this); true }
+        name == "fullScreenPerm" -> { if (Build.VERSION.SDK_INT >= 34) startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).setData(android.net.Uri.parse("package:" + packageName))); true }
+        else -> false } } catch (t: Throwable) { Log.w(NjApp.TAG, "action $name", t); app?.toast("این گزینه روی این گوشی در دسترس نیست"); false }
+    override fun back() { onBackPressed() }
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val k = event.keyCode
+        if ((k == android.view.KeyEvent.KEYCODE_VOLUME_UP || k == android.view.KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            val used = if (event.action == android.view.KeyEvent.ACTION_DOWN) { if (event.repeatCount == 0) featStatic("TasbihPro", "volumeTap", k == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) as? Boolean ?: false else featStatic("TasbihPro", "volumeActive") as? Boolean ?: false }
+                       else featStatic("TasbihPro", "volumeActive") as? Boolean ?: false
+            if (used) { window.decorView.postInvalidate(); return true }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    // ------------------------------------------------------------------------------------------ permissions & location
+    private fun askFirstRunPermissions() {
+        val want = ArrayList<String>()
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) want += Manifest.permission.POST_NOTIFICATIONS
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) { want += Manifest.permission.ACCESS_COARSE_LOCATION; want += Manifest.permission.ACCESS_FINE_LOCATION }
+        if (want.isNotEmpty()) requestPermissions(want.toTypedArray(), REQ_PERMS)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (permissions.any { it == Manifest.permission.POST_NOTIFICATIONS }) refreshNotification()
+        if (permissions.any { it == Manifest.permission.ACCESS_COARSE_LOCATION || it == Manifest.permission.ACCESS_FINE_LOCATION }) updateLocationIfAuto()
+    }
+
+    /** First launch defaults to Tehran; when location permission exists and the user hasn't picked a place, use the nearest city. */
+    private fun updateLocationIfAuto() {
+        if (kv.sp.getBoolean("place.manual", false)) return
+        // only replace the first-launch default (Tehran) or a place we set automatically earlier — never a user's pick
+        val auto = kv.sp.getString("place.autoName", null)
+        val isDefault = !kv.sp.contains("place.name") || settings.placeName == auto
+        if (!isDefault) return
+        val ok = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                 checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!ok) return
+        val loc: Location? = try {
+            val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            lm.getProviders(true).mapNotNull { p -> try { @Suppress("MissingPermission") lm.getLastKnownLocation(p) } catch (_: SecurityException) { null } }.maxByOrNull { it.time }
+        } catch (t: Throwable) { null }
+        if (loc == null) return
+        val lat = loc.latitude; val lon = loc.longitude
+        Thread {
+            val name = try { ir.nojum.calendar.places.PlaceDb.displayPlaceFor(lat, lon)?.place?.displayName } catch (t: Throwable) { Log.w(NjApp.TAG, "nearest", t); null }
+            runOnUiThread {
+                val changed = kotlin.math.abs(settings.lat - lat) > 0.01 || kotlin.math.abs(settings.lon - lon) > 0.01
+                val nm = name ?: "مکان من"
+                val renamed = nm != settings.placeName
+                settings.lat = lat.toFloat(); settings.lon = lon.toFloat(); settings.placeName = nm; kv.put("place.autoName", nm)
+                if (changed || renamed) { kv.put("place.id", "0"); kv.put("place.sub", ""); kv.put("place.elev", 0f); app?.rebuild(); refreshNotification() }
+            }
+        }.start()
+    }
+
+}

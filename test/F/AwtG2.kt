@@ -1,0 +1,191 @@
+package ir.nojum.calendar.test.f
+
+import ir.nojum.calendar.gfx.ui.*
+import java.awt.*
+import java.awt.geom.*
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.ImageIO
+
+const val NJ = "/workspace/work/nj"
+
+/** java.awt backend of [G2] for desktop PNG previews. */
+class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
+    var g2: Graphics2D = img.createGraphics()
+    override val width = img.width / dpScale
+    override val height = img.height / dpScale
+    private class St(val at: AffineTransform, val clip: Shape?, val alpha: Float, val fl: Float, val fr: Float)
+    // v10: same fit bounds as AndroidG2 (Node sets them per child) so the preview shrinks exactly like the device and the checker
+    // reports every text that would not fit even after the single allowed autosize step.
+    private var fitL = Float.NEGATIVE_INFINITY; private var fitR = Float.POSITIVE_INFINITY
+    override fun setFit(l: Float, r: Float) { fitL = l; fitR = r }
+    private val stack = ArrayList<St>()
+    private var alpha = 1f
+
+    /** v9 overlap/clip checker: device-space records of text boxes and graphic primitives (filled shapes, strokes, lines). */
+    object Check {
+        @JvmField var on = false
+        class T(val r: Rectangle2D, val s: String, val clip: Rectangle2D?, val seq: Int)
+        class Gx(val shape: Shape, val stroke: Boolean, val area: Double, val alpha: Float, val seq: Int)
+        val texts = ArrayList<T>(); val gfx = ArrayList<Gx>(); var seq = 0; val fit = ArrayList<String>()
+        fun reset() { texts.clear(); gfx.clear(); fit.clear(); seq = 0 }
+    }
+    private fun recG(sh: Shape, stroke: Boolean, color: Int, sw: Float = 1f) {
+        if (!Check.on) return; val a = (color ushr 24) / 255f * alpha; if (a < .2f) return
+        var dev = if (stroke) g2.transform.createTransformedShape(BasicStroke(maxOf(sw, 1f)).createStrokedShape(sh)) else g2.transform.createTransformedShape(sh)
+        // v12: only the visible (clipped) part of a graphic can overlap text
+        val cl = g2.clip; if (cl != null) { val ar = java.awt.geom.Area(dev); ar.intersect(java.awt.geom.Area(g2.transform.createTransformedShape(cl))); if (ar.isEmpty) return; dev = ar }
+        val b = dev.bounds2D; Check.gfx += Check.Gx(dev, stroke, b.width * b.height, a, Check.seq++)
+    }
+    private fun recT(s: String, bx: Float, top: Float, wd: Float, hh: Float) {
+        if (!Check.on || s.isBlank()) return
+        val r = g2.transform.createTransformedShape(Rectangle2D.Float(bx, top, wd, hh)).bounds2D
+        val c = g2.clip?.let { g2.transform.createTransformedShape(it).bounds2D }
+        Check.texts += Check.T(r, s, c, Check.seq++)
+    }
+    companion object {
+        /** One autosize step: text may shrink to 80 % of its size, never more, and is never ellipsized (same as AndroidG2). */
+        const val AUTOSIZE_MIN = .8f
+        val fonts: Array<Font> by lazy { arrayOf("Regular", "Bold", "Black").map { Font.createFont(Font.TRUETYPE_FONT, File("$NJ/assets/fonts/Vazirmatn-$it.ttf")) }.toTypedArray() }
+        val texCache = HashMap<String, Triple<IntArray, Int, Int>>()
+        val imgCache = HashMap<String, BufferedImage>()
+        val layerCache = HashMap<String, BufferedImage>()
+        val planetCache = HashMap<String, BufferedImage>()
+        val quranFonts = HashMap<Int, Font>()
+        fun tex(asset: String) = texCache.getOrPut(asset) {
+            val src = ImageIO.read(if (asset.startsWith("/")) File(asset) else File("$NJ/assets/$asset")); val tw = 1024; val th = 512
+            val b = BufferedImage(tw, th, BufferedImage.TYPE_INT_ARGB); val g = b.createGraphics()
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR); g.drawImage(src, 0, 0, tw, th, null); g.dispose()
+            Triple(b.getRGB(0, 0, tw, th, null, 0, tw), tw, th)
+        }
+    }
+
+    init { setup(g2); g2.scale(dpScale.toDouble(), dpScale.toDouble()) }
+    private fun setup(g: Graphics2D) {
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE)
+        g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
+    }
+    private fun c(argb: Int): Color { val a = ((argb ushr 24) * alpha).toInt().coerceIn(0, 255); return Color((a shl 24) or (argb and 0xFFFFFF), true) }
+    private fun rr(x: Float, y: Float, w: Float, h: Float, r: Float) = RoundRectangle2D.Float(x, y, w, h, r * 2, r * 2)
+    private fun fr(colors: IntArray, stops: FloatArray?): FloatArray {
+        val f = stops ?: FloatArray(colors.size) { if (colors.size == 1) 0f else it.toFloat() / (colors.size - 1) }
+        for (i in 1 until f.size) if (f[i] <= f[i - 1]) f[i] = f[i - 1] + 1e-4f
+        return f
+    }
+
+    override fun rect(x: Float, y: Float, w: Float, h: Float, color: Int) { g2.color = c(color); val sh = Rectangle2D.Float(x, y, w, h); g2.fill(sh); recG(sh, false, color) }
+    override fun rrect(x: Float, y: Float, w: Float, h: Float, r: Float, color: Int) { g2.color = c(color); val sh = rr(x, y, w, h, r); g2.fill(sh); recG(sh, false, color) }
+    override fun strokeRRect(x: Float, y: Float, w: Float, h: Float, r: Float, sw: Float, color: Int) { g2.color = c(color); g2.stroke = BasicStroke(sw); val sh = rr(x, y, w, h, r); g2.draw(sh); recG(sh, true, color, sw) }
+    override fun gradRRect(x: Float, y: Float, w: Float, h: Float, r: Float, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray, stops: FloatArray?) {
+        if (w <= 0 || h <= 0) return
+        val (ax, ay) = if (x0 == x1 && y0 == y1) (x1 + 0.01f) to y1 else x1 to y1
+        g2.paint = LinearGradientPaint(Point2D.Float(x0, y0), Point2D.Float(ax, ay), fr(colors, stops), colors.map { c(it) }.toTypedArray()); g2.fill(rr(x, y, w, h, r))
+    }
+    override fun gradStrokeRRect(x: Float, y: Float, w: Float, h: Float, r: Float, sw: Float, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray) {
+        g2.paint = LinearGradientPaint(Point2D.Float(x0, y0), Point2D.Float(x1 + .01f, y1), fr(colors, null), colors.map { c(it) }.toTypedArray()); g2.stroke = BasicStroke(sw); g2.draw(rr(x, y, w, h, r))
+    }
+    override fun radial(cx: Float, cy: Float, r: Float, colors: IntArray, stops: FloatArray?) {
+        if (r <= 0) return
+        g2.paint = RadialGradientPaint(Point2D.Float(cx, cy), r, fr(colors, stops), colors.map { c(it) }.toTypedArray()); g2.fill(Ellipse2D.Float(cx - r, cy - r, r * 2, r * 2))
+    }
+    override fun shadowRRect(x: Float, y: Float, w: Float, h: Float, r: Float, blur: Float, color: Int, dy: Float) {
+        val n = 10; val a0 = (color ushr 24) / 255f
+        val sc = g2.clip; val outside = Area(Rectangle2D.Float(x - blur * 3, y - blur * 3 + dy, w + blur * 6, h + blur * 6)); outside.subtract(Area(rr(x, y, w, h, r))); g2.clip(outside)
+        for (i in n downTo 1) { val k = i / n.toFloat(); val e = blur * k
+            g2.color = c(C.withA(color, (a0 * 255 * (1 - k) * 0.28f).toInt())); g2.fill(rr(x - e, y - e + dy, w + 2 * e, h + 2 * e, r + e)) }
+        g2.clip = sc
+    }
+    override fun circle(cx: Float, cy: Float, r: Float, color: Int) { g2.color = c(color); val sh = Ellipse2D.Float(cx - r, cy - r, r * 2, r * 2); g2.fill(sh); recG(sh, false, color) }
+    override fun strokeCircle(cx: Float, cy: Float, r: Float, sw: Float, color: Int) { g2.color = c(color); g2.stroke = BasicStroke(sw); val sh = Ellipse2D.Float(cx - r, cy - r, r * 2, r * 2); g2.draw(sh); recG(sh, true, color, sw) }
+    override fun strokeArc(cx: Float, cy: Float, r: Float, startDeg: Float, sweepDeg: Float, sw: Float, color: Int, round: Boolean) {
+        g2.color = c(color); g2.stroke = BasicStroke(sw, if (round) BasicStroke.CAP_ROUND else BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND)
+        val sh = Arc2D.Float(cx - r, cy - r, r * 2, r * 2, -startDeg, -sweepDeg, Arc2D.OPEN); g2.draw(sh); recG(sh, true, color, sw)
+    }
+    override fun line(x1: Float, y1: Float, x2: Float, y2: Float, sw: Float, color: Int, round: Boolean) {
+        g2.color = c(color); g2.stroke = BasicStroke(sw, if (round) BasicStroke.CAP_ROUND else BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND); val sh = Line2D.Float(x1, y1, x2, y2); g2.draw(sh); recG(sh, true, color, sw)
+    }
+    private fun path(p: Path2): Path2D.Float { val o = Path2D.Float(); p.replay({ x, y -> o.moveTo(x, y) }, { x, y -> o.lineTo(x, y) }, { a, b, x, y -> o.quadTo(a, b, x, y) }, { a, b, c2, d, x, y -> o.curveTo(a, b, c2, d, x, y) }, { o.closePath() }); return o }
+    override fun clipPath(p: Path2) { g2.clip(path(p)) }
+    override fun fillPath(p: Path2, color: Int) { g2.color = c(color); val sh = path(p); g2.fill(sh); recG(sh, false, color) }
+    override fun strokePath(p: Path2, sw: Float, color: Int) { g2.color = c(color); g2.stroke = BasicStroke(sw, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND); val sh = path(p); g2.draw(sh); recG(sh, true, color, sw) }
+
+    private fun font(size: Float, weight: Int) = if (weight >= 10) quranFont(weight, size) else fonts[Theme.w(weight)].deriveFont(Theme.ts(size))
+    override fun text(s0: String, x: Float, y: Float, size: Float, color: Int, align: Int, weight: Int) {
+        if (s0.isEmpty()) return
+        // java.awt's TextLayout predates bidi isolates: preview LRI/PDI as LRE/PDF (same visual result for these runs; Android uses ICU isolates)
+        val s = ir.nojum.calendar.gfx.ui.Fa.norm(s0, weight).replace('\u2066', '\u202A').replace('\u2069', '\u202C')
+        var f = font(size, weight); var tl = java.awt.font.TextLayout(s, f, g2.fontRenderContext)
+        if (fitL != Float.NEGATIVE_INFINITY || fitR != Float.POSITIVE_INFINITY) {
+            val avail = when (align) { 1 -> x - fitL; -1 -> fitR - x; else -> 2f * minOf(x - fitL, fitR - x) }
+            if (avail.isFinite() && avail >= 12f && tl.advance > avail) { val k = avail / tl.advance
+                f = f.deriveFont(f.size2D * maxOf(k * .98f, AUTOSIZE_MIN)); tl = java.awt.font.TextLayout(s, f, g2.fontRenderContext)
+                if (k < AUTOSIZE_MIN && Check.on) Check.fit += "FIT-OVERFLOW «${s0.take(40)}» needs ${(k * 100).toInt()}% (> 1 autosize step)" } }
+        val wd = tl.advance; val bx = when (align) { -1 -> x; 1 -> x - wd; else -> x - wd / 2 }
+        val fm = g2.getFontMetrics(f); val base = y + (fm.ascent - fm.descent) / 2f
+        g2.color = c(color); tl.draw(g2, bx, base)
+        if ((color ushr 24) * alpha > 60) { val bb = tl.bounds; recT(s0, bx + bb.x.toFloat(), base + bb.y.toFloat(), bb.width.toFloat(), bb.height.toFloat()) }
+    }
+    override fun textWidth(s: String, size: Float, weight: Int): Float = if (s.isEmpty()) 0f else java.awt.font.TextLayout(ir.nojum.calendar.gfx.ui.Fa.norm(s, weight).replace('\u2066', '\u202A').replace('\u2069', '\u202C'), font(size, weight), g2.fontRenderContext).advance
+    private fun quranFont(weight: Int, size: Float): Font = if (weight == 15 || weight == 16) Font("Dialog", if (weight == 16) Font.BOLD else Font.PLAIN, 12).deriveFont(Theme.ts(size)) /* v12.0.11: «phone font» stand-in on the JVM */ else if (weight >= 10) quranFonts.getOrPut(weight) { Font.createFont(Font.TRUETYPE_FONT, File("$NJ/assets/fonts/" + (if (weight == 11 || weight == 14) "ScheherazadeNew.ttf" else if (weight == 10) "AmiriQuran.ttf" else if (weight == 13 || weight == 16) "Vazirmatn-Bold.ttf" else "Vazirmatn-Regular.ttf"))) }.deriveFont(Theme.ts(size)) else font(size, weight)
+    override fun textBlock(s0: String, x: Float, y: Float, width: Float, size: Float, color: Int, harakat: Int, weight: Int, lineMult: Float, align: Int, draw: Boolean): Float {
+        if (s0.isEmpty()) return 0f
+        val s = if (weight >= 10) s0 else ir.nojum.calendar.gfx.ui.Fa.norm(s0, weight)
+        val f = quranFont(weight, size)
+        val at = java.text.AttributedString(s); at.addAttribute(java.awt.font.TextAttribute.FONT, f); at.addAttribute(java.awt.font.TextAttribute.RUN_DIRECTION, java.awt.font.TextAttribute.RUN_DIRECTION_RTL)
+        at.addAttribute(java.awt.font.TextAttribute.FOREGROUND, c(color))
+        if (harakat != color) { var i = 0; while (i < s.length) { val ch = s[i]; if (ch in '\u064B'..'\u065F' || ch == '\u0670' || ch in '\u06D6'..'\u06ED') at.addAttribute(java.awt.font.TextAttribute.FOREGROUND, c(harakat), i, i + 1); i++ } }
+        val lbm = java.awt.font.LineBreakMeasurer(at.iterator, g2.fontRenderContext)
+        val lh = Theme.ts(size) * lineMult; var yy = y; var n = 0
+        while (lbm.position < s.length) { val tl = lbm.nextLayout(width); n++
+            if (draw) { val bx = when (align) { 1 -> x + width - tl.advance; 0 -> x + (width - tl.advance) / 2; else -> x }
+                val by = yy + lh / 2 + (tl.ascent - tl.descent) / 2; tl.draw(g2, bx, by); val bb = tl.bounds; recT("¶" + s0.take(20), bx + bb.x.toFloat(), by + bb.y.toFloat(), bb.width.toFloat(), bb.height.toFloat()) }
+            yy += lh }
+        return n * lh
+    }
+    override fun glowText(s: String, x: Float, y: Float, size: Float, color: Int, glow: Int, radius: Float, align: Int, weight: Int) {
+        val ga = (glow ushr 24) / 255f
+        for (rr in listOf(radius, radius * .6f, radius * .3f)) for (i in 0 until 12) { val a = i * Math.PI / 6
+            text(s, x + (Math.cos(a) * rr).toFloat(), y + (Math.sin(a) * rr).toFloat(), size, C.withA(glow, (ga * 255 * .05f).toInt()), align, weight) }
+        text(s, x, y, size, color, align, weight)
+    }
+    override fun image(asset: String, x: Float, y: Float, w: Float, h: Float, alpha: Float, circle: Boolean) {
+        val im = imgCache.getOrPut(asset) { val src = ImageIO.read(if (asset.startsWith("/")) File(asset) else File("$NJ/assets/$asset")); val b = BufferedImage(1024, (1024f * src.height / src.width).toInt(), BufferedImage.TYPE_INT_RGB)
+            val g = b.createGraphics(); setup(g); g.drawImage(src, 0, 0, b.width, b.height, null); g.dispose(); b }
+        val old = g2.composite; g2.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (alpha * this.alpha).coerceIn(0f, 1f))
+        val sc = g2.clip; if (circle) g2.clip(Ellipse2D.Float(x, y, w, h))
+        g2.drawImage(im, x.toInt(), y.toInt(), w.toInt(), h.toInt(), null); g2.clip = sc; g2.composite = old
+    }
+    override fun planet(asset: String, cx: Float, cy: Float, r: Float, lightDeg: Float, phase: Float, rotDeg: Float) {
+        val px = (r * 2 * dpScale).toInt().coerceAtLeast(4)
+        val key = "$asset|$px|${lightDeg.toInt()}|${(phase * 200).toInt()}|${rotDeg.toInt()}"
+        val im = planetCache.getOrPut(key) {
+            val (t, tw, th) = tex(asset); val atmo = if (asset.contains("earth")) 0xFF6FB6FF.toInt() else 0
+            val pix = SphereRaster.render(t, tw, th, px, lightDeg, phase, rotDeg, atmo)
+            BufferedImage(px, px, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, px, px, pix, 0, px) }
+        }
+        val old = g2.composite; g2.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha.coerceIn(0f, 1f))
+        g2.drawImage(im, AffineTransform(r * 2 / px, 0f, 0f, r * 2 / px, cx - r, cy - r), null); g2.composite = old
+    }
+    override fun cached(key: String, x: Float, y: Float, w: Float, h: Float, draw: (G2) -> Unit) {
+        if (Check.on) { save(); translate(x, y); clipRect(0f, 0f, w, h); draw(this); restore(); return }
+        if (layerCache.size > 60 && key !in layerCache) layerCache.clear()
+        val im = layerCache.getOrPut(key) {
+            val b = BufferedImage((w * dpScale).toInt().coerceAtLeast(1), (h * dpScale).toInt().coerceAtLeast(1), BufferedImage.TYPE_INT_ARGB)
+            val sub = AwtG2(b, dpScale); draw(sub); sub.g2.dispose(); b
+        }
+        val old = g2.composite; g2.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha)
+        g2.drawImage(im, AffineTransform(1 / dpScale, 0f, 0f, 1 / dpScale, x, y), null); g2.composite = old
+    }
+    override fun save() { stack += St(g2.transform, g2.clip, alpha, fitL, fitR) }
+    override fun restore() { val s = stack.removeAt(stack.size - 1); g2.transform = s.at; g2.clip = s.clip; alpha = s.alpha; fitL = s.fl; fitR = s.fr }
+    override fun translate(dx: Float, dy: Float) { g2.translate(dx.toDouble(), dy.toDouble()); fitL -= dx; fitR -= dx }
+    override fun scale(sx: Float, sy: Float) { g2.scale(sx.toDouble(), sy.toDouble()); if (sx > 0f && sx != 1f) { fitL /= sx; fitR /= sx } }
+    override fun rotate(deg: Float) { g2.rotate(Math.toRadians(deg.toDouble())); if (deg % 360f != 0f) { fitL = Float.NEGATIVE_INFINITY; fitR = Float.POSITIVE_INFINITY } }
+    override fun clipRect(x: Float, y: Float, w: Float, h: Float) = g2.clip(Rectangle2D.Float(x, y, w, h))
+    override fun clipRRect(x: Float, y: Float, w: Float, h: Float, r: Float) = g2.clip(rr(x, y, w, h, r))
+    override fun alphaLayer(a: Float) { alpha *= a }
+}

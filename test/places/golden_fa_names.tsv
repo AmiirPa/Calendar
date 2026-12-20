@@ -1,0 +1,15 @@
+# id	expected_name_fa	old_name_fa(still a search alias)	rule	source — tools12/fa_names/make_golden.py
+1159734	سند میرثوبان	سند میرسوبان	W	fa.wikipedia infobox+lead Q5830500
+126890	کدرود	کوه دورود	G	fa.wikipedia Q5710740
+104466315164	آب بید دلی ریچ علیا	اب بید دلی ریچ علیا	M	OSM name
+142619	آورگان	اورگان	M	OSM name
+27419	آقاجان	اقاجان	W	fa.wikipedia infobox+lead Q4782461
+32316	مرشدآباد	مرشداباد	M	fa.wikipedia title Q6914285
+23471	سرآب برناج	سراب برناج	W	fa.wikipedia infobox+lead Q5794160
+4362	پاییزآباد	پاییزاباد	M	fa.wikipedia title Q5846445
+6657077	علی آبادگونه	علی ابادگونه	M	OSM name
+41116	آقاچقلو	اقاچقلو	M	fa.wikipedia title Q5800824
+27090	آق کند	اق کند	M	OSM name
+142591	آیدمیر	ایدمیر	M	OSM name
+144687	آق چای وسطی	اق چای وسطی	M	OSM name
+17526	آقامحمدبیگلو	اقامحمدبیگلو	W	fa.wikipedia infobox+lead Q6419430

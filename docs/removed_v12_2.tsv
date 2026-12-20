@@ -1,0 +1,17 @@
+reason	feature (fa)	UI location (before)	files	note
+بدون منبع معتبر	سعد و نحس ماشین زمان	ابزارها › سعد و نحس	gfx/ui/feat pages (route aliases saadnahs/saadcal/month-ikh/activity-hours now open «سعد و نحس (با منبع)»)	replaced by the sourced engine astro/saad/SaadCalendar.kt + page P122Saad
+بدون منبع معتبر	تقویم رنگی (رنگ سعد/نحس روزها)	تقویم ماهانه، اعلان	gfx/ui/Notif13.kt (verdictQ/vSolid neutral), month cells	no sourced colour scale exists
+بدون منبع معتبر	ساعت مناسب هر کار	ابزارها › سعد و نحس	ikh/PlanetaryHours.kt (labels/activity lists removed)	hours keep only their planet (astronomical fact)
+بدون منبع معتبر	اختیارات ماه	ابزارها › سعد و نحس	ikh day-score / ikhtiyarat engines	
+بدون منبع معتبر	احکام عالم	ابزارها › سعد و نحس	removed_src/PV4Occult.kt	
+بدون منبع معتبر	حجامت	ابزارها › سعد و نحس	removed_src/PV4Occult.kt	
+بدون منبع معتبر	همسران (سازگاری / امتیاز هماهنگی)	ابزارها › زایچه	removed_src/PV4Natal.kt, ikh/Natal.kt synastry texts, assets/ikh/natal.json → removed_assets/v12_2/natal.json	compatibility score had no book/page source
+بدون منبع معتبر	آداب استخاره	ابزارها › مذهبی	removed_src/PV4Occult.kt	
+بدون منبع معتبر	دانشنامه علوم غریبه	ابزارها › دانشنامه	removed_src/PV4Occult.kt	
+ادعای غیرعلمی / پیشگویی	فال حافظ	ابزارها	removed_src/PHafez.kt (hafez data kept outside the source tree)	divination
+ادعای غیرعلمی / پیشگویی	متن‌های طالع‌بینی (هوروسکوپ)	ابزارها › زایچه	removed_src/PHoroscope.kt	
+ادعای غیرعلمی / پیشگویی	تفسیر زایچه (متن‌های خانه/نشانه/نظر)	ابزارها › زایچه	removed_src/PChart.kt, removed_src/PV4Natal.kt, ikh/Natal.kt	the chart itself (computed positions) stays
+بدون منبع معتبر	برچسب سعد/نحس ساعت‌ها	اعلان ساعت، صفحه‌ی ساعات	ikh/PlanetaryHours.kt:45	
+بدون منبع معتبر	احکام منازل ماه	منازل ماه	gfx/ui/feat/PV6Astro.kt (rulings), mansion pages	positions (computed) stay
+بدون منبع معتبر	نقاط لیلی (Lilly points)	زایچه	ikh	
+بدون منبع معتبر	ابجد (خوانش نام)	ابزارها	removed_src/PAbjad.kt	letter-number conversion kept only as arithmetic where still used

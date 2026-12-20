@@ -1,0 +1,170 @@
+# oid	site(wp|ws|*)	action(set|add|drop|none)	titles(|)	role
+# reviewed by hand 2026-11-22 against search results; "set" with no title = no suitable article
+9	wp	set	زرتشت	subject
+9	ws	set	زرتشت	subject
+334	wp	set	زرتشت	subject
+334	ws	set	زرتشت	subject
+10	wp	drop	پیامبر
+14	wp	set	آبانگان	subject
+21	wp	set	سید محمدباقر صدر	subject
+21	ws	set	سید محمدباقر صدر|بنت‌الهدی صدر	subject
+28	wp	set	دندان‌پزشکی	subject
+31	wp	set	علوم آزمایشگاهی	subject
+33	wp	set	نان|گندم	subject
+37	wp	set	سپاه پاسداران انقلاب اسلامی	occasion
+46	wp	set	روان‌شناسی|مشاوره	subject
+48	wp	set	روان‌شناسی|مشاوره	subject
+47	wp	set	شوراهای اسلامی شهر و روستا	subject
+57	wp	set	تهویه مطبوع	subject
+58	wp	set	بیماری نادر	subject
+407	wp	set	بیماری نادر	subject
+60	wp	set	سازمان اسناد و کتابخانه ملی ایران	subject
+67	wp	set	روابط عمومی	subject
+72	wp	set	بوم‌گردی	subject
+74	wp	set	بهره‌وری	subject
+83	wp	set	بنگاه املاک و مستغلات	subject
+93	wp	set	تجارت گل و گیاهان زینتی ایران	subject
+98	wp	set	موتورسیکلت	subject
+101	wp	set	زمین‌لرزه ۱۳۶۹ رودبار و منجیل	occasion
+108	wp	set	ابزار	subject
+114	wp	set	جنگ‌افزار شیمیایی|بمباران شیمیایی سردشت	subject
+117	wp	set	عملیات کربلای ۱	occasion
+120	wp	set	وزارت صنعت، معدن و تجارت	subject
+122	wp	set	علی بن موسی الرضا	subject
+122	ws	set	حدیث سلسلةالذهب|امام رضا علیه‌السلام	occasion
+127	wp	set	ستاد مرکزی مبارزه با قاچاق کالا و ارز	subject
+129	wp	set	پرواز شماره ۶۵۵ ایران ایر	occasion
+124	wp	set	پرواز شماره ۶۵۵ ایران ایر	occasion
+132	wp	set	شهرداری|دهیاری	subject
+136	wp	set	قیر|آسفالت	subject
+138	wp	set	واقعه مسجد گوهرشاد	occasion
+138	ws	set	واقعه مسجد گوهرشاد	occasion
+142	wp	set	سازمان بهزیستی کشور|سازمان تأمین اجتماعی	subject
+153	wp	set	امردادگان	occasion
+169	wp	set	مدافعان حرم	subject
+169	ws	set	مدافعان حرم	subject
+174	wp	set	آتش‌سوزی سینما رکس آبادان	occasion
+175	wp	set	کودتای ۲۸ مرداد	occasion
+193	wp	set	کشتی (ورزش)	subject
+200	wp	set	بهورز	subject
+206	wp	set	علم پایه	subject
+209	wp	set	علی قدوسی	subject
+220	wp	set	شهریار (شاعر)	subject
+223	wp	set	قالی‌شویان|مشهد اردهال	occasion
+223	ws	set	قالی‌شویان (آیین)	occasion
+224	wp	set	امامزاده سلطانعلی ابن محمدباقر	subject
+224	ws	set	علی بن محمد باقر(ع)	subject
+225	wp	set	حمله مغول به ایران	occasion
+232	wp	set	سازمان آتش‌نشانی	subject
+240	wp	set	فرماندهی انتظامی جمهوری اسلامی ایران	subject
+241	wp	set	فعالیت‌های سیاسی سید روح‌الله خمینی	subject
+276	wp	set	فعالیت‌های سیاسی سید روح‌الله خمینی	subject
+242	wp	set	دام‌پزشکی	subject
+243	wp	set	مهرگان	occasion
+245	wp	set	روستا|عشایر	subject
+250	wp	set	آسانسور	subject
+252	wp	set	انجمن اولیا و مربیان	subject
+254	wp	set	نسل‌کشی غزه	subject
+255	wp	set	ورزش	subject
+256	wp	set	ستارخان	subject
+258	wp	set	کوهنوردی	subject
+259	wp	set	آمار	subject
+263	wp	set	خورشیدگرفتگی	subject
+270	wp	set	بسیج دانش‌آموزی|حسین فهمیده	subject
+281	wp	set	استان مازندران	subject
+285	wp	set	مهندسی هوافضا	subject
+287	wp	set	کتاب	subject
+290	wp	set	نوشت‌افزار	subject
+291	wp	set	عملیات سوسنگرد	occasion
+295	wp	set	آذرگان	occasion
+296	wp	set	سرب	subject
+312	wp	set	سد|انرژی برق‌آبی	subject
+313	wp	set	جنگ ایران و عراق	subject
+314	wp	set	شورای عالی انقلاب فرهنگی	subject
+318	wp	set	پژوهش	subject
+329	wp	set	سازمان ثبت احوال کشور	subject
+332	wp	set	زمین‌لرزه	subject
+333	wp	set	زمین‌لرزه ۱۳۸۲ بم	occasion
+335	wp	set	دفتر اسناد رسمی (ایران)	subject
+339	wp	set	دیگان	occasion
+353	wp	set	دیگان	occasion
+356	wp	set	حادثه نفت‌کش سانچی	occasion
+361	wp	set	پرواز ۷۵۲ هواپیمایی بین‌المللی اوکراین	occasion
+367	wp	set	شورای انقلاب اسلامی ایران	subject
+377	wp	set	استان چهارمحال و بختیاری	subject
+381	wp	set	موسیقی ایرانی|صفی‌الدین ارموی	subject
+389	wp	set	جشن‌های ایران باستان	subject
+391	wp	set	انقلاب ۱۳۵۷	subject
+392	wp	set	انقلاب ۱۳۵۷	occasion
+392	ws	set	انقلاب اسلامی ایران	occasion
+393	wp	set	سلمان رشدی	subject
+408	wp	set	حمایت از مصرف‌کننده	subject
+409	wp	set	بازاریابی	subject
+412	wp	set	قرض‌الحسنه	subject
+415	wp	set	علوم تغذیه	subject
+423	wp	set	بنیاد شهید انقلاب اسلامی	subject
+427	wp	set	شاهنامه	subject
+496	wp	set	امامزاده صالح (تجریش)	subject
+496	ws	add	امامزاده صالح تجریش	subject
+512	wp	set	جذام	subject
+513	wp	set	جشن سال‌نو	occasion
+520	wp	set	بریدن آلت زنانه	subject
+522	wp	set	حمله به سفارت روسیه در تهران|الکساندر گریبایدوف	occasion
+523	wp	set	روز جهانی زنان و دختران در علم	occasion
+530	wp	set	روز جهانی زن	occasion
+541	wp	set	برده‌داری	subject
+546	wp	set	سلامت	subject
+552	wp	set	روز جهانی کتاب	occasion
+554	wp	set	طراحی گرافیک	subject
+557	wp	set	روز جهانی کارگر	occasion
+556	wp	set	روز جهانی کارگر	occasion
+565	wp	set	روز جهانی موزه	occasion
+566	wp	set	روز جهانی زنبور عسل	occasion
+567	wp	set	عملیات حفظ صلح سازمان ملل متحد	subject
+570	wp	set	کودک‌آزاری	subject
+586	wp	set	بمباران اتمی هیروشیما و ناگاساکی	occasion
+589	wp	set	روز جهانی چپ‌دست‌ها	occasion
+593	wp	set	آزمایش هسته‌ای	subject
+598	wp	set	روز برنامه‌نویس	occasion
+599	wp	set	دموکراسی	subject
+600	wp	set	لایه ازون	subject
+603	wp	set	گردشگری	subject
+604	wp	set	ترجمه	subject
+613	wp	set	روز جهانی سلامت روان	occasion
+642	wp	set	هوانوردی	subject
+653	wp	set	گام‌های ماه|تربیع (اخترشناسی)	subject
+654	wp	set	گام‌های ماه|تربیع (اخترشناسی)	subject
+655	wp	set	قبله|کعبه	subject
+655	ws	set	قبله|کعبه	subject
+25	wp	drop	سید مرتضی
+110	wp	drop	نظام دادگستری
+110	wp	add	قوه قضاییه جمهوری اسلامی ایران	subject
+112	wp	set	قوه قضاییه جمهوری اسلامی ایران	subject
+126	wp	drop	علامه
+151	wp	drop	شب یلدا
+159	wp	set	چله تموز	occasion
+161	wp	set		
+216	wp	drop	کفاش (فیلم)
+272	wp	drop	محمدحسین (نام)
+310	wp	drop	حسابدار ۲
+325	wp	drop	یلدا (ابهام‌زدایی)
+330	wp	drop	عملیات کربلای ۵
+49	wp	drop	عملیات بیت‌المقدس ۲|عملیات بیت‌المقدس ۴
+404	wp	drop	ادووکیت (تاسمانی)
+531	wp	drop	پی (فیلم)
+632	wp	set	روز جهانی مرد	occasion
+22	ws	drop	۵ فروردین
+80	wp	drop	۶ خرداد
+80	ws	drop	۸ خرداد
+519	ws	drop	۲ تیر
+370	ws	drop	۱۳ رجب
+158	ws	drop	خون
+271	wp	drop	پدافند
+366	wp	add	امیرکبیر	subject
+16	wp	add	سیزده‌بدر	occasion
+235	wp	set	سقوط هواپیمای سی-۱۳۰ (۱۳۶۰)	occasion
+236	wp	set	سقوط هواپیمای سی-۱۳۰ (۱۳۶۰)	occasion
+343	wp	set	ثقةالاسلام تبریزی|اشغال تبریز توسط روس‌ها (۱۹۱۸–۱۹۰۹)	subject
+44	wp	set	انفجار اسکله شهید رجایی	occasion
+168	wp	set	قتل دیپلمات‌های ایرانی در مزار شریف	occasion
+94	wp	set	حسنعلی منصور	subject

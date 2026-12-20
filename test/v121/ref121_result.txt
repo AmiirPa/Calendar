@@ -1,0 +1,45 @@
+PASS TAI-UTC 2026 — 37.0 s (IERS Bulletin C: 37 s since 2017-01-01)
+PASS TT-UTC 2026 — 69.184 s
+PASS GPS-UTC 2026 — 18.0 s
+PASS TAI-UTC 1999-06 — 32 s
+PASS DUT1 model |<0.9 s| — -0.045 s (IERS Bulletin A Dec 2026 is not available offline; |DUT1|<0.9 by definition)
+PASS TDB-TT bound — -4.5809864607575034E-4 s
+PASS MJD — 61393.0
+PASS Moon nodes 2026-27 vs astronomy-engine — 54 crossings, worst |Δt| = 29.0 s (AE searchMoonNode; both apparent geocentric)
+PASS Moon apsides 2026-27 vs astronomy-engine — 53 apsides, worst |Δt| = 2.3 min, |Δd| = 12.5 km
+PASS Galilean moons Meeus 44.a — worst |Δ| = 0.016 Jupiter radii (Io -3.46,0.21, Europa 7.44,0.25, Ganymede 1.23,0.65, Callisto 7.08,1.10)
+PASS Galilean moons vs astronomy-engine (E5 theory), 40 dates — worst apparent-distance difference 0.083 Jupiter radii (Meeus low-accuracy method quoted ±0.1–0.3)
+PASS Saturn ring tilt B vs astronomy-engine — worst |ΔB| = 0.0079° over 24 months
+PASS greatest elongation Mercury — 12 events, worst |Δt| 0.12 h, |Δelong| 0.0007°
+PASS greatest elongation Venus — 2 events, worst |Δt| 0.15 h, |Δelong| 0.0008°
+PASS minor Ceres 2026-Dec-19 vs Horizons — Δ = 18.7″, Δdist = 0.0000 AU (two-body, perturbations ignored)
+PASS minor Ceres 2027-Dec-19 vs Horizons — Δ = 131.4″, Δdist = 0.0018 AU (two-body, perturbations ignored)
+PASS minor Ceres 2028-Dec-18 vs Horizons — Δ = 572.8″, Δdist = 0.0036 AU (two-body, perturbations ignored)
+PASS minor Eris 2026-Dec-19 vs Horizons — Δ = 0.4″, Δdist = 0.0000 AU (two-body, perturbations ignored)
+PASS minor Eris 2027-Dec-19 vs Horizons — Δ = 2.9″, Δdist = 0.0004 AU (two-body, perturbations ignored)
+PASS minor Eris 2028-Dec-18 vs Horizons — Δ = 7.3″, Δdist = 0.0016 AU (two-body, perturbations ignored)
+PASS minor Vesta 2026-Dec-19 vs Horizons — Δ = 6.6″, Δdist = 0.0000 AU (two-body, perturbations ignored)
+PASS minor Vesta 2027-Dec-19 vs Horizons — Δ = 94.0″, Δdist = 0.0007 AU (two-body, perturbations ignored)
+PASS minor Vesta 2028-Dec-18 vs Horizons — Δ = 228.8″, Δdist = 0.0011 AU (two-body, perturbations ignored)
+PASS minor Sedna 2026-Dec-19 vs Horizons — Δ = 0.4″, Δdist = 0.0001 AU (two-body, perturbations ignored)
+PASS minor Sedna 2027-Dec-19 vs Horizons — Δ = 3.3″, Δdist = 0.0005 AU (two-body, perturbations ignored)
+PASS minor Sedna 2028-Dec-18 vs Horizons — Δ = 9.2″, Δdist = 0.0008 AU (two-body, perturbations ignored)
+PASS galactic Sgr A* — l=359.9442 b=-0.0461 (ref 359.9443, −0.0462)
+PASS galactic round trip — 
+PASS alt/az round trip — 
+PASS meteor peaks 2026 vs IMO Table 5 dates — worst 11 h from the listed date's midday (listed dates are UT dates)
+PASS SGP4 Vallado 00005 t=0 — |Δr| = 2.13e-06 km, |Δv| = 2.23e-09 km/s
+PASS SGP4 Vallado 00005 t=360 min — |Δr| = 2.63e-06 km
+PASS eclipse greatest point 2024-04-08 — 25.29, -104.15 vs NASA: 25°17′N 104°08′W → 0.006° (1 km)
+PASS eclipse greatest point 2026-08-12 — 65.23, -25.24 vs NASA: 65°10′N 25°13′W → 0.066° (7 km)
+PASS eclipse greatest point 2027-08-02 — 25.50, 33.17 vs NASA: 25°31′N 33°05′E → 0.081° (9 km)
+PASS mansion anchor stars resolve in catalogue — missing: []
+PASS mansion EQUAL_TROPICAL stays = Lunar.mansionIngresses — worst 1 ms over 60 days
+PASS mansion STAR_BASED spans positive, sum 360 — min 3.6° max 26.7° (Iklil starts at 243.57°)
+PASS Qamar (mansion definition) periods — 3 periods in 90 days, durations 56.2 h, 56.4 h, 56.6 h
+PASS Sun–Earth L1/L2 — L1 1497621 km, L2 1507683 km from Earth (ref ≈1.49–1.50 million km)
+PASS Earth–Moon L1/L2/L3 — L1 0.15093 L2 0.16783 (from Moon), L3 0.99291 from Earth = 1.00506 from barycentre — Szebehely: 0.15093, 0.16783, 1.00506 (barycentric)
+PASS Krisciunas–Schaefer full-Moon sky — 21.5 → 17.85 mag/arcsec² (K&S 1991 fig.: full Moon gives ≈18–19.5)
+PASS SQM↔NELM — SQM 21.5 → NELM 6.38
+PASS event generator (Jan 2026) — 20 events in 1561 ms: [LUNAR=9, METEOR=1, PLANET=9, TRADITIONAL=1]
+RESULT passes=44 fails=0

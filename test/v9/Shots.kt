@@ -1,0 +1,289 @@
+package ir.nojum.calendar.test.v9
+import ir.nojum.calendar.gfx.data.Real
+import ir.nojum.calendar.gfx.ui.*
+import ir.nojum.calendar.test.f.AwtG2
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.ImageIO
+
+/** v9 JVM preview: renders real app screens (all modules + feature pages) to PNG. Usage: Shots <outDir> <script> */
+object Shots {
+    class Host(override val settings: Settings) : UiHost { override fun toast(s: String) { println("toast: $s") } }
+    @JvmStatic fun main(args: Array<String>) {
+        val out = File(args.getOrElse(0) { "/workspace/work/nj/v9shots" }); out.mkdirs()
+        Real.install(); Real.warmUp(); ir.nojum.calendar.places.Sql12.backend = ir.nojum.calendar.test.v12.SqlJvm()
+        val pxW = 1080; val pxH = 2340; val sc = pxW / 412f
+        val kv = MemKV(); kv.put("place.name", "تهران"); kv.put("place.lat", 35.6892f); kv.put("place.lon", 51.3890f); kv.put("place.tz", "Asia/Tehran"); kv.put("n8.wx", "تهران: ۶° قسمتی ابری")
+        val host = Host(Settings(kv)); Ui.host = host
+        val fixed = 1763506800000L + 2 * 3600_000L  // 2025-11-19 ~ local morning
+        val clock = (System.getProperty("now")?.toLong()) ?: System.currentTimeMillis()
+        val app = NojumApp(host); app.nowMs = { clock }
+        val img = BufferedImage(pxW, pxH, BufferedImage.TYPE_INT_ARGB)
+        fun g() = AwtG2(img, sc)
+        var fstep = 16L
+        fun frame(ms: Long) { var left = ms; while (left > 0) { val d = minOf(fstep, left); Ui.now += d; Ui.dt = d / 1000f; val gg = g(); app.draw(gg); gg.g2.dispose(); left -= d } }
+        var checkTotal = 0; val checkLog = StringBuilder()
+        fun shot(name: String) { val gg = g(); Measure.g = gg; AwtG2.Check.reset(); AwtG2.Check.on = System.getProperty("check") != null
+            app.draw(gg); gg.g2.dispose(); AwtG2.Check.on = false
+            if (!name.startsWith("f_")) ImageIO.write(img, "png", File(out, "$name.png")) else { val sm = BufferedImage(540, 1170, BufferedImage.TYPE_INT_RGB); val sg = sm.createGraphics(); sg.drawImage(img, 0, 0, 540, 1170, null); sg.dispose(); ImageIO.write(sm, "jpg", File(out, "$name.jpg")) }
+            if (System.getProperty("check") != null) { val hits = Checker.analyse(pxW.toDouble(), pxH.toDouble(), 30.0 * sc, if (app.currentFeature == null) app.nav.y.toDouble() * sc else pxH.toDouble()); checkTotal += hits.size
+                checkLog.append("== $name: ${hits.size} issue(s)\n"); hits.forEach { checkLog.append("  ").append(it).append('\n') } }
+            println("shot $name") }
+        run { val gg = g(); Measure.g = gg; app.layout(412f, pxH / sc, 30f, 18f); gg.g2.dispose() }
+        val script = args.getOrElse(1) { "wait 400;shot home" }
+        for (cmd in script.split(';').map { it.trim() }.filter { it.isNotEmpty() }) {
+            val a = cmd.split(' ')
+            when (a[0]) {
+                "wait" -> frame(a[1].toLong())
+                "settle" -> { var n = 0; while (Thread.activeCount() > 2 && n < 200) { Thread.sleep(50); n++ }; Thread.sleep(300); frame(300) }
+                "shot" -> shot(a[1])
+                "nav" -> app.select(a[1].toInt())
+                "perf" -> { val n = a[1].toInt(); val ts = LongArray(n); for (i in 0 until n) { val t0 = System.nanoTime(); Ui.now += 16; Ui.dt = .016f; val gg = g(); app.draw(gg); gg.g2.dispose(); ts[i] = System.nanoTime() - t0 }
+                    ts.sort(); println("perf ${a.getOrElse(2) { "-" }} frames=$n avg=${"%.2f".format(ts.average() / 1e6)}ms p50=${"%.2f".format(ts[n / 2] / 1e6)}ms p95=${"%.2f".format(ts[(n * 95) / 100] / 1e6)}ms (JVM/AWT software render)") }
+                "placekb" -> { ir.nojum.calendar.gfx.ui.feat.FPick.place(app) {}; frame(500) }   // v12.3 #136: in-app keyboard place dialog
+                "open" -> app.openFeature(a[1])
+                "kv" -> { val v = a[2]; kv.put(a[1], v.toIntOrNull() ?: v.toFloatOrNull() ?: v.toBooleanStrictOrNull() ?: v); app.restyle() }
+                "dark" -> { kv.put("ui.mode", 2); app.restyle() }
+                "light" -> { kv.put("ui.mode", 1); app.restyle() }
+                "astral" -> { kv.put("ui.style", 1); app.restyle() }
+                "clean" -> { kv.put("ui.style", 0); app.restyle() }
+                // v12.0.12 test fixture: a sample Android-12 system palette (green seed, tones as Alerts.kt reads them) so Material You can be rendered on the JVM
+                "dyn" -> { Theme.dynamicPalette = intArrayOf(0xFFA6D396.toInt(), 0xFFA0CFD2.toInt(), 0xFF1B4E1A.toInt(), 0xFF3A4C36.toInt(), 0xFF1E4D50.toInt(), 0xFF1A1C19.toInt(), 0xFFC1F0B0.toInt(), 0xFF3D6A33.toInt(), 0xFF38656A.toInt()); kv.put("theme.dynamic", true); app.restyle() }
+                "scroll" -> { val d = a[1].toFloat(); val x = 200f; var y = 700f
+                    app.touch(TouchEvent(Ev.DOWN, x, y, Ui.now)); for (i in 1..12) { frame(16); y -= d / 12; app.touch(TouchEvent(Ev.MOVE, x, y, Ui.now)) }; Ui.now += 400; app.touch(TouchEvent(Ev.UP, x, y, Ui.now)); frame(1500) }
+                "tap" -> { val x = a[1].toFloat(); val y = a[2].toFloat(); app.touch(TouchEvent(Ev.DOWN, x, y, Ui.now)); frame(50); app.touch(TouchEvent(Ev.UP, x, y, Ui.now)); frame(200) }
+                "back" -> app.back()
+                "home" -> { a.getOrNull(1)?.let { CleanHome.view = it.toInt() }; a.getOrNull(2)?.let { CleanHome.cal = it.toInt(); CleanHome.shownY = 0 }; app.rebuild() }
+                "widgets" -> {   // launcher previews (res/drawable-nodpi/wprev_*.png) + a contact sheet of every scheme
+                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, 35.6892, 51.3890)
+                    val res = File("/workspace/work/nj/res/drawable-nodpi"); res.mkdirs()
+                    val k2 = 2.5f; kv.put("widget.bg", true); kv.put("widget.alpha", 100)   // #72: opaque card → readable on any picker background
+                    for (k in WidgetsV9.KINDS) {
+                        kv.put("w9.scheme", 2)
+                        val im = BufferedImage((k.w * k2).toInt(), (k.h * k2).toInt(), BufferedImage.TYPE_INT_ARGB); val gg = AwtG2(im, k2); Measure.g = gg
+                        WidgetsV9.paint(k.id, gg, k.w.toFloat(), k.h.toFloat(), host.settings, t); gg.g2.dispose(); ImageIO.write(im, "png", File(res, "wprev_${k.id}.png")) }
+                    val colW = 340f; val sheet = BufferedImage((colW * 4 * 2).toInt() + 40, 0 + (WidgetsV9.KINDS.sumOf { it.h + 16 } * 2) + 40, BufferedImage.TYPE_INT_ARGB)
+                    val sg = AwtG2(sheet, 2f); Measure.g = sg
+                    sg.gradRRect(0f, 0f, colW * 4 + 20f, 9999f, 0f, 0f, 0f, colW * 4, 2000f, intArrayOf(0xFF6D7FD8.toInt(), 0xFF8E5BBF.toInt(), 0xFF3E8F9C.toInt()))
+                    for (sc in 0..3) { kv.put("w9.scheme", sc); var y = 10f
+                        for (k in WidgetsV9.KINDS) { sg.save(); sg.translate(10f + sc * colW, y); WidgetsV9.paint(k.id, sg, k.w.toFloat(), k.h.toFloat(), host.settings, t); sg.restore(); y += k.h + 16f } }
+                    sg.g2.dispose(); ImageIO.write(sheet, "png", File(out, "widgets_v9.png")); kv.put("w9.scheme", 2); println("widgets done")
+                }
+                "wconfig" -> {   // v12 item 86: widget configuration screen (args: kind light|dark scroll)
+                    val kind = a.getOrElse(1) { "day" }; val k = WidgetsV9.KINDS.firstOrNull { it.id == kind }
+                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, 35.6892, 51.3890)
+                    val st = host.settings
+                    val painter: (ir.nojum.calendar.gfx.ui.G2, Float, Float, Settings) -> Unit = if (k != null) { g, w, h, ss -> WidgetsV9.paint(kind, g, w, h, ss, t) } else { g, w, h, ss -> WArt5.triple(g, w, h, ss) }
+                    val ui = WidgetConfigUi(k?.fa ?: "سه تقویم", (k?.w ?: 300).toFloat(), (k?.h ?: 130).toFloat(), kv, k != null, painter, { println("saved $it") }, {})
+                    a.getOrNull(3)?.split(',')?.forEach { kv2 -> val (kk, vv) = kv2.split('='); ui.kv.put(kk, vv.toIntOrNull() ?: vv.toBooleanStrictOrNull() ?: vv) }
+                    val wd = app.w; run { val gg = g(); Measure.g = gg; ui.layout(wd, pxH / sc, 30f, 18f); gg.g2.dispose() }
+                    val sy = a.getOrNull(2)?.toFloat() ?: 0f
+                    if (sy > 0f) { ui.touch(TouchEvent(Ev.DOWN, 200f, 600f, Ui.now)); var y = 600f; for (q in 1..10) { Ui.now += 16; y -= sy / 10; ui.touch(TouchEvent(Ev.MOVE, 200f, y, Ui.now)) }; Ui.now += 600; ui.touch(TouchEvent(Ev.UP, 200f, y, Ui.now)) }
+                    for (q in 0 until 60) { Ui.now += 16; Ui.dt = .016f; val gg = g(); Measure.g = gg; ui.draw(gg); gg.g2.dispose() }
+                    val gg = g(); Measure.g = gg; AwtG2.Check.reset(); AwtG2.Check.on = System.getProperty("check") != null; ui.draw(gg); gg.g2.dispose(); AwtG2.Check.on = false
+                    val nm = "wcfg_${kind}_${(sy).toInt()}"
+                    if (System.getProperty("check") != null) { val hits = Checker.analyse(pxW.toDouble(), pxH.toDouble(), 30.0 * sc, pxH.toDouble()); checkTotal += hits.size; checkLog.append("== $nm: ${hits.size} issue(s)\n"); hits.forEach { checkLog.append("  ").append(it).append('\n') } }
+                    ImageIO.write(img, "png", File(out, "$nm.png")); println("shot $nm")
+                }
+                "clockstyles" -> {   // v12.0.6 item 9: the 8 clock/date widget styles × light/dark × seconds off/on (previews draw the time), + overlap check
+                    val o = File(out, "c12"); o.mkdirs(); val k2 = 2.5f; val z = java.time.ZoneId.of("Asia/Tehran")
+                    for (st in ir.nojum.calendar.gfx.ui.WClock12.STYLES) for (mode in listOf(1, 2)) for (sec in listOf(false, true)) {
+                        kv.put("widget.colors", mode); kv.put("widget.sec", sec)
+                        val im = BufferedImage((st.w * k2).toInt(), (st.h * k2).toInt(), BufferedImage.TYPE_INT_ARGB); val gg = AwtG2(im, k2); Measure.g = gg
+                        AwtG2.Check.reset(); AwtG2.Check.on = true
+                        ir.nojum.calendar.gfx.ui.WClock12.preview(gg, st.w.toFloat(), st.h.toFloat(), host.settings, st.id, clock, z)
+                        AwtG2.Check.on = false; gg.g2.dispose()
+                        val nm = "c12_${st.id}_${if (mode == 1) "light" else "dark"}${if (sec) "_sec" else ""}"
+                        val hits = Checker.analyse(st.w.toDouble() * k2, st.h.toDouble() * k2, 0.0, st.h.toDouble() * k2); checkTotal += hits.size
+                        checkLog.append("== $nm: ${hits.size} issue(s)\n"); hits.forEach { checkLog.append("  ").append(it).append('\n') }
+                        ImageIO.write(im, "png", File(o, "$nm.png")); println(nm) }
+                    kv.put("widget.colors", 0); kv.put("widget.sec", false)
+                    run { val st = ir.nojum.calendar.gfx.ui.WClock12.STYLES[1]; kv.put("widget.colors", 2)
+                        val im = BufferedImage((st.w * k2).toInt(), (st.h * k2).toInt(), BufferedImage.TYPE_INT_ARGB); val gg = AwtG2(im, k2); Measure.g = gg
+                        ir.nojum.calendar.gfx.ui.WClock12.preview(gg, st.w.toFloat(), st.h.toFloat(), host.settings, 1, clock, z); gg.g2.dispose()
+                        ImageIO.write(im, "png", File("/workspace/work/nj/res/drawable-nodpi/wprev_c12.png")); kv.put("widget.colors", 0) }
+                    println("clockstyles done")
+                }
+                "urltest" -> {   // v12.0.6: digits inside URLs stay Latin, other digits follow the setting
+                    val cases = listOf("منبع: gowharin.ir/gowhar/100011281 (۱۴۰۵)", "ویکی‌شیعه (https://fa.wikishia.net/view/فهرست?oldid=1421807)، نسخه‌ی 1421807",
+                        "sistani.org/persian/book/26795/ م. 1470", "دمای 25 درجه", "time.ir · سال 1405")
+                    for (c in cases) println("URLTEST «" + c + "» → «" + Fa.norm(c).filter { it != '\u2066' && it != '\u2069' } + "»")
+                }
+                "legacyprev" -> {   // v12: launcher previews of the 8 original widgets, drawn by their real painters (WArt5/WLegacy)
+                    val res = File("/workspace/work/nj/res/drawable-nodpi"); val k2 = 2.5f; kv.put("widget.bg", true); kv.put("widget.alpha", 100)   // #72
+                    val today = ir.nojum.calendar.cal.CalMath.jdnOfMillis(clock, 210)
+                    Personal.saveItems(kv, listOf(Personal.Item(1, "نوروز ۱۴۰۶", 0, today, ir.nojum.calendar.cal.Jalali.toJdn(1406, 1, 1), 0xFF66BB6A.toInt(), true),
+                        Personal.Item(2, "شب یلدا", 0, today, ir.nojum.calendar.cal.Jalali.toJdn(1405, 9, 30), 0xFFFF7043.toInt(), true)))
+                    fun one(id: String, w: Int, h: Int, paint: (ir.nojum.calendar.gfx.ui.G2, Float, Float) -> Unit) {
+                        val im = BufferedImage((w * k2).toInt(), (h * k2).toInt(), BufferedImage.TYPE_INT_ARGB); val gg = AwtG2(im, k2); Measure.g = gg
+                        AwtG2.Check.reset(); AwtG2.Check.on = true; WStyle.themed(host.settings) { paint(gg, w.toFloat(), h.toFloat()) }; AwtG2.Check.on = false
+                        val hits = Checker.analyse(im.width.toDouble(), im.height.toDouble()).filter { !it.startsWith("TEXT×SHAPE") }; if (hits.isNotEmpty()) println("legacyprev $id: $hits")
+                        gg.g2.dispose(); ImageIO.write(im, "png", File(res, "wprev_$id.png")); println("wprev_$id") }
+                    val st = host.settings
+                    one("astro", 300, 130) { g, w, h -> WArt5.astro(g, w, h, st) }
+                    one("triple", 300, 130) { g, w, h -> WArt5.triple(g, w, h, st) }
+                    one("prayer", 320, 110) { g, w, h -> WArt5.prayer(g, w, h, st) }
+                    one("moon", 250, 110) { g, w, h -> WArt5.moon(g, w, h, st) }
+                    one("countdown", 250, 120) { g, w, h -> WArt5.countdown(g, w, h, st) }
+                    one("date", 300, 130) { g, w, h -> WArt5.date(g, w, h, st, false) }
+                    one("clock", 300, 150) { g, w, h -> WLegacy.baseBg(g, w, h, st); val z = WLegacy.zone(st); val t = java.time.Instant.ofEpochMilli(clock).atZone(z)
+                        g.text(Fa.time(t.hour, t.minute), w / 2, h * .27f, 40f, Theme.TEXT, 0, 2); g.save(); g.translate(0f, h * .52f); WArt5.clockDate(g, w, h * .48f, st); g.restore() }
+                    one("weather", 300, 140) { g, w, h -> WLegacy.bg(g, w, h, st)
+                        g.radial(48f, h * .42f, 44f, intArrayOf(0x66FFC24A, 0x00FFC24A)); g.circle(48f, h * .42f, 22f, 0xFFFFD25A.toInt())
+                        g.text("آب‌وهوای ${st.placeName}", w - 14f, h * .3f, 16f, Theme.TEXT, 1, 2)
+                        g.text("دمای لحظه‌ای و پیش‌بینی ۵ روز", w - 14f, h * .52f, 12f, Theme.TEXT2, 1, 0)
+                        g.text("داده‌ی آنلاین Open-Meteo (اختیاری)", w - 14f, h * .72f, 11f, Theme.TEXT3, 1, 0) }
+                    Personal.saveItems(kv, emptyList()); println("legacyprev done")
+                }
+                "notif" -> {   // v9 clean notification layout, collapsed + expanded, light & dark shades
+                    val now = clock; val d = NotifV8.Data("۲۸", "پنجشنبه · آبان ۱۴۰۵", "۹ جمادی‌الثانی ۱۴۴۸ · ۱۹ نوامبر ۲۰۲۶", false, .64f, true,
+                        listOf("FAJR" to "۰۵:۳۶", "SUNRISE" to "۰۷:۰۵", "DHUHR" to "۱۲:۰۷", "SUNSET" to "۱۷:۰۹", "MAGHRIB" to "۱۷:۲۹", "MIDNIGHT" to "۲۳:۲۳").mapIndexed { i, (k, v) -> NotifV8.Prayer(k, NotifV8.SHORT[k]!!, v, now + (i * 3 - 4) * 3600_000L) }, now,
+                        listOf("روز جهانی فلسفه" to false, "روز جهانی مرد" to false), mapOf("moon" to "ماه در حوت", "saad" to "امروز: سعد (تفسیر سنتی)", "year" to "روز ۲۴۴ از ۳۶۵ سال · ۶۶٪ گذشته · ۱۲۱ روز مانده"), on = NotifV8.DEFAULT_ON + "year", place = "تهران")
+                    val nd = File(out, "notif"); nd.mkdirs()
+                    val d8 = NotifV8.Data(d.day, d.title, d.sub, false, .64f, true, d.prayers + listOf(NotifV8.Prayer("ASR", "عصر", "۱۴:۳۵", now + 3 * 3600_000L)).let { l -> l.sortedBy { it.ms } }, now, d.occasions, d.lines, on = d.on, place = "تهران")
+                    for (lay in 0..6) for (Wd in listOf(360f, 412f)) { NotifV8.layout = lay
+                        val W2 = Wd - 32f; val im2 = BufferedImage(((W2 * 2 + 48) * 3).toInt(), ((64 + 270 + 30) * 3), BufferedImage.TYPE_INT_ARGB); val g3 = AwtG2(im2, 3f); Measure.g = g3
+                        for ((i, dark) in listOf(false, true).withIndex()) { val x = 12f + i * (W2 + 24f)
+                            g3.rect(x - 12f, 0f, W2 + 24f, 364f, if (dark) 0xFF101012.toInt() else 0xFFE4E4EA.toInt())
+                            val st = NotifArt6.St(if (dark) 5 else 0, 0, 1f, 0xFF3446B4.toInt(), dark)
+                            g3.save(); g3.translate(x, 10f); g3.clipRRect(0f, 0f, W2, 64f, 20f); NotifV8.collapsed(g3, W2, 64f, st, d8, "۲ ساعت و ۵۳ دقیقه تا اذان صبح"); g3.restore()
+                            val (_, hh) = NotifV8.plan(g3, W2, st, d8); g3.save(); g3.translate(x, 84f); g3.clipRRect(0f, 0f, W2, hh, 20f); NotifV8.expanded(g3, W2, hh, st, d8); g3.restore() }
+                        g3.g2.dispose(); ImageIO.write(im2, "png", File(nd, "L${lay}_${Wd.toInt()}.png")) }
+                    NotifV8.layout = NotifV8.CLEAN
+                    val W = 344f; val im = BufferedImage(((W * 2 + 48) * 3).toInt(), ((64 + 270 + 30) * 3), BufferedImage.TYPE_INT_ARGB); val gg = AwtG2(im, 3f); Measure.g = gg
+                    for ((i, dark) in listOf(false, true).withIndex()) { val x = 12f + i * (W + 24f)
+                        gg.rect(x - 12f, 0f, W + 24f, 364f, if (dark) 0xFF101012.toInt() else 0xFFE4E4EA.toInt())
+                        val st = NotifArt6.St(if (dark) 5 else 0, 0, 1f, 0xFF3446B4.toInt(), dark)
+                        gg.save(); gg.translate(x, 10f); gg.clipRRect(0f, 0f, W, 64f, 20f); NotifV8.collapsed(gg, W, 64f, st, d, ""); gg.restore()
+                        val (_, hh) = NotifV8.plan(gg, W, st, d); gg.save(); gg.translate(x, 84f); gg.clipRRect(0f, 0f, W, hh, 20f); NotifV8.expanded(gg, W, hh, st, d); gg.restore() }
+                    gg.g2.dispose(); ImageIO.write(im, "png", File(out, "notif_clean.png")); println("notif done")
+                }
+                "sset" -> { val c = Class.forName("ir.nojum.calendar.gfx.ui.feat." + a[1]); val inst = c.getField("INSTANCE").get(null)
+                    c.methods.first { it.name == "set" + a[2].replaceFirstChar { ch -> ch.uppercase() } && it.parameterTypes.size == 1 }.invoke(inst, a.drop(3).joinToString(" ")); frame(100) }
+                "call" -> { val c = Class.forName("ir.nojum.calendar.gfx.ui.feat." + a[1]); val inst = c.getField("INSTANCE").get(null)
+                    val args = a.drop(3).map { it.toInt() }; c.methods.first { it.name == a[2] && it.parameterTypes.size == args.size }.invoke(inst, *args.toTypedArray()); frame(100) }
+                "sweep" -> {   // every feature page: open, then screenshot each screenful until the end; args: from count [prefix]
+                    val ids = (Class.forName("ir.nojum.calendar.gfx.ui.feat.FeatureIndex").getField("INSTANCE").get(null).let { fi -> (fi.javaClass.getMethod("getAll").invoke(fi) as List<*>).map { f -> f!!.javaClass.getMethod("getId").invoke(f) as String } } +
+                        (try { val c9 = Class.forName("ir.nojum.calendar.gfx.ui.feat9.Index9"); val i9 = c9.getField("INSTANCE").get(null); (c9.getMethod("getAll").invoke(i9) as List<*>).map { f -> f!!.javaClass.getMethod("getId").invoke(f) as String } } catch (_: Throwable) { emptyList() })).distinct()
+                    val from = a.getOrNull(1)?.toInt() ?: 0; val n = a.getOrNull(2)?.toInt() ?: ids.size
+                    fstep = 150L
+                    for (id in ids.drop(from).take(n)) { val tf = System.currentTimeMillis()
+                        try { app.openFeature(id); frame(1500); val t0 = System.currentTimeMillis(); while (System.currentTimeMillis() - t0 < 1500 && Thread.activeCount() > 3) Thread.sleep(40); frame(300)
+                            for (k in 0 until 6) { shot("f_${id}_$k"); val before = img.getRGB(540, 1200); app.touch(TouchEvent(Ev.DOWN, 200f, 760f, Ui.now)); var y = 760f
+                                for (q in 1..10) { Ui.now += 16; y -= 60f; app.touch(TouchEvent(Ev.MOVE, 200f, y, Ui.now)) }; Ui.now += 600; app.touch(TouchEvent(Ev.UP, 200f, y, Ui.now)); frame(900)
+                                val gg = g(); Measure.g = gg; app.draw(gg); gg.g2.dispose(); if (img.getRGB(540, 1200) == before && k > 0 && img.getRGB(540, 600) == img.getRGB(540, 600)) { } }
+                            app.back(); frame(400); println("sweep $id ${System.currentTimeMillis() - tf} ms")
+                        } catch (t: Throwable) { println("sweep $id: $t"); try { app.back() } catch (_: Throwable) {} }
+                    }
+                }
+                "notif12" -> {   // v12 standard notification previews: font × size × alignment × light/dark at 360/412 dp (+ overlap check)
+                    val nd = File(out, "notif"); nd.mkdirs(); var issues = 0
+                    val d = NotifStd.Data("پنجشنبه ۲۸ آبان ۱۴۰۵", "۹ جمادی‌الثانی ۱۴۴۸ · ۱۹ نوامبر ۲۰۲۶", listOf("صبح" to "۰۵:۳۶", "طلوع" to "۰۷:۰۵", "ظهر" to "۱۲:۰۸", "مغرب" to "۱۷:۲۹", "عشا" to "۱۸:۱۹", "نیمه‌شب" to "۲۳:۲۲"), 3, "تا مغرب: ۲:۱۴:۰۵",
+                        listOf("ماه در حوت · احدب افزاینده", "روز جهانی فلسفه (سومین پنجشنبه‌ی نوامبر)", "امروز سعد · ساعت مشتری (تفسیر سنتی)"))
+                    for (font in 0..2) for ((si, k) in listOf(.9f, 1f, 1.15f, 1.3f).withIndex()) for (wd in listOf(360f, 412f)) {
+                        val W = wd - 32f; val k2 = 3f
+                        val probe = AwtG2(BufferedImage(10, 10, BufferedImage.TYPE_INT_ARGB), 1f); val hh = (0..2).maxOf { NotifStd.paint(probe, W, font, k, it, false, d, false) }
+                        val im = BufferedImage(((W * 3 + 40) * k2).toInt(), ((hh * 2 + 30) * k2).toInt(), BufferedImage.TYPE_INT_ARGB); val gg = AwtG2(im, k2); Measure.g = gg
+                        AwtG2.Check.reset(); AwtG2.Check.on = true
+                        for (al in 0..2) for ((di, dark) in listOf(false, true).withIndex()) { gg.save(); gg.translate(10f + al * (W + 10f), 10f + di * (hh + 10f)); NotifStd.paint(gg, W, font, k, al, dark, d); gg.restore() }
+                        AwtG2.Check.on = false
+                        val hits = Checker.analyse(im.width.toDouble(), im.height.toDouble()).filter { !it.startsWith("TEXT×SHAPE") }   // text on its own card background is not an overlap
+                        issues += hits.size; if (hits.isNotEmpty()) println("notif12 f$font s$si w${wd.toInt()}: " + hits.take(5))
+                        gg.g2.dispose(); ImageIO.write(im, "png", File(nd, "std_f${font}_s${si}_${wd.toInt()}.png")) }
+                    println("notif12 done, overlap issues: $issues") }
+                "adhan" -> {   // v12 adhan screen: every style × every prayer, 360 dp
+                    val ad = File(out, "adhan"); ad.mkdirs(); var issues = 0
+                    for (st in 0..3) { val W = 360f; val H = 780f; val k2 = 1.5f
+                        val im = BufferedImage((W * 5 * k2).toInt(), (H * k2).toInt(), BufferedImage.TYPE_INT_ARGB); val gg = AwtG2(im, k2); Measure.g = gg
+                        for (p in 0..4) { val names = listOf("صبح", "ظهر", "عصر", "مغرب", "عشا")
+                            val art = AdhanArt("وقت اذان ${names[p]}", "۱۲:۰۸ به افق تهران", p, st, { "۱۲:۰۸" }) {}
+                            art.layout(W, H, 30f, 18f); Ui.now += 3000; Ui.dt = .016f
+                            AwtG2.Check.reset(); AwtG2.Check.on = true
+                            gg.save(); gg.clipRect(p * W, 0f, W, H); gg.translate(p * W, 0f); art.draw(gg); gg.restore(); AwtG2.Check.on = false
+                            val hits = Checker.analyse(im.width.toDouble(), im.height.toDouble()); issues += hits.size; if (hits.isNotEmpty()) println("adhan s$st p$p: ${hits.take(4)}") }
+                        gg.g2.dispose(); ImageIO.write(im, "png", File(ad, "adhan_style$st.png")) }
+                    println("adhan done, issues: $issues") }
+                "openperf" -> {   // #100: time the synchronous (main-thread) part of opening every tile + its first frame; IO on main via IoWatch
+                    ir.nojum.calendar.core.IoWatch.main = Thread.currentThread()
+                    val all = ToolsScreen.v9Groups + ToolsScreen.groups; val rep = StringBuilder("id\topen_ms\tframe_ms\tio_on_main\n"); var slow = 0; var io = 0; var n = 0
+                    val lim = (System.getProperty("lim") ?: "100").toLong()
+                    for (tab in 0..3) { ir.nojum.calendar.core.IoWatch.hits.clear(); val t0 = System.nanoTime(); app.select(tab); val gg = g(); app.draw(gg); gg.g2.dispose(); val ms = (System.nanoTime() - t0) / 1_000_000
+                        val h = ir.nojum.calendar.core.IoWatch.hits.toList(); rep.append("tab$tab\t$ms\t0\t${h.joinToString(";")}\n"); println("OP\ttab$tab\t$ms\t0\t${h.distinct().take(4).joinToString(";")}"); frame(48) }
+                    app.select(1); frame(48)
+                    for ((_, l) in all) for (t in l) { if (!app.hasFeature(t.id)) continue; n++
+                        ir.nojum.calendar.core.IoWatch.hits.clear()
+                        val t0 = System.nanoTime(); app.openFeature(t.id); val t1 = System.nanoTime()
+                        val gg = g(); Measure.g = gg; app.draw(gg); gg.g2.dispose(); val t2 = System.nanoTime()
+                        val om = (t1 - t0) / 1_000_000; val fm = (t2 - t1) / 1_000_000; val h = ir.nojum.calendar.core.IoWatch.hits.toList()
+                        if (om + fm > lim) slow++; if (h.isNotEmpty()) io++
+                        rep.append("${t.id}\t$om\t$fm\t${h.distinct().joinToString(";")}\n"); println("OP\t${t.id}\t$om\t$fm\t${h.distinct().take(4).joinToString(";")}")
+                        var settleN = 0; while (Thread.activeCount() > 2 && settleN < 40) { Thread.sleep(25); settleN++ }
+                        if (app.currentFeature != null) { app.back(); frame(48) } }
+                    File(out, "openperf.tsv").writeText(rep.toString()); println("openperf: $n tiles, slow(>${lim}ms open+frame)=$slow, io_on_main=$io") }
+                "audit2" -> {   // v12.0.4 minimal-mode tile audit: OPEN every tile of the Tools tab, settle, check the page on top is that tile's page,
+                    // collect build errors, and flag pages whose rendered text says «در دسترس نیست» / «به‌زودی» / «نسخه‌ی بعد» (placeholders). Writes audit2.tsv.
+                    val errs = ArrayList<String>(); app.onError = { w, t -> errs += "$w: ${t.javaClass.simpleName} ${t.message?.take(80)}" }
+                    val all = ToolsScreen.v9Groups + ToolsScreen.groups; val rep = StringBuilder("group\tid\ttile\tresult\tdetail\n"); var bad = 0; var n = 0
+                    val flags = listOf("در دسترس نیست", "به‌زودی", "به زودی", "نسخه‌ی بعد", "نسخه بعد")
+                    for ((g0, l) in all) for (t in l) { n++; errs.clear()
+                        val before = app.currentFeature; app.openFeature(t.id); frame(120)
+                        var settleN = 0; while (Thread.activeCount() > 2 && settleN < 60) { Thread.sleep(50); settleN++ }; frame(200)
+                        val gg = g(); Measure.g = gg; AwtG2.Check.reset(); AwtG2.Check.on = true; app.draw(gg); gg.g2.dispose(); AwtG2.Check.on = false
+                        val txt = AwtG2.Check.texts.map { it.s }; val fl = flags.filter { f -> txt.any { it.contains(f) } }
+                        val res = when { app.currentFeature != t.id -> "NOT_OPENED"; errs.isNotEmpty() -> "ERROR"; fl.isNotEmpty() -> "PLACEHOLDER_TEXT"; else -> "OK" }
+                        if (res != "OK") bad++
+                        if (n % 1 == 0) { val sm = BufferedImage(270, 585, BufferedImage.TYPE_INT_RGB); val sg = sm.createGraphics(); sg.drawImage(img, 0, 0, 270, 585, null); sg.dispose(); File(out, "tiles").mkdirs(); ImageIO.write(sm, "jpg", File(out, "tiles/${n.toString().padStart(3, '0')}_${t.id}.jpg")) }
+                        rep.append("$g0\t${t.id}\t${t.title}\t$res\t${(errs + fl.map { "text: $it" }).joinToString(" | ").replace('\t', ' ')}\n")
+                        if (app.currentFeature != null && app.currentFeature != before) { app.back(); frame(400) } }
+                    File(out, "audit2.tsv").writeText(rep.toString()); println("audit2: $n tiles, $bad not OK") }
+                "audit" -> { val all = ToolsScreen.v9Groups + ToolsScreen.groups; var miss = 0
+                    for ((g0, l) in all) for (t in l) if (!app.hasFeature(t.id)) { miss++; println("MISSING tool ${t.id} «${t.title}» in «$g0»") }
+                    println("audit: ${all.sumOf { it.second.size }} tools, $miss missing") }
+                "w" -> { val wd = a[1].toFloat(); run { val gg = g(); Measure.g = gg; app.layout(wd, pxH / sc, 30f, 18f); gg.g2.dispose() } }
+                else -> println("?? $cmd")
+            }
+        }
+        if (System.getProperty("check") != null) { File(out, "check").mkdirs(); File(out, "check/${System.getProperty("check")}.txt").writeText(checkLog.toString()); println("CHECK total issues: $checkTotal") }
+        System.exit(0)
+    }
+}
+
+/** Overlap / clip / ellipsis analysis over the records AwtG2 collected for one frame (device pixels). */
+object Checker {
+    /** Texts outside [top, bottom) (under the status bar / floating nav, i.e. scrolled content passing beneath an overlay) are skipped. */
+    fun analyse(W: Double, H: Double, top: Double = 0.0, bottom: Double = H): List<String> {
+        val out = ArrayList<String>(); val ts = AwtG2.Check.texts; val gs = AwtG2.Check.gfx.filter { it.area < W * H * .5 }
+        fun shrink(r: java.awt.geom.Rectangle2D, k: Double) = java.awt.geom.Rectangle2D.Double(r.x + k, r.y + k, (r.width - 2 * k).coerceAtLeast(1.0), (r.height - 2 * k).coerceAtLeast(1.0))
+        // v10: a text fully covered by a LATER opaque fill (a page/dialog over the section beneath) is hidden, not overlapping
+        val opaque = AwtG2.Check.gfx.filter { !it.stroke && it.alpha >= .9f }
+        fun hidden(t: AwtG2.Check.T) = opaque.any { it.seq > t.seq && it.shape.contains(t.r) }
+        // v12: a text entirely outside its clip is invisible (scrolled out of a clipped viewport)
+        val vis = ts.filter { !hidden(it) && (it.clip == null || it.clip.intersects(it.r)) }
+        for ((i, t) in vis.withIndex()) {
+            if (t.r.maxY < top || t.r.minY > bottom || t.r.minY < top - 2 || t.r.maxY > bottom + 2) continue   // scrolled under an overlay / off screen
+            val label = t.s.take(40)
+            if (t.s.contains('…')) out += "ELLIPSIS «$label»"
+            if (t.r.minX < -2 || t.r.maxX > W + 2) out += "OFFSCREEN «$label»"
+            val c = t.clip; if (c != null && (t.r.minX < c.minX - 3 || t.r.maxX > c.maxX + 3)) out += "CLIPPED «$label»"
+            // v12: only the visible (clipped) part of a text can collide
+            val vr = t.clip?.let { c -> java.awt.geom.Rectangle2D.Double().also { java.awt.geom.Rectangle2D.intersect(t.r, c, it) } } ?: t.r
+            val box = shrink(vr, 2.0)
+            for (j in i + 1 until vis.size) { val u = vis[j]; if (u.s == t.s) continue
+                val ur = u.clip?.let { c -> java.awt.geom.Rectangle2D.Double().also { java.awt.geom.Rectangle2D.intersect(u.r, c, it) } } ?: u.r
+                if (ur.width <= 0 || ur.height <= 0) continue
+                val ix = box.createIntersection(shrink(ur, 2.0)); if (ix.width > 0 && ix.height > 0) { val a = ix.width * ix.height; val m = minOf(box.width * box.height, u.r.width * u.r.height)
+                    if (a > m * .12) out += "TEXT×TEXT «$label» / «${u.s.take(30)}»" } }
+            for (g in gs) {
+                val gb = g.shape.bounds2D
+                if (!gb.intersects(box)) continue
+                if (!g.stroke && g.shape.contains(box)) continue      // background / container, or an opaque overlay that fully hides it
+                if (!g.stroke && gb.width < 6.0 && gb.height < 6.0) continue   // v12: a sub-2 dp speck (faint star) behind a name does not impair it
+                // v12: a line drawn BEFORE an opaque label backing that covers the whole label (and is itself drawn before the label) is masked
+                if (opaque.any { it.seq > g.seq && it.seq < t.seq && it.shape.contains(box) }) continue
+                if (g.shape.intersects(box)) out += "TEXT×${if (g.stroke) "LINE" else "SHAPE"} «$label» @(${gb.x.toInt()},${gb.y.toInt()},${gb.width.toInt()}x${gb.height.toInt()})"
+            }
+        }
+        out += AwtG2.Check.fit
+        return out.distinct()
+    }
+}

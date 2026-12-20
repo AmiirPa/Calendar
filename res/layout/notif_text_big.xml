@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/n_root"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="right" android:layoutDirection="rtl">
+    <TextView android:id="@+id/n_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="right"
+        android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" android:maxLines="1" android:ellipsize="end"/>
+    <TextView android:id="@+id/n_line2" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="right"
+        android:textAppearance="@android:style/TextAppearance.Material.Notification" android:maxLines="2" android:ellipsize="end"/>
+    <TextView android:id="@+id/n_line3" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="right"
+        android:textAppearance="@android:style/TextAppearance.Material.Notification" android:maxLines="3" android:ellipsize="end"/>
+    <LinearLayout android:id="@+id/n_prow" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="6dp">
+        <TextView android:id="@+id/n_p0" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:gravity="center" android:textAppearance="@android:style/TextAppearance.Material.Notification"/>
+        <TextView android:id="@+id/n_p1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:gravity="center" android:textAppearance="@android:style/TextAppearance.Material.Notification"/>
+        <TextView android:id="@+id/n_p2" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:gravity="center" android:textAppearance="@android:style/TextAppearance.Material.Notification"/>
+        <TextView android:id="@+id/n_p3" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:gravity="center" android:textAppearance="@android:style/TextAppearance.Material.Notification"/>
+        <TextView android:id="@+id/n_p4" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:gravity="center" android:textAppearance="@android:style/TextAppearance.Material.Notification"/>
+        <TextView android:id="@+id/n_p5" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:gravity="center" android:textAppearance="@android:style/TextAppearance.Material.Notification"/>
+    </LinearLayout>
+</LinearLayout>

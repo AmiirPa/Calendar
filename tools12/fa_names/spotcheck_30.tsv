@@ -1,0 +1,31 @@
+id	old_fa	new_fa	rule	source	live_value	verdict
+6743832	فیروزاباد	فیروزآباد	M	OSM name	OSM node/4500747697 name=«فیروزآباد» name:fa=«»	OK
+29318	اشکراب	اشکرآب	W	fa.wikipedia infobox+lead Q5829648	fawiki «اشکرآب»; label «اشکرآب»; lead/infobox contains new spelling: True	OK
+32004	رضاابادمیان ولان	رضاآبادمیان ولان	W	fa.wikipedia infobox+lead Q5842980	fawiki «رضاآباد میان ولان»; label «رضاآباد میان ولان»; lead/infobox contains new spelling: True	OK
+17523	اق قباق سفلی	آق قباق سفلی	W	fa.wikipedia infobox+lead Q6419375	fawiki «آق قباق سفلی»; label «آق‌قباق سفلی»; lead/infobox contains new spelling: True	OK
+34335	ابکوه	آبکوه	W	fa.wikipedia infobox+lead Q4668030	fawiki «آبکوه (فریمان)»; label «آبکوه (فریمان)»; lead/infobox contains new spelling: True	OK
+17277	قراجه اغل	قراجه آغل	W	fa.wikipedia infobox+lead Q15269922	fawiki «قراجه آغل»; label «قراجه آغل»; lead/infobox contains new spelling: True	OK
+43581	بابید علیا	باب بید علیا	G	fa.wikipedia Q5784645	fawiki «باغ بید علیا»; label «باب بید علیا»; lead/infobox contains new spelling: True	OK
+47582	تنگ اب سردار	تنگ آب سردار	M	fa.wikipedia title Q5860881	fawiki «تنگ‌آب سردار»; label «تنگ‌آب سردار»; lead/infobox contains new spelling: True	OK
+104500749743	قشلاق حاج علی قلی جلال وخان اقا	قشلاق حاج علی قلی جلال وخان آقا	M	OSM name	OSM node/4500749743 name=«قشلاق حاج علی قلی جلال و خان آقا» name:fa=«»	OK
+122813	نجم اباد	نجم آباد	M	OSM name	OSM node/3629872924 name=«نجم آباد» name:fa=«»	OK
+48250	سراب بالا	سرآب بالا	W	fa.wikipedia infobox+lead Q5826246	fawiki «سرآب بالا»; label «سرآب بالا»; lead/infobox contains new spelling: True	OK
+36587	گرداب دو	گردآب دو	W	fa.wikipedia infobox+lead Q5522149	fawiki «گردآب دو»; label «گردآب دو»; lead/infobox contains new spelling: True	OK
+9921	سیداباد	سیدآباد	W	fa.wikipedia infobox+lead Q7459385	fawiki «سیدآباد (طالقان)»; label «سیدآباد (ساوجبلاغ)»; lead/infobox contains new spelling: True	OK
+39306	الوستان	آلوستان	M	OSM name	OSM node/4036452740 name=«آلوستان» name:fa=«»	OK
+26383	ساری اغل	ساری آغل	M	fa.wikipedia title Q5665563	fawiki «ساری‌آغل»; label «ساری‌آغل»; lead/infobox contains new spelling: True	OK
+6720250	سراب کریان	سرآب کریان	W	fa.wikipedia infobox+lead Q5819256	fawiki «سرآب کریان»; label «سرآبکریان»; lead/infobox contains new spelling: True	OK
+17043	محمودابادطالقانی	محمودآبادطالقانی	W	fa.wikipedia infobox+lead Q6401835	fawiki «محمودآباد طالقانی»; label «محمودآبادطالقانی»; lead/infobox contains new spelling: True	OK
+406486	اصغراباد	اصغرآباد	M	fa.wikipedia title Q4804309	fawiki «اصغرآباد (رباط‌کریم)»; label «اصغرآباد»; lead/infobox contains new spelling: True	OK
+23955	دواب	دوآب	W	fa.wikipedia infobox+lead Q5841382	fawiki «دوآب (صحنه)»; label «دوآب (صحنه)»; lead/infobox contains new spelling: True	OK
+41896	ابراهیم اباد	ابراهیم آباد	M	OSM name	OSM node/8921265610 name=«ابراهیم آباد» name:fa=«»	OK
+8534020	کلاته جعفراباد	کلاته جعفرآباد	M	OSM name	OSM node/4410563570 name=«کلاته جعفرآباد» name:fa=«»	OK
+6711561	چقابهار	چقآبهار	W	fa.wikipedia infobox+lead Q5805865	fawiki «چقآبهار»; label «چقآبهار»; lead/infobox contains new spelling: True	OK
+117914	صفی اباد	صفی آباد	M	OSM name	OSM node/4410244155 name=«صفی آباد» name:fa=«»	OK
+11096	ابلو	آبلو	M	fa.wikipedia title Q5733653	fawiki «آبلو»; label «آبلو»; lead/infobox contains new spelling: True	OK
+24126	باقراباد	باقرآباد	W	fa.wikipedia infobox+lead Q5863766	fawiki «باقرآباد (کرمانشاه)»; label «باقرآباد (کرمانشاه)»; lead/infobox contains new spelling: True	OK
+32776	نجفاباد	نجفآباد	M	OSM name	OSM node/4461340352 name=«نجف آباد» name:fa=«»	OK
+144982	ابله سفلی	آبله سفلی	W	fa.wikipedia infobox+lead Q4668083	fawiki «آبله سفلی»; label «ابله سفلی»; lead/infobox contains new spelling: True	OK
+41723	اران	آران	M	OSM name	OSM node/3298212444 name=«آران» name:fa=«»	OK
+104420219840	بلقان علیا	بلغان علیا	W	fa.wikipedia infobox+lead Q4940026	fawiki «بلقان علیا»; label «بلقان علیا»; lead/infobox contains new spelling: True	OK
+142555	ازران	آذران	W	fa.wikipedia infobox+lead Q5779536	fawiki «ازران»; label «ازران»; lead/infobox contains new spelling: True	OK

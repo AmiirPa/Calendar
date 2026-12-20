@@ -1,0 +1,179 @@
+{
+"source": "https://open-meteo.com/en/docs (WMO WW codes)",
+"codes": [
+{
+"code": 0,
+"fa": "آسمان صاف",
+"en": "Clear sky",
+"icon": "clear"
+},
+{
+"code": 1,
+"fa": "عمدتاً صاف",
+"en": "Mainly clear",
+"icon": "mostly_clear"
+},
+{
+"code": 2,
+"fa": "نیمه‌ابری",
+"en": "Partly cloudy",
+"icon": "partly_cloudy"
+},
+{
+"code": 3,
+"fa": "ابری (پوشیده)",
+"en": "Overcast",
+"icon": "overcast"
+},
+{
+"code": 45,
+"fa": "مه",
+"en": "Fog",
+"icon": "fog"
+},
+{
+"code": 48,
+"fa": "مه یخ‌زده",
+"en": "Depositing rime fog",
+"icon": "fog_rime"
+},
+{
+"code": 51,
+"fa": "نم‌نم باران ملایم",
+"en": "Light drizzle",
+"icon": "drizzle"
+},
+{
+"code": 53,
+"fa": "نم‌نم باران",
+"en": "Moderate drizzle",
+"icon": "drizzle"
+},
+{
+"code": 55,
+"fa": "نم‌نم باران شدید",
+"en": "Dense drizzle",
+"icon": "drizzle_heavy"
+},
+{
+"code": 56,
+"fa": "نم‌نم باران یخ‌زن ملایم",
+"en": "Light freezing drizzle",
+"icon": "freezing_drizzle"
+},
+{
+"code": 57,
+"fa": "نم‌نم باران یخ‌زن شدید",
+"en": "Dense freezing drizzle",
+"icon": "freezing_drizzle"
+},
+{
+"code": 61,
+"fa": "باران ملایم",
+"en": "Slight rain",
+"icon": "rain_light"
+},
+{
+"code": 63,
+"fa": "باران",
+"en": "Moderate rain",
+"icon": "rain"
+},
+{
+"code": 65,
+"fa": "باران شدید",
+"en": "Heavy rain",
+"icon": "rain_heavy"
+},
+{
+"code": 66,
+"fa": "باران یخ‌زن ملایم",
+"en": "Light freezing rain",
+"icon": "freezing_rain"
+},
+{
+"code": 67,
+"fa": "باران یخ‌زن شدید",
+"en": "Heavy freezing rain",
+"icon": "freezing_rain"
+},
+{
+"code": 71,
+"fa": "برف ملایم",
+"en": "Slight snowfall",
+"icon": "snow_light"
+},
+{
+"code": 73,
+"fa": "برف",
+"en": "Moderate snowfall",
+"icon": "snow"
+},
+{
+"code": 75,
+"fa": "برف سنگین",
+"en": "Heavy snowfall",
+"icon": "snow_heavy"
+},
+{
+"code": 77,
+"fa": "دانه‌های برف",
+"en": "Snow grains",
+"icon": "snow_grains"
+},
+{
+"code": 80,
+"fa": "رگبار ملایم",
+"en": "Slight rain showers",
+"icon": "showers"
+},
+{
+"code": 81,
+"fa": "رگبار باران",
+"en": "Moderate rain showers",
+"icon": "showers"
+},
+{
+"code": 82,
+"fa": "رگبار شدید",
+"en": "Violent rain showers",
+"icon": "showers_heavy"
+},
+{
+"code": 85,
+"fa": "رگبار برف ملایم",
+"en": "Slight snow showers",
+"icon": "snow_showers"
+},
+{
+"code": 86,
+"fa": "رگبار برف شدید",
+"en": "Heavy snow showers",
+"icon": "snow_showers"
+},
+{
+"code": 95,
+"fa": "رعد و برق",
+"en": "Thunderstorm",
+"icon": "thunderstorm"
+},
+{
+"code": 96,
+"fa": "رعد و برق همراه با تگرگ ریز",
+"en": "Thunderstorm with slight hail",
+"icon": "thunder_hail"
+},
+{
+"code": 97,
+"fa": "رعد و برق شدید",
+"en": "Heavy thunderstorm",
+"icon": "thunderstorm_heavy"
+},
+{
+"code": 99,
+"fa": "رعد و برق همراه با تگرگ درشت",
+"en": "Thunderstorm with heavy hail",
+"icon": "thunder_hail"
+}
+]
+}

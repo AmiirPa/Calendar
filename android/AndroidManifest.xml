@@ -1,0 +1,672 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="ir.nojum.calendar">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.READ_CALENDAR"/>
+    <uses-permission android:name="android.permission.WRITE_CALENDAR"/>
+    <uses-feature android:glEsVersion="0x00030000" android:required="false"/>
+    <uses-feature android:name="android.hardware.sensor.compass" android:required="false"/>
+    <uses-feature android:name="android.hardware.location" android:required="false"/>
+
+    <application android:name=".app.NjApp" android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"
+        android:theme="@style/Theme.Nojum" android:supportsRtl="true" android:hardwareAccelerated="true"
+        android:largeHeap="true" android:allowBackup="true" android:usesCleartextTraffic="false"
+        android:resizeableActivity="true">
+        <activity android:name=".app.MainActivity" android:exported="true" android:launchMode="singleTask"
+            android:screenOrientation="unspecified" android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode">
+        </activity>
+        <activity-alias android:name=".LauncherNight" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="true"
+            android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherDay" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_day" android:roundIcon="@mipmap/ic_day_round" android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD1" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_1" android:roundIcon="@mipmap/ic_d_1" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD2" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_2" android:roundIcon="@mipmap/ic_d_2" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD3" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_3" android:roundIcon="@mipmap/ic_d_3" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD4" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_4" android:roundIcon="@mipmap/ic_d_4" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD5" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_5" android:roundIcon="@mipmap/ic_d_5" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD6" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_6" android:roundIcon="@mipmap/ic_d_6" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD7" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_7" android:roundIcon="@mipmap/ic_d_7" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD8" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_8" android:roundIcon="@mipmap/ic_d_8" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD9" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_9" android:roundIcon="@mipmap/ic_d_9" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD10" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_10" android:roundIcon="@mipmap/ic_d_10" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD11" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_11" android:roundIcon="@mipmap/ic_d_11" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD12" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_12" android:roundIcon="@mipmap/ic_d_12" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD13" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_13" android:roundIcon="@mipmap/ic_d_13" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD14" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_14" android:roundIcon="@mipmap/ic_d_14" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD15" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_15" android:roundIcon="@mipmap/ic_d_15" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD16" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_16" android:roundIcon="@mipmap/ic_d_16" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD17" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_17" android:roundIcon="@mipmap/ic_d_17" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD18" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_18" android:roundIcon="@mipmap/ic_d_18" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD19" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_19" android:roundIcon="@mipmap/ic_d_19" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD20" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_20" android:roundIcon="@mipmap/ic_d_20" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD21" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_21" android:roundIcon="@mipmap/ic_d_21" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD22" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_22" android:roundIcon="@mipmap/ic_d_22" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD23" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_23" android:roundIcon="@mipmap/ic_d_23" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD24" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_24" android:roundIcon="@mipmap/ic_d_24" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD25" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_25" android:roundIcon="@mipmap/ic_d_25" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD26" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_26" android:roundIcon="@mipmap/ic_d_26" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD27" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_27" android:roundIcon="@mipmap/ic_d_27" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD28" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_28" android:roundIcon="@mipmap/ic_d_28" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD29" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_29" android:roundIcon="@mipmap/ic_d_29" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD30" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_30" android:roundIcon="@mipmap/ic_d_30" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherD31" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_d_31" android:roundIcon="@mipmap/ic_d_31" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D1" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_1" android:roundIcon="@mipmap/ic_ds1_1" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D1" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_1" android:roundIcon="@mipmap/ic_ds2_1" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D1" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_1" android:roundIcon="@mipmap/ic_ds3_1" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D2" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_2" android:roundIcon="@mipmap/ic_ds1_2" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D2" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_2" android:roundIcon="@mipmap/ic_ds2_2" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D2" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_2" android:roundIcon="@mipmap/ic_ds3_2" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D3" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_3" android:roundIcon="@mipmap/ic_ds1_3" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D3" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_3" android:roundIcon="@mipmap/ic_ds2_3" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D3" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_3" android:roundIcon="@mipmap/ic_ds3_3" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D4" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_4" android:roundIcon="@mipmap/ic_ds1_4" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D4" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_4" android:roundIcon="@mipmap/ic_ds2_4" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D4" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_4" android:roundIcon="@mipmap/ic_ds3_4" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D5" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_5" android:roundIcon="@mipmap/ic_ds1_5" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D5" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_5" android:roundIcon="@mipmap/ic_ds2_5" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D5" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_5" android:roundIcon="@mipmap/ic_ds3_5" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D6" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_6" android:roundIcon="@mipmap/ic_ds1_6" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D6" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_6" android:roundIcon="@mipmap/ic_ds2_6" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D6" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_6" android:roundIcon="@mipmap/ic_ds3_6" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D7" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_7" android:roundIcon="@mipmap/ic_ds1_7" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D7" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_7" android:roundIcon="@mipmap/ic_ds2_7" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D7" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_7" android:roundIcon="@mipmap/ic_ds3_7" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D8" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_8" android:roundIcon="@mipmap/ic_ds1_8" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D8" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_8" android:roundIcon="@mipmap/ic_ds2_8" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D8" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_8" android:roundIcon="@mipmap/ic_ds3_8" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D9" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_9" android:roundIcon="@mipmap/ic_ds1_9" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D9" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_9" android:roundIcon="@mipmap/ic_ds2_9" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D9" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_9" android:roundIcon="@mipmap/ic_ds3_9" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D10" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_10" android:roundIcon="@mipmap/ic_ds1_10" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D10" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_10" android:roundIcon="@mipmap/ic_ds2_10" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D10" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_10" android:roundIcon="@mipmap/ic_ds3_10" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D11" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_11" android:roundIcon="@mipmap/ic_ds1_11" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D11" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_11" android:roundIcon="@mipmap/ic_ds2_11" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D11" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_11" android:roundIcon="@mipmap/ic_ds3_11" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D12" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_12" android:roundIcon="@mipmap/ic_ds1_12" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D12" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_12" android:roundIcon="@mipmap/ic_ds2_12" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D12" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_12" android:roundIcon="@mipmap/ic_ds3_12" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D13" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_13" android:roundIcon="@mipmap/ic_ds1_13" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D13" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_13" android:roundIcon="@mipmap/ic_ds2_13" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D13" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_13" android:roundIcon="@mipmap/ic_ds3_13" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D14" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_14" android:roundIcon="@mipmap/ic_ds1_14" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D14" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_14" android:roundIcon="@mipmap/ic_ds2_14" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D14" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_14" android:roundIcon="@mipmap/ic_ds3_14" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D15" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_15" android:roundIcon="@mipmap/ic_ds1_15" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D15" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_15" android:roundIcon="@mipmap/ic_ds2_15" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D15" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_15" android:roundIcon="@mipmap/ic_ds3_15" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D16" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_16" android:roundIcon="@mipmap/ic_ds1_16" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D16" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_16" android:roundIcon="@mipmap/ic_ds2_16" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D16" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_16" android:roundIcon="@mipmap/ic_ds3_16" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D17" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_17" android:roundIcon="@mipmap/ic_ds1_17" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D17" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_17" android:roundIcon="@mipmap/ic_ds2_17" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D17" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_17" android:roundIcon="@mipmap/ic_ds3_17" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D18" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_18" android:roundIcon="@mipmap/ic_ds1_18" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D18" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_18" android:roundIcon="@mipmap/ic_ds2_18" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D18" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_18" android:roundIcon="@mipmap/ic_ds3_18" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D19" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_19" android:roundIcon="@mipmap/ic_ds1_19" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D19" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_19" android:roundIcon="@mipmap/ic_ds2_19" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D19" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_19" android:roundIcon="@mipmap/ic_ds3_19" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D20" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_20" android:roundIcon="@mipmap/ic_ds1_20" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D20" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_20" android:roundIcon="@mipmap/ic_ds2_20" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D20" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_20" android:roundIcon="@mipmap/ic_ds3_20" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D21" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_21" android:roundIcon="@mipmap/ic_ds1_21" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D21" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_21" android:roundIcon="@mipmap/ic_ds2_21" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D21" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_21" android:roundIcon="@mipmap/ic_ds3_21" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D22" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_22" android:roundIcon="@mipmap/ic_ds1_22" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D22" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_22" android:roundIcon="@mipmap/ic_ds2_22" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D22" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_22" android:roundIcon="@mipmap/ic_ds3_22" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D23" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_23" android:roundIcon="@mipmap/ic_ds1_23" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D23" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_23" android:roundIcon="@mipmap/ic_ds2_23" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D23" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_23" android:roundIcon="@mipmap/ic_ds3_23" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D24" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_24" android:roundIcon="@mipmap/ic_ds1_24" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D24" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_24" android:roundIcon="@mipmap/ic_ds2_24" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D24" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_24" android:roundIcon="@mipmap/ic_ds3_24" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D25" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_25" android:roundIcon="@mipmap/ic_ds1_25" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D25" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_25" android:roundIcon="@mipmap/ic_ds2_25" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D25" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_25" android:roundIcon="@mipmap/ic_ds3_25" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D26" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_26" android:roundIcon="@mipmap/ic_ds1_26" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D26" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_26" android:roundIcon="@mipmap/ic_ds2_26" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D26" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_26" android:roundIcon="@mipmap/ic_ds3_26" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D27" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_27" android:roundIcon="@mipmap/ic_ds1_27" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D27" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_27" android:roundIcon="@mipmap/ic_ds2_27" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D27" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_27" android:roundIcon="@mipmap/ic_ds3_27" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D28" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_28" android:roundIcon="@mipmap/ic_ds1_28" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D28" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_28" android:roundIcon="@mipmap/ic_ds2_28" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D28" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_28" android:roundIcon="@mipmap/ic_ds3_28" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D29" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_29" android:roundIcon="@mipmap/ic_ds1_29" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D29" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_29" android:roundIcon="@mipmap/ic_ds2_29" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D29" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_29" android:roundIcon="@mipmap/ic_ds3_29" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D30" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_30" android:roundIcon="@mipmap/ic_ds1_30" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D30" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_30" android:roundIcon="@mipmap/ic_ds2_30" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D30" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_30" android:roundIcon="@mipmap/ic_ds3_30" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS1D31" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds1_31" android:roundIcon="@mipmap/ic_ds1_31" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS2D31" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds2_31" android:roundIcon="@mipmap/ic_ds2_31" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherS3D31" android:targetActivity=".app.MainActivity" android:exported="true" android:enabled="false"
+            android:icon="@mipmap/ic_ds3_31" android:roundIcon="@mipmap/ic_ds3_31" android:label="@string/app_name">
+            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity-alias>
+        <activity android:name=".app.AodActivity" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" android:excludeFromRecents="true"
+            android:theme="@style/Theme.Nojum.Scene" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode"/>
+        <receiver android:name=".app.Notif6Receiver" android:exported="false"/>
+        <activity android:name=".app.SceneActivity" android:exported="false" android:theme="@style/Theme.Nojum.Scene"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode"/>
+
+        <receiver android:name=".app.DailyReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="ir.nojum.calendar.REFRESH"/>
+                <action android:name="ir.nojum.calendar.MIDNIGHT"/>
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".app.AlertReceiver" android:exported="false"/>
+        <!-- v9: restart / clock receiver. Exported because OEM boot broadcasts (QUICKBOOT) are not always sent from the system uid;
+             it only re-posts our own notification and alarms (idempotent), so external triggering is harmless. -->
+        <receiver android:name=".app.RestartReceiver" android:exported="true" android:directBootAware="true">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.TIME_SET"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+                <action android:name="android.intent.action.DATE_CHANGED"/>
+                <action android:name="android.intent.action.LOCALE_CHANGED"/>
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".app.W9Prayer6" android:exported="true" android:label="@string/w9_prayer6">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w9_prayer6_info"/>
+        </receiver>
+        <receiver android:name=".app.W9Prayer32" android:exported="true" android:label="@string/w9_prayer32">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w9_prayer32_info"/>
+        </receiver>
+        <receiver android:name=".app.W9Pill" android:exported="true" android:label="@string/w9_pill">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w9_pill_info"/>
+        </receiver>
+        <receiver android:name=".app.W9Triple" android:exported="true" android:label="@string/w9_triple">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w9_triple_info"/>
+        </receiver>
+        <receiver android:name=".app.W9Month" android:exported="true" android:label="@string/w9_month">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w9_month_info"/>
+        </receiver>
+        <receiver android:name=".app.W9Day" android:exported="true" android:label="@string/w9_day">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w9_day_info"/>
+        </receiver>
+        <receiver android:name=".app.W9Next" android:exported="true" android:label="@string/w9_next">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w9_next_info"/>
+        </receiver>
+        <receiver android:name=".app.W9Moon" android:exported="true" android:label="@string/w9_moon">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w9_moon_info"/>
+        </receiver>
+        <receiver android:name=".app.W9Zikr" android:exported="true" android:label="@string/w9_zikr">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w9_zikr_info"/>
+        </receiver>
+        <receiver android:name=".app.W9Events" android:exported="true" android:label="@string/w9_events">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w9_events_info"/>
+        </receiver>
+        <receiver android:name=".app.W9Saad" android:exported="true" android:label="@string/w9_saad">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w9_saad_info"/>
+        </receiver>
+        <receiver android:name=".app.W9Week" android:exported="true" android:label="@string/w9_week">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w9_week_info"/>
+        </receiver>
+        <receiver android:name=".app.DateWidget" android:exported="true" android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_date_info"/>
+        </receiver>
+        <receiver android:name=".app.PrayerWidget" android:exported="true" android:label="@string/w_prayer">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_prayer_info"/>
+        </receiver>
+        <receiver android:name=".app.MoonWidget" android:exported="true" android:label="@string/w_moon">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_moon_info"/>
+        </receiver>
+        <receiver android:name=".app.CountdownWidget" android:exported="true" android:label="@string/w_countdown">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_countdown_info"/>
+        </receiver>
+        <receiver android:name=".app.W12Clock" android:exported="true" android:label="@string/w12_clock">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w12_clock_info"/>
+        </receiver>
+        <receiver android:name=".app.ClockWidget" android:exported="true" android:label="@string/w_clock">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_clock_info"/>
+        </receiver>
+        <activity android:name=".app.AdhanActivity" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true"
+            android:theme="@style/Theme.Nojum.Scene" android:launchMode="singleInstance" android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode"/>
+        <activity android:name=".app.WidgetConfigActivity" android:exported="true" android:theme="@style/Theme.Nojum">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/></intent-filter>
+        </activity>
+        <receiver android:name=".app.AstroWidget" android:exported="true" android:label="@string/w_astro">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_astro_info"/>
+        </receiver>
+        <receiver android:name=".app.TripleWidget" android:exported="true" android:label="@string/w_triple">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_triple_info"/>
+        </receiver>
+        <receiver android:name=".app.WeatherWidget" android:exported="true" android:label="@string/w_weather">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_weather_info"/>
+        </receiver>
+        <!-- v12.0.11: permanent date notification as a colorized foreground service (exempt from Android 16 auto-grouping; survives OEM «clear all» better) -->
+        <service android:name=".app.DateService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Persistent calendar date indicator in the status bar, enabled by the user"/>
+        </service>
+        <service android:name=".app.NjJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
+        <service android:name=".app.AdhanService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
+        <provider android:name=".app.ShareProvider" android:authorities="ir.nojum.calendar.share" android:exported="false" android:grantUriPermissions="true"/>
+    </application>
+</manifest>

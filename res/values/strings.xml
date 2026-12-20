@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">تقویم نجومی</string>
+    <string name="widget_name">تاریخ امروز و ماه</string>
+    <string name="widget_desc">تاریخ شمسی و قمری، برج ماه و قمر در عقرب</string>
+    <string name="w_prayer">اوقات شرعی امروز</string>
+    <string name="w_moon">ماه و قمر در عقرب</string>
+    <string name="w_countdown">روزشمار و تولدها</string>
+    <string name="w12_clock">ساعت و تاریخ (۸ سبک)</string>
+    <string name="w_clock">ساعت و تاریخ</string>
+    <string name="w_astro">نجومی پیشرفته</string>
+    <string name="w_triple">تاریخ دقیق سه‌تقویمه</string>
+    <string name="w_weather">آب‌وهوای پیشرفته</string>
+    <string name="w9_prayer6">تقویم نجومی · تاریخ و اوقات شرعی</string>
+    <string name="w9_prayer32">تقویم نجومی · اوقات شرعی ۳×۲</string>
+    <string name="w9_pill">تقویم نجومی · تاریخ تک‌خطی</string>
+    <string name="w9_triple">تقویم نجومی · سه تقویم</string>
+    <string name="w9_month">تقویم نجومی · تقویم ماه</string>
+    <string name="w9_day">تقویم نجومی · روز بزرگ</string>
+    <string name="w9_next">تقویم نجومی · اذان بعدی</string>
+    <string name="w9_moon">تقویم نجومی · ماه امشب</string>
+    <string name="w9_zikr">تقویم نجومی · ذکر روز</string>
+    <string name="w9_events">تقویم نجومی · مناسبت‌های امروز</string>
+    <string name="w9_saad">تقویم نجومی · سعد و نحس</string>
+    <string name="w9_week">تقویم نجومی · هفته</string>
+</resources>

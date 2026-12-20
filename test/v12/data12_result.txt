@@ -1,0 +1,23 @@
+ok   NjNorm: 29275 vectors, 0 mismatches
+ok   NjNorm samples
+ok   places: تهران -> تهران
+ok   places: مشه -> Mashhad
+ok   places: kerbala -> Karbala
+ok   places: constantinople -> Istanbul
+ok   places_lite count 279701
+ok   shrines 343
+ok   const88 88
+ok   ne_geo seas 8
+ok   Tehran nearest sea دریای مازندران 108 km
+ok   Karbala in IQ
+ok   WMM Tehran D=4.9691052903571125
+ok   tzdb Tehran 2026 offset 12600
+     hist -500: شاهنشاهی هخامنشی
+     hist 1000: آل بویه
+     hist 1600: دودمان صفوی
+     hist 1900: دودمان قاجار
+ok   Buyid override (3 names)
+ok   Ghomshei ayas 6236
+ok   mafatih sections 81
+ok   wiki: event 269 -> محیط‌بان
+DATA12 PASS

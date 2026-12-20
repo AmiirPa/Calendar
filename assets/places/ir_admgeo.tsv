@@ -1,0 +1,518 @@
+# Nojum ir_admgeo v1 — see tools12/fa_names/build_admgeo.py; boundaries © OpenStreetMap contributors (ODbL)
+adm	level	name_fa	c_lat	c_lon	half_ew_km	half_ns_km	seat_id	seat_name	geom_source	seat_source
+-1	0	ایران	32.41249	54.29424	906.9	826.4	112931	تهران	union of OSM province+county boundaries	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+0	1	مرکزی	34.48679	49.95512	96.6	120.9	143127	اراک	OSM relation 229958 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+1	1	گیلان	37.37628	49.53928	97.1	105.6	118743	رشت	OSM relation 241472 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+2	1	مازندران	36.48377	52.36736	171.8	76.1	116996	ساری	OSM relation 269900 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+3	1	آذربایجان شرقی	38.00099	46.65820	142.6	148.0	113646	تبریز	OSM relation 2232180 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+4	1	آذربایجان غربی	37.64864	45.35470	154.0	210.9	121801	ارومیه	OSM relation 241593 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+5	1	کرمانشاه	34.43438	46.68757	123.8	88.2	128226	کرمانشاه	OSM relation 241037 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+6	1	خوزستان	31.34917	49.04444	137.2	184.0	144448	اهواز	OSM relation 3661581 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+7	1	فارس	29.16552	53.25459	249.3	254.4	115019	شیراز	OSM relation 255446 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+8	1	کرمان	29.59191	57.31577	259.2	304.7	128234	کرمان	OSM relation 229593 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+9	1	خراسان رضوی	35.68338	59.06477	228.8	211.4	124665	مشهد	OSM relation 537657 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+10	1	اصفهان	33.12591	52.51659	276.0	210.1	418863	اصفهان	OSM relation 241475 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+11	1	سیستان و بلوچستان	27.81536	60.73248	223.3	367.7	1159301	زاهدان	OSM relation 537693 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+12	1	کردستان	35.67906	46.98536	123.5	95.3	117574	سنندج	OSM relation 241546 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+13	1	همدان	34.89044	48.61355	76.5	95.8	132144	همدان	OSM relation 241038 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+14	1	چهارمحال و بختیاری	32.04164	50.64553	91.3	91.7	115770	شهرکرد	OSM relation 230033 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+15	1	لرستان	33.46124	48.43612	147.8	95.4	127349	خرم آباد	OSM relation 229893 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+16	1	ایلام	33.11763	46.93644	109.2	110.0	130802	ایلام	OSM relation 229766 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+17	1	کهگیلویه و بویراحمد	30.76764	50.84259	95.7	84.7	66093	یاسوج	OSM relation 241478 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+18	1	بوشهر	28.64106	51.30056	162.9	182.8	300000005565	بوشهر	union of 9 OSM county boundaries (no province relation in extract)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+19	1	زنجان	36.50438	48.39486	100.8	92.4	111453	زنجان	OSM relation 241473 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+20	1	سمنان	35.42086	54.67211	236.7	170.9	116402	سمنان	OSM relation 241474 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+21	1	یزد	31.79434	54.60967	182.3	209.1	111822	یزد	OSM relation 3300249 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+22	1	هرمزگان	26.77855	56.15385	335.6	198.6	141681	بندر عباس	OSM relation 3385992 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+23	1	تهران	35.55352	51.72149	127.9	68.4	112931	تهران	OSM relation 537701 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+24	1	اردبیل	38.44801	48.07883	71.2	144.0	143083	اردبیل	OSM relation 269635 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+25	1	قم	34.69797	51.01908	86.0	58.6	119208	قم	OSM relation 537702 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+26	1	قزوین	36.09072	49.76764	97.0	78.8	119505	قزوین	OSM relation 241471 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+27	1	گلستان	37.30847	55.02461	119.9	89.6	132892	گرگان	OSM relation 269903 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+28	1	خراسان شمالی	37.40013	57.13053	112.7	94.9	140380	بجنورد	OSM relation 225444 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+29	1	خراسان جنوبی	32.92730	58.32800	258.9	254.5	140463	بیرجند	OSM relation 537658 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+30	1	البرز	35.96940	50.81128	61.4	45.5	128747	کرج	OSM relation 1015996 (province boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+31	2	اراک	34.14367	49.80455	48.2	43.4	143127	اراک	OSM relation 6554870 (county boundary)	Wikidata P36 Q212628
+32	2	آشتیان	34.43419	50.05078	27.7	19.9	142744	آشتیان	OSM relation 6554862 (county boundary)	Wikidata P36 Q643743
+33	2	تفرش	34.81649	49.85830	30.6	29.5	113636	تفرش	OSM relation 6554966 (county boundary)	Wikidata P36 Q614236
+34	2	خمین	33.66822	49.99294	40.3	30.9	127403	خمین	OSM relation 6554997 (county boundary)	Wikidata P36 Q720750
+35	2	دلیجان	34.02592	50.74465	37.1	34.2	136399	دلیجان	OSM relation 6555020 (county boundary)	Wikidata P36 Q888740
+36	2	ساوه	35.07368	50.03577	68.2	36.0	116667	ساوه	OSM relation 6555066 (county boundary)	Wikidata P36 Q765518
+37	2	شازند	33.89547	49.30342	33.4	33.6	142567	شازند	OSM relation 6555098 (county boundary)	Wikidata P36 Q888678
+38	2	محلات	33.88522	50.44887	28.1	29.1	125438	محلات	OSM relation 6555199 (county boundary)	Wikidata P36 Q613306
+39	2	زرندیه	35.36517	50.33059	64.6	26.3	125013	مامونیه	OSM relation 6555058 (county boundary)	Wikidata P36 Q888206
+40	2	کمیجان	34.72549	49.30571	18.5	24.1	126715	کمیجان	OSM relation 6555173 (county boundary)	Wikidata P36 Q2620904
+41	2	خنداب	34.34777	49.22035	26.8	28.1	127389	خنداب	OSM relation 6555001 (county boundary)	Wikidata P36 Q888959
+42	2	فراهان	34.61302	49.62793	21.9	32.0	134788	فرمهین	OSM relation 6555131 (county boundary)	Wikidata P36 Q2421225
+43	2	آستارا	38.35896	48.86997	24.8	11.6	142676	آستارا	OSM relation 6554860 (county boundary)	Wikidata P36 Q645855
+44	2	آستانه اشرفیه	37.45847	50.03599	23.2	26.6	142679	آستانه اشرفیه	OSM relation 6554861 (county boundary)	Wikidata P36 Q643176
+45	2	بندرانزلی	37.55281	49.45947	23.0	20.0	141679	بندرانزلی	OSM relation 6554938 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+46	2	طوالش	37.93518	48.89581	32.1	40.6	113343	هشتپر (تالش)	OSM relation 6555120 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+47	2	رشت	37.32336	49.71298	20.3	36.6	118743	رشت	OSM relation 6555042 (county boundary)	Wikidata P36 Q178373
+48	2	رودبار	36.79517	49.62637	39.5	31.7	41151	رودبار	OSM relation 6555048 (county boundary)	Wikidata P36 Q766927
+49	2	رودسر	36.97498	50.38834	27.7	35.3	118191	رودسر	OSM relation 6555050 (county boundary)	Wikidata P36 Q765726
+50	2	صومعه سرا	37.35597	49.29106	21.0	13.8	113860	صومعه سرا	OSM relation 6555116 (county boundary)	Wikidata P36 Q765771
+51	2	فومن	37.18371	49.16614	24.8	14.8	134441	فومن	OSM relation 6555142 (county boundary)	Wikidata P36 Q2151629
+52	2	لنگرود	37.19452	50.21736	26.4	24.9	125897	لنگرود	OSM relation 6555192 (county boundary)	Wikidata P36 Q721125
+53	2	لاهیجان	37.32204	50.17002	31.5	26.8	126015	لاهیجان	OSM relation 6555188 (county boundary)	Wikidata P36 Q569040
+54	2	شفت	37.08477	49.37818	17.6	19.8	116076	شفت	OSM relation 6555103 (county boundary)	Wikidata P36 Q919853
+55	2	املش	36.96986	50.14439	12.6	18.0	143539	املش	OSM relation 6554892 (county boundary)	Wikidata P36 Q2549164
+56	2	رضوانشهر	37.56736	49.01355	29.1	21.8	118532	رضوانشهر	OSM relation 6555044 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+57	2	سیاهکل	36.94022	49.90749	19.8	28.6	114489	سیاهکل	OSM relation 6555090 (county boundary)	Wikidata P36 Q2280675
+58	2	ماسال	37.36253	49.00299	17.1	12.9	141015	ماسال	OSM relation 6555193 (county boundary)	Wikidata P36 Q2715420
+59	2	خمام	37.45249	49.67363	10.0	18.3	127415	خمام	OSM relation 13074061 (county boundary)	Wikidata P36 Q1753975
+60	2	آمل	36.10937	52.24208	36.2	50.3	143534	آمل	OSM relation 6554865 (county boundary)	Wikidata P36 Q331078
+61	2	بابل	36.29458	52.62460	19.5	39.3	142363	بابل	OSM relation 6554904 (county boundary)	Wikidata P36 Q605157
+62	2	بهشهر	36.76908	53.59963	43.2	35.4	140918	بهشهر	OSM relation 6554947 (county boundary)	Wikidata P36 Q814594
+63	2	تنکابن	36.68587	50.86573	29.4	41.9	112656	تنکابن	OSM relation 6554968 (county boundary)	Wikidata P36 Q765561
+64	2	رامسر	36.85160	50.61790	25.9	32.7	117773	رامسر	OSM relation 6555034 (county boundary)	Wikidata P36 Q951051
+65	2	ساری	36.38241	53.32942	46.8	57.0	116996	ساری	OSM relation 6555063 (county boundary)	Wikidata P36 Q168843
+66	2	سوادکوه	36.04491	52.95969	27.4	29.1	120936	پل سفید	OSM relation 6555089 (county boundary)	Wikidata P36 Q1020830
+67	2	قایم شهر	36.45746	52.88435	14.2	10.7	120695	قایم شهر	OSM relation 6555146 (county boundary)	Wikidata P36 Q720937
+68	2	نور	36.33719	51.92123	42.8	43.6	113797	نور	OSM relation 6555241 (county boundary)	Wikidata P36 Q1553458
+69	2	نوشهر	36.53439	51.64057	28.2	34.4	121959	نوشهر	OSM relation 6555242 (county boundary)	Wikidata P36 Q720381
+70	2	بابلسر	36.76662	52.69751	13.4	19.0	142358	بابلسر	OSM relation 6554905 (county boundary)	Wikidata P36 Q643187
+71	2	محمودآباد	36.70789	52.31316	15.1	19.2	125328	محمودآباد	OSM relation 6555201 (county boundary)	Wikidata P36 Q862511
+72	2	نکا	36.52874	53.55381	38.4	40.5	122397	نکا	OSM relation 6555237 (county boundary)	Wikidata P36 Q531943
+73	2	چالوس	36.50337	51.29357	23.0	41.0	139223	چالوس	OSM relation 6555273 (county boundary)	Wikidata P36 Q862547
+74	2	جویبار	36.77414	52.90372	9.8	22.6	129933	جویبار	OSM relation 6554981 (county boundary)	Wikidata P36 Q945447
+75	2	گلوگاه	36.84570	53.77684	19.5	27.4	134255	گلوگاه	OSM relation 6555287 (county boundary)	Wikidata P36 Q2633230
+76	2	فریدونکنار	36.75827	52.51887	8.1	18.0	134602	فریدونکنار	OSM relation 6555136 (county boundary)	Wikidata P36 Q2714615
+77	2	عباس آباد	36.74002	51.18831	13.4	20.4	145303	عباس آباد	OSM relation 6555121 (county boundary)	Wikidata P36 Q2633198
+78	2	میاندورود	36.66528	53.24366	15.2	35.2	113760	سورک	OSM relation 6555225 (county boundary)	Wikidata P36 Q2427424
+79	2	سیمرغ	36.57863	52.81706	6.2	7.1	126962	کیاکلا	OSM relation 6555095 (county boundary)	Wikidata P36 Q2633218
+80	2	سوادکوه شمالی	36.27114	52.85678	15.8	14.1	115001	شیرگاه	OSM relation 6555088 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+81	2	کلاردشت	36.44586	51.07546	16.4	19.0	8781	کلاردشت	OSM relation 6555170 (county boundary)	Wikidata P36 Q1738431
+82	2	اهر	38.51404	47.13694	36.0	24.7	144616	اهر	OSM relation 6554897 (county boundary)	Wikidata P36 Q911727
+83	2	تبریز	38.06633	46.29380	36.8	42.5	113646	تبریز	OSM relation 6554961 (county boundary)	Wikidata P36 Q80053
+84	2	سراب	37.98067	47.46822	41.4	28.4	117368	سراب	OSM relation 6555068 (county boundary)	Wikidata P36 Q863240
+85	2	مراغه	37.36388	46.42011	27.0	40.2	124877	مراغه	OSM relation 6555202 (county boundary)	Wikidata P36 Q605021
+86	2	مرند	38.55924	45.66441	42.4	32.9	124862	مرند	OSM relation 6555204 (county boundary)	Wikidata P36 Q721024
+87	2	میانه	37.46701	47.72544	50.3	46.8	124082	میانه	OSM relation 6555226 (county boundary)	Wikidata P36 Q720392
+88	2	هشترود	37.42601	46.90618	37.5	27.5	142554	هشترود	OSM relation 6555251 (county boundary)	Wikidata P36 Q720586
+89	2	بناب	37.32105	45.95462	24.4	20.1	140889	بناب	OSM relation 6554936 (county boundary)	Wikidata P36 Q720710
+90	2	بستان آباد	37.80315	46.81752	33.8	30.1	23290	بستان آباد	OSM relation 6554929 (county boundary)	Wikidata P36 Q2717320
+91	2	شبستر	38.22002	45.67263	54.7	26.7	116126	شبستر	OSM relation 6555102 (county boundary)	Wikidata P36 Q765501
+92	2	کلیبر	38.94069	47.14230	36.9	37.2	129201	کلیبر	OSM relation 6555172 (county boundary)	Wikidata P36 Q862556
+93	2	هریس	38.22843	46.82231	43.8	19.3	131528	هریس	OSM relation 6555250 (county boundary)	Wikidata P36 Q1610007
+94	2	جلفا	38.83673	45.88206	53.9	19.1	130081	جلفا	OSM relation 6554977 (county boundary)	Wikidata P36 Q720079
+95	2	ملکان	37.12609	46.21114	23.3	19.0	125112	ملکان	OSM relation 6555212 (county boundary)	Wikidata P36 Q1295841
+96	2	آذرشهر	37.71822	45.82888	30.7	18.5	6686970	آذرشهر	OSM relation 6554856 (county boundary)	Wikidata P36 Q793611
+97	2	اسکو	37.86845	45.80465	45.7	21.3	121781	اسکو	OSM relation 6554882 (county boundary)	Wikidata P36 Q719770
+98	2	چاراویماق	37.06302	47.11695	44.0	34.3	110166730898	قره آغاج	OSM relation 6555271 (county boundary)	Wikidata P36 Q2633584
+99	2	ورزقان	38.60018	46.46145	36.1	23.1	102544900115	ورزقان	OSM relation 6555258 (county boundary)	Wikidata P36 Q2717308
+100	2	عجب شیر	37.49820	45.82148	38.6	22.4	144443	عجب شیر	OSM relation 6555122 (county boundary)	Wikidata P36 Q2718461
+101	2	خدا آفرین	39.06291	46.94442	46.5	37.6	127409	خمارلو	OSM relation 6554988 (county boundary)	Wikidata P36 Q4358620
+102	2	هوراند	38.85120	47.37454	18.1	27.1	130854	هوراند	OSM relation 6556274 (county boundary)	Wikidata P36 Q30916
+103	2	لیلان	37.04062	46.26784	10.2	8.0	125710	لیلان	located records (26), no OSM polygon	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+104	2	ترکمانچای	37.56624	47.36177	13.8	19.1	100874521431	ترکمانچای	located records (54), no OSM polygon	Wikidata P36 Q2717301
+105	2	ارومیه	37.63217	45.02808	51.3	59.4	121801	ارومیه	OSM relation 6554877 (county boundary)	Wikidata P36 Q179665
+106	2	پیرانشهر	36.68227	45.22528	31.6	30.5	121110	پیرانشهر	OSM relation 6555268 (county boundary)	Wikidata P36 Q3015863
+107	2	خوی	38.60389	44.77189	47.0	36.2	126972	خوی	OSM relation 6555007 (county boundary)	Wikidata P36 Q605105
+108	2	سردشت	36.15844	45.50702	19.9	21.1	117111	سردشت	OSM relation 6555075 (county boundary)	Wikidata P36 Q862516
+109	2	سلماس	38.13840	44.67167	41.1	29.2	117656	سلماس	OSM relation 6555083 (county boundary)	Wikidata P36 Q765806
+110	2	ماکو	39.45320	44.59881	26.0	34.6	125205	ماکو	OSM relation 6555194 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+111	2	مهاباد	36.67147	45.74162	28.0	45.3	125446	مهاباد	OSM relation 6555217 (county boundary)	Wikidata P36 Q335518
+112	2	میاندوآب	37.02335	45.92522	32.4	25.5	124085	میاندوآب	OSM relation 6555224 (county boundary)	Wikidata P36 Q605033
+113	2	نقده	37.03444	45.47565	19.8	32.1	122698	نقده	OSM relation 6555236 (county boundary)	Wikidata P36 Q1820789
+114	2	بوکان	36.54330	46.13713	38.5	37.0	139889	بوکان	OSM relation 6554953 (county boundary)	Wikidata P36 Q606564
+115	2	شاهین دژ	36.66833	46.64136	32.7	29.6	117793	شاهین دژ	OSM relation 6555101 (county boundary)	Wikidata P36 Q862551
+116	2	تکاب	36.51150	47.14608	31.2	32.3	113508	تکاب	OSM relation 6554967 (county boundary)	Wikidata P36 Q766617
+117	2	اشنویه	37.06943	45.07065	23.8	22.0	121795	اشنویه	OSM relation 6554887 (county boundary)	Wikidata P36 Q720699
+118	2	چالدران	39.09943	44.37783	33.0	34.4	116326	سیه چشمه	OSM relation 2390404 (county boundary)	Wikidata P36 Q10296798
+119	2	پلدشت	39.18338	45.11492	29.3	39.3	120954	پلدشت	OSM relation 6555267 (county boundary)	Wikidata P36 Q2556849
+120	2	چایپاره	38.88134	45.00603	27.2	14.6	119730	قره ضیاءالدین	OSM relation 6555276 (county boundary)	Wikidata P36 Q862549
+121	2	شوط	39.14273	44.84181	17.8	22.5	401118	شوط	OSM relation 6555112 (county boundary)	Wikidata P36 Q2575075
+122	2	چهاربرج	37.13202	45.89471	13.9	8.3	139719	چهاربرج	OSM relation 14484875 (county boundary)	Wikidata P36 Q4371135
+123	2	باروق	36.94986	46.59274	32.7	20.2	141190	باروق	OSM relation 14484928 (county boundary)	Wikidata P36 Q4373564
+124	2	میرآباد	36.34975	45.39921	15.8	14.4	3315	میرآباد	OSM relation 16505544 (county boundary)	Wikidata P36 Q4810120
+125	2	اسلام آبادغرب	34.02397	46.67731	31.5	34.1	135175	اسلام آبادغرب	OSM relation 6554883 (county boundary)	Wikidata P36 Q720689
+126	2	کرمانشاه	34.30069	47.00927	51.3	56.0	128226	کرمانشاه	OSM relation 6555168 (county boundary)	Wikidata P36 Q180078
+127	2	پاوه	35.06553	46.27835	26.9	20.9	121240	پاوه	OSM relation 6555264 (county boundary)	Wikidata P36 Q720608
+128	2	سرپل ذهاب	34.53949	45.88602	22.6	35.0	120931	سرپل ذهاب	OSM relation 6555079 (county boundary)	Wikidata P36 Q765582
+129	2	سنقر	34.86468	47.54889	39.2	24.2	114049	سنقر	OSM relation 6555086 (county boundary)	Wikidata P36 Q3964916
+130	2	قصرشیرین	34.20412	45.61238	17.7	44.4	119586	قصرشیرین	OSM relation 6555153 (county boundary)	Wikidata P36 Q8139321
+131	2	کنگاور	34.47679	47.91626	17.9	21.7	128831	کنگاور	OSM relation 6555176 (county boundary)	Wikidata P36 Q720604
+132	2	گیلانغرب	34.07171	45.97247	49.1	40.6	133345	گیلانغرب	OSM relation 6555293 (county boundary)	Wikidata P36 Q889013
+133	2	جوانرود	34.85634	46.28662	30.3	25.9	25883	جوانرود	OSM relation 6554980 (county boundary)	Wikidata P36 Q1992741
+134	2	صحنه	34.57572	47.50223	34.1	26.2	117835	صحنه	OSM relation 6555115 (county boundary)	Wikidata P36 Q889731
+135	2	هرسین	34.34010	47.45547	20.8	27.2	131962	هرسین	OSM relation 6555249 (county boundary)	Wikidata P36 Q889116
+136	2	ثلاث باباجانی	34.78861	46.05079	29.8	25.3	6709138	تازه آباد	OSM relation 6554973 (county boundary)	Wikidata P36 Q888188
+137	2	دالاهو	34.40479	46.24249	28.9	28.8	100819610816	کرند غرب	OSM relation 6555009 (county boundary)	Wikidata P36 Q2633975
+138	2	روانسر	34.72379	46.59716	20.8	25.6	118705	روانسر	OSM relation 6555046 (county boundary)	Wikidata P36 Q889039
+139	2	آبادان	30.12560	48.72996	46.3	38.8	145459	آبادان	OSM relation 6554852 (county boundary)	Wikidata P36 Q63049
+140	2	اندیمشک	32.69581	48.32402	41.3	39.8	143420	اندیمشک	OSM relation 6554896 (county boundary)	Wikidata P36 Q371112
+141	2	اهواز	31.22561	48.75272	60.9	50.1	144448	اهواز	OSM relation 6554898 (county boundary)	Wikidata P36 Q170366
+142	2	ایذه	31.97076	49.85282	32.5	37.2	130697	ایذه	OSM relation 6554900 (county boundary)	Wikidata P36 Q430308
+143	2	بندر ماهشهر	30.35673	49.23768	29.9	63.3	141663	بندر ماهشهر	OSM relation 6554940 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+144	2	بهبهان	30.52507	50.22422	32.4	42.4	140951	بهبهان	OSM relation 6554946 (county boundary)	Wikidata P36 Q643207
+145	2	خرمشهر	30.69415	48.21192	21.5	35.3	127319	خرمشهر	OSM relation 6554994 (county boundary)	Wikidata P36 Q458396
+146	2	دزفول	32.57567	48.83734	60.9	53.4	136256	دزفول	OSM relation 6555015 (county boundary)	Wikidata P36 Q605142
+147	2	دشت آزادگان	31.73126	48.06102	35.5	37.1	137268	سوسنگرد	OSM relation 6555016 (county boundary)	Wikidata P36 Q888309
+148	2	رامهرمز	31.21972	49.65752	34.4	27.9	118826	رامهرمز	OSM relation 6555036 (county boundary)	Wikidata P36 Q888697
+149	2	شادگان	30.63010	48.68986	35.2	40.2	116102	شادگان	OSM relation 6555097 (county boundary)	Wikidata P36 Q778162
+150	2	شوشتر	31.88544	48.87728	30.3	29.0	114584	شوشتر	OSM relation 6555111 (county boundary)	Wikidata P36 Q643386
+151	2	مسجدسلیمان	31.95107	49.31122	35.7	34.2	124620	مسجدسلیمان	OSM relation 6555207 (county boundary)	Wikidata P36 Q643172
+152	2	شوش	32.15823	48.12245	44.7	33.4	114593	شوش	OSM relation 6555110 (county boundary)	Wikidata P36 Q4168823
+153	2	باغ ملک	31.50737	49.85104	30.7	28.5	142114	باغ ملک	OSM relation 6554908 (county boundary)	Wikidata P36 Q2620725
+154	2	امیدیه	30.76883	49.70420	35.9	37.6	121861	امیدیه	OSM relation 6554893 (county boundary)	Wikidata P36 Q719776
+155	2	لالی	32.42887	49.17544	24.2	24.3	125938	لالی	OSM relation 6555186 (county boundary)	Wikidata P36 Q585002
+156	2	هندیجان	30.17052	49.73567	35.4	50.6	131559	هندیجان	OSM relation 6555254 (county boundary)	Wikidata P36 Q888705
+157	2	رامشیر	30.94495	49.39527	21.7	35.3	118805	رامشیر	OSM relation 6555035 (county boundary)	Wikidata P36 Q862341
+158	2	گتوند	32.23739	48.81665	21.7	21.2	133884	گتوند	OSM relation 6555281 (county boundary)	Wikidata P36 Q2639110
+159	2	اندیکا	32.30632	49.53784	30.0	36.6	120499	قلعه خواجه	OSM relation 6554895 (county boundary)	Wikidata P36 Q2714258
+160	2	هفتکل	31.53912	49.40366	26.8	20.3	132428	هفتگل	OSM relation 6555252 (county boundary)	Wikidata P36 Q888947
+161	2	هویزه	31.30555	47.94835	30.1	37.9	130821	هویزه	OSM relation 6555255 (county boundary)	Wikidata P36 Q888725
+162	2	باوی	31.51798	48.96508	25.0	20.4	123389	ملاثانی	OSM relation 6554912 (county boundary)	Wikidata P36 Q888790
+163	2	حمیدیه	31.49139	48.44700	16.4	23.7	132105	حمیدیه	OSM relation 6554985 (county boundary)	Wikidata P36 Q888408
+164	2	آغاجاری	30.74831	49.90415	11.7	15.1	144696	آغاجاری	OSM relation 6554863 (county boundary)	Wikidata P36 Q889045
+165	2	کارون	31.07150	48.63044	26.5	22.5	126082	کوت عبداله	OSM relation 6555159 (county boundary)	Wikidata P36 Q3817549
+166	2	کرخه	31.86279	48.36773	30.8	23.5			OSM relation 13073995 (county boundary)	unknown
+167	2	دزپارت	31.67878	50.21200	20.7	27.7	136983	دهدز	OSM relation 14485001 (county boundary)	Wikidata P36 Q1773463
+168	2	صیدون	31.37128	50.13719	16.9	14.5	116318	صیدون	OSM relation 16712076 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+169	2	آباده	31.21108	52.42708	67.2	49.5	145449	آباده	OSM relation 6554853 (county boundary)	Wikidata P36 Q192928
+170	2	استهبان	29.14656	54.00416	44.2	37.8	135094	استهبان	OSM relation 6554879 (county boundary)	Wikidata P36 Q888711
+171	2	اقلید	30.67153	52.47293	53.5	47.0	135355	اقلید	OSM relation 6554889 (county boundary)	Wikidata P36 Q720415
+172	2	جهرم	28.58744	53.43979	61.7	33.2	130531	جهرم	OSM relation 6554979 (county boundary)	Wikidata P36 Q1020637
+173	2	داراب	28.53045	54.89955	66.2	50.2	137956	داراب	OSM relation 6555008 (county boundary)	Wikidata P36 Q719977
+174	2	سپیدان	30.24505	52.00747	27.4	37.0	403656	اردکان	OSM relation 6555096 (county boundary)	Wikidata P36 Q2617100
+175	2	شیراز	29.57971	52.37049	60.4	41.7	115019	شیراز	OSM relation 6555113 (county boundary)	Wikidata P36 Q6397066
+176	2	فسا	28.94857	53.78429	44.7	51.0	134721	فسا	OSM relation 6555138 (county boundary)	Wikidata P36 Q721034
+177	2	فیروزآباد	28.89691	52.56164	41.4	43.8	134518	فیروزآباد	OSM relation 6555143 (county boundary)	Wikidata P36 Q720952
+178	2	کازرون	29.46831	51.71650	42.3	40.2	128321	کازرون	OSM relation 6555160 (county boundary)	Wikidata P36 Q721060
+179	2	لارستان	27.73834	54.59134	117.2	49.1	125877	لار	OSM relation 6555185 (county boundary)	Wikidata P36 Q721029
+180	2	مرودشت	30.09972	52.64398	61.1	51.7	124721	مرودشت	OSM relation 6555205 (county boundary)	Wikidata P36 Q604990
+181	2	ممسنی	30.01486	51.38453	73.6	41.4	121925	نورآباد	OSM relation 6555214 (county boundary)	Wikidata P36 Q719764
+182	2	نی ریز	29.21591	54.64997	61.0	50.9	122289	نی ریز	OSM relation 6555243 (county boundary)	Wikidata P36 Q888715
+183	2	لامرد	27.41397	53.32499	67.1	46.5	125926	لامرد	OSM relation 6555187 (county boundary)	Wikidata P36 Q740660
+184	2	بوانات	30.47815	53.64594	31.8	34.6	13631698	بوانات	OSM relation 6554951 (county boundary)	Wikidata P36 Q888754
+185	2	ارسنجان	29.83640	53.38850	29.6	21.6	142958	ارسنجان	OSM relation 6554876 (county boundary)	Wikidata P36 Q2627738
+186	2	خرم بید	30.56656	53.13954	30.1	37.5	137025	صفاشهر	OSM relation 6554992 (county boundary)	Wikidata P36 Q888080
+187	2	زرین دشت	28.28948	54.47324	44.3	38.2	132380	حاجی آباد	OSM relation 6555059 (county boundary)	Wikidata P36 Q888104
+188	2	قیرو کارزین	28.34098	52.91063	53.2	31.7	119264	قیر	OSM relation 6555158 (county boundary)	Wikidata P36 Q888955
+189	2	مهر	27.63711	52.75673	41.3	38.4	123485	مهر	OSM relation 6555219 (county boundary)	Wikidata P36 Q2617085
+190	2	فراشبند	28.62297	52.20923	36.3	64.8	134781	فراشبند	OSM relation 6555130 (county boundary)	Wikidata P36 Q2627749
+191	2	پاسارگاد	30.13709	53.15720	36.0	23.4	118123	سعادت شهر	OSM relation 6555262 (county boundary)	Wikidata P36 Q2617065
+192	2	خنج	27.96459	53.06840	65.4	34.0	127382	خنج	OSM relation 6555000 (county boundary)	Wikidata P36 Q720695
+193	2	سروستان	29.23387	53.11294	35.8	24.1	116725	سروستان	OSM relation 6555078 (county boundary)	Wikidata P36 Q765487
+194	2	رستم	30.40398	51.36571	21.9	27.1	124622	مصیری	OSM relation 6555041 (county boundary)	Wikidata P36 Q888074
+195	2	گراش	27.65550	53.70432	55.5	20.1	133595	گراش	OSM relation 6555282 (county boundary)	Wikidata P36 Q720672
+196	2	کوار	29.22266	52.71576	28.5	20.3	44439	کوار	OSM relation 6555179 (county boundary)	Wikidata P36 Q888418
+197	2	خرامه	29.50572	53.26659	30.3	20.7	127613	خرامه	OSM relation 6554990 (county boundary)	Wikidata P36 Q888794
+198	2	زرقان	29.72688	52.82547	25.9	16.7	111327	زرقان	OSM relation 6555551 (county boundary)	Wikidata P36 Q888646
+199	2	بیضاء	30.01373	52.38808	21.0	20.9	131536	بیضا	OSM relation 6555409 (county boundary)	Wikidata P36 Q4362947
+200	2	سرچهان	30.08896	53.69907	39.9	31.4	126525	کره ای	OSM relation 11166543 (county boundary)	Wikidata P36 Q4362960
+201	2	کوه چنار	29.78102	51.70284	24.2	17.1			OSM relation 11164344 (county boundary)	unknown
+202	2	خفر	28.92816	53.16682	36.8	24.5	142386	باب انار	OSM relation 6555485 (county boundary)	Wikidata P36 Q4811070
+203	2	بختگان	29.60922	53.86530	40.8	32.4			OSM relation 11166656 (county boundary)	unknown
+204	2	اوز	27.86842	53.87230	34.3	17.7	135053	اوز	OSM relation 6555350 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+205	2	جویم	28.21552	53.69567	50.2	19.8	129931	جویم	OSM relation 16512852 (county boundary)	Wikidata P36 Q888383
+206	2	بافت	29.02111	56.48186	45.2	56.3	142247	بافت	OSM relation 6554909 (county boundary)	Wikidata P36 Q1799624
+207	2	بم	29.17674	58.35731	67.4	62.6	141736	بم	OSM relation 6554934 (county boundary)	Wikidata P36 Q106636
+208	2	جیرفت	28.77277	57.50391	65.2	69.4	6925362	جیرفت	OSM relation 6554983 (county boundary)	Wikidata P36 Q720007
+209	2	رفسنجان	30.52958	55.90053	68.5	73.4	118994	رفسنجان	OSM relation 6555045 (county boundary)	Wikidata P36 Q575804
+210	2	زرند	30.93573	56.28692	65.9	40.7	111421	زرند	OSM relation 6555057 (county boundary)	Wikidata P36 Q147736
+211	2	سیرجان	29.33085	55.68852	71.7	72.9	114259	سیرجان	OSM relation 6555092 (county boundary)	Wikidata P36 Q605224
+212	2	شهربابک	30.22642	54.99658	70.4	92.3	115781	شهربابک	OSM relation 6555105 (county boundary)	Wikidata P36 Q2159862
+213	2	کرمان	30.34805	58.13610	155.4	136.6	128234	کرمان	OSM relation 6555167 (county boundary)	Wikidata P36 Q171714
+214	2	کهنوج	27.88871	57.64145	30.7	35.2	6961608	کهنوج	OSM relation 6555177 (county boundary)	Wikidata P36 Q2159855
+215	2	بردسیر	29.77276	56.69053	62.7	44.9	124647	بردسیر	OSM relation 6554918 (county boundary)	Wikidata P36 Q2159871
+216	2	راور	31.32740	57.13362	63.8	77.1	118704	راور	OSM relation 6555038 (county boundary)	Wikidata P36 Q2628801
+217	2	عنبرآباد	28.40871	58.16236	38.1	34.0	143471	عنبرآباد	OSM relation 6555125 (county boundary)	Wikidata P36 Q2159887
+218	2	منوجان	27.34144	57.64068	39.9	48.0	124914	منوجان	OSM relation 6555215 (county boundary)	Wikidata P36 Q385569
+219	2	کوهبنان	31.33984	56.24937	37.4	39.1	126411	کوهبنان	OSM relation 6555181 (county boundary)	Wikidata P36 Q2416601
+220	2	رودبارجنوب	27.96813	58.07244	23.0	33.4	6928551	رودبار	OSM relation 6555049 (county boundary)	Wikidata P36 Q2420234
+221	2	قلعه گنج	27.16401	58.38311	63.1	81.6	120323	قلعه گنج	OSM relation 6555155 (county boundary)	Wikidata P36 Q498462
+222	2	ریگان	28.37841	59.22249	48.1	49.4	123674	محمدآباد	OSM relation 6555052 (county boundary)	Wikidata P36 Q498124
+223	2	رابر	29.22630	56.99524	25.5	31.6	119010	رابر	OSM relation 6555032 (county boundary)	Wikidata P36 Q2416555
+224	2	فهرج	29.10339	59.17616	41.7	46.7	134962	فهرج	OSM relation 6555141 (county boundary)	Wikidata P36 Q2420935
+225	2	انار	30.83336	55.29233	35.9	31.6	143499	انار	OSM relation 6554894 (county boundary)	Wikidata P36 Q2778889
+226	2	نرماشیر	28.97885	58.64629	15.3	14.8	118323	نرماشیر	OSM relation 6555233 (county boundary)	Wikidata P36 Q2420932
+227	2	فاریاب	28.18516	57.22728	39.0	34.6	134735	فاریاب	OSM relation 6555128 (county boundary)	Wikidata P36 Q588171
+228	2	ارزوییه	28.44484	56.50512	57.3	37.7	142902	ارزوییه	OSM relation 6554875 (county boundary)	Wikidata P36 Q2416632
+229	2	گنبکی	28.54254	58.71716	27.7	37.3	46023	گنبکی	OSM relation 6556347 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+230	2	جازموریان	27.86909	58.60375	36.8	42.0	111171	زهکلوت	OSM relation 19515969 (county boundary)	Wikidata P36 Q5820831
+231	2	تایباد	34.74472	60.70469	37.4	37.3	1159384	تایباد	OSM relation 6554960 (county boundary)	Wikidata P36 Q217067
+232	2	تربت حیدریه	35.48450	59.11994	40.9	47.7	112646	تربت حیدریه	OSM relation 6554963 (county boundary)	Wikidata P36 Q765528
+233	2	تربت جام	35.32852	60.62365	53.3	46.3	1159362	تربت جام	OSM relation 6554962 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+234	2	درگز	37.37463	59.00607	42.2	40.7	137585	درگز	OSM relation 6555014 (county boundary)	Wikidata P36 Q719986
+235	2	سبزوار	35.94422	57.40901	69.6	56.0	118063	سبزوار	OSM relation 6555067 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+236	2	قوچان	37.12422	58.57815	35.6	57.4	119115	قوچان	OSM relation 6555157 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+237	2	کاشمر	35.22381	58.55258	20.6	19.3	128447	کاشمر	OSM relation 6555162 (county boundary)	Wikidata P36 Q720403
+238	2	گناباد	34.38934	58.87657	54.0	40.7	132961	گناباد	OSM relation 6555290 (county boundary)	Wikidata P36 Q721046
+239	2	مشهد	36.24553	59.80227	68.4	70.9	124665	مشهد	OSM relation 6555208 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+240	2	نیشابور	36.46980	58.63340	40.0	57.2	122285	نیشابور	OSM relation 6555245 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+241	2	چناران	36.80294	59.01809	27.2	32.8	138742	چناران	OSM relation 6555279 (county boundary)	Wikidata P36 Q2570968
+242	2	خواف	34.40320	60.02222	71.6	61.9	1160544	خواف	OSM relation 6555002 (county boundary)	Wikidata P36 Q2421210
+243	2	سرخس	36.29928	60.77648	45.9	40.8	1159716	سرخس	OSM relation 6555073 (county boundary)	Wikidata P36 Q765536
+244	2	فریمان	35.69969	59.88514	49.3	32.3	134809	فریمان	OSM relation 6555137 (county boundary)	Wikidata P36 Q430494
+245	2	بردسکن	35.17265	57.35484	91.8	50.4	141349	بردسکن	OSM relation 6554917 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+246	2	رشتخوار	34.87334	59.43476	39.6	39.1	118328	رشتخوار	OSM relation 6555043 (county boundary)	Wikidata P36 Q581373
+247	2	کلات	36.83638	59.90034	51.4	50.0	31265	کلات	OSM relation 6555169 (county boundary)	Wikidata P36 Q2626972
+248	2	خلیل آباد	35.13943	58.20030	20.3	27.7	128025	خلیل آباد	OSM relation 6554996 (county boundary)	Wikidata P36 Q1771058
+249	2	مه ولات	34.98743	58.75631	47.5	35.2	134563	فیض آباد	OSM relation 6555216 (county boundary)	Wikidata P36 Q1771049
+250	2	بجستان	34.59823	58.15836	39.3	39.5	141891	بجستان	OSM relation 6554913 (county boundary)	Wikidata P36 Q2630607
+251	2	طرقبه شاندیز	36.29299	59.32555	23.7	22.4	112616	طرقبه	OSM relation 6554958 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+252	2	فیروزه	36.31534	58.41418	22.4	27.6	31020	فیروزه	OSM relation 6555145 (county boundary)	Wikidata P36 Q1771082
+253	2	جغتای	36.68221	56.98502	30.1	25.3	130091	جغتای	OSM relation 6554976 (county boundary)	Wikidata P36 Q236348
+254	2	زاوه	35.28664	59.73424	36.9	28.9	135743	دولت آباد	OSM relation 6555056 (county boundary)	Wikidata P36 Q1771085
+255	2	جوین	36.60767	57.46832	31.7	22.4	122375	نقاب	OSM relation 6554982 (county boundary)	Wikidata P36 Q80983
+256	2	باخرز	35.03535	60.30571	30.5	29.5	100689462984	باخرز	OSM relation 6554906 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+257	2	خوشاب	36.50194	58.00905	31.8	35.4	114105	سلطان آباد	OSM relation 6555006 (county boundary)	Wikidata P36 Q1771074
+258	2	داورزن	36.28669	57.06956	33.6	26.5	137125	داورزن	OSM relation 6555011 (county boundary)	Wikidata P36 Q1771089
+259	2	صالح آباد	35.70159	60.95310	33.6	35.2	1159752	صالح آباد	OSM relation 6555647 (county boundary)	Wikidata P36 Q1770115
+260	2	کوهسرخ	35.57019	58.43949	30.2	29.3	118454	ریوش	OSM relation 11096697 (county boundary)	Wikidata P36 Q1770199
+261	2	زبرخان	36.08207	59.08953	18.3	26.3			OSM relation 11093556 (county boundary)	unknown
+262	2	ششتمد	35.83599	57.94337	39.5	36.7	115226	ششتمد	OSM relation 11093557 (county boundary)	Wikidata P36 Q1771069
+263	2	گلبهار	36.55087	59.16708	21.7	27.3	7082152	گلبهار	OSM relation 12173252 (county boundary)	Wikidata P36 Q29396461
+264	2	میان جلگه	35.89650	58.61109	35.6	31.8	135218	عشق آباد	OSM relation 6556233 (county boundary)	Wikidata P36 Q1770147
+265	2	اردستان	33.56419	52.54276	54.9	85.7	143052	اردستان	OSM relation 6554872 (county boundary)	Wikidata P36 Q639119
+266	2	اصفهان	32.58830	51.80829	27.2	27.8	418863	اصفهان	OSM relation 6554888 (county boundary)	Wikidata P36 Q42053
+267	2	خمینی شهر	32.68557	51.51129	8.3	10.3	418710	خمینی شهر	OSM relation 6554998 (county boundary)	Wikidata P36 Q720001
+268	2	خوانسار	33.25248	50.38082	30.8	18.6	127033	خوانسار	OSM relation 6555003 (county boundary)	Wikidata P36 Q2718227
+269	2	سمیرم	31.28290	51.59935	33.7	63.4	116406	سمیرم	OSM relation 6555085 (county boundary)	Wikidata P36 Q2718234
+270	2	فریدن	32.97662	50.40160	20.7	23.4	137929	داران	OSM relation 6555134 (county boundary)	Wikidata P36 Q2407798
+271	2	فریدونشهر	32.85392	50.00149	31.9	26.0	134601	فریدونشهر	OSM relation 6555135 (county boundary)	Wikidata P36 Q2321858
+272	2	فلاورجان	32.51825	51.53493	12.4	10.9	418851	فلاورجان	OSM relation 6555139 (county boundary)	Wikidata P36 Q2421737
+273	2	شهرضا	31.86038	51.87962	28.1	55.6	418533	شهرضا	OSM relation 6555106 (county boundary)	Wikidata P36 Q765571
+274	2	کاشان	33.92408	51.28234	41.2	52.3	128476	کاشان	OSM relation 6555161 (county boundary)	Wikidata P36 Q240475
+275	2	گلپایگان	33.45016	50.38774	37.9	23.1	133037	گلپایگان	OSM relation 6555288 (county boundary)	Wikidata P36 Q720421
+276	2	لنجان	32.39819	51.22417	23.7	20.5	418418	زرین شهر	OSM relation 6555190 (county boundary)	Wikidata P36 Q765759
+277	2	نایین	33.41460	53.65975	101.3	96.4	122869	نایین	OSM relation 6555231 (county boundary)	Wikidata P36 Q720388
+278	2	نجف آباد	32.94756	51.04854	41.7	45.0	418606	نجف آباد	OSM relation 6555232 (county boundary)	Wikidata P36 Q721198
+279	2	نطنز	33.57660	51.90834	42.8	39.6	122491	نطنز	OSM relation 6555234 (county boundary)	Wikidata P36 Q124669
+280	2	شاهین شهرو میمه	33.30076	51.18548	52.8	55.9	417472	شاهین شهر	OSM relation 6555100 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+281	2	مبارکه	32.28069	51.50597	27.9	24.1	418625	مبارکه	OSM relation 6555197 (county boundary)	Wikidata P36 Q81440
+282	2	آران و بیدگل	34.17278	51.87718	52.7	39.8	143122	آران و بیدگل	OSM relation 6554858 (county boundary)	Wikidata P36 Q2431335
+283	2	تیران وکرون	32.78729	50.95709	32.6	30.3	418446	تیران	OSM relation 6554972 (county boundary)	Wikidata P36 Q2633350
+284	2	چادگان	32.75088	50.53294	29.8	24.1	139780	چادگان	OSM relation 6555270 (county boundary)	Wikidata P36 Q2717325
+285	2	دهاقان	31.98669	51.61644	19.0	29.0	137057	دهاقان	OSM relation 6555024 (county boundary)	Wikidata P36 Q2630618
+286	2	برخوار	33.01227	51.76546	27.9	29.4	418868	دولت آباد	OSM relation 6554916 (county boundary)	Wikidata P36 Q2616779
+287	2	خور و بیابانک	33.79132	54.92964	64.1	65.5	127029	خور	OSM relation 6555004 (county boundary)	Wikidata P36 Q2409254
+288	2	بویین و میاندشت	33.15821	50.09015	21.3	21.5	124101	بویین و میاندشت	OSM relation 6554950 (county boundary)	Wikidata P36 Q2407921
+289	2	کوهپایه	32.74571	52.39214	54.0	31.8	418681	کوهپایه	OSM relation 14474306 (county boundary)	Wikidata P36 Q4357648
+290	2	جرقویه	31.91734	52.50740	61.3	55.4	6899676	نیک آباد	OSM relation 14474282 (county boundary)	Wikidata P36 Q4371518
+291	2	ورزنه	32.32180	52.75681	32.4	28.9	112125	ورزنه	OSM relation 14474257 (county boundary)	Wikidata P36 Q2613914
+292	2	هرند	32.51878	52.33264	27.3	20.7	418806	هرند	OSM relation 14474249 (county boundary)	Wikidata P36 Q514633
+293	2	ایرانشهر	27.73783	60.23633	90.0	100.8	1160939	ایرانشهر	OSM relation 6554901 (county boundary)	Wikidata P36 Q643687
+294	2	چاه بهار	25.42039	60.85334	39.1	46.1	1161724	چاه بهار	OSM relation 6555275 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+295	2	خاش	28.11781	61.41166	114.3	72.2	1160571	خاش	OSM relation 6554987 (county boundary)	Wikidata P36 Q2112778
+296	2	زابل	31.04095	61.57763	15.3	13.4	1113217	زابل	OSM relation 6555054 (county boundary)	Wikidata P36 Q139024
+297	2	زاهدان	29.62060	60.18028	91.8	125.0	1159301	زاهدان	OSM relation 6555055 (county boundary)	Wikidata P36 Q140561
+298	2	سراوان	27.25770	62.49150	85.7	86.8	1159713	سراوان	OSM relation 6555069 (county boundary)	Wikidata P36 Q765671
+299	2	نیک شهر	26.26422	59.88729	105.0	69.5	1160110	نیک شهر	OSM relation 6555246 (county boundary)	Wikidata P36 Q2422655
+300	2	راسک	26.24814	61.65005	56.5	40.0	1159836	راسک	OSM relation 12225017 (county boundary)	Wikidata P36 Q936543
+301	2	کنارک	25.44688	60.13397	59.5	38.5	1160500	کنارک	OSM relation 6555174 (county boundary)	Wikidata P36 Q2112791
+302	2	زهک	30.83149	61.62567	15.1	21.0	1159302	زهک	OSM relation 6555061 (county boundary)	Wikidata P36 Q2423427
+303	2	هیرمند	31.20403	61.66767	18.4	26.3	1161297	دوست محمد	OSM relation 6555256 (county boundary)	Wikidata P36 Q2423607
+304	2	دلگان	27.40180	59.33651	68.7	73.7	7102155	گلمورتی	OSM relation 6555021 (county boundary)	Wikidata P36 Q2423589
+305	2	مهرستان	26.99308	61.63817	68.2	58.9	1159306	مهرستان	OSM relation 6555221 (county boundary)	Wikidata P36 Q587738
+306	2	سیب و سوران	27.33159	61.84916	65.3	79.7	7047716	سوران	OSM relation 6555091 (county boundary)	Wikidata P36 Q2403040
+307	2	نیمروز	30.97938	60.77319	78.8	59.7	100820309272	ادیمی	OSM relation 6555247 (county boundary)	Wikidata P36 Q2422726
+308	2	هامون	30.53120	61.13656	49.4	50.3	1160239	محمدآباد	OSM relation 6555248 (county boundary)	Wikidata P36 Q2423658
+309	2	میرجاوه	28.89209	61.26754	65.7	53.4	1160258	میرجاوه	OSM relation 6555228 (county boundary)	Wikidata P36 Q1716776
+310	2	قصرقند	26.05761	60.80571	49.3	47.4	1159884	قصرقند	OSM relation 6555154 (county boundary)	Wikidata P36 Q967001
+311	2	فنوج	26.71848	59.54303	51.8	38.5	134894	فنوج	OSM relation 6555140 (county boundary)	Wikidata P36 Q2423455
+312	2	بمپور	27.16577	60.25325	37.9	27.6	1161735	بمپور	OSM relation 11147665 (county boundary)	Wikidata P36 Q643711
+313	2	تفتان	28.41063	60.59718	48.8	59.2	1160088	نوک آباد	OSM relation 6556259 (county boundary)	Wikidata P36 Q2423518
+314	2	دشتیاری	25.37259	61.36647	46.5	62.2	1160121	نگور	OSM relation 12225357 (county boundary)	Wikidata P36 Q2421310
+315	2	سرباز	26.68648	61.19227	51.6	43.8	1159709	سرباز	OSM relation 6555071 (county boundary)	Wikidata P36 Q2609581
+316	2	گلشن	27.75220	62.55846	39.4	52.0	300000005365	جالق	OSM relation 6555429 (county boundary)	Wikidata P36 Q720647
+317	2	لاشار	26.74277	60.16772	30.4	31.3	1161269	اسپکه	OSM relation 6555762 (county boundary)	Wikidata P36 Q2422775
+318	2	زرآباد	25.60265	59.41776	40.3	44.6	102524703157	زرآباد	OSM relation 6555550 (county boundary)	Wikidata P36 Q5823014
+319	2	بانه	35.98833	45.85017	27.9	22.6	141584	بانه	OSM relation 5143134 (county boundary)	Wikidata P36 Q643430
+320	2	بیجار	35.92923	47.64306	54.5	54.1	140521	بیجار	OSM relation 6554955 (county boundary)	Wikidata P36 Q720596
+321	2	سقز	36.15835	46.37352	47.0	37.5	117392	سقز	OSM relation 5134018 (county boundary)	Wikidata P36 Q348972
+322	2	سنندج	35.36960	46.89325	40.5	38.7	117574	سنندج	OSM relation 6555087 (county boundary)	Wikidata P36 Q272093
+323	2	قروه	35.22410	47.83086	35.2	36.3	119161	قروه	OSM relation 6555149 (county boundary)	Wikidata P36 Q765594
+324	2	مریوان	35.57454	46.34358	34.6	28.0	124778	مریوان	OSM relation 6555206 (county boundary)	Wikidata P36 Q631517
+325	2	دیواندره	35.95120	46.94984	42.6	42.7	136156	دیواندره	OSM relation 6555030 (county boundary)	Wikidata P36 Q889022
+326	2	کامیاران	34.94762	46.91739	36.8	22.5	128905	کامیاران	OSM relation 6555163 (county boundary)	Wikidata P36 Q720616
+327	2	سروآباد	35.24082	46.38632	27.4	20.7	116739	سروآباد	OSM relation 6555077 (county boundary)	Wikidata P36 Q889017
+328	2	دهگلان	35.32986	47.35453	22.5	34.4	136773	دهگلان	OSM relation 6555026 (county boundary)	Wikidata P36 Q889008
+329	2	تویسرکان	34.54348	48.33089	23.7	23.7	112422	تویسرکان	OSM relation 6554971 (county boundary)	Wikidata P36 Q765739
+330	2	ملایر	34.32404	48.79384	36.7	37.3	125185	ملایر	OSM relation 6555211 (county boundary)	Wikidata P36 Q605209
+331	2	نهاوند	34.22174	48.24401	30.1	24.0	122915	نهاوند	OSM relation 6555239 (county boundary)	Wikidata P36 Q720045
+332	2	همدان	34.82628	48.80058	38.1	27.8	132144	همدان	OSM relation 6555253 (county boundary)	Wikidata P36 Q28587
+333	2	کبودرآهنگ	35.36750	48.38105	47.2	40.9	129904	کبودرآهنگ	OSM relation 6555164 (county boundary)	Wikidata P36 Q2639152
+334	2	اسدآباد	34.78076	48.02865	21.5	22.1	142872	اسدآباد	OSM relation 6554880 (county boundary)	Wikidata P36 Q888926
+335	2	بهار	34.98497	48.36295	25.3	22.9	142000	بهار	OSM relation 6554943 (county boundary)	Wikidata P36 Q888201
+336	2	رزن	35.47397	48.86599	27.7	30.4	118681	رزن	OSM relation 6555040 (county boundary)	Wikidata P36 Q615773
+337	2	فامنین	35.08940	49.18901	28.0	22.5	134906	فامنین	OSM relation 6555129 (county boundary)	Wikidata P36 Q957826
+338	2	درگزین	35.34732	49.23841	20.8	15.4	119160	قروه درگزین	OSM relation 12225371 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+339	2	بروجن	31.88368	51.16840	31.0	40.6	140046	بروجن	OSM relation 6554925 (county boundary)	Wikidata P36 Q888701
+340	2	شهرکرد	32.30666	50.79873	39.8	30.6	115770	شهرکرد	OSM relation 6555107 (county boundary)	Wikidata P36 Q386649
+341	2	فارسان	32.22538	50.55979	19.7	18.8	134762	فارسان	OSM relation 6555126 (county boundary)	Wikidata P36 Q2325495
+342	2	لردگان	31.45766	50.75086	40.5	26.5	125609	لردگان	OSM relation 6555189 (county boundary)	Wikidata P36 Q888694
+343	2	اردل	31.91329	50.45974	26.1	34.9	143070	اردل	OSM relation 6554874 (county boundary)	Wikidata P36 Q889142
+344	2	کوهرنگ	32.41930	50.03802	44.3	45.4	138799	چلگرد	OSM relation 6555183 (county boundary)	Wikidata P36 Q2634871
+345	2	کیار	31.90869	50.79545	27.3	29.9	115607	شلمزار	OSM relation 6555184 (county boundary)	Wikidata P36 Q888936
+346	2	سامان	32.55250	50.88268	11.7	17.8	117627	سامان	OSM relation 6555064 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+347	2	بن	32.58473	50.63524	20.9	14.9	140891	بن	OSM relation 6554935 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+348	2	خانمیرزا	31.57276	50.99341	28.5	18.3			OSM relation 11144781 (county boundary)	unknown
+349	2	فلارد	31.28743	51.19951	14.3	15.1			OSM relation 16545694 (county boundary)	unknown
+350	2	فرخ شهر	32.13184	50.99854	5.6	11.9	120678	فرخ شهر	located records (5), no OSM polygon	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+351	2	الیگودرز	33.12583	49.41779	55.5	48.2	143921	الیگودرز	OSM relation 6554891 (county boundary)	Wikidata P36 Q643166
+352	2	بروجرد	33.88642	48.75528	28.0	28.6	140044	بروجرد	OSM relation 6554920 (county boundary)	Wikidata P36 Q605454
+353	2	خرم آباد	33.38149	48.56890	44.2	54.7	127349	خرم آباد	OSM relation 6554991 (county boundary)	Wikidata P36 Q502212
+354	2	دلفان	34.06547	47.83628	41.9	30.1	24851	نورآباد	OSM relation 6555019 (county boundary)	Wikidata P36 Q720657
+355	2	دورود	33.52388	49.07622	24.9	25.7	6746708	دورود	OSM relation 6555028 (county boundary)	Wikidata P36 Q238375
+356	2	کوهدشت	33.55554	47.38444	47.3	36.0	126409	کوهدشت	OSM relation 6555182 (county boundary)	Wikidata P36 Q720059
+357	2	ازنا	33.50220	49.43467	20.2	28.1	142497	ازنا	OSM relation 6554878 (county boundary)	Wikidata P36 Q604576
+358	2	پلدختر	33.17940	47.83735	31.2	35.3	120949	پلدختر	located records (122), no OSM polygon	Wikidata P36 Q2004387
+359	2	سلسله	33.83152	48.17297	37.6	20.0	144269	الشتر	OSM relation 6555081 (county boundary)	Wikidata P36 Q967701
+360	2	چگنی	33.59079	47.94692	28.8	29.7	117345	سراب دوره	OSM relation 6555027 (county boundary)	Wikidata P36 Q1026071
+361	2	رومشکان	33.27138	47.41549	21.6	12.3	139015	چغابل	OSM relation 6555051 (county boundary)	Wikidata P36 Q2624797
+362	2	معمولان	33.13325	47.97245	43.6	47.2	125016	معمولان	OSM relation 6555266 (county boundary)	Wikidata P36 Q2621304
+363	2	ایلام	33.54213	46.52604	35.0	18.0	130802	ایلام	OSM relation 6554902 (county boundary)	Wikidata P36 Q499470
+364	2	دره شهر	33.02343	47.57388	37.1	25.2	137436	دره شهر	OSM relation 903764 (county boundary)	Wikidata P36 Q862604
+365	2	دهلران	32.66107	47.28415	71.3	70.3	136702	دهلران	OSM relation 903763 (county boundary)	Wikidata P36 Q862457
+366	2	چرداول	33.75636	46.66359	34.7	23.1	117304	سرابله	OSM relation 6555278 (county boundary)	Wikidata P36 Q2415433
+367	2	مهران	33.23843	46.29496	37.4	40.4	124291	مهران	OSM relation 903794 (county boundary)	Wikidata P36 Q720410
+368	2	آبدانان	32.84751	47.54601	45.6	37.4	145233	آبدانان	OSM relation 903762 (county boundary)	Wikidata P36 Q862554
+369	2	ایوان	33.88379	46.16127	28.3	19.2	129929	ایوان	OSM relation 903703 (county boundary)	Wikidata P36 Q368958
+370	2	ملکشاهی	33.30186	46.58976	28.4	25.0	120539	ارکواز	OSM relation 6555213 (county boundary)	Wikidata P36 Q2416578
+371	2	سیروان	33.60571	46.67493	28.4	23.2	401555	لومار	OSM relation 6555093 (county boundary)	Wikidata P36 Q4371553
+372	2	بدره	33.31318	47.02565	21.3	19.1	415694	بدره	OSM relation 6554915 (county boundary)	Wikidata P36 Q2416584
+373	2	هلیلان	33.79540	47.23243	28.8	17.1	6720364	توحید	OSM relation 11155682 (county boundary)	Wikidata P36 Q4370903
+374	2	چوار	33.70759	46.04067	35.4	22.5	138905	چوار	OSM relation 13074214 (county boundary)	Wikidata P36 Q861964
+375	2	بویراحمد	30.72942	51.34965	62.0	44.1	66093	یاسوج	OSM relation 6554954 (county boundary)	Wikidata P36 Q383129
+376	2	کهگیلویه	31.04330	50.49050	30.2	49.5	136987	دهدشت	OSM relation 6555178 (county boundary)	Wikidata P36 Q888365
+377	2	گچساران	30.29280	50.74672	38.3	39.7	136014	دوگنبدان	OSM relation 6555294 (county boundary)	Wikidata P36 Q719982
+378	2	دنا	31.03287	51.24475	35.8	29.2	137013	سی سخت	OSM relation 6555023 (county boundary)	Wikidata P36 Q533476
+379	2	بهمیی	31.01150	50.12606	25.0	30.4	125688	لیکک	OSM relation 6554948 (county boundary)	Wikidata P36 Q2630625
+380	2	چرام	30.77218	50.87177	28.0	24.0	138989	چرام	OSM relation 6555277 (county boundary)	Wikidata P36 Q888941
+381	2	باشت	30.45835	51.06868	23.3	26.0	141124	باشت	OSM relation 6554907 (county boundary)	Wikidata P36 Q888371
+382	2	لنده	30.99228	50.35922	17.7	16.5	125726	لنده	OSM relation 6555191 (county boundary)	Wikidata P36 Q888376
+383	2	مارگون	31.19612	50.82847	36.1	30.7	124771	مارگون	OSM relation 12225381 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+384	2	بوشهر	29.09274	51.07031	63.8	77.7	300000005565	بوشهر	located records (35), no OSM polygon	Wikidata P36 Q158928
+385	2	تنگستان	28.60950	51.06832	51.0	58.6	144484	اهرم	OSM relation 6554969 (county boundary)	Wikidata P36 Q968057
+386	2	دشتستان	29.24035	51.35132	60.1	62.1	140097	برازجان	OSM relation 6555017 (county boundary)	Wikidata P36 Q720683
+387	2	دشتی	28.42200	51.60245	57.6	41.5	127014	خورموج	OSM relation 6555018 (county boundary)	Wikidata P36 Q720039
+388	2	دیر	27.89274	51.57560	52.8	44.5	136280	بندردیر	OSM relation 6555031 (county boundary)	Wikidata P36 Q862479
+389	2	کنگان	27.55309	52.12587	41.4	40.3	128847	بندرکنگان	OSM relation 6555175 (county boundary)	Wikidata P36 Q862332
+390	2	گناوه	29.50609	50.42280	49.0	42.6	134217	بندرگناوه	OSM relation 6555291 (county boundary)	Wikidata P36 Q720298
+391	2	دیلم	29.84620	50.10270	52.2	50.0	141676	بندردیلم	OSM relation 6555029 (county boundary)	Wikidata P36 Q720292
+392	2	جم	27.93634	52.23663	33.4	28.1	130451	جم	OSM relation 6554978 (county boundary)	Wikidata P36 Q862336
+393	2	عسلویه	27.30504	52.51787	39.5	39.4	142857	عسلویه	OSM relation 6555123 (county boundary)	Wikidata P36 Q643944
+394	2	ابهر	36.16394	49.13553	26.1	34.5	145034	ابهر	OSM relation 6554868 (county boundary)	Wikidata P36 Q643359
+395	2	خدابنده	35.99214	48.47217	49.2	46.8	6741193	قیدار	OSM relation 6554989 (county boundary)	Wikidata P36 Q861898
+396	2	زنجان	36.84734	48.21851	65.9	44.1	111453	زنجان	OSM relation 6555060 (county boundary)	Wikidata P36 Q146699
+397	2	ایجرود	36.34453	48.19774	31.7	27.2	111246	زرین آباد	OSM relation 6554899 (county boundary)	Wikidata P36 Q862369
+398	2	خرمدره	36.26924	49.15347	16.7	14.6	41210	خرمدره	OSM relation 6554993 (county boundary)	Wikidata P36 Q862503
+399	2	طارم	36.95358	48.90357	35.3	28.5	145407	آب بر	OSM relation 6555117 (county boundary)	Wikidata P36 Q861916
+400	2	ماهنشان	36.64798	47.58915	35.2	34.7	125290	ماه نشان	OSM relation 6555196 (county boundary)	Wikidata P36 Q2629429
+401	2	سلطانیه	36.48776	48.82711	22.8	26.3	117799	سلطانیه	OSM relation 6555082 (county boundary)	Wikidata P36 Q4531
+402	2	دامغان	35.55046	54.35186	50.0	126.9	138025	دامغان	OSM relation 6555010 (county boundary)	Wikidata P36 Q720053
+403	2	سمنان	35.04556	53.80210	40.1	96.9	116402	سمنان	OSM relation 6555084 (county boundary)	Wikidata P36 Q203045
+404	2	شاهرود	35.44077	55.61093	113.1	148.2	135423	شاهرود	OSM relation 6555099 (county boundary)	Wikidata P36 Q605002
+405	2	گرمسار	34.94615	52.17266	31.5	65.1	133964	گرمسار	OSM relation 6555283 (county boundary)	Wikidata P36 Q795092
+406	2	مهدی شهر	35.88923	53.40784	37.4	31.1	7100777	مهدی شهر	OSM relation 6555218 (county boundary)	Wikidata P36 Q888688
+407	2	آرادان	34.90262	52.63504	22.4	69.5	143129	آرادان	OSM relation 6554857 (county boundary)	Wikidata P36 Q2320730
+408	2	میامی	36.61293	56.04872	69.6	65.6	124562	میامی	OSM relation 6555223 (county boundary)	Wikidata P36 Q2423532
+409	2	سرخه	34.92948	53.14843	33.6	82.2	113952	سرخه	OSM relation 6555074 (county boundary)	Wikidata P36 Q1776167
+410	2	اردکان	32.59233	54.77120	154.4	76.1	143073	اردکان	OSM relation 6554873 (county boundary)	Wikidata P36 Q580084
+411	2	بافق	31.66756	55.40690	70.4	58.8	142255	بافق	OSM relation 6554910 (county boundary)	Wikidata P36 Q799795
+412	2	تفت	31.44883	53.81579	52.3	50.0	113632	تفت	OSM relation 6554965 (county boundary)	Wikidata P36 Q30901
+413	2	مهریز	31.34448	54.64118	54.8	42.6	124274	مهریز	OSM relation 6555222 (county boundary)	Wikidata P36 Q888964
+414	2	یزد	31.86281	54.48749	32.8	22.0	111822	یزد	OSM relation 6555259 (county boundary)	Wikidata P36 Q182394
+415	2	میبد	32.00606	53.53525	67.0	40.6	124193	میبد	OSM relation 6555227 (county boundary)	Wikidata P36 Q664115
+416	2	ابرکوه	31.09263	53.37605	56.2	51.8	145427	ابرکوه	OSM relation 6554867 (county boundary)	Wikidata P36 Q919547
+417	2	اشکذر	31.98285	54.04359	34.7	25.6	66250	اشکذر	OSM relation 6554886 (county boundary)	Wikidata P36 Q643730
+418	2	خاتم	29.92522	54.33629	26.3	35.7	113556	هرات	OSM relation 6554986 (county boundary)	Wikidata P36 Q2438142
+419	2	بهاباد	32.01893	56.14154	54.2	51.4	140958	بهاباد	OSM relation 6554942 (county boundary)	Wikidata P36 Q2450216
+420	2	مروست	30.58654	54.19449	34.9	56.5	124724	مروست	OSM relation 14474227 (county boundary)	Wikidata P36 Q2450807
+421	2	زارچ	32.07288	54.57311	31.7	16.5	111407	زارچ	OSM relation 6555543 (county boundary)	Wikidata P36 Q2450195
+422	2	ابوموسی							unknown (no polygon, <3 located records)	unknown
+423	2	بندر عباس	27.51379	56.23023	83.2	55.4	141681	بندر عباس	OSM relation 6554939 (county boundary)	Wikidata P36 Q154814
+424	2	بندر لنگه	26.72345	54.29477	133.1	45.8	141665	بندر لنگه	OSM relation 6554937 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+425	2	قشم	26.73524	55.96664	80.8	46.8	119374	قشم	OSM relation 6555152 (county boundary)	Wikidata P36 Q888344
+426	2	میناب	26.94202	57.25845	58.7	56.1	123941	میناب	OSM relation 6555229 (county boundary)	Wikidata P36 Q691052
+427	2	جاسک	25.74171	58.20625	114.9	55.8	130276	بندر جاسک	OSM relation 6554975 (county boundary)	Wikidata P36 Q719781
+428	2	رودان	27.60103	57.16281	32.1	47.8	120351	دهبارز	OSM relation 6555047 (county boundary)	Wikidata P36 Q888682
+429	2	حاجی آباد	28.22778	56.04620	87.0	59.3	132382	حاجی آباد	OSM relation 6554984 (county boundary)	Wikidata P36 Q2160114
+430	2	بستک	27.19075	54.47856	77.1	32.1	141104	بستک	OSM relation 6554931 (county boundary)	Wikidata P36 Q2887669
+431	2	خمیر	27.26760	55.50821	56.9	33.6	127992	خمیر	OSM relation 6554999 (county boundary)	Wikidata P36 Q2415324
+432	2	پارسیان	27.05120	53.04452	67.5	36.7	133852	پارسیان	OSM relation 6555261 (county boundary)	Wikidata P36 Q1763105
+433	2	سیریک	26.47354	57.10168	38.2	47.9	48604	سیریک	OSM relation 6555094 (county boundary)	Wikidata P36 Q2620766
+434	2	بشاگرد	26.43417	58.12940	81.8	46.8	117116	سردشت	OSM relation 6554932 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+435	2	تهران	35.75284	51.37213	28.3	26.7	112931	تهران	OSM relation 6554970 (county boundary)	Wikidata P36 Q3616
+436	2	دماوند	35.62148	52.18031	34.0	26.8	138042	دماوند	OSM relation 6555022 (county boundary)	Wikidata P36 Q745055
+437	2	ری	35.34635	51.29145	37.3	29.8	9533872	ری	OSM relation 6555053 (county boundary)	Wikidata P36 Q636188
+438	2	شمیرانات	35.90685	51.60736	24.6	18.9	113514	تجریش	OSM relation 6555104 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+439	2	ورامین	35.12910	51.75616	27.0	30.5	112214	ورامین	OSM relation 6555257 (county boundary)	Wikidata P36 Q518985
+440	2	شهریار	35.61024	51.03588	18.9	13.2	143860	شهریار	OSM relation 6555108 (county boundary)	Wikidata P36 Q2663243
+441	2	اسلامشهر	35.58177	51.24918	8.1	9.6	449504	اسلامشهر	OSM relation 6554884 (county boundary)	Wikidata P36 Q862519
+442	2	رباط‌کریم	35.48982	51.04666	15.4	9.6	118367	رباط‌کریم	OSM relation 6555039 (county boundary)	Wikidata P36 Q967688
+443	2	پاکدشت	35.47683	51.77044	15.6	19.3	9478811	پاکدشت	OSM relation 6555263 (county boundary)	Wikidata P36 Q720714
+444	2	فیروزکوه	35.70103	52.66067	42.0	33.2	134462	فیروزکوه	OSM relation 6555144 (county boundary)	Wikidata P36 Q1026069
+445	2	قدس	35.70612	51.10912	8.6	4.4	120292	قدس	OSM relation 6555148 (county boundary)	Wikidata P36 Q766974
+446	2	ملارد	35.61270	50.68814	30.5	13.3	125188	ملارد	OSM relation 6555210 (county boundary)	Wikidata P36 Q2538472
+447	2	پیشوا	35.32984	51.74896	10.8	7.9	120972	پیشوا	OSM relation 6555269 (county boundary)	Wikidata P36 Q720560
+448	2	بهارستان	35.52943	51.16558	4.2	6.9	13405749	نسیم شهر	OSM relation 6554945 (county boundary)	Wikidata P36 Q2629444
+449	2	پردیس	35.68998	51.78991	9.7	12.1	6681051	پردیس	OSM relation 6555265 (county boundary)	Wikidata P36 Q2629400
+450	2	قرچک	35.41169	51.55964	6.3	6.0	32767	قرچک	OSM relation 6555150 (county boundary)	Wikidata P36 Q2537446
+451	2	اردبیل	38.25718	48.28211	35.0	39.9	143083	اردبیل	OSM relation 6554871 (county boundary)	Wikidata P36 Q180103
+452	2	بیله سوار	39.34487	47.97522	33.0	23.7	140494	بیله سوار	OSM relation 6554957 (county boundary)	Wikidata P36 Q2725024
+453	2	خلخال	37.42495	48.54041	33.5	41.8	128008	خلخال	OSM relation 6554995 (county boundary)	Wikidata P36 Q10967863
+454	2	مشگین شهر	38.55528	47.76708	43.9	39.2	124210	مشگین شهر	OSM relation 6555209 (county boundary)	Wikidata P36 Q720048
+455	2	گرمی	39.02579	48.06662	23.4	21.1	133972	گرمی	OSM relation 6555285 (county boundary)	Wikidata P36 Q2570951
+456	2	پارس آباد	39.55694	47.87016	25.5	18.0	121380	پارس آباد	OSM relation 6555260 (county boundary)	Wikidata P36 Q720064
+457	2	کوثر	37.70636	48.27280	24.8	28.1	9514746	گیوی	OSM relation 6555180 (county boundary)	Wikidata P36 Q30833
+458	2	نمین	38.39261	48.46931	18.6	25.2	122721	نمین	OSM relation 6555238 (county boundary)	Wikidata P36 Q2549731
+459	2	نیر	37.98712	48.11192	23.0	19.0	15269	نیر	OSM relation 6555244 (county boundary)	Wikidata P36 Q720633
+460	2	سرعین	38.18805	47.99228	16.4	9.1	117048	سرعین	OSM relation 6555076 (county boundary)	Wikidata P36 Q2617493
+461	2	اصلاندوز	39.36181	47.54897	15.2	17.9	142703	اصلاندوز	OSM relation 11147752 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+462	2	انگوت	39.03843	47.69669	19.2	20.0	104431139639	انگوت	OSM relation 13074227 (county boundary)	Wikidata P36 Q4364998
+463	2	قم	34.72529	51.09852	85.9	56.9	119208	قم	OSM relation 6555156 (county boundary)	Wikidata P36 Q170573
+464	2	جعفرآباد	34.74223	50.44371	33.1	14.7	133677	جعفریه	OSM relation 6555439 (county boundary)	Wikidata P36 Q2633306
+465	2	کهک	34.36511	50.89420	17.5	23.3	122026	کهک	OSM relation 6556257 (county boundary)	Wikidata P36 Q2715670
+466	2	بویین زهرا	35.79358	49.95540	31.9	37.3	139903	بویین زهرا	OSM relation 6554949 (county boundary)	Wikidata P36 Q2630693
+467	2	تاکستان	36.01448	49.54403	33.4	38.1	113491	تاکستان	OSM relation 6554959 (county boundary)	Wikidata P36 Q655078
+468	2	قزوین	36.47120	49.85955	85.5	39.8	119505	قزوین	OSM relation 6555151 (county boundary)	Wikidata P36 Q181578
+469	2	آبیک	36.09508	50.34945	27.7	27.3	144795	آبیک	OSM relation 6554855 (county boundary)	Wikidata P36 Q783176
+470	2	البرز	36.22135	50.18051	19.1	18.8	10570	الوند	OSM relation 6554890 (county boundary)	Wikidata P36 Q1773455
+471	2	آوج	35.67110	49.22833	44.5	32.1	142642	آوج	OSM relation 6554866 (county boundary)	Wikidata P36 Q2625048
+472	2	بندرگز	36.77196	53.94983	8.6	14.2	141673	بندرگز	OSM relation 6554941 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+473	2	ترکمن	36.91265	54.10292	22.2	8.9	141653	بندرترکمن	OSM relation 6554964 (county boundary)	Wikidata P36 Q643394
+474	2	علی آباد کتول	36.84250	54.85488	19.9	27.1	144038	علی آباد	OSM relation 6555124 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+475	2	کردکوی	36.68648	54.20069	16.1	20.8	126572	کردکوی	OSM relation 6555166 (county boundary)	Wikidata P36 Q720643
+476	2	گرگان	36.75312	54.50731	23.4	25.9	132892	گرگان	OSM relation 6555286 (county boundary)	Wikidata P36 Q188155
+477	2	گنبدکاووس	37.56235	55.10342	50.6	57.8	132938	گنبدکاووس	OSM relation 6555292 (county boundary)	Wikidata P36 Q1975291
+478	2	مینودشت	37.13576	55.45751	21.9	14.8	123927	مینودشت	OSM relation 6555230 (county boundary)	Wikidata P36 Q2718241
+479	2	آق قلا	37.16315	54.52859	28.2	29.7	7329809	آق قلا	OSM relation 6554864 (county boundary)	Wikidata P36 Q2572706
+480	2	کلاله	37.55604	55.58480	32.7	27.2	129512	کلاله	OSM relation 6555171 (county boundary)	Wikidata P36 Q942587
+481	2	آزادشهر	36.98922	55.33952	24.5	21.9	110831	آزادشهر	OSM relation 6554859 (county boundary)	Wikidata P36 Q2630350
+482	2	رامیان	36.95604	55.09768	16.5	20.0	118824	رامیان	OSM relation 6555037 (county boundary)	Wikidata P36 Q2630596
+483	2	مراوه تپه	37.86224	55.92684	36.1	33.8	100835482258	مراوه تپه	OSM relation 6555203 (county boundary)	Wikidata P36 Q2724633
+484	2	گمیشان	37.15585	54.02401	33.3	22.9	40047	گمیش تپه	OSM relation 6555289 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+485	2	گالیکش	37.32434	55.67159	29.8	15.7	134282	گالیکش	OSM relation 6555280 (county boundary)	Wikidata P36 Q719094
+486	2	اسفراین	37.02940	57.38890	45.0	35.0	135298	اسفراین	OSM relation 269912 (county boundary)	Wikidata P36 Q42284
+487	2	بجنورد	37.56137	57.35756	31.6	41.2	140380	بجنورد	OSM relation 6554914 (county boundary)	Wikidata P36 Q317946
+488	2	جاجرم	37.02609	56.65234	43.1	41.7	130524	جاجرم	OSM relation 6554974 (county boundary)	Wikidata P36 Q720034
+489	2	شیروان	37.55128	57.88720	35.3	44.3	114930	شیروان	OSM relation 269911 (county boundary)	Wikidata P36 Q10881114
+490	2	فاروج	37.18899	58.17442	24.3	44.6	134745	فاروج	OSM relation 6555127 (county boundary)	Wikidata P36 Q2630643
+491	2	سملقان	37.56185	56.45542	45.5	35.3	142768	آشخانه	OSM relation 6555195 (county boundary)	ir.bin kind (GeoNames PPLA/PPLA2 or SCI name = county name)
+492	2	گرمه	37.15600	56.24021	35.6	28.4	133978	گرمه	OSM relation 6555284 (county boundary)	Wikidata P36 Q2630650
+493	2	راز و جرگلان	38.08925	56.91094	46.2	24.7	118694	راز	OSM relation 6555033 (county boundary)	Wikidata P36 Q2724644
+494	2	بام و صفی آباد	36.80216	57.88985	22.3	26.0	117916	صفی آباد	OSM relation 6555367 (county boundary)	Wikidata P36 Q2420283
+495	2	مانه	37.82891	56.78846	43.9	30.8	40788	پیش قلعه	OSM relation 6555775 (county boundary)	Wikidata P36 Q4371192
+496	2	بیرجند	33.06416	59.26189	49.3	47.8	140463	بیرجند	OSM relation 6554956 (county boundary)	Wikidata P36 Q193806
+497	2	درمیان	32.95163	60.13083	61.4	43.5	100820345120	اسدیه	OSM relation 6555012 (county boundary)	Wikidata P36 Q2420846
+498	2	سربیشه	32.43996	60.07792	78.0	50.2	117204	سربیشه	OSM relation 6555072 (county boundary)	Wikidata P36 Q2429190
+499	2	قاینات	33.72277	59.19159	60.6	53.7	120694	قاین	OSM relation 6555147 (county boundary)	Wikidata P36 Q720028
+500	2	نهبندان	31.50173	59.79466	107.7	100.2	1160120	نهبندان	OSM relation 6555240 (county boundary)	Wikidata P36 Q2429202
+501	2	سرایان	33.48311	58.32867	50.8	59.4	117232	سرایان	OSM relation 6555070 (county boundary)	Wikidata P36 Q2429147
+502	2	فردوس	33.95579	57.96923	42.2	55.3	134613	فردوس	OSM relation 6555132 (county boundary)	Wikidata P36 Q720397
+503	2	بشرویه	34.12042	57.46117	43.7	78.7	9480732	بشرویه	OSM relation 6554933 (county boundary)	Wikidata P36 Q81444
+504	2	زیرکوه	33.54143	60.21797	70.4	50.9	1161048	حاجی آباد	OSM relation 6555062 (county boundary)	Wikidata P36 Q83735
+505	2	خوسف	32.29989	58.63112	74.7	109.6	127098	خوسف	OSM relation 6555005 (county boundary)	Wikidata P36 Q1764389
+506	2	طبس	33.03099	56.81378	132.1	150.0	113659	طبس	OSM relation 6555119 (county boundary)	Wikidata P36 Q767820
+507	2	عشق آباد	34.55954	56.91380	84.9	66.4	135221	عشق آباد	OSM relation 6555500 (county boundary)	Wikidata P36 Q2450840
+508	2	کرج	35.96404	51.15044	35.9	27.9	128747	کرج	OSM relation 6555165 (county boundary)	Wikidata P36 Q36529
+509	2	ساوجبلاغ	36.00944	50.82483	23.9	16.0	8535197	مهستان	OSM relation 6555065 (county boundary)	Wikidata P36 Q720668
+510	2	نظرآباد	35.89599	50.51624	16.1	15.5	122438	نظرآباد	OSM relation 6555235 (county boundary)	Wikidata P36 Q2570924
+511	2	طالقان	36.20859	50.80559	37.3	14.2	9904	طالقان	OSM relation 6555118 (county boundary)	Wikidata P36 Q609422
+512	2	اشتهارد	35.70358	50.41907	27.0	18.3	135205	اشتهارد	OSM relation 6554885 (county boundary)	Wikidata P36 Q2625453
+513	2	فردیس	35.74059	50.96943	6.9	5.5	112179	فردیس	OSM relation 6555133 (county boundary)	Wikidata P36 Q5948920
+514	2	چهارباغ	35.82677	50.76933	12.1	8.8	41672	چهارباغ	OSM relation 6556321 (county boundary)	Wikidata P36 Q2437702

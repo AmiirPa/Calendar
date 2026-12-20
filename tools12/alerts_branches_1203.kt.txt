@@ -1,0 +1,58 @@
+            // v12.0.3: every branch builds a NotifTypes.Msg (fields row · title · range · plain body · «تفسیر سنتی» tag) → postT
+            "sc_pre", "sc_start" -> if (!late && NotifTypes.on(s.kv, "qamar")) { val start = if (kind == "sc_pre") at + s.scorpioLeadMin * 60_000L else at
+                postT(ctx, ID_SC, NotifTypes.Msg("qamar", if (kind == "sc_pre") "قمر در عقرب نزدیک است" else "قمر در عقرب آغاز شد", "قمر در عقرب",
+                    "از ${fmtDay(start)} تا ${fmtDay(x)}", "حالت محاسبه: $modeFa عقرب",
+                    "از عقد و ازدواج، سفر و آغاز کار مهم پرهیز شود؛ زمان‌ها نجومی و دقیق‌اند، پرهیز توصیه‌ی سنتی است.", "تفسیر سنتی · احکام نجوم", start)) }
+            "sc_end" -> if (!late && NotifTypes.on(s.kv, "qamar")) postT(ctx, ID_SC, NotifTypes.Msg("qamar", "قمر از عقرب خارج شد", "قمر در عقرب", "پایان: ${fmtDay(at)}", "", "", "", at))
+            "hour" -> if (!late && NotifTypes.on(s.kv, "hour")) try {
+                val h = Real.planetaryHours(at + 5000, s.lat.toDouble(), s.lon.toDouble(), zone).firstOrNull { at + 5000 in it.start until it.end }
+                if (h != null) {
+                    val ok = when (h.quality) { Quality.SAAD -> s.hourAlertSaad; Quality.NAHS -> s.hourAlertNahs; else -> s.hourAlertMixed }
+                    fun list(a: List<ir.nojum.calendar.ikh.Activity>) = a.take(4).map { it.fa }.let { if (it.size <= 1) it.joinToString("") else it.dropLast(1).joinToString("، ") + " و " + it.last() }
+                    val body = listOfNotNull(if (h.good.isNotEmpty()) "مناسب برای ${list(h.good)}" else null, if (h.avoid.isNotEmpty()) "از ${list(h.avoid)} پرهیز شود" else null).joinToString("\n")
+                    if (ok) postT(ctx, ID_HOUR, NotifTypes.Msg("hour", "ساعت ${h.planet.fa} · ${h.qualityFa}", "ساعت ${h.planet.fa}", "از ${fmt(h.start)} تا ${fmt(h.end)}", body,
+                        planetText(ctx, h.planet.name), "تفسیر سنتی · نجوم احکامی (التفهیم بیرونی)", h.start))
+                }
+            } catch (t: Throwable) { Log.w(NjApp.TAG, "hour alert", t) }
+            "saad" -> if (!late && NotifTypes.on(s.kv, "saad")) try {
+                val t = ir.nojum.calendar.gfx.data.Providers.today.today(now, s.lat.toDouble(), s.lon.toDouble(), zone.id)
+                postT(ctx, ID_SAAD, NotifTypes.Msg("saad", "امروز: ${t.saadNahsFa}", "سعد و نحس روز", "", "", "روز ${t.saadNahsFa} در تقویم سنتی؛ ساعت جاری: ${t.planetaryHourFa}", "تفسیر سنتی", at))
+            } catch (t: Throwable) { Log.w(NjApp.TAG, "saad", t) }
+            "occasion" -> if (!late && NotifTypes.on(s.kv, "occasion")) try {
+                val t = ir.nojum.calendar.gfx.data.Providers.today.today(now, s.lat.toDouble(), s.lon.toDouble(), zone.id)
+                val ev = t.occasions.filter { it.kind != 3 }
+                if (ev.isNotEmpty()) postT(ctx, ID_OCC, NotifTypes.Msg("occasion", "مناسبت‌های امروز", "مناسبت", "", ev.take(5).joinToString("\n") { (if (it.holiday) "تعطیل: " else "") + it.title }, "", "", at))
+            } catch (t: Throwable) { Log.w(NjApp.TAG, "occasion", t) }
+            "salawat" -> if (!late) Salawat.fire(ctx, s, at, x.toInt())
+            "prayer" -> if (!late && NotifTypes.on(s.kv, "adhan")) { val p = PrayerTime.values().getOrNull(x.toInt()); if (p != null) {
+                val mode = s.kv.int("adhan.sound", 0)   // 0 notification tone, 1 alarm tone (played), 2 user's adhan file, 3 vibrate only
+                val isAdhan = p == PrayerTime.FAJR || p == PrayerTime.DHUHR || p == PrayerTime.ASR || p == PrayerTime.MAGHRIB || p == PrayerTime.ISHA
+                val title = if (isAdhan) "وقت اذان ${p.titleFa}" else p.titleFa
+                postT(ctx, ID_PRAYER, NotifTypes.Msg("adhan", title, "اذان", "", "${p.titleFa}: ${fmt(at)} به افق ${s.placeName}", "", "", at, s.placeName), if (mode == 0) Notifier.CH_PRAYER else Notifier.CH_PRAYER_SILENT)
+                if ((mode == 1 || mode == 2) && isAdhan) AdhanService.start(ctx, title, "${fmt(at)} به افق ${s.placeName}")
+                if (isAdhan && s.kv.int("adhan.display", 0) == 1) AdhanActivity.show(ctx, title, "${fmt(at)} به افق ${s.placeName}",
+                    when (p) { PrayerTime.FAJR -> 0; PrayerTime.DHUHR -> 1; PrayerTime.ASR -> 2; PrayerTime.MAGHRIB -> 3; else -> 4 })
+                if (mode == 3) vibrate(ctx)
+            } }
+            "prayer_pre" -> if (!late && NotifTypes.on(s.kv, "preadhan")) { val p = PrayerTime.values().getOrNull((x / 10_000).toInt()); val m = (x % 10_000).toInt()
+                if (p != null) postT(ctx, ID_PRAYER + 1, NotifTypes.Msg("preadhan", "${Fa.d(m)} دقیقه تا ${p.titleFa}", "پیش از اذان", "", "${p.titleFa}: ${fmt(at + m * 60_000L)} به افق ${s.placeName}", "", "", at, s.placeName)) }
+            "todo" -> if (!late && NotifTypes.on(s.kv, "reminder")) try {
+                val items = s.kv.str("todo.items", "").split('\n').filter { l -> val p = l.split('|'); p.getOrNull(1) == "0" && (p.getOrNull(2)?.toLongOrNull() ?: 0L) in (at - 60_000L)..(at + 60_000L) }
+                for ((k, l) in items.withIndex()) postT(ctx, ID_TODO + k * 10, NotifTypes.Msg("reminder", "یادآور کار", "کار", "سررسید: ${fmtDay(at)}", l.substringBefore('|'), "", "", at))
+            } catch (t: Throwable) { Log.w(NjApp.TAG, "todo fire", t) }
+            "test" -> { val title = "آزمایش اذان (${fmt(at)})"
+                val mode = s.kv.int("adhan.sound", 0)
+                postT(ctx, ID_PRAYER, NotifTypes.Msg("adhan", title, "اذان", "", "هشدار آزمایشی از همان مسیر اذان واقعی رسید.", "", "", at, s.placeName), if (mode == 0) Notifier.CH_PRAYER else Notifier.CH_PRAYER_SILENT)
+                if (mode == 1 || mode == 2) AdhanService.start(ctx, title, "پخش آزمایشی")
+                if (s.kv.int("adhan.display", 0) == 1) AdhanActivity.show(ctx, title, "${fmt(at)} به افق ${s.placeName}", 1)
+                if (mode == 3) vibrate(ctx) }
+            "personal" -> if (!late && NotifTypes.on(s.kv, "reminder")) try {
+                val off = zone.rules.getOffset(Instant.ofEpochMilli(now)).totalSeconds / 60; val today = CalMath.jdnOfMillis(now, off)
+                val lines = ArrayList<String>()
+                for (it in Personal.items(s.kv)) { if (!it.remind) continue; val d = Personal.daysLeft(it, today)
+                    if (it.kind == 1 && d == 0) lines += "امروز تولد/سالگرد «${it.title}» است (${Fa.d(Personal.age(it, today))} سالگی)"
+                    else if (it.kind == 1 && d == 1) lines += "فردا تولد/سالگرد «${it.title}» است"
+                    else if (it.kind != 1 && d == 0) lines += "امروز روز «${it.title}» است"
+                    else if (it.kind != 1 && (d == 1 || d == 7 || d == 30)) lines += "${Fa.d(d)} روز تا «${it.title}»" }
+                if (lines.isNotEmpty()) postT(ctx, ID_PERSONAL, NotifTypes.Msg("reminder", "یادآور روزشمار", "روزشمار", "", lines.joinToString("\n"), "", "", at))
+            } catch (t: Throwable) { Log.w(NjApp.TAG, "personal", t) }

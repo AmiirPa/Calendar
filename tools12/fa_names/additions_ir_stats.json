@@ -1,0 +1,11 @@
+{
+ "sci_osm_position": 25,
+ "osm_outside_iran_skipped": 1,
+ "osm_added_county_unknown": 7,
+ "sci_approx_position": 21965,
+ "excluded": 6083,
+ "sci_wikidata_position": 557,
+ "osm_added": 2843,
+ "existing_approx_upgraded_to_osm_position": 77,
+ "total_added": 24889
+}

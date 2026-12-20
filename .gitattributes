@@ -1,0 +1,14 @@
+*.html linguist-vendored
+*.htm linguist-vendored
+*.js linguist-vendored
+*.css linguist-vendored
+*.json linguist-vendored
+*.ipynb linguist-vendored
+docs/** linguist-documentation
+assets/** linguist-vendored
+assets_v12/** linguist-vendored
+removed_src/** linguist-vendored
+removed_assets/** linguist-vendored
+tools/places/raw/** linguist-vendored
+*.kt linguist-language=Kotlin
+*.py linguist-language=Python

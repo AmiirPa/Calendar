@@ -1,0 +1,352 @@
+#S	2.1 تقویم مرکزی
+هجری شمسی	D	cal/Jalali.kt; PV6Cal.kt JALALI (note: کبیسه نجومی ۱۲۰۶–۱۴۹۸)	—
+میلادی گریگوری	D	cal/CalMath.kt; PV6Cal.kt GREG	—
+هجری قمری محاسباتی	D	cal/Hijri.kt (TABULAR, ASTRONOMICAL, UMM_AL_QURA)	—
+هجری قمری مبتنی بر معیار رؤیت	P	Hijri.kt IRAN table (رسمی) + ASTRONOMICAL (معیار عوده)	معیار رؤیت قابل‌انتخاب (Yallop/Odeh) در خود تقویم؛ برچسب «پیش‌بینی» در همه‌ی نماها
+تقویم رویدادهای نجومی	P	PSky.kt (رجعت، مقارنه، گرفت، فصل، فاز، منزل)؛ moon-planets-year	یک تقویم ماهانه‌ی یکپارچه‌ی رویدادهای نجومی با شبکه‌ی روزها
+تقویم احکام سنتی	D	saadcal (PV6Astro SaadCalPage)، month-ikh (PMonthIkh.kt) با tradNote	—
+نمایش روزانه، هفتگی، ماهانه و سالانه	D	calviews (PV6Cal.kt) روز/هفته/ماه/سال/دهه/سده	—
+نمایش هم‌زمان سه تاریخ	D	sidebyside (PV3Time.kt)، CleanHome، اعلان تاریخ	—
+تبدیل تاریخ بین تقویم‌ها	D	convert-date (PDate.kt)، ۱۷ گاه‌شماری	—
+نمایش لحظه تحویل سال	D	nowruz (PV3Time.kt)، astro/Seasons.kt (Meeus)	—
+نمایش اعتدال بهاری و پاییزی	D	Seasons.kt، PSky.kt seasons، sun-earth-year	—
+نمایش انقلاب تابستانی و زمستانی	D	Seasons.kt، PSky.kt	—
+نمایش ماه نو و بدر	D	Lunar.phases؛ PSky.kt phases	—
+نمایش زمان تربیع ماه	D	Lunar.phases (۴ فاز)	—
+نمایش کسوف و خسوف	D	astro/Eclipses.kt؛ eclipses page (۱۹۰۰–۲۱۰۰)	—
+نمایش مقارنه و مقابله سیارات	D	Transits.aspects؛ PSky.kt؛ planet-motion (مقابله با خورشید)	—
+نمایش بارش‌های شهابی	P	PSky.kt meteorCard، PV6Astro SHOWERS (جدول ثابت IMO)	ورود بارش‌ها به شبکه‌ی تقویم ماهانه
+نمایش وضعیت قمر در عقرب	D	qamar6/scorpio؛ CleanHome «قمر در عقرب (تفسیر سنتی)»	—
+نمایش منازل قمر	D	mansions6، moonring	—
+نمایش ساعات کواکب	D	hours، hourwheel، ikh/PlanetaryHours.kt	—
+نمایش مناسبت‌های اسلامی	D	shia (PIslamic.kt) با منبع WikiShia/تقویم رسمی	—
+نمایش رویدادهای شخصی کاربر	D	occasions6 (تقویم شخصی)، countdown، todo	—
+فیلتر: رویدادهای نجومی	P	occasions6: ۲۳ دسته مناسبت روشن/خاموش (مناسبتی، نه نجومی)	افزودن دسته‌های نجومی به فیلتر تقویم
+فیلتر: رویدادهای قمری	P	مثل بالا	—
+فیلتر: رویدادهای خورشیدی	M	—	دسته‌ی فیلتر
+فیلتر: سیارات	M	—	دسته‌ی فیلتر
+فیلتر: گرفت‌ها	M	—	دسته‌ی فیلتر
+فیلتر: بارش‌های شهابی	M	—	دسته‌ی فیلتر
+فیلتر: احکام سنتی	P	سوییچ‌های اعلان قمر/سعد؛ بدون فیلتر تقویم	سوییچ سراسری «نمایش احکام سنتی» در تقویم
+فیلتر: مناسبت‌های اسلامی	D	occasions6 دسته‌ها	—
+فیلتر: رویدادهای رصدی	M	—	دسته‌ی فیلتر
+#S	2.2 ماه
+فاز ماه	D	astro/Lunar.kt info؛ moonring، CleanHome	روش (ELP/MPP02) در صفحه ذکر شود
+درصد روشنایی	D	Lunar.MoonInfo.illumination	—
+سن ماه	D	Lunar.info؛ PSky	—
+زاویه فاز	P	MoonInfo phase angle در موتور	نمایش در UI
+فاصله زمین تا ماه	D	Ephemeris؛ distance page، moon-planets-year	—
+قطر ظاهری	D	Ephemeris.angularDiameterArcsec؛ Pages1207	—
+ارتفاع و سمت ماه	D	night-altaz، sunmoon-charts، planetarium	—
+میل سماوی	P	EarthFrame/Apparent RA/Dec؛ planetarium tap (بُعد/میل)	کارت مختصات کامل ماه
+بعد سماوی	P	مثل بالا	—
+طول و عرض دایرةالبروجی	D	Ephemeris lonDeg/latDeg؛ qamar6 درجه	—
+سرعت زاویه‌ای	D	planet-motion (Calc1209 R0750)	—
+موقعیت نسبت به گره‌های مداری	P	Ephemeris.meanNodeDeg (گره میانگین)؛ PV5Sky/Pages1207	گره حقیقی + فاصله‌ی ماه از گره در صفحه‌ی ماه
+رویداد: ماه نو/تربیع اول/بدر/تربیع آخر	D	Lunar.phases؛ PSky	—
+رویداد: حضیض و اوج	D	moon-planets-year (Pages1207)	—
+رویداد: گذر از گره صعودی و نزولی (زمان)	M	فقط زاویه‌ی گره میانگین	زمان عبور ماه از گره‌ها (ریشه‌یابی عرض=۰)
+رویداد: ماه‌گرفتگی	D	Eclipses.lunarEclipses + lunarLocal	—
+رویداد: اختفای اجرام توسط ماه	D	moon-occult (Calc1209 R0196، توپوسنتریک، تطبیق‌شده)	—
+تصویر واقعی و به‌روز ماه	P	tex/moon.jpg (بافت ثابت) + فاز محاسبه‌ای	تصویر روزانه‌ی NASA Dial-a-Moon (آنلاین)
+انیمیشن چرخش و حرکت مداری	D	astrohub 3D (gfx/gl/Scenes.kt)، libration	—
+ترمیناتور، بخش روشن و تاریک، شبیه‌سازی فاز	D	SphereRaster/g.planet(phase)	—
+مسیر ماه در آسمان	P	night-altaz، sunmoon-charts (ارتفاع ماه)	مسیر روی نقشه‌ی آسمان
+مقایسه ماه در تاریخ‌های مختلف	P	sunmoon-charts «اندازه‌ی ماه»	مقایسه‌ی دو تاریخ کنار هم
+خروجی ساختار داده روز/ساعت	P	MoonInfo در حافظه	جدول/خروجی ساعتی (CSV) و moon_states
+ابرماه	P	Lunar.kt/PSky/Calc1209 «ابرماه»	تعریف مورد استفاده (آستانه‌ی فاصله) در UI ذکر شود
+اوج ارتفاع ماه	D	moon-occult R0574 بیشترین ارتفاع نصف‌النهاری	—
+فاصله زاویه‌ای ماه از خورشید (کشیدگی)	D	Ephemeris.elongationDeg؛ moon-planets-year	—
+انیمیشن زنده گردش ماه و تغییر فاز (v1)	D	astrohub، moonring	—
+#S	2.3 قمر در عقرب
+روش ۱: صورت فلکی واقعی (مرز IAU)	D	MoonInScorpio CONSTELLATION (Delporte B1875)، Constellations.kt؛ PScorpio متن مارافسای	—
+تشخیص عبور از مرز و زمان ورود/خروج	D	MoonInScorpio.intervalsExact (bisection <۱ ثانیه)	—
+نمایش موقعیت روی نقشه آسمان	P	planetarium (ماه + صورت‌ها) بدون مرز عقرب	رسم مرز Scorpius و مسیر ماه در qamar6
+روش ۲: برج عقرب استوایی ۲۱۰–۲۴۰	D	ScorpioMode.SIGN؛ qamar6	—
+نمایش درجه و دقیقه ماه	D	qamar6/PScorpio	—
+روش ۳: زودیاک نجومی‌محور (Sidereal)	D	Zodiac.kt Ayanamsa LAHIRI/FAGAN_BRADLEY؛ qamar6 «نجومی»	—
+ثبت نام ayanamsa در خروجی	P	qamar6 نام حالت	نام دقیق ayanamsa در هر ردیف و در اعلان
+روش ۴: بر اساس منابع سنتی (جدول/مرجع تاریخی)	M	SRC_SCORPIO فقط حکم؛ تعریف سنتی مستقل وجود ندارد	تعریف سنتی با مرجع (مثلاً زیج/تقویم سنتی) و برچسب
+نمایش اختلاف روش‌ها	P	qamar6 سه حالت کنار هم	جدول تفاوت دقیقه‌ای ورود/خروج بین روش‌ها
+خروجی: مدت حضور	D	PScorpio/qamar6	—
+خروجی: روش محاسبه	P	نام حالت؛ متن «زمین‌مرکزی، دقت چند ثانیه»	روش/اپمریس در هر ردیف
+خروجی: مختصات ماه	P	درجه طول	عرض دایرةالبروجی و RA/Dec در لحظه‌ی ورود/خروج
+خروجی: منبع داده (اپمریس)	M	در UI ذکر نشده (VSOP87/ELP فقط در credits)	«ELP/MPP02 + IAU 1930» زیر جدول
+خروجی: دقت زمانی محاسبه	D	PScorpio «دقت چند ثانیه»	—
+کنترل کیفیت: محاسبه از اپمریس نه جدول ثابت	P	ScorpioTable پیش‌محاسبه از همین موتور + fallback ریشه‌یابی	مستندسازی اینکه جدول از موتور تولید شده و قابل بازتولید است
+آرشیو دوره‌های گذشته (v1)	P	MoonInScorpio.previous؛ UI فقط ۱۲ ماه آینده	صفحه‌ی آرشیو با انتخاب سال
+پیش‌بینی دوره‌های آینده (v1)	D	scorpio «۱۲ ماه آینده»	—
+نمایش مقایسه‌ای برج استوایی/نجومی‌محور/صورت فلکی (v1 §13)	D	qamar6	—
+محاسبه زمان دقیق تغییر صورت فلکی ماه (v1 §13)	P	Transits.constellationIngresses در موتور	نمایش در UI
+محاسبه تا دقت ثانیه با ذکر تعریف (v1 §13)	P	دقت ثانیه در موتور، UI دقیقه	نمایش ثانیه (تنظیم seconds) + تعریف
+#S	2.4 منازل ۲۸گانه
+نمایش ۲۸ منزل	D	Lunar.MANSIONS؛ mansions6، moonring	—
+نام عربی و فارسی	D	MANSION_FA/AR	—
+نام لاتین	P	MANSION_TR (آوانگاری) در کد	نمایش در UI
+ستاره یا گروه ستاره‌ای شاخص	M	—	افزودن ستاره‌ی شاخص هر منزل (Hip id) و نمایش
+موقعیت سماوی منزل	M	—	مختصات ستاره‌ی شاخص
+محدوده طول دایرةالبروجی	P	startDeg/endDeg در مدل	نمایش در UI
+زمان ورود / خروج / مدت	P	mansionIngresses (۷ و ۳۰ روز)؛ خروج = ورود بعدی	ستون خروج و مدت
+منزل جاری	D	mansions6	—
+منزل روزهای گذشته	M	فقط آینده	انتخاب تاریخ گذشته
+پیش‌بینی منزل آینده	D	۳۰ روز آینده	—
+موقعیت در اطلس آسمان	M	—	لایه‌ی منازل در افلاک‌نما
+توضیحات تاریخی	P	متن احکام MoonIkh (سنتی)	توضیح تاریخی-نجومی جدا از حکم
+ارجاع به منابع	P	tradNote کلی «متون اختیارات»	منبع مشخص برای هر منزل
+روش‌های مرزبندی قابل انتخاب (نه فقط ۳۶۰/۲۸)	P	پارامتر ayanamsa در موتور؛ UI فقط تقسیم برابر از اعتدال (tradNote صریح)	گزینه‌ی روش (استوایی/نجومی‌محور/ستاره‌ی شاخص) در تنظیمات
+#S	2.5 ساعات کواکب
+۱۲ ساعت روز و ۱۲ ساعت شب	D	ikh/PlanetaryHours.kt	—
+طول متغیر بر اساس طلوع/غروب واقعی	D	PlanetaryHours (SunDay از RiseSet)	—
+حاکم هر ساعت + ترتیب کلدانی	D	PlanetaryHours.dayRuler؛ PHours.kt	—
+ساعت جاری و شروع ساعت بعدی	D	hours، CleanHome «ساعت کوکب»، seconds	—
+جدول کامل ساعات روز	D	hours، hourwheel	—
+ساعات روزهای آینده	D	hourwheel «هر تاریخ و ساعتی»	—
+اعلان آغاز ساعت جدید	D	NotifTypes T("hour")	—
+محاسبه برای شهرهای مختلف / موقعیت	D	PlaceStore	—
+انتخاب روش سنتی و ترتیب سیارات	P	resolveMoonHour (یک گزینه)؛ ترتیب ثابت کلدانی	انتخاب روش (مثلاً آغاز از طلوع مرئی/هندسی) و مستندات
+برچسب صریح «محاسبات سنتی»	D	PHours tradNote	—
+#S	2.6 سعد و نحس و احکام
+سعد و نحس روزها	D	ikh/DayQuality.kt؛ SaadTrad.kt با منبع هر روایت	—
+سعد اکبر/اصغر، نحس اکبر/اصغر	D	PlanetaryHours/PHours/Terms	منبع ذکر شود
+اتصالات ماه و سیارات	P	Transits.aspects؛ PSky	برچسب سنتی + جدول اتصالات ماه
+مقارنه ماه و زهره / ماه و مشتری	P	Transits.aspects (عمومی)	فهرست اختصاصی + اعلان
+مقابله‌ها و تربیع‌ها	D	Transits.allAspects	—
+اتصالات و جدایی‌های سیاره‌ای (اتصال/انصراف)	M	—	محاسبه‌ی applying/separating
+حاکم برج‌ها	D	Dignities.RULER (dignities page)	—
+جدول درجات دوازده برج (حدود/وجوه)	D	Dignities.TERMS؛ dignities page	—
+طبایع چهارگانه	P	IkhCore.elem؛ hijama/mizaj	جدول طبایع با منبع
+روزهای منسوب به سیارات	D	PlanetaryHours.dayRuler؛ SaadTrad SRC_WEEKDAY	—
+تقویم احکام منسوب به هر روز	D	saadcal، month-ikh	—
+جدول احکام منابع تاریخی	D	SaadTrad (هر روایت جدا با منبع و اعتبار سند)	—
+انتخاب منبع / مکتب	P	همه‌ی منابع جدا نمایش داده می‌شوند؛ انتخاب کاربر نیست	انتخاب منبع پیش‌فرض
+مقایسه منابع / اختلاف احکام	D	SaadTrad «هر سنت جدا، هرگز ادغام نشده»	—
+ثبت نسخه و چاپ منبع	P	SRC_* با جلد/صفحه	فیلد نسخه/ناشر
+مشاهده متن مستند	P	خلاصه‌ی منبع	متن کامل روایت
+توضیح روش استخراج حکم	P	DAY_NOTE	—
+امکان خاموش‌کردن احکام سنتی	M	فقط اعلان‌ها جدا خاموش می‌شوند	سوییچ سراسری حذف همه‌ی بخش‌های سنتی
+برچسب غیرعلمی	D	FW.tradNote «جنبه‌ی علمی ندارد»، «تفسیر سنتی» در ۱۶ فایل	یکدست کردن در همه‌ی صفحات (natal، ikh، hijama)
+#S	2.7 خورشید
+طلوع و غروب	D	astro/RiseSet.kt	—
+ظهر حقیقی	D	RiseSet.transits؛ shari-exact زوال	—
+نیمه‌شب خورشیدی	D	CleanHome «نیمه‌شب»، Shari	—
+ارتفاع و سمت لحظه‌ای	D	sunmoon-charts، sunscene	—
+میل سماوی خورشید	D	SunPrecise/SolarCalc؛ sun-earth-year	—
+فاصله زمین تا خورشید	D	Ephemeris.sunDistanceAU؛ distance	—
+طول روز و شب	D	CleanHome «طول روز»، sun-earth-year	—
+شفق مدنی/دریایی/نجومی	D	RiseSet.twilight؛ skyday	—
+حضیض و اوج زمین	D	sun-earth-year	—
+زاویه تابش	D	sun-earth-year «تابش»	—
+طول سایه	D	sunmoon-charts «ساعت سایه»	—
+مسیر روزانه خورشید	D	sunmoon-charts چهار فصل	—
+تغییر طول روز در سال (v1)	D	sun-earth-year	—
+زمان گرفت‌ها / کسوف‌های آینده	D	Eclipses.solarEclipses	—
+مدت و نوع خورشیدگرفتگی	D	Eclipses (کلی/حلقوی/جزئی)	—
+امکان مشاهده از محل کاربر	D	Eclipses.solarLocal؛ اعلان نماز آیات	—
+نمایش مسیر سایه ماه روی زمین	M	Pages1206 فقط مسیر خورشید/ساعت سایه؛ مسیر سایه‌ی ماه نیست	نقشه‌ی خط مرکزی کسوف
+تنظیم: مختصات، ارتفاع، منطقه زمانی	D	places/PlaceStore، prayerset مختصات دستی	—
+تنظیم: فشار و دمای هوا برای شکست نور	M	EarthFrame.refractionDeg پارامتر دارد؛ UI ندارد	ورودی فشار/دما
+تنظیم: نوع تصحیح شکست نور	M	—	گزینه‌ی بدون/استاندارد/سفارشی
+اوقات شرعی فجر تا نیمه‌شب شرعی	D	cal/PrayerTimes.kt؛ shari-exact	—
+روش‌های محاسبه قابل انتخاب و مستند	D	prayerset (عصر، عشا، فجر)؛ PPrayer «روش محاسبه»	—
+#S	2.8 سیارات
+صفحه مستقل برای هر سیاره	M	داده در sky/moon-planets-year/planet-compare پراکنده است	صفحه‌ی اختصاصی ۹ سیاره
+مختصات سماوی RA/Dec	P	planetarium tap؛ موتور	جدول در صفحه‌ی سیاره
+مختصات دایرةالبروجی	P	natal/dignities	—
+سمت و ارتفاع	D	night-altaz	—
+فاصله از زمین	D	distance (VSOP87)	—
+فاصله از خورشید	P	helio در موتور	نمایش
+قدر ظاهری	D	Ephemeris.magnitude؛ PSky	—
+قطر زاویه‌ای	D	moon-planets-year	—
+فاز و روشنایی سیاره	P	phase angle در موتور	نمایش کسر روشنایی (زهره/عطارد)
+سرعت ظاهری	D	planet-motion	—
+طلوع/غروب/عبور از نصف‌النهار	D	PSky riseTable «طلوع، عبور و غروب»	—
+حرکت مستقیم و رجوعی	D	Transits.stations/retrogradePeriods؛ PSky	توضیح «ظاهری» بودن رجعت
+مقابله	D	planet-motion (R0748)	—
+مقارنه با خورشید و سایر سیارات	D	Transits.aspects	—
+کشیدگی (بیشترین کشیدگی عطارد/زهره)	P	elongationDeg؛ moon-planets-year	زمان بیشترین کشیدگی
+وضعیت مشاهده‌پذیری / بهترین زمان	D	PSky «دیدنی‌های امشب، بهترین زمان»	—
+نمودار موقعیت سیاره / حرکت در ماه	P	planet-compare حلقه‌ی رجعی	نمودار ماهانه
+مقایسه چند سیاره	D	planet-compare	—
+شبیه‌سازی حرکت سیارات	D	astrohub منظومه سه‌بعدی	—
+نمایش مسیر رجوعی	D	planet-compare «حلقه‌ی حرکت رجعی»	—
+قمرهای سیارات (گالیله‌ای)	M	—	موقعیت قمرهای گالیله‌ای
+حلقه‌های زحل	P	شیب حلقه فقط در قدر	زاویه‌ی باز شدن حلقه‌ها
+پلوتو: موقعیت و اطلاعات مداری	P	PlutoTheory موقعیت	اطلاعات مداری
+اطلاعات علمی و فیزیکی	P	PKnow/glossary	دانشنامه‌ی سیاره
+هشدار نزدیک‌شدن سیاره به ماه	M	—	اعلان اجتماع ماه-سیاره
+هشدار پدیده‌های قابل مشاهده با چشم	M	—	اعلان
+#S	2.9 ستارگان و صورت‌های فلکی
+۸۸ صورت فلکی رسمی	D	astro/ConstellationData.kt؛ stars page	—
+نام فارسی، عربی، لاتین	D	ConstellationData FA + نام لاتین	—
+ستارگان شاخص و نام‌ها	D	StarCatalog name/nameFa/nameAr/designation	—
+قدر ظاهری	D	Star.mag	—
+فاصله ستاره	M	parallax در کاتالوگ نیست	افزودن parallax از Hipparcos
+نوع طیفی	M	—	افزودن sp type
+دمای سطحی و رنگ	P	رنگ از B−V (bvToRgb)	دمای سطحی از B−V
+جرم و شعاع	M	—	—
+ستارگان متغیر	M	—	—
+ستارگان دوتایی	M	—	—
+خوشه‌ها، سحابی‌ها، کهکشان‌ها (Messier/NGC/IC)	M	فقط راه شیری و متن آندرومدا	کاتالوگ Messier/NGC
+راه شیری و موقعیت آن	D	planetarium لایه‌ی راه شیری	—
+طلوع و غروب ستارگان / عبور از نصف‌النهار	P	night-altaz؛ موتور RiseSet	جدول طلوع/غروب هر ستاره
+جست‌وجو با نام فارسی/لاتین/شناسه	P	planetarium «پیدا کن» (ستاره‌های درخشان)	جست‌وجوی متنی + HIP
+جست‌وجوی اجرام نزدیک مختصات / قابل مشاهده در زمان	M	—	—
+کاتالوگ Hipparcos	D	StarCatalog (hip)	—
+کاتالوگ Gaia/BSC/Messier/NGC/IC	M	—	—
+نمایش زودیاک و صورت‌های واقعی دایرةالبروج	D	qamar6، planetarium لایه‌ی دایرةالبروج	—
+#S	2.10 رویدادهای نجومی
+خورشیدگرفتگی کلی/حلقوی/جزئی	D	Eclipses.kt	—
+ماه‌گرفتگی کلی/جزئی/نیم‌سایه‌ای	D	Eclipses.kt	—
+بارش شهابی	P	جدول ثابت تاریخ اوج/ZHR + روشنایی ماه	بازه‌ی فعالیت، رادیانت، ارتفاع رادیانت، سرعت، توصیه
+دنباله‌دارها	P	aurora page «دنباله‌دارهای شناخته‌شده» (متنی)	موقعیت/قدر از MPC
+سیارک‌ها	M	—	MPC
+اختفای ستارگان	D	moon-occult	—
+گذر سیارات (عطارد/زهره)	D	transits-mv (۱۹۹۹–۲۱۲۵)	—
+مقارنه‌ها / مقابله‌ها	D	Transits، planet-motion	—
+اعتدالین و انقلابین	D	Seasons	—
+گذر ISS	M	فقط ارتفاع مدار در distance	TLE + SGP4
+گذر ماهواره‌ها	M	—	TLE
+داده هر رویداد: شروع/اوج/پایان	P	گرفت‌ها: بله؛ بقیه فقط لحظه	ساختار یکپارچه‌ی Event
+محدوده و مختصات مشاهده	P	گرفت محلی	—
+میزان اهمیت / شرایط مشاهده	M	—	—
+منابع / وضعیت قطعیت / زمان آخرین به‌روزرسانی	M	—	فیلد source/confidence
+پدیده‌های نادر (v1)	M	—	—
+#S	2.11 نقشه زنده آسمان
+نقشه تعاملی، ستارگان، صورت‌ها، سیارات، ماه و خورشید	D	planetarium (PV5Sky.kt)	—
+کهکشان‌ها و سحابی‌ها / اجرام Messier	M	فقط راه شیری	—
+خط دایرةالبروج، استوای سماوی، افق محلی	D	PV5Sky لایه‌ها	—
+زوم و جابه‌جایی	D	PV5Sky fov	—
+جست‌وجوی جرم	P	«پیدا کن» (فهرست ثابت)	جست‌وجوی متنی
+انتخاب زمان دلخواه / شبیه‌سازی زمان جلو-عقب	D	PV5Sky ±ساعت/روز/ماه/سال، سرعت ۶۰×	—
+تاریخ‌های تاریخی و آینده	D	همان	—
+آسمان شهرهای مختلف	D	PlaceStore	—
+اطلاعات با لمس جرم	D	PV5Sky tap (بُعد، میل، قدر، طلوع)	—
+مسیر حرکت اجرام	M	—	ردپای ماه/سیاره
+حالت شب قرمز	M	—	فیلتر قرمز
+نمایش سه‌بعدی	D	«آسمان سه‌بعدی با حسگر گوشی»، SceneActivity	—
+واقعیت افزوده (دوربین)	M	—	CameraX پس‌زمینه
+حسگرها: Rotation vector/قطب‌نما + انحراف مغناطیسی	P	TYPE_ROTATION_VECTOR؛ GeomagneticField در قبله	اعمال انحراف مغناطیسی و کالیبراسیون در افلاک‌نما
+#S	2.12 رؤیت هلال
+زمان مقارنه، سن، جدایی، ارتفاع، ضخامت، مکث، اختلاف سمت	P	cal/MoonCalc.crescent (همه محاسبه می‌شود)	صفحه‌ی رؤیت هلال که این پارامترها را نشان دهد
+مدل Yallop	P	MoonCalc yallopQ (UI ندارد)	—
+مدل Odeh	P	Hijri.maxOdehV؛ hijri-months «با چشم/ابزار/دشوار»	—
+خروجی: معیار، پارامترها، محدودیت مدل	P	متن «معیار عوده؛ ملاک اعلام رسمی»	نمایش پارامترها
+تفاوت پیش‌بینی با رؤیت واقعی	M	—	ثبت گزارش رسمی کنار پیش‌بینی
+اختلاف رؤیت در شهرهای مختلف / نقشه رؤیت	M	—	نقشه‌ی منحنی رؤیت
+درجه اطمینان پیش‌بینی (v1 §13)	P	طبقه‌بندی عوده	—
+#S	2.13 آب‌وهوا و کیفیت رصد
+ابرناکی، رطوبت، دما، باد، دید افقی	D	conv/Weather.kt (Open-Meteo)، PWeather	—
+ابر در ارتفاع‌های مختلف	M	—	cloud_cover_low/mid/high
+Seeing / Transparency	M	telescope-calc فقط	—
+آلودگی نوری / تاریکی آسمان	M	—	نقشه‌ی Bortle/VIIRS
+امتیاز رصد با توضیح	M	—	شاخص ترکیبی
+#S	2.14 دستیار هوش مصنوعی
+دستیار پرسش‌وپاسخ نجومی	M	—	—
+گزارش روزانه/ماهانه خودکار	P	share-studio «گزارش سال»، تصویر روز	گزارش نجومی روزانه‌ی متنی
+#S	3-4 معماری و موتور
+Kotlin	D	کل کد	—
+Jetpack Compose / Hilt / DataStore / Room / Gradle	M	UI کانواس سفارشی، ساخت دستی build.sh	تصمیم آگاهانه؛ در سند ثبت شود
+موتور نجومی مستقل از UI	D	پکیج astro/ و cal/	—
+WorkManager/Exact alarm با جایگزین	D	Jobs.kt، Alerts.kt setAlarmClock، canScheduleExactAlarms	—
+اپمریس: VSOP87/ELP-MPP02/Pluto	D	astro/Theories.kt	—
+JPL DE440/Horizons/SPICE	P	docs/sources/horizons (اعتبارسنجی)؛ در اپ نیست	مقایسه با JPL در UI
+IAU SOFA	M	—	—
+مختصات استوایی، افقی، دایرةالبروجی	D	EarthFrame/Apparent	—
+زمین‌مرکزی/توپوسنتریک	D	EarthFrame.topocentric	—
+هلیوسنتریک	D	Vsop87.heliocentric	—
+Precession / Nutation / Aberration	D	EarthFrame، Apparent	—
+Parallax / Topocentric	D	EarthFrame.topocentric	—
+Refraction	D	EarthFrame.refractionDeg	—
+Light-time	D	Ephemeris (light-time)	—
+Proper motion	D	Star.meanRaDecAt	—
+اعلام تصحیحات اعمال‌شده در هر محاسبه	M	—	برچسب تصحیحات
+UTC/TT/ΔT/JD	D	AstroTime.kt	—
+UT1 / TDB / MJD	P	UT1 در AstroTime؛ MJD در PClock/PDate	TDB
+LST	D	EarthFrame.lastDeg؛ astrolabe	—
+ذخیره به UTC، تبدیل فقط هنگام نمایش	D	epochMs در همه‌ی موتور	—
+حل عددی Bisection/Brent	D	MoonInScorpio، Transits	—
+تمایز مقارنه طولی و کمترین جدایی	P	Calc1209 conj «هم‌طولی»	برچسب نوع رویداد
+#S	6 پایگاه داده
+جداول users/locations/calendar_days	P	places در SQLite (Sql12Android)	—
+astronomical_events / moon_states / planetary_positions	M	محاسبه در لحظه	—
+lunar_mansions / qamar_periods / planetary_hours	M	—	—
+traditional_rules / sources	P	assets/ikh/days.json با منبع	جدول sources
+notifications / user_observations / calculation_logs	M	—	—
+نسخه‌بندی محاسبات و مهاجرت دیتابیس	M	—	—
+#S	7 اعلان‌ها
+ورود و خروج ماه به عقرب	D	NotifTypes qamar (پیش، ورود، خروج)	—
+تغییر منزل قمر	M	—	—
+آغاز ساعات کواکب	D	T("hour")	—
+ماه نو / بدر / تغییر فاز	M	—	—
+حضیض و اوج ماه	M	—	—
+کسوف و خسوف	D	Alerts «گرفت و نماز آیات» (محلی)	—
+مقارنه سیارات / ماه-زهره / ماه-مشتری	M	—	—
+بارش شهابی	M	—	—
+عبور ISS	M	—	—
+طلوع و غروب خورشید	P	اذان (مغرب/طلوع) دارد	هشدار طلوع/غروب نجومی
+زمان مناسب رصد / مریخ / دنباله‌دار	M	—	—
+اعتدال و انقلاب	M	—	—
+تغییر وضعیت آب‌وهوا	M	Jobs.kt هر ۳ ساعت به‌روزرسانی بی‌اعلان	—
+انتخاب زمان، دسته، روشن/خاموش هر نوع	D	notifs (NotifTypes) ۹ نوع	—
+اعلان اختصاصی برای یک جرم/پدیده	M	—	—
+گروه‌بندی / اولویت	P	کانال‌ها و setGroup	—
+عدم مزاحمت / توقف موقت	P	snooze در todo	—
+#S	8 رابط کاربری
+حالت‌ها: روشن / تیره	D	Theme، LightAdapt/DarkAdapt	—
+حالت شب قرمز (Astronomy Night)	M	—	—
+High Contrast	M	—	—
+منوی اصلی ۱۸ گزینه‌ای (امروز، ماه، خورشید، منظومه، ...)	P	ابزارها به‌صورت کاشی و hub	چیدمان منو مطابق spec
+داشبورد امروز: تاریخ سه‌گانه، ماه، طلوع/غروب	D	CleanHome	—
+داشبورد: قمر در عقرب، ساعات کواکب (با برچسب سنتی)	D	CleanHome «(تفسیر سنتی)»	—
+داشبورد: منزل قمر، وضعیت سیارات	P	کارت‌های خانه بسته به چیدمان	—
+داشبورد: رویدادهای امشب، شهاب‌های فعال، وضعیت رصد	P	PSky «دیدنی‌های امشب» در صفحه‌ی جدا	کارت امشب در خانه
+داشبورد: وضعیت گره‌های مداری (v1)	M	—	—
+داشبورد: احکام سعد و نحس با ذکر منبع (v1)	P	CleanHome سعد و نحس بدون منبع؛ منبع در saadnahs	—
+انتخاب صفحه شروع	M	—	—
+انتخاب روش محاسبات / تقویم / دقت نمایش	P	prayerset، qamar mode، seconds	—
+#S	9 آفلاین و حریم خصوصی
+کارکرد آفلاین هسته	D	همه‌ی موتور محلی؛ اینترنت فقط آب‌وهوا/RSS/ارز	—
+دریافت اپمریس/رویداد/تصاویر/مأموریت‌ها آنلاین	M	—	—
+مکان دستی، مجوز فقط هنگام نیاز	D	PlacesPage جست‌وجوی شهر/روستا	—
+عدم نیاز به حساب کاربری	D	—	—
+حذف داده‌های شخصی	P	backup «بازنشانی»	—
+#S	10 منابع
+صفحه منابع و مجوزها	D	credits (Pages12b CreditsPage)	—
+منبع برای مناسبت‌ها	D	occdesc، shia با منبع	—
+IMO برای بارش‌ها	P	ذکر IMO در کد	ذکر در UI
+MPC برای سیارک/دنباله‌دار	M	—	—
+#S	11 آزمون
+تست‌های مرجع (فاز، مقارنه، اختفا، گذر)	D	test/v12/Val1209.kt؛ docs/astro_val_1209.md	—
+تست افلاک‌نما	D	docs/planetarium_validation.md	—
+تست همه‌ی روش‌های قمر در عقرب و منازل و ساعات	P	test/astro	—
+تست جغرافیایی (قطبی، نیمکره جنوبی)	P	—	—
+تست روی گوشی واقعی	M	V12_STATUS «روی گوشی تست نشده»	—
+هیچ محاسبه بدون برچسب روش نمایش داده نشود	P	روش در اوقات شرعی، تقویم‌ها، قمر، منازل؛ نه در خانه/سیارات/خورشید	برچسب روش در همه‌ی کارت‌ها
+نمایش میزان خطا و منبع داده (v1 §13)	P	دقت قمر؛ docs	—
+مقایسه با JPL در اپ (v1 §13)	M	فقط در docs	—
+#S	v1 اطلس و موارد دیگر
+فرهنگ لغت نجوم	D	glossary	—
+دایرةالمعارف اجرام / دانشنامه سیارات	P	PKnow، stars	—
+تاریخچه اکتشافات / زندگینامه دانشمندان	P	PKnow (صوفی و ...)	—
+تصاویر تلسکوپی	M	—	—
+مأموریت‌های فضایی	M	—	—
+نجوم اسلامی: بیرونی، طوسی، رصدخانه‌ها	P	PKnow	—
+اسطرلاب و کاربرد	D	astrolabe	—
+ثبت محل‌های رصد / تقویم رصد / مشاهدات تلسکوپ / عکس با موقعیت	M	places علاقه‌مندی‌ها فقط	دفترچه‌ی رصد
+خروجی PDF ماهانه	D	share-studio «PDF ماه»	—
+ویجت	D	Widgets*، WidgetConfig12	—
+چند زبان	P	نام برنامه به زبان‌ها؛ UI فارسی	—
+انتخاب منطقه زمانی / چند شهر	D	worldclock، tz override، prayer2	—
+مقایسه آسمان دو شهر	P	prayer2 (اوقات دو شهر)	—
+ابزار: ماشین‌حساب قمر در عقرب، منازل، فاز، فاصله، ساعات	D	qamar6، mansions6، moonring، distance، hourwheel	—
+ابزار: طلوع و غروب برای هر مختصات	D	places مختصات دستی	—
+ابزار: ماشین‌حساب کسوف/خسوف	D	eclipses + Eclipses.contact	—
+ابزار: ماشین‌حساب مقارنه (فاصله زاویه‌ای دو جرم)	P	separationDeg در موتور	ابزار ورودی دلخواه
+ابزار: مبدل مختصات	M	—	—
+ابزار: ماشین‌حساب قدر	M	telescope-calc حد قدر	—
+ابزار: محاسبه زمان رصد هر جرم	P	PSky بهترین زمان سیارات	—
+ابزار: ماشین‌حساب تلسکوپ	D	telescope-calc	—
+نمودار ۲۴ ساعت ماه و سیارات	D	night-altaz	—
+تاریخچه تغییرات موقعیت	M	—	—
+افزونه روش‌های جدید	M	—	—
+شفق قطبی / نور منطقه‌البروجی	P	aurora page متنی	پیش‌بینی Kp
