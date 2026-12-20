@@ -63,6 +63,14 @@ class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
         val imgCache = HashMap<String, BufferedImage>()
         val layerCache = HashMap<String, BufferedImage>()
         val planetCache = HashMap<String, BufferedImage>()
+        val asyncCache = HashMap<String, BufferedImage>()
+        /** v13: texture loader for the CPU globe renderer (largest power-of-two level ≤ maxW, like inSampleSize). */
+        fun installTex() { if (TexPix.loader != null) return
+            TexPix.loader = { asset, maxW -> val src = readImg(if (asset.startsWith("/")) File(asset) else File("$NJ/assets/$asset"))
+                var s = 1; while (src.width / (s * 2) >= maxW) s *= 2
+                val w = src.width / s; val h = src.height / s
+                val b = if (s == 1) src else BufferedImage(w, h, BufferedImage.TYPE_INT_RGB).also { val gg = it.createGraphics(); gg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR); gg.drawImage(src, 0, 0, w, h, null); gg.dispose() }
+                Tex(b.getRGB(0, 0, w, h, null, 0, w), w, h) } }
         val quranFonts = HashMap<Int, Font>()
         fun tex(asset: String) = texCache.getOrPut(asset) {
             val src = readImg(if (asset.startsWith("/")) File(asset) else File("$NJ/assets/$asset")); val tw = 1024; val th = 512
@@ -72,7 +80,7 @@ class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
         }
     }
 
-    init { setup(g2); g2.scale(dpScale.toDouble(), dpScale.toDouble()) }
+    init { setup(g2); g2.scale(dpScale.toDouble(), dpScale.toDouble()); installTex(); Ui.pxPerDp = dpScale }
     private fun setup(g: Graphics2D) {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
@@ -181,6 +189,11 @@ class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
         }
         val old = g2.composite; g2.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha.coerceIn(0f, 1f))
         g2.drawImage(im, AffineTransform(r * 2 / px, 0f, 0f, r * 2 / px, cx - r, cy - r), null); g2.composite = old
+    }
+    override fun async(key: String, pw: Int, ph: Int, x: Float, y: Float, w: Float, h: Float, alpha: Float, produce: () -> IntArray?): Boolean {
+        val im = asyncCache.getOrPut(key) { val px = produce() ?: return false; BufferedImage(pw, ph, BufferedImage.TYPE_INT_ARGB).also { it.setRGB(0, 0, pw, ph, px, 0, pw) } }
+        val old = g2.composite; g2.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (alpha * this.alpha).coerceIn(0f, 1f))
+        g2.drawImage(im, AffineTransform(w / pw, 0f, 0f, h / ph, x, y), null); g2.composite = old; return true
     }
     override fun cached(key: String, x: Float, y: Float, w: Float, h: Float, draw: (G2) -> Unit) {
         if (Check.on) { save(); translate(x, y); clipRect(0f, 0f, w, h); draw(this); restore(); return }

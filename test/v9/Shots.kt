@@ -43,6 +43,7 @@ object Shots {
                     ts.sort(); println("perf ${a.getOrElse(2) { "-" }} frames=$n avg=${"%.2f".format(ts.average() / 1e6)}ms p50=${"%.2f".format(ts[n / 2] / 1e6)}ms p95=${"%.2f".format(ts[(n * 95) / 100] / 1e6)}ms (JVM/AWT software render)") }
                 "placekb" -> { ir.nojum.calendar.gfx.ui.feat.FPick.place(app) {}; frame(500) }   // v12.3 #136: in-app keyboard place dialog
                 "open" -> app.openFeature(a[1])
+                "day" -> Cal13.openDay(app, DayCache.todayJdn(host.settings, clock) + (a.getOrNull(1)?.toInt() ?: 0))   // v13 day page
                 "kv" -> { val v = a[2]; kv.put(a[1], v.toIntOrNull() ?: v.toFloatOrNull() ?: v.toBooleanStrictOrNull() ?: v); app.restyle() }
                 "dark" -> { kv.put("ui.mode", 2); app.restyle() }
                 "light" -> { kv.put("ui.mode", 1); app.restyle() }
