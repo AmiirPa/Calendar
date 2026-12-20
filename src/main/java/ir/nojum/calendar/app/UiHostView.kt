@@ -113,8 +113,8 @@ class UiHostView(ctx: Context, var surface: UiSurface, private val transparent: 
             // v12.2 battery («no redraw when idle»): ambient motion runs only while the user is interacting; after 10 s without a touch
             // (immediately in battery saver / lite) the view stops redrawing entirely. Minute-level content is refreshed by the single
             // minute-boundary invalidate in MainActivity's ticker; a touch restarts the motion.
-            val stop = powerSave || Ui.lite || Ui.reduceMotion || (Ui.idleStopMs > 0 && idleMs > Ui.idleStopMs)
-            if (!stop) postInvalidateDelayed(1000L / Ui.ambientFps.coerceIn(5, 30)) /* #83: ≤ 30 fps */
+            val stop = powerSave || Ui.saver || Ui.lite || Ui.reduceMotion || (Ui.idleStopMs > 0 && idleMs > Ui.idleStopMs)
+            if (!stop) postInvalidateDelayed(1000L / Ui.ambientFps.coerceIn(5, 60)) /* #83: ≤ 30 fps */
             else if (Ui.needSecond) postInvalidateDelayed(1005L - now % 1000L)
             lastFrame = 0L
         } else { if (Ui.needSecond) postInvalidateDelayed(1005L - now % 1000L); lastFrame = 0L }   // v12.4: clocks tick at 1 Hz, also in lite
@@ -150,8 +150,16 @@ object SettingsSync {
     private val PREFIX = listOf("widget.", "wcfg.", "notif.", "n12.", "n13.", "n14.", "n6.", "n8.", "nt.", "fmt.", "sec.", "ui.", "theme", "digits", "place.", "prayer", "adhan.", "hijri", "font", "icon", "status", "astral", "dyn", "w9.", "cal.", "tz.", "sal.", "ayat", "todo.", "personal", "rem", "fx.", "sec.", "astro", "qamar", "hour", "saad", "occ", "lang", "num", "week")
     private val run = Runnable { val c = ctx ?: return@Runnable; last = System.currentTimeMillis()
         Thread { try { NjApp.warmUpBlocking(c); Notifier.refreshAll(c, "settings") } catch (t: Throwable) { android.util.Log.w(NjApp.TAG, "settings sync", t) } }.start() }
+    /** v13.1 instant apply: keys that change what the app itself shows → the open screens restyle on the next frame (debounced
+     *  120 ms, coalesced); the notification + widgets follow 250 ms later (was 1.2–3 s). */
+    private val UI_PREFIX = listOf("ui.", "theme", "font", "cal.", "fmt.", "digits", "num", "week", "fx.", "home", "src.", "astral", "prayer", "hijri", "place.",
+        "lang", "terms", "quran", "hol.", "dot.", "tz.", "occ", "saad", "astro", "earth.", "graphics", "input.", "wk")
+    @Volatile var onUi: (() -> Unit)? = null
+    @Volatile var applying = false
+    private val runUi = Runnable { val f = onUi ?: return@Runnable; applying = true; try { f() } catch (t: Throwable) { android.util.Log.w(NjApp.TAG, "live apply", t) } finally { applying = false } }
     fun changed(k: String) {
+        if (!applying && UI_PREFIX.any { k.startsWith(it) }) { h.removeCallbacks(runUi); h.postDelayed(runUi, 120L) }
         if (ctx == null || PREFIX.none { k.startsWith(it) }) return
-        h.removeCallbacks(run); h.postDelayed(run, maxOf(1200L, 3000L - (System.currentTimeMillis() - last)))
+        h.removeCallbacks(run); h.postDelayed(run, maxOf(250L, 600L - (System.currentTimeMillis() - last)))
     }
 }

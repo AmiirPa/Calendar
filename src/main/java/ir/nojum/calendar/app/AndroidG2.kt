@@ -28,13 +28,13 @@ object FontManager {
             faces = if (f != null && f.exists()) {
                 val base = try { Typeface.createFromFile(f) } catch (e: Exception) { null }
                 if (base == null) bundled(ctx) else if (Build.VERSION.SDK_INT >= 28)
-                    arrayOf(Typeface.create(base, 400, false), Typeface.create(base, 700, false), Typeface.create(base, 900, false))
-                else arrayOf(base, Typeface.create(base, Typeface.BOLD), Typeface.create(base, Typeface.BOLD))
+                    arrayOf(Typeface.create(base, 400, false), Typeface.create(base, 700, false), Typeface.create(base, 900, false), Typeface.create(base, 500, false))
+                else arrayOf(base, Typeface.create(base, Typeface.BOLD), Typeface.create(base, Typeface.BOLD), base)
             } else bundled(ctx)
             loadedKey = key
         }
     }
-    private fun bundled(ctx: Context): Array<Typeface> = bundledFaces ?: synchronized(this) { bundledFaces ?: arrayOf("Regular", "Bold", "Black").map { Typeface.createFromAsset(ctx.assets, "fonts/Vazirmatn-$it.ttf") }.toTypedArray().also { bundledFaces = it } }
+    private fun bundled(ctx: Context): Array<Typeface> = bundledFaces ?: synchronized(this) { bundledFaces ?: arrayOf("Regular", "Bold", "Black", "Medium").map { Typeface.createFromAsset(ctx.assets, "fonts/Vazirmatn-$it.ttf") }.toTypedArray().also { bundledFaces = it } }
     @Volatile private var scheFaces: Array<Typeface>? = null
     /** v12.4 size: Scheherazade New is shipped once, as res/font/nj_naskh_r.ttf (the assets/fonts copy was byte-identical).
      *  res.getFont first; on receivers where that fails (#82) the same resource file is read raw and loaded from a cache copy. */
@@ -47,7 +47,7 @@ object FontManager {
             Typeface.createFromFile(f) }
     }.also { naskh = it } }
     @Volatile var appCtx: Context? = null
-    fun face(w: Int): Typeface = (override.get() ?: faces)?.get(w.coerceIn(0, 2)) ?: Typeface.DEFAULT
+    fun face(w: Int): Typeface = (override.get() ?: faces)?.let { it.getOrNull(w.coerceIn(0, 3)) ?: it[if (w == 3) 0 else 1] } ?: Typeface.DEFAULT   // v13.1: 3 = Vazirmatn Medium (M3 title / label weight)
     /** v12: per-thread face override for widget bitmaps (widget.font: 1 Vazirmatn, 2 Scheherazade New, 3 phone font). */
     private val override = ThreadLocal<Array<Typeface>?>()
     fun <T> withWidgetFont(ctx: Context, mode: Int, block: () -> T): T {
@@ -114,10 +114,22 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
         private val asyncDone = object : LinkedHashMap<String, Bitmap>(16, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Bitmap>?) = size > 14 }
         private val asyncLast = HashMap<String, Bitmap>()
         private val asyncBusy = HashSet<String>()
-        private val asyncPool: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "nj-globe").apply { isDaemon = true; priority = Thread.MIN_PRIORITY + 1 } }
+        /** v13.1: ONE low-priority worker (THREAD_PRIORITY_BACKGROUND) for every off-thread render (globes, planets); a queued job whose
+         *  result nobody asked for in the last 1.5 s (the tab was left) is dropped before it starts. */
+        private val asyncPool: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread({ try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) } catch (_: Throwable) {}; r.run() }, "nj-render").apply { isDaemon = true } }
+        private val lastReq = HashMap<String, Long>()
+        /** Coalesced cache invalidation: many renders finishing together re-raster the cached cards ONCE (≤ every 150 ms). */
+        private val main = android.os.Handler(android.os.Looper.getMainLooper())
+        @Volatile private var bumpPending = false; @Volatile private var lastBump = 0L
+        private fun bump() { if (bumpPending) return; val now = android.os.SystemClock.uptimeMillis(); val wait = (150L - (now - lastBump)).coerceAtLeast(0L)
+            bumpPending = true; main.postDelayed({ bumpPending = false; lastBump = android.os.SystemClock.uptimeMillis(); Ui.cacheGen++; Ui.frame(); Ui.poke?.invoke() }, wait) }
+        /** Disk copies of the last render per slot (prefix) → shown at once on a cold start while the fresh one renders. */
+        @Volatile var diskDir: java.io.File? = null
+        private val diskTried = HashSet<String>()
         /** v13: texture pixels for the CPU globe renderer (decoded on the worker, bilinear-sampled; mip level chosen by maxW). */
         fun installTexLoader(ctx: Context) { if (ir.nojum.calendar.gfx.ui.TexPix.loader != null) return
             val app = ctx.applicationContext
+            diskDir = java.io.File(app.cacheDir, "rcache")
             ir.nojum.calendar.gfx.ui.TexPix.loader = { asset, maxW ->
                 val probe = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 app.assets.open(asset).use { BitmapFactory.decodeStream(it, null, probe) }
@@ -343,24 +355,40 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
     override fun planet(asset: String, cx: Float, cy: Float, r: Float, lightDeg: Float, phase: Float, rotDeg: Float) {
         val px = (r * 2 * density).toInt().coerceIn(4, 1024)
         val key = "$asset|$px|${lightDeg.toInt()}|${(phase * 200).toInt()}|${rotDeg.toInt()}"
-        val bmp = planets.getOrPut(key) {
-            // v13: large spheres sample a 2048-wide level (bilinear in SphereRaster) instead of always 1024 → no blur on big planets
-            val tw0 = if (px > 300) 2048 else 1024
-            val (t, tw, th) = texPix.getOrPut("$asset@$tw0") { val b = decode(asset, tw0); val sb = Bitmap.createScaledBitmap(b, tw0, tw0 / 2, true)
-                val a = IntArray(tw0 * tw0 / 2); sb.getPixels(a, 0, tw0, 0, 0, tw0, tw0 / 2); if (sb != b) sb.recycle(); b.recycle(); Triple(a, tw0, tw0 / 2) }
-            val pix = SphereRaster.render(t, tw, th, px, lightDeg, phase, rotDeg, if (asset.contains("earth")) 0xFF6FB6FF.toInt() else 0)
-            Bitmap.createBitmap(pix, px, px, Bitmap.Config.ARGB_8888)
+        // v13.1: sphere thumbnails are rendered on the background worker (was: texture decode + raster on the UI thread → the sky
+        // tab froze while its planet list appeared); a tinted disc stands in for the first frames.
+        val bmp = synchronized(planets) { planets[key] }
+        if (bmp == null) {
+            val start = synchronized(asyncDone) { asyncBusy.add("pl|$key") }
+            if (start) asyncPool.execute {
+                try { val tw0 = if (px > 300) 2048 else 1024
+                    val (t, tw, th) = synchronized(texPix) { texPix["$asset@$tw0"] } ?: run { val b = decode(asset, tw0); val sb = Bitmap.createScaledBitmap(b, tw0, tw0 / 2, true)
+                        val a = IntArray(tw0 * tw0 / 2); sb.getPixels(a, 0, tw0, 0, 0, tw0, tw0 / 2); if (sb != b) sb.recycle(); b.recycle(); Triple(a, tw0, tw0 / 2).also { tp -> synchronized(texPix) { if (texPix.size > 6) texPix.clear(); texPix["$asset@$tw0"] = tp } } }
+                    val pix = SphereRaster.render(t, tw, th, px, lightDeg, phase, rotDeg, if (asset.contains("earth")) 0xFF6FB6FF.toInt() else 0)
+                    val nb = Bitmap.createBitmap(pix, px, px, Bitmap.Config.ARGB_8888).also { it.prepareToDraw() }
+                    synchronized(planets) { planets[key] = nb } } catch (_: Throwable) {}
+                synchronized(asyncDone) { asyncBusy.remove("pl|$key") }; bump() }
+            bmpP.color = 0xFF2B2E3A.toInt(); bmpP.alpha = (alpha * 255).toInt(); canvas.drawCircle(cx, cy, r, bmpP); bmpP.alpha = 255; return
         }
         bmpP.alpha = (alpha * 255).toInt(); rf.set(cx - r, cy - r, cx + r, cy + r); canvas.drawBitmap(bmp, null, rf, bmpP); bmpP.alpha = 255
     }
     override fun async(key: String, pw: Int, ph: Int, x: Float, y: Float, w: Float, h: Float, alpha: Float, produce: () -> IntArray?): Boolean {
         val pre = key.substringBefore('|')
-        val bmp = synchronized(asyncDone) { asyncDone[key] ?: asyncLast[pre] }
+        val tNow = android.os.SystemClock.uptimeMillis()
+        val bmp = synchronized(asyncDone) {
+            lastReq[key] = tNow
+            asyncDone[key] ?: asyncLast[pre] ?: run {
+                // cold start: the last render of this slot from disk (small WebP, a few ms) is shown at once
+                val dir = diskDir; if (dir != null && diskTried.add(pre)) try { val f = java.io.File(dir, "$pre.webp")
+                    if (f.isFile) BitmapFactory.decodeFile(f.path)?.also { asyncLast[pre] = it } else null } catch (_: Throwable) { null } else null } }
         if (synchronized(asyncDone) { !asyncDone.containsKey(key) && asyncBusy.add(key) }) asyncPool.execute {
             var b: Bitmap? = null
-            try { val px = produce(); if (px != null && px.size >= pw * ph) b = Bitmap.createBitmap(px, pw, ph, Bitmap.Config.ARGB_8888).also { it.prepareToDraw() } } catch (_: Throwable) {}
-            synchronized(asyncDone) { asyncBusy.remove(key); if (b != null) { asyncDone[key] = b; asyncLast[pre] = b } }
-            if (b != null) { Ui.cacheGen++; Ui.frame(); Ui.poke?.invoke() }
+            val fresh = synchronized(asyncDone) { android.os.SystemClock.uptimeMillis() - (lastReq[key] ?: 0L) < 1500L }
+            if (fresh) try { val px = produce(); if (px != null && px.size >= pw * ph) b = Bitmap.createBitmap(px, pw, ph, Bitmap.Config.ARGB_8888).also { it.prepareToDraw() } } catch (_: Throwable) {}
+            synchronized(asyncDone) { asyncBusy.remove(key); if (b != null) { asyncDone[key] = b; asyncLast[pre] = b }; if (lastReq.size > 200) lastReq.clear() }
+            if (b != null) { bump()
+                val dir = diskDir; if (dir != null) try { dir.mkdirs(); val f = java.io.File(dir, "$pre.tmp")
+                    f.outputStream().use { o -> @Suppress("DEPRECATION") b.compress(Bitmap.CompressFormat.WEBP, 88, o) }; f.renameTo(java.io.File(dir, "$pre.webp")) } catch (_: Throwable) {} }
         }
         if (bmp == null || bmp.isRecycled) return false
         bmpP.alpha = (alpha * this.alpha * 255).toInt().coerceIn(0, 255); rf.set(x, y, x + w, y + h); canvas.drawBitmap(bmp, null, rf, bmpP); bmpP.alpha = 255

@@ -214,7 +214,7 @@ abstract class ArtWidget : AppWidgetProvider() {
             // v12.2 (review M9): pixel budget 1.5 MP per widget bitmap (a large W9Month at xxhdpi was ~11 MB per update)
             val d0 = ctx.resources.displayMetrics.density; val d = minOf(d0, kotlin.math.sqrt(1_500_000f / (wDp.toFloat() * hDp.toFloat()).coerceAtLeast(1f)))
             val bmp = Bitmap.createBitmap((wDp * d).toInt().coerceAtLeast(1), (hDp * d).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888); val c = Canvas(bmp); c.scale(d, d)
-            WStyle.sysNight = (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+            WStyle.sysNight = (android.content.res.Resources.getSystem().configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
             FontManager.withWidgetFont(ctx, WStyle.font(s)) { WStyle.themed(s, this is W9) { paint(AndroidG2(ctx, c, d, wDp.toFloat(), hDp.toFloat()), wDp.toFloat(), hDp.toFloat(), s) } }
             val rv = views2(ctx, bmp, s, wDp.toFloat(), hDp.toFloat())   // review N6: the real dp size, not the downscaled bitmap's
             // v12: per-widget tap action (configuration screen)

@@ -95,7 +95,7 @@ object NText {
             val img = RemoteViews(ctx.packageName, ctx.resources.getIdentifier(lay, "layout", ctx.packageName))
             img.setImageViewBitmap(id(ctx, "n14_img"), bmp)
             // v12.0.11 (bug 2): the COLLAPSED alert is drawn with the app font too (One UI ignored @font in the TextView layout)
-            val night = (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+            val night = (android.content.res.Resources.getSystem().configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
             val fg = if (night) 0xFFEDEBF5.toInt() else 0xFF1C1B22.toInt(); val fg2 = if (night) 0xFFB9B6C6.toInt() else 0xFF5A5866.toInt()
             FontManager.assets = ctx.applicationContext.assets; FontManager.appCtx = ctx.applicationContext
             val dm = ctx.resources.displayMetrics; val dens = dm.density; val wDp = minOf(dm.widthPixels, dm.heightPixels) / dens
@@ -116,7 +116,7 @@ object NText {
         if (o.title.isEmpty()) big.setViewVisibility(aT, android.view.View.GONE) else { big.setTextViewText(aT, NFont.dig(P, o.title)); st(big, aT, TITLE_SP) }
         if (o.body.isEmpty()) big.setViewVisibility(aB, android.view.View.GONE) else { big.setTextViewText(aB, NFont.dig(P, o.body.joinToString("\n"))); st(big, aB, BODY_SP) }
         if (o.tag.isEmpty()) big.setViewVisibility(aG, android.view.View.GONE) else { big.setTextViewText(aG, NFont.dig(P, o.tag)); st(big, aG, INFO_SP)
-            big.setTextColor(aG, tagColor(acc, (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES)) }
+            big.setTextColor(aG, tagColor(acc, (android.content.res.Resources.getSystem().configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES)) }
         big.setInt(id(ctx, "a_stripe"), "setBackgroundColor", (acc and 0x00FFFFFF) or 0xBB000000.toInt())
         try { big.setImageViewBitmap(id(ctx, "a_glyph"), glyph(ctx, ty.glyph, acc)) } catch (_: Throwable) { big.setViewVisibility(id(ctx, "a_glyph"), android.view.View.GONE) }
         b.setContentTitle(title).setContentText(NFont.dig(P, o.body.firstOrNull() ?: ""))
@@ -150,7 +150,7 @@ object NText {
         // #103: font 0 = «فونت برنامه» → the app's live faces (imported font or bundled Vazirmatn), the same faces the app draws with
         val (tfR2, tfB2) = if (font == 0) try { NFont.faces(ctx, 0) } catch (_: Throwable) { tfR to tfB } else tfR to tfB
         val P = try { NFont.persian(Notifier.settings(ctx).kv) } catch (_: Throwable) { true }
-        val night = (res.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val night = (android.content.res.Resources.getSystem().configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         val acc = tagColor(acc, night)
         val fg = if (night) 0xFFEDEBF5.toInt() else 0xFF1C1B22.toInt(); val fg2 = if (night) 0xFFB9B6C6.toInt() else 0xFF5A5866.toInt()
         val w = (minOf(dm.widthPixels, dm.heightPixels) - 64 * d).toInt().coerceAtLeast((240 * d).toInt())

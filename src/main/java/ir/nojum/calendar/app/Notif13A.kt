@@ -58,7 +58,7 @@ object Notif13A {
         if (showTmrw && c.prayers) m = Notif13.Model(m.day, m.title, (m.sub + " • اوقات شرعیِ فردا").trimStart(' ', '•'), m.holiday, m.verdicts, m.prayers, m.next, m.nextLine, m.nextMs, m.lines, m.moon)
         if (rolled != null && m.nextLine.isEmpty()) m = Notif13.Model(m.day, m.title, m.sub, m.holiday, m.verdicts, m.prayers, -1,
             DateFmt.digits("بعدی: ${rolled.second} ساعت ${Notif13.fmtTime(rolled.third)}"), rolled.third, m.lines, m.moon)
-        val night = (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val night = (android.content.res.Resources.getSystem().configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         val p = Notif13.pal(c, night, Theme.accent)
         val sp = Notif13.spec(kv, now)
         // v12.2 battery (review M9): the signature is known before any bitmap is drawn → nothing is rendered when it is unchanged
@@ -70,13 +70,19 @@ object Notif13A {
         val dm = ctx.resources.displayMetrics; val dens = dm.density
         val wDp = minOf(dm.widthPixels, dm.heightPixels) / dens
         // content width of the decorated custom view: Android 12+ collapsed sits beside the app icon and the expand button
+        // v13.1 (real-phone report): the expanded area on Android 12+ sits right of the app-icon column (≈ 104 dp of the screen width
+        // goes to the shade insets + icon column), and the drawing keeps its own 8 dp inner padding on both sides → text never touches
+        // or is clipped at the card edges; the bitmap is drawn for the area's true width so nothing is scaled down.
+        val padX = 8f
         val wC = (if (Build.VERSION.SDK_INT >= 31) wDp - 140f else wDp - 72f).coerceIn(160f, 520f)
-        val wE = (wDp - 64f).coerceIn(200f, 560f)
-        val hC = Notif13.paintCollapsed(MeasureG2.of(ctx), wC, c, m, p, false); val hE = Notif13.paintExpanded(MeasureG2.of(ctx), wE, c, m, p, false)
+        val wE = (if (Build.VERSION.SDK_INT >= 31) wDp - 104f else wDp - 64f).coerceIn(200f, 560f)
+        val hC = Notif13.paintCollapsed(MeasureG2.of(ctx), wC - 2 * padX, c, m, p, false); val hE = Notif13.paintExpanded(MeasureG2.of(ctx), wE - 2 * padX, c, m, p, false) + 8f
         // #136: with «follow system» background the bitmap used to be transparent and its text colour guessed from the app's
         // day/night mode — on a dark lock-screen shade in light mode the text was dark-on-dark («dimmed»). Now always an opaque card.
-        val small = Notifier.art(ctx, (wC * dens).toInt(), (hC * dens).toInt()) { g -> if (c.bg == 0) g.rrect(0f, 0f, wC, hC, 12f, p.bg); Notif13.paintCollapsed(g, wC, c, m, p) }
-        val big = Notifier.art(ctx, (wE * dens).toInt(), (hE * dens).toInt()) { g -> if (c.bg == 0) g.rrect(0f, 0f, wE, hE, 14f, p.bg); Notif13.paintExpanded(g, wE, c, m, p) }
+        // bg 0 («پیش‌فرض گوشی»): transparent — the shade's own surface shows through and the ink follows the SYSTEM night mode
+        // (Resources.getSystem(), not the app's forced light/dark), so the card never turns white inside a dark shade.
+        val small = Notifier.art(ctx, (wC * dens).toInt(), (hC * dens).toInt()) { g -> g.translate(padX, 0f); Notif13.paintCollapsed(g, wC - 2 * padX, c, m, p) }
+        val big = Notifier.art(ctx, (wE * dens).toInt(), (hE * dens).toInt()) { g -> g.translate(padX, 4f); Notif13.paintExpanded(g, wE - 2 * padX, c, m, p) }
         val lay = when (c.align) { 1 -> R.layout.n14_img_c; 2 -> R.layout.n14_img_l; else -> R.layout.n14_img_r }
         val rvS = RemoteViews(ctx.packageName, lay); rvS.setImageViewBitmap(R.id.n14_img, small)
         rvS.setContentDescription(R.id.n14_img, m.title + "، " + m.sub)

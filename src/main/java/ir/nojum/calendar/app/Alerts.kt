@@ -101,7 +101,9 @@ object Alerts {
             try { when {
                 strong && ent.type == 0 -> am.setAlarmClock(AlarmManager.AlarmClockInfo(ent.at, PendingIntent.getActivity(ctx, 90 + RC_NEXT, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)), p)
                 strong -> if (Notifier.canExact(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ent.at, p) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ent.at, p)
-                else -> am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ent.at, p) }
+                // v13.1 battery: informational alerts (planetary hour, Scorpio, daily sa'd / occasion) never wake the phone — they are
+                // delivered at its next wake (screen on / any other wakeup); only adhan / user alarms are waking exact alarms
+                else -> am.setAndAllowWhileIdle(AlarmManager.RTC, ent.at, p) }
             } catch (t: Throwable) { Log.w(NjApp.TAG, "alarm $rc", t); try { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ent.at, p) } catch (_: Throwable) {} }
         }
         // strong class: the earliest alarm-clock/exact entry; an alarm-clock entry due at the same moment upgrades it

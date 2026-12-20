@@ -123,7 +123,8 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
                 val d = display ?: return
                 val modes = d.supportedModes
                 val cur = d.mode
-                val want = if (settings.highRefresh) modes.filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }.maxByOrNull { it.refreshRate }
+                val saver = try { (getSystemService(POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode } catch (_: Throwable) { false }
+                val want = if (settings.highRefresh && !saver) modes.filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }.maxByOrNull { it.refreshRate }
                            else modes.filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }.minByOrNull { kotlin.math.abs(it.refreshRate - 60f) }
                 if (want != null) w.attributes = w.attributes.apply { preferredDisplayModeId = want.modeId; preferredRefreshRate = want.refreshRate }
             }
@@ -165,8 +166,11 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         lastFeat = null; ticker.removeCallbacksAndMessages(null); ticker.post(tick); applyFullscreen()
         backdrop?.onResume(); try { Perf.onResume(this) } catch (_: Throwable) {}
         SettingsSync.ctx = applicationContext
+        SettingsSync.onUi = { app?.liveApply() }
+        app?.onPageChange = { ticker.removeCallbacks(tick); ticker.post(tick) }
+        try { Ui.systemPowerSave = (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode; Theme.load(settings) } catch (_: Throwable) {}   // v13.1: every setting applies the same moment (no restart / «apply» button)
         ir.nojum.calendar.gfx.ui.occasion.OccasionFx.visible = true   // #83: scenes animate only while the app is on screen
-        try { ir.nojum.calendar.gfx.ui.occasion.OccasionFx.powerSave = (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode } catch (_: Throwable) {}
+        // (battery saver → OccasionFx.powerSave is set by Theme.load from Ui.saver)
         view?.invalidate()
     }
 
@@ -194,7 +198,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         applyBars()
         if (f != lastFeat) {
             compass(f == "qibla" || f == "compass6")
-            if (f == "places") lastLocation()?.let { featStatic("PlacesPage", "gpsFix", it.latitude, it.longitude); view?.invalidate() }
+            if (f == "places") { if (!hasLocation()) askLocation() else lastLocation()?.let { featStatic("PlacesPage", "gpsFix", it.latitude, it.longitude); view?.invalidate() } }
             lastFeat = f
         }
         // review H6 / #133 (v12.2): one redraw at each minute boundary, so time-based cards (prayer countdown, next prayer) never freeze
@@ -203,7 +207,9 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
             val j = try { ir.nojum.calendar.gfx.ui.DayCache.todayJdn(settings, System.currentTimeMillis()) } catch (_: Throwable) { 0 }
             val b = lastTickJdn; lastTickJdn = j
             if (j != 0 && b != 0 && j != b) app?.rebuild() else view?.invalidate() }
-        ticker.postDelayed(this, 1000)   // v12.0.6: 1 s (only while resumed: removed in onPause)
+        // v13.1 battery (N-L9): no 1 Hz loop — the next run is the exact next minute boundary; page changes run it at once
+        // (NojumApp.onPageChange). Removed in onPause → zero work while the activity is not visible.
+        ticker.postDelayed(this, 60_000L - System.currentTimeMillis() % 60_000L + 30L)
     } }
     private var lastMinute = 0L; private var lastTickJdn = 0
     private fun featStatic(cls: String, m: String, vararg a: Any?): Any? = try {
@@ -361,6 +367,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         name == "appDetails" -> { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(android.net.Uri.parse("package:" + packageName))); true }
         name == "oem" -> { Oem.open(this, arg) }
         name == "widgetsUpdate" -> { val c = applicationContext; Thread { try { ArtWidget.updateAll(c); DateWidget.updateAll(c) } catch (_: Throwable) {} }.start(); true }
+        name == "askLocation" -> { if (!hasLocation()) askLocation() else updateLocationIfAuto(); true }
         name == "perfReport" -> { Perf.show(this); true }   // #105 «گزارش کندی»
         name == "aod" -> { startActivity(Intent(this, AodActivity::class.java)); true }
         name == "calendarPerm" -> { if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), 61); true }
@@ -403,9 +410,13 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
     private fun askFirstRunPermissions() {
         val want = ArrayList<String>()
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) want += Manifest.permission.POST_NOTIFICATIONS
-        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) { want += Manifest.permission.ACCESS_COARSE_LOCATION; want += Manifest.permission.ACCESS_FINE_LOCATION }
+        // v13.1: NO location request at start — Tehran (or the user's manual pick) until a feature that needs the position is opened
         if (want.isNotEmpty()) requestPermissions(want.toTypedArray(), REQ_PERMS)
     }
+
+    private fun hasLocation() = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    /** Asked only when a feature needs the position (place picker «مکان من», automatic place). */
+    private fun askLocation() { try { requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION), REQ_PERMS) } catch (_: Throwable) {} }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)

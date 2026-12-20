@@ -109,7 +109,7 @@ object NFont {
             val font = if (kv == null) 0 else if (type.isNotEmpty()) ir.nojum.calendar.gfx.ui.NotifTypes.font(kv, type) else kv.int("n12.font", 0).coerceIn(0, 2)
             val k = if (kv == null) 1f else kv.float("n12.size", 1f).coerceIn(.85f, 1.4f)
             val align = if (kv == null) 0 else if (type.isNotEmpty()) ir.nojum.calendar.gfx.ui.NotifTypes.align(kv, type).coerceIn(0, 2) else kv.int("n12.align", 0).coerceIn(0, 2)   // #107: an alert type follows ITS alignment setting
-            val night = (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+            val night = (android.content.res.Resources.getSystem().configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
             val lay = when (align) { 1 -> "n14_img_c"; 2 -> "n14_img_l"; else -> "n14_img_r" }
             val lid = ctx.resources.getIdentifier(lay, "layout", ctx.packageName); val iid = ctx.resources.getIdentifier("n14_img", "id", ctx.packageName)
             val sm = RemoteViews(ctx.packageName, lid); sm.setImageViewBitmap(iid, textBitmap(ctx, font, p, t, listOf(x), k, align, 1, night, true)); sm.setContentDescription(iid, "$t، $x")

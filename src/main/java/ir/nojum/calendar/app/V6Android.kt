@@ -42,7 +42,7 @@ object V6Android {
         return out
     }
     fun bindNight(ctx: Context) { val app = ctx.applicationContext
-        NotifArt6.sysNight = { (app.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES } }
+        NotifArt6.sysNight = { (android.content.res.Resources.getSystem().configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES } }
     /** v8: user's order of the notification items ("n6.date,n6.prayer,…") and connected/separate grouping. */
     private val ITEMS = listOf("n6.date", "n6.events", "n6.prayer", "n6.qamar")
     fun sortKey(kv: KV, item: String): String { val saved = kv.str("n6.order", "").split(',').filter { it in ITEMS }; val o = saved + ITEMS.filter { it !in saved }
