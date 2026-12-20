@@ -22,6 +22,7 @@ class Starfield(seed: Long = 1405L) {
     var animate = true
 
     fun draw(g: G2, w: Float, h: Float, scroll: Float, now: Long = Ui.now, dt: Float = Ui.dt, rt: Boolean = false, fx: Boolean = true) {
+        if (Ui.lite && !rt) { lite(g, w, h); return }
         if (Theme.clean) {   // v9 clean: calm lavender (light) or ink (dark) wash, no decorative stars
             val top0 = if (Theme.isLight) 0xFFF6F5FD.toInt() else 0xFF10111D.toInt(); val bot0 = if (Theme.isLight) 0xFFEEEDF9.toInt() else 0xFF0C0D17.toInt()
             val top = if (Theme.seasonClean) C.mix(top0, Theme.preset.accent, if (Theme.isLight) .10f else .07f) else top0   // v12.0.11 bug 25
@@ -77,6 +78,18 @@ class Starfield(seed: Long = 1405L) {
             }
             if (!rt) Ui.ambient()
         }
+    }
+
+    /** v12.4 lite backdrop: one flat fill (clean / light styles) or one cached layer (classic dark: nebula + every star, static, no
+     *  parallax, no twinkle, no meteors, no season particles). Nothing here asks for another frame. */
+    private fun lite(g: G2, w: Float, h: Float) {
+        if (Theme.clean) { val top = if (Theme.isLight) 0xFFF3F2FB.toInt() else 0xFF0E0F1A.toInt()
+            g.exact { e -> e.rect(0f, 0f, w, h, if (Theme.seasonClean) C.mix(top, Theme.preset.accent, if (Theme.isLight) .06f else .04f) else top) }; return }
+        if (Theme.isLight) { g.exact { e -> if (Theme.kvOrnate) e.cached("liteparch-${Theme.paletteKey}-${w.toInt()}x${h.toInt()}", 0f, 0f, w, h) { c -> AstralArt.parchment(c, w, h) } else e.rect(0f, 0f, w, h, 0xFFF2F1FA.toInt()) }; return }
+        g.rect(0f, 0f, w, h, Theme.bg)
+        val neb = Theme.nebula; val n = (stars.size * (Theme.starDensity / 2f).coerceIn(0f, 1f) * .5f).toInt().coerceIn(0, stars.size)
+        g.cached("litebg-${Theme.paletteKey}-$n-${w.toInt()}x${h.toInt()}", 0f, 0f, w, h) { c -> nebula(c, w, h, neb); if (Theme.kvOrnate) AstralArt.nightInto(c, w, h)
+            for (i in 0 until n) { val s = stars[i]; c.circle(s.x * w, s.y * h, s.r, C.a(s.col, s.b * .85f)) } }
     }
 
     private fun nebula(g: G2, w: Float, h: Float, neb: IntArray) {

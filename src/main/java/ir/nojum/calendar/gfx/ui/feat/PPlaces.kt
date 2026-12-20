@@ -24,11 +24,21 @@ object PlacesPage : FPage() {
 
     override fun onOpen(app: NojumApp) { this.app = app; PlaceStore.init(app.s) }
 
+    /** v12.4 (review N-M9 / H5): place search runs on a worker, debounced 220 ms per keystroke (it scanned 100k+ records and ran
+     *  SQL on the UI thread for every IME character). Both the classic DB and GeoNames results come back together. */
+    private class SRes(val q: String, val places: List<Place>, val gn: List<ir.nojum.calendar.places.Places12.P>)
+    private val srch = Async<SRes>()
     private fun search() {
         val k = "$scope|$query"; if (k == resKey) return; resKey = k
-        results = if (query.isBlank()) emptyList() else try {
-            PlaceDb.search(query, 40, scope = when (scope) { 1 -> PlaceDb.Scope.IRAN; 2 -> PlaceDb.Scope.WORLD; else -> PlaceDb.Scope.ALL })
-        } catch (e: Exception) { emptyList() }
+        if (query.isBlank()) { results = emptyList(); gn = emptyList(); return }
+        val q = query; val sc = scope
+        srch.load(k, root = { root }) {
+            Thread.sleep(220); if (srch.key != k) throw IllegalStateException("superseded")
+            val r = try { PlaceDb.search(q, 40, scope = when (sc) { 1 -> PlaceDb.Scope.IRAN; 2 -> PlaceDb.Scope.WORLD; else -> PlaceDb.Scope.ALL }) } catch (e: Exception) { emptyList() }
+            val g = if (ir.nojum.calendar.places.Sql12.has(ir.nojum.calendar.places.Places12.LITE)) try { ir.nojum.calendar.places.Places12.search(q, limit = 40).filter { p -> (sc != 1 || p.cc == "IR") && (sc != 2 || p.cc != "IR") &&
+                r.none { x -> kotlin.math.abs(x.lat - p.lat) < .03 && kotlin.math.abs(x.lon - p.lon) < .03 } }.take(25) } catch (_: Throwable) { emptyList() } else emptyList()
+            SRes(q, r, g)
+        }
     }
 
     // #61: «در شمال‌غرب ایران، … ۱۲ کیلومتری شمال شهر … (مرکز شهرستان …)» for the current Iranian place
@@ -56,16 +66,17 @@ object PlacesPage : FPage() {
             TabBar(listOf("همه", "ایران", "جهان"), scope) { scope = it; refresh() },
             FField("نام شهر یا روستا (فارسی یا Latin)", query, FInput.FA, "pin", app) { query = it; refresh() }.also { f -> f.onOpen = { if (FInput.usesSystem(app)) FInput.edit(app, "نام شهر یا روستا (فارسی یا Latin)", query, FInput.FA) { query = it; refresh() } else FPick.place(app) { p -> pick(app, p) } } })
         search()
-        if (query.isNotBlank()) {
+        srch.data?.let { d -> if (d.q == query) { results = d.places; gn = d.gn } }
+        if (query.isNotBlank() && (srch.loading || srch.data?.q != query)) out += FW.loading("جست‌وجو…", 60f)
+        else if (query.isNotBlank()) {
             out += if (results.isEmpty()) FW.card(FW.note("نتیجه‌ای برای «$query» یافت نشد. املای دیگری را امتحان کنید (مثلاً بدون «آباد» یا با حروف لاتین).", 0))
             else FW.card(FW.title("نتیجه‌ها", "${Fa.d(results.size)} مورد · برای انتخاب بزنید"),
                 RowList(results.map { p -> RowList.Row4(p.displayName + if (p.approximate) " (تقریبی)" else "", p.subtitleFa.ifEmpty { p.countryEn },
                     p.kind.fa + (p.population?.takeIf { it > 0 }?.let { " · " + popText(it) } ?: ""), if (p.isIran) (if (p.kind.isCity) Theme.accent else Theme.accent2) else FW.BLUE) }) { i -> pick(app, results[i]) }, gap = 6f)
         }
         // v12: GeoNames (places_lite, 279,701 places with Persian/Arabic/Latin/historic names) — world places the classic DB lacks
-        if (query.isNotBlank() && ir.nojum.calendar.places.Sql12.has(ir.nojum.calendar.places.Places12.LITE)) {
-            val k12 = "$scope|$query"; if (k12 != gnKey) { gnKey = k12; gn = try { ir.nojum.calendar.places.Places12.search(query, limit = 40).filter { p -> (scope != 1 || p.cc == "IR") && (scope != 2 || p.cc != "IR") &&
-                results.none { r -> kotlin.math.abs(r.lat - p.lat) < .03 && kotlin.math.abs(r.lon - p.lon) < .03 } }.take(25) } catch (_: Throwable) { emptyList() } }
+        if (query.isNotBlank() && srch.data?.q == query && !srch.loading) {
+            // GeoNames results arrive with the async search above
             if (gn.isNotEmpty()) out += FW.card(FW.title("نتیجه‌های بیشتر از GeoNames", "${Fa.d(gn.size)} مورد · نام‌های تاریخی و چندزبانه"),
                 RowList(gn.map { p -> RowList.Row4(p.display, listOf(p.subtitle, if (p.display != p.name) p.name else null).filterNotNull().filter { it.isNotBlank() }.joinToString(" · "),
                     if (p.pop > 0) popText(p.pop.toInt()) else null, if (p.cc == "IR") Theme.accent else FW.BLUE) }) { i -> val p = gn[i]

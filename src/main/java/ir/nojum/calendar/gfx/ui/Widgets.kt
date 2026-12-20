@@ -218,13 +218,13 @@ open class GlassCard(val content: Node?, var pad: Float = 16f, var radius: Float
     // at most once, after its content has been stable for >= 250 ms (cver bumps once per dirty period).
     private var staticFrames = 0; private var lastGen = -1; private var mver = 0
     private var cver = 0; private var dirty = false; private var stableAt = 0L; private var lastMin = 0L
-    private fun markDirty() { dirty = true; staticFrames = 0; stableAt = System.nanoTime() / 1_000_000L }
+    private fun markDirty() { dirty = true; staticFrames = 0; stableAt = Ui.now }
     private fun drawContent(g: G2) {
         if (lastGen != Ui.cacheGen) { lastGen = Ui.cacheGen; markDirty() }
         // review H6 / #133 (v12.2): a cached card is re-drawn once per clock minute, so countdowns / «next prayer» never go stale
         val min = Ui.now / 60_000L; if (min != lastMin) { lastMin = min; if (staticFrames >= 3) markDirty() }
         val ok = Ui.renderCache && !Ui.inCache && content != null && press == 0f && h in 24f..2600f && w > 24f
-        if (ok && staticFrames >= 3 && (!dirty || System.nanoTime() / 1_000_000L - stableAt >= 250L)) {
+        if (ok && staticFrames >= 3 && (!dirty || Ui.now - stableAt >= 250L)) {
             if (dirty) { cver++; dirty = false }
             val m = 10f
             Ui.inCache = true

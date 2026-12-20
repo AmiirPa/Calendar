@@ -239,7 +239,7 @@ object Theme {
         starDensity = s.starDensity; animIntensity = s.animIntensity
         Fa.persian = s.persianDigits
         ir.nojum.calendar.gfx.gl.glPersianDigits = s.persianDigits   // v12.0.12 (bug 21): 3D scene HUD/labels follow the digit setting
-        Ui.lite = s.kv.bool("ui.lite", false)
+        Ui.lite = s.kv.bool("ui.lite", true)
         Ui.reduceMotion = s.kv.bool("ui.reduceMotion", false) || Ui.systemReduceMotion
         ir.nojum.calendar.gfx.data.Terms.on = s.kv.bool("ui.plainTerms", true)
         val kv = s.kv

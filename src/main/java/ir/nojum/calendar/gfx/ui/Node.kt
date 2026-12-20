@@ -10,8 +10,11 @@ object Ui {
     var needFrame = false
     /** Background-only animation (twinkle, clock hands): redrawn at a capped rate instead of every vsync. */
     var needAmbient = false
-    /** Lite mode: no glow/blur/shadow, static backdrop, ambient at 1 fps. */
-    @JvmStatic var lite = false
+    /** Lite mode (v12.4: ON by default): no glow/blur/shadow/gradients, flat static backdrop drawn by the UI view itself (no backdrop
+     *  render thread), static occasion banner, no ambient motion. Clocks still tick through [second]. */
+    @JvmStatic var lite = true
+    /** A clock face wants one redraw at the next second boundary (honoured in lite mode too, unlike [ambient]). */
+    var needSecond = false
     var lastTouch = 0L
     /** Current scroll velocity of the active scroll view (dp/s); heavy decor may simplify while it is high. */
     @JvmStatic var scrollVel = 0f
@@ -42,8 +45,12 @@ object Ui {
     @JvmStatic var fxTop = 0f
     @JvmStatic var fxH = 0f
     @JvmStatic var fxInset = 0f
-    fun frame() { needFrame = true; reqCount++ }
-    fun ambient() { needAmbient = true; reqCount++ }
+    fun frame() { needFrame = true; reqCount++; trace?.invoke(true) }
+    fun ambient() { needAmbient = true; reqCount++; trace?.invoke(false) }
+    /** v12.4: 1 Hz redraw for second hands / live clocks — cheaper than a vsync loop and kept in lite mode. */
+    fun second() { needSecond = true; trace?.invoke(false) }
+    /** Debug/perf hook (JVM perf harness): called on every redraw request. Null in the app. */
+    @JvmStatic var trace: ((Boolean) -> Unit)? = null
     /** Wakes the render loop from a worker thread (set by the Android host view). */
     @JvmStatic var poke: (() -> Unit)? = null
     fun haptic() { host?.haptic() }

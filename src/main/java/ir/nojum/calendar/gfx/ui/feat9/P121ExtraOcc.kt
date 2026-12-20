@@ -20,7 +20,10 @@ object ExtraOccData {
         val l = ArrayList<E>(23000)
         java.util.zip.GZIPInputStream(Res.open("v121/occ_extra.tsv.gz")).bufferedReader(Charsets.UTF_8).forEachLine { s -> if (s.startsWith("#")) return@forEachLine
             val p = s.split('\t'); if (p.size < 12) return@forEachLine
-            l += E(p[0].toInt(), p[1].toInt(), p[2].toInt(), p[3].toInt(), p[4].toInt(), p[5].toIntOrNull() ?: 1, p[6].toIntOrNull() ?: -1, p[7].split('¦'), p[8].replace("\\n", "\n"), p[9].replace("\\n", "\n"), p[10], p[11]) }
+            // v12.4 (review L9/N10): a malformed row is skipped instead of aborting the whole load
+            val i0 = p[0].toIntOrNull() ?: return@forEachLine; val i1 = p[1].toIntOrNull() ?: return@forEachLine; val i2 = p[2].toIntOrNull() ?: return@forEachLine
+            val i3 = p[3].toIntOrNull() ?: return@forEachLine; val i4 = p[4].toIntOrNull() ?: return@forEachLine
+            l += E(i0, i1, i2, i3, i4, p[5].toIntOrNull() ?: 1, p[6].toIntOrNull() ?: -1, p[7].split('¦'), p[8].replace("\\n", "\n"), p[9].replace("\\n", "\n"), p[10], p[11]) }
         val t = HashMap<String, Int>()
         for (e in l) { val seen = HashSet<String>(); for (pa in e.paths) { val parts = pa.split('>'); for (i in 1..parts.size) seen += parts.take(i).joinToString(">") }; for (s in seen) t[s] = (t[s] ?: 0) + 1 }
         tree = t; l.also { all = it } } }
@@ -115,9 +118,9 @@ object ExtraOccMain {
     fun cats(): List<Pair<String, Int>> = ExtraOccData.tree.entries.filter { !it.key.contains('>') }.sortedByDescending { it.value }.map { it.key to it.value }
     private fun ensure(): HashMap<Int, List<ExtraOccData.E>>? {
         idx?.let { return it }
-        if (!loading) { loading = true; Feat.bg("occextramain") { val m = HashMap<Int, ArrayList<ExtraOccData.E>>()
+        if (!loading) { loading = true; Feat.bg("occextramain") { try { val m = HashMap<Int, ArrayList<ExtraOccData.E>>()
             for (e in ExtraOccData.load()) m.getOrPut(key(e.ty, e.month, e.day)) { ArrayList() } += e
-            @Suppress("UNCHECKED_CAST") run { idx = m as HashMap<Int, List<ExtraOccData.E>> }; clear() } }
+            @Suppress("UNCHECKED_CAST") run { idx = m as HashMap<Int, List<ExtraOccData.E>> }; clear() } finally { loading = false } } }   // review N10: a failed load is retried
         return null
     }
     private fun pretty(p: String) = p.split('>').filter { it != "فاقد نمایه" }.joinToString(" › ")

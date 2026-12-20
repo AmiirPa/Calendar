@@ -192,7 +192,7 @@ object Qibla9 : FPage() {
                 g.save(); g.translate(px, py); g.rotate(ang + 90f)
                 g.rrect(-17f, -30f, 34f, 60f, 8f, 0xFF262838.toInt()); g.rrect(-14f, -26f, 28f, 50f, 5f, Theme.accent)
                 g.circle(0f, 26f, 1.8f, 0xFF9AA0C0.toInt()); g.restore()
-                Ui.ambient(); Ui.frame()
+                Ui.ambient()   // v12.4: sensor events redraw; no extra vsync loop
             }), gap = 12f)
         val d = Dialog("کالیبره کردن قبله‌نما", body, listOf("انجام شد" to {}))
         d.sheet = true

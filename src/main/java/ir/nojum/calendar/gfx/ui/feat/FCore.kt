@@ -64,6 +64,8 @@ class Async<T> {
     /** Starts loading for [k] unless already loaded/loading for it. [onDone] runs on the worker thread after data is set. */
     fun load(k: Any?, force: Boolean = false, root: () -> PageRoot?, work: () -> T) {
         if (!force && key == k && (data != null || loading || error != null)) return
+        // review H8 (v12.4): data is tagged by its key — a new key never shows the previous key's result under the new label
+        if (key != k) data = null
         key = k; loading = true; error = null
         Feat.bg("async") {
             try { val v = work(); if (key == k) { data = v; at = System.currentTimeMillis() } }

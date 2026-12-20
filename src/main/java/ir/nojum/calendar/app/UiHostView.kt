@@ -92,6 +92,7 @@ class UiHostView(ctx: Context, var surface: UiSurface, private val transparent: 
         Ui.dt = (Math.max(1, Math.round(raw * hz)) / hz).coerceIn(1f / 240f, minOf(1f / 20f, 2f / hz)); lastFrame = now; Ui.now = now
         Ui.needFrame = false
         Ui.needAmbient = false
+        Ui.needSecond = false
         val cur = g
         val gg = if (cur != null && cur.width == width / density && cur.height == height / density) cur.also { it.canvas = canvas } else AndroidG2(context, canvas, density, width / density, height / density)
         g = gg; Measure.g = gg
@@ -114,8 +115,9 @@ class UiHostView(ctx: Context, var surface: UiSurface, private val transparent: 
             // minute-boundary invalidate in MainActivity's ticker; a touch restarts the motion.
             val stop = powerSave || Ui.lite || Ui.reduceMotion || (Ui.idleStopMs > 0 && idleMs > Ui.idleStopMs)
             if (!stop) postInvalidateDelayed(1000L / Ui.ambientFps.coerceIn(5, 30)) /* #83: ≤ 30 fps */
+            else if (Ui.needSecond) postInvalidateDelayed(1005L - now % 1000L)
             lastFrame = 0L
-        } else lastFrame = 0L
+        } else { if (Ui.needSecond) postInvalidateDelayed(1005L - now % 1000L); lastFrame = 0L }   // v12.4: clocks tick at 1 Hz, also in lite
     }
 
     @SuppressLint("ClickableViewAccessibility")

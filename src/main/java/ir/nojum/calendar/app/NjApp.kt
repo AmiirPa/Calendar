@@ -57,6 +57,9 @@ class NjApp : Application() {
                 ir.nojum.calendar.places.Sql12.backend = Sql12Android(ctx)
                 Real.log = { m, t -> if (t != null) Log.w(TAG, m, t) else Log.i(TAG, m) }
                 Real.install()
+                // review N9/N10 (v12.4): the extra-occasions hook is installed here, in EVERY process (receivers, widgets, the
+                // activity), instead of as a side effect of class-initialising the whole feat9 page index on a startup thread.
+                try { ir.nojum.calendar.gfx.data.ExtraOccasions.source = { ir.nojum.calendar.gfx.ui.feat9.ExtraOccMain.of(it) } } catch (t: Throwable) { Log.w(TAG, "extra occasions", t) }
                 wired = true
             }
         }

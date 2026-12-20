@@ -240,6 +240,7 @@ object MafatihPage : FPage() {
     class Sec(val id: Int, val level: Int, val title: String)
     // #100: the section list is read on a worker (was SQL on the UI thread on open)
     private val secsA = Async<List<Sec>>()
+    private val blocksA = Async<List<Array<Any?>>>()   // v12.4 (review N-M8): section text read on a worker
     private val secs: List<Sec> get() = secsA.data ?: emptyList()
     override fun content(app: NojumApp): List<Node> {
         val out = ArrayList<Node>()
@@ -250,7 +251,9 @@ object MafatihPage : FPage() {
             val s = secs.firstOrNull { it.id == open }
             out += FW.pills(listOf("بازگشت به فهرست" to { open = -1; refresh() }))
             out += FW.title(s?.title ?: "")
-            for (b in Sql12.q(DB, "SELECT lang,text FROM block WHERE section=? ORDER BY seq", open)) {
+            val sec = open; blocksA.load(sec, root = { root }) { Sql12.q(DB, "SELECT lang,text FROM block WHERE section=? ORDER BY seq", sec) }
+            val blocks = blocksA.data; if (blocks == null) { out += FW.loading("خواندن متن…", 60f); return out }
+            for (b in blocks) {
                 val t = (b[1] as String?)?.trim().orEmpty(); if (t.isEmpty()) continue
                 out += if (b[0] == "ar") GlassCard(TashkeelLabel(t, 21f, Theme.TEXT, Theme.accent, 10), pad = 14f) else FW.note(t, 1, Theme.TEXT2, 13.5f)
             }
@@ -274,6 +277,7 @@ object OccWikiPage : FPage() {
     private var open = -1; private var query = ""; private var grp = 0
     class Art(val id: Int, val grp: String, val title: String)
     private val artsA = Async<List<Art>>()
+    private val artA = Async<List<Array<Any?>>>()   // v12.4 (review N-M8)
     private val arts: List<Art> get() = artsA.data ?: emptyList()
     private val groups: List<String> get() = listOf("همه") + arts.map { it.grp }.distinct()
     fun grpFa(g: String) = when (g.lowercase()) { "masum" -> "معصومان"; "figure" -> "شخصیت‌ها"; "occasion" -> "مناسبت‌ها"; "app_link" -> "رویدادهای تقویم"; else -> g }
@@ -286,7 +290,9 @@ object OccWikiPage : FPage() {
             out += FW.loading("خواندن دانشنامه…", 60f); return out }
         if (arts.isEmpty()) { out += FW.card(FW.note("دانشنامه در این نسخه پیدا نشد.", 0)); return out }
         if (open >= 0) {
-            val r = Sql12.q(DB, "SELECT title,url,extract,history_url,retrieved FROM article WHERE id=?", open).firstOrNull()
+            val id = open; artA.load(id, root = { root }) { Sql12.q(DB, "SELECT title,url,extract,history_url,retrieved FROM article WHERE id=?", id) }
+            val rows = artA.data; if (rows == null) { out += FW.loading("خواندن مقاله…", 60f); return out }
+            val r = rows.firstOrNull()
             out += FW.pills(listOf("بازگشت به فهرست" to { open = -1; refresh() }))
             if (r != null) {
                 out += FW.card(FW.title(r[0] as String), Label(((r[2] as String?) ?: "").trim(), 14.5f, Theme.TEXT, 0, 1, 1.85f))
@@ -343,12 +349,16 @@ object CreditsPage : FPage() {
 // ------------------------------------------------------------------------------------------------ #65 occasion description sheet
 object OccDescPage : FPage() {
     private var eventId = -1; private var title = ""; private var art = 0
+    private class Box<T>(val v: T)
+    private val descA = Async<Box<ir.nojum.calendar.places.OccasionDesc.Entry?>>()
     fun show(app: NojumApp, id: Int, t: String) { eventId = id; title = t; art = 0; Feat.openFeature(app, "occdesc") }
     override fun onOpen(app: NojumApp) { if (OccDescReq.id != eventId || OccDescReq.title != title) { eventId = OccDescReq.id; title = OccDescReq.title; art = 0 } }
     override fun content(app: NojumApp): List<Node> {
         val out = ArrayList<Node>()
         out += FW.hero("توضیحات", title, "book", Theme.accent)
-        val e = try { if (eventId >= 0 && ir.nojum.calendar.places.OccasionDesc.available()) ir.nojum.calendar.places.OccasionDesc.forEvent(eventId) else null } catch (_: Throwable) { null }
+        val ev = eventId; descA.load(ev, root = { root }) { Box(try { if (ev >= 0 && ir.nojum.calendar.places.OccasionDesc.available()) ir.nojum.calendar.places.OccasionDesc.forEvent(ev) else null } catch (_: Throwable) { null }) }
+        val box = descA.data; if (box == null) { out += FW.loading("خواندن توضیحات…", 60f); return out }   // v12.4 (review N-M8): off the UI thread
+        val e = box.v
         val arts = e?.articles?.filter { it.role != ir.nojum.calendar.places.OccasionDesc.Role.DAY }.orEmpty().ifEmpty { e?.articles.orEmpty() }
         if (e == null || !e.hasDescription || arts.isEmpty()) { out += FW.card(FW.note("توضیحی در منابع یافت نشد", 0)); return out }
         if (arts.size > 1) out += SelChips(arts.map { it.title + " · " + it.siteNameFa }, art) { art = it; refresh() }

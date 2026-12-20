@@ -116,7 +116,10 @@ object ShareStudio : FPage() {
         // 2) month PDF
         val jd = Jalali.fromJdn(FT.todayJdn())
         out += FW.card(FW.title("PDF ماه ${Fa.months[jd.month - 1]}", "سه صفحه‌ی A4: جدول ماه با تاریخ میلادی و قمری، طلوع و ظهر و غروب هر روز، مناسبت‌ها"),
-            Button("ساختن و اشتراک PDF", "list") { if (!Export12.sharePdf(app, "nojum-${jd.year}-${jd.month}", monthPdf(jd.year, jd.month))) app.toast("ساختن PDF در این محیط ممکن نیست") })
+            Button("ساختن و اشتراک PDF", "list") { app.toast("در حال ساختن PDF…")   // review N-M8 (v12.4): the 30 day computations run on a worker
+                val y = jd.year; val m = jd.month
+                Feat.bg("pdf") { val pages = try { monthPdf(y, m) } catch (_: Throwable) { null }
+                    if (pages == null || !Export12.sharePdf(app, "nojum-$y-$m", pages)) app.toast("ساختن PDF در این محیط ممکن نیست") } })
         // 3) photo with text
         val pc = photoCard(t)
         out += FW.card(listOf(FW.title("عکس‌نوشته", "عکس خودتان با تاریخ، مناسبت یا اوقات امروز"),

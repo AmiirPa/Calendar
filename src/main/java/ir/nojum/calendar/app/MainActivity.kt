@@ -57,13 +57,18 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         view = v
         // v10: backdrop + particles on a render thread (TextureView) behind the transparent UI view
         val root = android.widget.FrameLayout(this)
-        try { val bd = BackdropView(this, a); backdrop = bd; root.addView(bd, android.widget.FrameLayout.LayoutParams(-1, -1)); SeasonFx.external = true; v.onFrame = { bd.wake(); Perf.screenNow(a.currentFeature ?: SEC[a.current.coerceIn(0, 3)], Ui.lastTouch) } }
+        // v12.4 lite (default): no backdrop TextureView / render thread at all — the UI view paints a flat static background itself,
+        // which removes one full-screen layer of overdraw and a second rendering thread. Full graphics keep the backdrop.
+        if (!Ui.lite) try { val bd = BackdropView(this, a); backdrop = bd; root.addView(bd, android.widget.FrameLayout.LayoutParams(-1, -1)); SeasonFx.external = true; v.onFrame = { bd.wake(); Perf.screenNow(a.currentFeature ?: SEC[a.current.coerceIn(0, 3)], Ui.lastTouch) } }
         catch (t: Throwable) { Log.w(NjApp.TAG, "backdrop", t); SeasonFx.external = false }
+        else { SeasonFx.external = false; v.onFrame = { Perf.screenNow(a.currentFeature ?: SEC[a.current.coerceIn(0, 3)], Ui.lastTouch) } }
         root.addView(v, android.widget.FrameLayout.LayoutParams(-1, -1))
         try { Perf.install(this) } catch (t: Throwable) { Log.w(NjApp.TAG, "perf", t) }   // #105 recorder
         setContentView(root)
+        if (Ui.lite) try { window.setBackgroundDrawable(null) } catch (_: Throwable) {}   // v12.4: the UI view paints every pixel → no window-background overdraw
         // v12.3 #135: register the feat9 index (sets the extra-occasions hook for the main calendar) off the UI thread
-        Thread { try { Class.forName("ir.nojum.calendar.gfx.ui.feat9.Index9").getField("INSTANCE").get(null); ir.nojum.calendar.gfx.ui.Ui.frame(); ir.nojum.calendar.gfx.ui.Ui.poke?.invoke() } catch (t: Throwable) { Log.w(NjApp.TAG, "index9", t) } }.start()
+        // review N9 (v12.4): the feat9 page index is no longer class-initialised on a raw startup thread (a class-init lock the UI
+        // thread could block on). It loads lazily on the first feature lookup; the extra-occasions hook is set in NjApp.wire.
         try { imeBar = ImeBar.install(this, root, v, kv) } catch (t: Throwable) { Log.w(NjApp.TAG, "imebar", t) }   // v12.3 #136
         applyRefreshRate()
         NjApp.warmUp(this) {
@@ -374,7 +379,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         name == "widgets" -> { Thread { Notifier.refreshAll(applicationContext) }.start(); true }
         name == "url" -> { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(arg))); true }
         name == "shareImage" -> Export12Android.shareImage(this)
-        name == "sharePdf" -> Export12Android.sharePdf(this)
+        name == "sharePdf" -> { if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) Export12Android.sharePdf(this) else { runOnUiThread { try { Export12Android.sharePdf(this) } catch (t: Throwable) { Log.w(NjApp.TAG, "pdf", t) } }; true } }
         name == "pickPhoto" -> Export12Android.pickPhoto(this)
         name == "calInsert" -> { Thread { try { Export12Android.calInsert(this) } catch (t: Throwable) { Log.w(NjApp.TAG, "cal", t); Export12.calResult = "افزودن به تقویم انجام نشد." }; runOnUiThread { app?.rebuild() } }.start(); true }
         name == "share" -> { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, arg), "اشتراک / ذخیره")); true }

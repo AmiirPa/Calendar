@@ -213,7 +213,7 @@ object V6Events {
         if (on(kv, "personal")) for (p in personal(kv)) {
             val dd = when (p.cal) { 1 -> h; 2 -> g; else -> intArrayOf(j.year, j.month, j.day) }
             if (dd[1] == p.m && dd[2] == p.d && (p.yearly || dd[0] == p.y)) out += Hit(p.title + (if (p.yearly && dd[0] > p.y) " (${Fa.d(dd[0] - p.y)} سال)" else ""), "personal", p.color) }
-        if (on(kv, "device")) V6Hooks.deviceEvents?.let { f -> try { val z = FT.zone(); val a = FT.midnight(jdn, z); for (e in f(a, a + 86_400_000L)) out += Hit((if (e.allDay) "" else FT.hm(e.start) + " ") + e.title, "device", if (e.color != 0) e.color or 0xFF000000.toInt() else color("device")) } catch (_: Throwable) {} }
+        if (on(kv, "device")) V6Hooks.deviceEvents?.let { _ -> try { val z = FT.zone(); val a = FT.midnight(jdn, z); for (e in V6Hooks.deviceEventsCached(a, a + 86_400_000L)) out += Hit((if (e.allDay) "" else FT.hm(e.start) + " ") + e.title, "device", if (e.color != 0) e.color or 0xFF000000.toInt() else color("device")) } catch (_: Throwable) {} }
         return out
     }
 }

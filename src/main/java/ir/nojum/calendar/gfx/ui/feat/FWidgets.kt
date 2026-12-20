@@ -81,7 +81,7 @@ object FW {
         val t = Ui.now / 1000f; val cx = w / 2; val cy = h / 2 - 12f
         for (i in 0 until 12) { val a = i * 30f + t * 240f; val al = ((i + 1) / 12f)
             val r = Math.toRadians(a.toDouble()); g.circle(cx + (cos(r) * 16).toFloat(), cy + (sin(r) * 16).toFloat(), 2.4f, C.a(Theme.accent, al)) }
-        g.text(text, cx, h - 14f, 12.5f, Theme.TEXT2, 0, 1); Ui.frame()
+        g.text(text, cx, h - 14f, 12.5f, Theme.TEXT2, 0, 1); if (Ui.lite) Ui.second() else Ui.frame()
     }, pad = 12f)
 
     /** Hero header card used at the top of feature pages. */

@@ -184,7 +184,11 @@ object CleanHome {
                 // review H1 (v12.2): animation time = seconds since this process started drawing (a small Float, so sin(t·k) moves
                 // smoothly; Ui.now/1000 ≈ 1.8e9 only changed every 128 s). Frames are requested through Ui.ambient(), which the host
                 // caps at 30 fps, slows to 1 fps after 25 s without touch and stops after 2 min / in battery saver — never Ui.frame().
-                g.exact { e -> if (O.draw(e, 0f, 0f, w, h, HomeClock.sec(), 20f)) { if (O.animating) Ui.ambient() } } }
+                // v12.4 lite: the scene is painted ONCE into a cached layer (per day, size, palette, hour) and blitted afterwards — no
+                // per-frame particle work and no ambient frames. Full mode keeps the animated scene.
+                if (Ui.lite) { val key = "occlite|${DayCache.todayJdn(s, nowE)}|${w.toInt()}x${h.toInt()}|${Theme.paletteKey}|${Theme.isLight}|${java.time.Instant.ofEpochMilli(nowE).atZone(zoneNow).hour}"
+                    g.exact { e -> e.cached(key, 0f, 0f, w, h) { c -> O.draw(c, 0f, 0f, w, h, 12f, 20f) } } }
+                else g.exact { e -> if (O.draw(e, 0f, 0f, w, h, HomeClock.sec(), 20f)) { if (O.animating) Ui.ambient() } } }
         }
         out += zikrPill(app, CalMath.weekdaySat0(today))
         out += prayerCard(app, t)

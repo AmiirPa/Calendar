@@ -29,7 +29,10 @@ object CountriesPage : FPage() {
         fun s(i: Int) = (r[i] as String?) ?: ""
         Cn(s(0), s(1), s(2), s(3).ifEmpty { s(2) }, s(4), (r[5] as Number?)?.toDouble() ?: 0.0, (r[6] as Number?)?.toLong() ?: 0L, s(7), s(8), s(9), s(10), s(11), s(12), s(13)) }.also { all = it }
     fun flag(cc: String) = "flags/${cc.lowercase()}.png"
-    private fun hasFlag(cc: String) = try { ir.nojum.calendar.core.Res.open(flag(cc)).close(); true } catch (_: Throwable) { false }
+    private val flagMemo = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    /** v12.4 (review N-M8): memoised — was an asset open inside the draw lambda on every frame. */
+    private fun hasFlag(cc: String) = flagMemo.getOrPut(cc) { try { ir.nojum.calendar.core.Res.open(flag(cc)).close(); true } catch (_: Throwable) { false } }
+    private val capital = Async<Array<Any?>>()
     private fun curFa(code: String): String = try { val n = java.util.Currency.getInstance(code).getDisplayName(FA); if (n.isBlank() || n == code) code else "$n ($code)" } catch (_: Throwable) { code }
     private fun langFa(tag: String): String = try { val l = java.util.Locale.forLanguageTag(tag.substringBefore('-')); val n = l.getDisplayLanguage(FA); if (n.isBlank() || n == tag) tag else n } catch (_: Throwable) { tag }
     private fun capitalRow(cc: String): Array<Any?>? = Sql12.q(Places12.LITE, "SELECT p.name_fa,p.name,t.name FROM place p LEFT JOIN tz t ON t.id=p.tz WHERE p.cc=? AND p.fcode='PPLC' ORDER BY p.pop DESC LIMIT 1", cc).firstOrNull()
@@ -44,7 +47,8 @@ object CountriesPage : FPage() {
         if (list.isEmpty()) { out += FW.note("پایگاه داده‌ی کشورها در دسترس نیست.", 1); return out }
         val c = sel?.let { s -> list.firstOrNull { it.cc == s } }
         if (c != null) {
-            val cap = capitalRow(c.cc); val capName = (cap?.get(0) as String?)?.takeIf { it.isNotBlank() } ?: c.capital; val tz = cap?.get(2) as String?
+            capital.load(c.cc, root = { root }) { hasFlag(c.cc); capitalRow(c.cc) ?: arrayOf<Any?>(null, null, null) }   // review N-M8: SQL off the UI thread
+            val cap = capital.data.takeIf { capital.key == c.cc }; val capName = (cap?.get(0) as String?)?.takeIf { it.isNotBlank() } ?: c.capital; val tz = cap?.get(2) as String?
             out += GlassCard(Custom(150f) { g, w, _ -> if (hasFlag(c.cc)) { g.rrect(w / 2 - 82f, 2f, 164f, 123f, 10f, 0x22000000); g.image(flag(c.cc), w / 2 - 80f, 4f, 160f, 120f) }
                 g.text(c.nameFa, w / 2, 140f, 17f, Theme.TEXT, 0, 2) }, pad = 12f)
             val rows = arrayListOf("نام انگلیسی" to c.nameEn, "پایتخت" to capName, "قاره" to (CONT[c.cont] ?: c.cont))

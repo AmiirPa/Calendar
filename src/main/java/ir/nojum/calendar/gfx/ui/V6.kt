@@ -210,6 +210,18 @@ object PrayerPrefs {
 object V6Hooks {
     /** Device calendars (CalendarContract): events between two epoch ms → (start ms, title, calendar name, all-day). */
     @JvmStatic var deviceEvents: ((Long, Long) -> List<DevEvent>)? = null
+    /** v12.4 (review C2-feat): device-calendar events of one local day, served from a cache; a miss (or an entry older than 5 min)
+     *  is fetched on a worker and the UI redraws when it lands — the content-provider query never runs on the UI / draw thread. */
+    private val devCache = java.util.concurrent.ConcurrentHashMap<Long, Pair<Long, List<DevEvent>>>()
+    private val devPending = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
+    fun deviceEventsCached(from: Long, to: Long): List<DevEvent> {
+        val f = deviceEvents ?: return emptyList()
+        val c = devCache[from]; val now = System.currentTimeMillis()
+        if ((c == null || now - c.first > 300_000L) && devPending.add(from)) Thread({
+            try { val l = f(from, to); if (devCache.size > 400) devCache.clear(); devCache[from] = System.currentTimeMillis() to l } catch (_: Throwable) { devCache[from] = System.currentTimeMillis() to emptyList() }
+            finally { devPending.remove(from); Ui.cacheGen++; Ui.frame(); Ui.poke?.invoke() } }, "devcal").apply { isDaemon = true; start() }
+        return c?.second ?: emptyList()
+    }
     /** true when READ_CALENDAR is granted. */
     @JvmStatic var calendarAllowed: (() -> Boolean)? = null
     /** Compass heading (deg) and device tilt (pitch, roll deg) from sensors; null when unavailable. */

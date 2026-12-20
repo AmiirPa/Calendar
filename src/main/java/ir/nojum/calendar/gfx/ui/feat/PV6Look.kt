@@ -103,7 +103,7 @@ object Clocks6Page : FPage() {
             for (i in 0 until n) { val cx = w - cw * (i % 3) - cw / 2; val cy = (i / 3) * 150f + 62f
                 ClockArt6.analog(g, cx, cy, 52f, z.hour, z.minute, z.second + z.nano / 1e9f, i, Theme.accent)
                 g.text(ClockArt6.ANALOG[i], cx, cy + 74f, 11f, if (!dig && sel == i) Theme.accent else Theme.TEXT2, 0, if (!dig && sel == i) 2 else 0) }
-            Ui.frame()
+            Ui.second()   // v12.4: 1 Hz instead of a vsync loop
         }.also { nd -> nd.onTapAt = { tx, ty -> val i = (ty / 150f).toInt() * 3 + ((nd.w - tx) / (nd.w / 3)).toInt(); if (i in 0 until n) { kv.put("clock6.analog", i); kv.put("clock6.digital", false); refresh() } } })
         val m = ClockArt6.DIGITAL.size
         out += FW.card(FW.title("دیجیتال", "${Fa.d(m)} مدل"), Custom(m / 2 * 118f) { g, w, _ ->
@@ -184,7 +184,7 @@ object GraphicsPage : FPage() {
             Chips(sfx.mapIndexed { i, t -> (if (i == cur) "✓ $t" else t) to (if (i == cur) Theme.accent else Theme.TEXT3) }) { i -> kv.put("ui.scrollFx", i); Ui.scrollFx = i; refresh() })
         out += FW.card(FW.title("کارایی", "روی گوشی آزموده نشده؛ اگر کند بود حالت سبک را روشن کنید"),
             ListItem("کش رندر کارت‌ها", "کارت‌های ثابت یک بار رسم و از حافظه نمایش داده می‌شوند (اسکرول روان‌تر)", "sensor", trailing = Switch(kv.bool("perf.cache", true)) { kv.put("perf.cache", it); Ui.renderCache = it }),
-            ListItem("حالت سبک (Lite)", "بدون درخشش، سایه و ذرات", "sensor", trailing = Switch(kv.bool("ui.lite", false)) { kv.put("ui.lite", it); app.restyle() }),
+            ListItem("حالت سبک (Lite)", "بدون درخشش، سایه و ذرات", "sensor", trailing = Switch(kv.bool("ui.lite", true)) { kv.put("ui.lite", it); app.restyle() }),
             ListItem("نرخ تازه‌سازی ۱۲۰ هرتز", "روان‌تر، ولی مصرف باتری بیشتر", "eye", trailing = Switch(s.highRefresh) { s.highRefresh = it; app.host.applyFont() }),
             ListItem("تمام‌صفحه", "نوار وضعیت و ناوبری پنهان؛ با کشیدن از لبه موقتاً دیده می‌شوند", "eye", trailing = Switch(s.fullscreen) { s.fullscreen = it; app.host.applyFont() }))
         return out
@@ -425,7 +425,7 @@ object HomeCards6 {
         HomeHooks.extra["clock6"] = { a -> GlassCard(Custom(170f) { g, w, h -> val z = FT.zdt(Feat.now); val kv = a.s.kv
             ClockArt6.analog(g, 86f, h / 2, 72f, z.hour, z.minute, z.second + z.nano / 1e9f, kv.int("clock6.analog", 0), Theme.accent)
             g.glowText(DateFmt.time(z.hour, z.minute), w - 6f, 50f, 34f, Theme.TEXT, C.a(Theme.accent, .5f), 10f, 1, 2)
-            g.text(FT.jLong(FT.todayJdn()), w - 6f, 92f, 13f, Theme.TEXT2, 1, 0); g.text(PlaceStore.current.name, w - 6f, 118f, 12f, Theme.TEXT3, 1, 0); Ui.frame()
+            g.text(FT.jLong(FT.todayJdn()), w - 6f, 92f, 13f, Theme.TEXT2, 1, 0); g.text(PlaceStore.current.name, w - 6f, 118f, 12f, Theme.TEXT3, 1, 0); Ui.second()   // v12.4: home clock card ticks at 1 Hz (was a vsync loop forever)
         }, pad = 12f, onTap = { Feat.openFeature(a, "clocks6") }) }
         HomeHooks.extra["hourring"] = { a -> GlassCard(Custom(120f) { g, w, h ->
             val now = Feat.now; val hrs = hoursAt(now)

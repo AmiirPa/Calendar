@@ -196,7 +196,7 @@ object Compass6Page : FPage() {
             g.radial(cx + bx * 42f, cy + by * 42f, 14f, intArrayOf(if (level) 0xEE5CF29A.toInt() else 0xEEFFD27A.toInt(), 0x00000000)); g.circle(cx + bx * 42f, cy + by * 42f, 8f, if (level) 0xFF5CF29A.toInt() else 0xFFFFD27A.toInt())
             g.text(if (hd == null) "حسگر جهت در دسترس نیست (پیش‌نمایش)" else "${Fa.d(Math.round(Zodiac.norm(smooth.toDouble())).toInt())}°", cx, 12f, 15f, Theme.TEXT, 0, 2)
             if (tl != null) g.text("شیب: ${FT.num(tl[0].toDouble(), 1)}° · ${FT.num(tl[1].toDouble(), 1)}°" + if (level) " · تراز ✓" else "", cx, h - 8f, 11.5f, if (level) Theme.GREEN else Theme.TEXT2, 0, 1)
-            Ui.frame()
+            Ui.ambient()   // v12.4: sensor events redraw; motion stops when idle
         }, pad = 6f, glow = Theme.accent)
         out += FW.kv(listOf("جهت قبله" to "${FT.num(qb, 1)}° از شمال", "فاصله تا کعبه" to "${FT.group(Qibla.distanceKm(c.lat, c.lon).roundToLong())} کیلومتر",
             "سمت خورشید" to "${FT.num(RiseSet.horizontal(AB.SUN, Feat.now, obs).azimuthDeg, 1)}°", "ارتفاع خورشید" to "${FT.num(RiseSet.horizontal(AB.SUN, Feat.now, obs).altitudeDeg, 1)}°"))
