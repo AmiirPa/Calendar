@@ -46,6 +46,7 @@ object PlaceStore {
             s.placeName = c.name; s.lat = c.lat.toFloat(); s.lon = c.lon.toFloat()
             val kv = s.kv
             kv.put("place.id", c.id.toString()); kv.put("place.sub", c.sub); kv.put("place.elev", c.elev.toFloat()); kv.put("place.tz", c.tz); kv.put("place.cc", c.countryCode)
+            kv.put("place.manual", true)   // v13.1: an explicit pick — never replaced or reset automatically
             addRecent(kv, c)
         }
         val ls = synchronized(listeners) { ArrayList(listeners) }

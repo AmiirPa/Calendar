@@ -41,6 +41,8 @@ object WArt5 {
         if (g.textWidth(str2, sz, wgt) > maxW) { while (str2.length > 4 && g.textWidth("$str2…", sz, wgt) > maxW) str2 = str2.dropLast(1); str2 += "…" }
         if (shadow(s)) g.glowText(str2, x, y, sz, color, 0xB0000000.toInt(), 5f, a, wgt) else g.text(str2, x, y, sz, color, a, wgt)
     }
+    /** v13.1: the refresh button's corner (top-left 30 dp) stays free on widgets tall enough to show it. */
+    private fun rsv(h: Float) = if (h >= WidgetsV9.REFRESH_MIN_H) 34f else 0f
     private fun cal3w(t: TodayInfo) = Triple("${Fa.d(t.jalali.d)} ${Fa.months[t.jalali.m - 1]} ${Fa.d(t.jalali.y)}", "${Fa.d(t.hijri.d)} ${Fa.hMonths[t.hijri.m - 1]} ${Fa.d(t.hijri.y)}",
         "${Fa.d(t.gregorian.d)} ${Fa.gMonths[t.gregorian.m - 1]} ${Fa.d(t.gregorian.y)}")
     /** v12: «قالب تاریخ» — numeric (۱۴۰۵/۰۸/۲۹) or text (۲۹ آبان ۱۴۰۵), per widget. */
@@ -58,7 +60,7 @@ object WArt5 {
         if (showMoon) { val mx = al.artCx(mr * 2 + 10f); val my = h * .46f
             g.radial(mx, my, mr * 1.6f, intArrayOf(0x30FFFFFF, 0x00FFFFFF))
             try { g.planet("tex/moon.webp", mx, my, mr, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat()) } catch (_: Throwable) {}
-            t(g, s, if (t.qamarDarAqrab) "قمر در عقرب" else t.moonPhaseName, mx, my + mr + 14f, 10.5f, if (t.qamarDarAqrab) Theme.RED else Theme.TEXT2, 0, if (t.qamarDarAqrab) 2 else 0, mr * 2.6f) }
+            if (my + mr + 22f <= h) t(g, s, if (t.qamarDarAqrab) "قمر در عقرب" else t.moonPhaseName, mx, my + mr + 14f, 10.5f, if (t.qamarDarAqrab) Theme.RED else Theme.TEXT2, 0, if (t.qamarDarAqrab) 2 else 0, mr * 2.6f) }
         val (j, hj, gg) = cal3(t, s); val on = calsOn(s); val prim = WLegacy.cal(s).coerceIn(0, 2)
         val big = when (prim) { 1 -> t.hijri.d; 2 -> t.gregorian.d; else -> t.jalali.d }
         val primTxt = when (prim) { 1 -> "${Fa.hMonths[t.hijri.m - 1]} ${Fa.d(t.hijri.y)}"; 2 -> "${Fa.gMonths[t.gregorian.m - 1]} ${Fa.d(t.gregorian.y)}"; else -> "${Fa.months[t.jalali.m - 1]} ${Fa.d(t.jalali.y)}" }
@@ -80,13 +82,18 @@ object WArt5 {
         val next = list.firstOrNull { it.second > now }
         val al = Aln(align(s), w, 14f)
         val head = "اوقات شرعی · ${s.placeName}" + (next?.let { " · ${it.first.titleFa} ${java.time.Instant.ofEpochMilli(it.second).atZone(z).let { tt -> Fa.time(tt.hour, tt.minute) }}" } ?: "")
-        t(g, s, head, al.tx(), 18f, 12.5f, Theme.TEXT, al.a, 2, w - 28f)
-        val n = today.size.coerceAtLeast(1); val cw = (w - 16f) / n; val top = 34f; val ch = h - top - 8f
+        // v13.1 responsive (field report: names and times drawn over each other in a short widget): header only when there is room,
+        // name over time only when both lines fit the cell, otherwise the time alone; the refresh corner stays free
+        val hasHead = h >= 64f; if (hasHead) t(g, s, head, al.tx(), 18f, 12.5f, Theme.TEXT, al.a, 2, w - 28f - rsv(h))
+        val n = today.size.coerceAtLeast(1); val cw = (w - 16f) / n; val top = if (hasHead) 34f else 6f; val ch = h - top - 6f; val k = ts(s)
+        val ns = min(11.5f, ch * .26f); val tsz = min(16f, ch * .34f); val stacked = ch >= 34f && (ns + tsz) * k * 1.3f <= ch - 4f
         for ((i, p) in today.withIndex()) {
             val x = w - 8f - (i + .5f) * cw; val tt = Instant.ofEpochMilli(p.second).atZone(z); val hot = next != null && p == next
-            if (hot) { g.rrect(x - cw / 2 + 2f, top, cw - 4f, ch, 14f, C.a(ac, .26f)); g.strokeRRect(x - cw / 2 + 2f, top, cw - 4f, ch, 14f, 1f, C.a(ac, .7f)) }
-            t(g, s, p.first.titleFa, x, top + ch * .32f, 11.5f, if (hot) Theme.TEXT else Theme.TEXT2, 0, 1, cw - 4f)
-            t(g, s, Fa.time(tt.hour, tt.minute), x, top + ch * .7f, 16f, if (hot) ac else Theme.TEXT, 0, 2, cw - 2f)
+            if (hot) { g.rrect(x - cw / 2 + 2f, top, cw - 4f, ch, min(14f, ch / 2), C.a(ac, .26f)); g.strokeRRect(x - cw / 2 + 2f, top, cw - 4f, ch, min(14f, ch / 2), 1f, C.a(ac, .7f)) }
+            if (stacked) { val y0 = top + (ch - (ns + tsz) * k * 1.3f) / 2
+                t(g, s, p.first.titleFa, x, y0 + ns * k * .65f, ns, if (hot) Theme.TEXT else Theme.TEXT2, 0, 1, cw - 12f)
+                t(g, s, Fa.time(tt.hour, tt.minute), x, y0 + ns * k * 1.3f + tsz * k * .65f, tsz, if (hot) ac else Theme.TEXT, 0, 2, cw - 10f) }
+            else t(g, s, Fa.time(tt.hour, tt.minute), x, top + ch / 2, min(14f, ch * .5f), if (hot) ac else Theme.TEXT, 0, 2, cw - 10f)
         }
     }
 
@@ -97,7 +104,9 @@ object WArt5 {
         g.radial(mx, h / 2, r * 1.6f, intArrayOf(0x30FFFFFF, 0x00FFFFFF))
         try { g.planet("tex/moon.webp", mx, h / 2, r, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat(), 0f) } catch (_: Throwable) {}
         val x = al.tx(); val a = al.a; val mw = al.textR - al.textL
-        t(g, s, t.moonPhaseName, x, h * .26f, 16f, Theme.TEXT, a, 2, mw)
+        if (h < 90f) { t(g, s, t.moonPhaseName, x, h * .34f, min(14f, h * .24f), Theme.TEXT, a, 2, mw)
+            t(g, s, if (t.qamarDarAqrab) "قمر در عقرب" else "${Fa.d((t.moonIllum * 100).toInt())}٪ · ماه در ${t.moonSignFa}", x, h * .72f, min(12f, h * .2f), if (t.qamarDarAqrab) Theme.RED else ac, a, 1, mw); return }
+        t(g, s, t.moonPhaseName, x, h * .26f, 16f, Theme.TEXT, a, 2, mw - rsv(h))
         t(g, s, "ماه در ${t.moonSignFa}", x, h * .48f, 13f, Theme.TEXT2, a, 1, mw)
         t(g, s, if (t.qamarDarAqrab) "قمر در عقرب" else "${Fa.d((t.moonIllum * 100).toInt())}٪ روشن · ${Fa.d(t.moonAgeDays.toInt())} روزه", x, h * .70f, 13f, if (t.qamarDarAqrab) Theme.RED else ac, a, 2, mw)
         if (h > 130) t(g, s, "${Fa.d(t.hijri.d)} ${Fa.hMonths[t.hijri.m - 1]} ${Fa.d(t.hijri.y)}", x, h * .88f, 11.5f, Theme.TEXT3, a, 0, mw)
@@ -132,27 +141,29 @@ object WArt5 {
         val r = min(h * .3f, w * .16f); val al = Aln(align(s), w, 14f, r * 2 + 24f)
         val mx = al.artCx(r * 2 + 4f)
         try { g.planet("tex/moon.webp", mx, h * .42f, r, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat(), 0f) } catch (_: Throwable) {}
-        t(g, s, "${Fa.d((t.moonIllum * 100).toInt())}٪ · ${Fa.d(t.moonAgeDays.toInt())} روزه", mx, h * .42f + r + 14f, 10.5f, Theme.TEXT2, 0, 0, r * 2.6f)
-        val x = al.tx(); val a = al.a; val mw = al.textR - al.textL; var y = 20f; val lh = (if (h > 150) 24f else 20f) * ts(s)
-        t(g, s, "ماه در ${t.moonSignFa} · ${t.moonPhaseName}", x, y, 14f, Theme.TEXT, a, 2, mw); y += lh
-        t(g, s, if (t.qamarDarAqrab) "قمر در عقرب است" else "قمر در عقرب نیست", x, y, 13f, if (t.qamarDarAqrab) Theme.RED else Theme.GREEN, a, 1, mw); y += lh
-        t(g, s, "طلوع ${mf(t.sunrise)} · ظهر ${mf(t.noon)} · غروب ${mf(t.sunset)}", x, y, 12f, ac, a, 1, mw); y += lh
-        if (WLegacy.detail(s) >= 1 && y < h - 8) { t(g, s, "ساعت ${t.planetaryHourFa} · روز ${t.saadNahsFa}", x, y, 11.5f, Theme.TEXT2, a, 0, mw); y += lh }
-        if (WLegacy.detail(s) >= 2 && y < h - 8 && t.visiblePlanets.isNotEmpty()) t(g, s, "امشب: " + t.visiblePlanets.take(4).joinToString("، "), x, y, 11f, Theme.TEXT3, a, 0, mw)
+        if (h * .42f + r + 22f <= h) t(g, s, "${Fa.d((t.moonIllum * 100).toInt())}٪ · ${Fa.d(t.moonAgeDays.toInt())} روزه", mx, h * .42f + r + 14f, 10.5f, Theme.TEXT2, 0, 0, r * 2.6f)
+        val x = al.tx(); val a = al.a; val mw = al.textR - al.textL; val lh = (if (h > 150) 24f else if (h < 72f) 18f else 20f) * ts(s)
+        var y = if (h < 72f) (h - 2 * lh) / 2 + lh / 2 else 20f
+        fun fitsY() = y + lh * .45f <= h - 2f
+        t(g, s, "ماه در ${t.moonSignFa} · ${t.moonPhaseName}", x, y, 14f, Theme.TEXT, a, 2, mw - rsv(h)); y += lh
+        if (fitsY()) t(g, s, if (t.qamarDarAqrab) "قمر در عقرب است" else "قمر در عقرب نیست", x, y, 13f, if (t.qamarDarAqrab) Theme.RED else Theme.GREEN, a, 1, mw); y += lh
+        if (fitsY()) t(g, s, "طلوع ${mf(t.sunrise)} · ظهر ${mf(t.noon)} · غروب ${mf(t.sunset)}", x, y, 12f, ac, a, 1, mw); y += lh
+        if (WLegacy.detail(s) >= 1 && fitsY()) { t(g, s, "ساعت ${t.planetaryHourFa} · روز ${t.saadNahsFa}", x, y, 11.5f, Theme.TEXT2, a, 0, mw); y += lh }
+        if (WLegacy.detail(s) >= 2 && fitsY() && t.visiblePlanets.isNotEmpty()) t(g, s, "امشب: " + t.visiblePlanets.take(4).joinToString("، "), x, y, 11f, Theme.TEXT3, a, 0, mw)
     }
 
     fun triple(g: G2, w: Float, h: Float, s: Settings) {
         WLegacy.bg(g, w, h, s); val ac = WLegacy.tint(s); val t = today(s)
         val big = when (WLegacy.cal(s)) { 1 -> Fa.d(t.hijri.d); 2 -> Fa.d(t.gregorian.d); else -> Fa.d(t.jalali.d) }
         val bw = 80f; val al = Aln(align(s), w, 14f, bw)
-        val bx = if (al.mode == 2) w - 14f - bw / 2 else 14f + bw / 2
-        val bs = min(60f, h * .42f)
-        g.glowText(big, bx, h * .38f, bs * ts(s), if (t.isHolidayToday) Theme.RED else ac, C.a(ac, .55f), 14f, 0, 2)
-        t(g, s, Fa.weekdays[t.weekday], bx, h * .38f + bs * .66f, 12f, if (t.isHolidayToday) Theme.RED else Theme.TEXT2, 0, 1, bw)
+        val bx = if (al.mode == 2) w - 14f - bw / 2 else 14f + bw / 2 + rsv(h) * .3f
+        val bs = min(60f, h * .42f); val by = if (rsv(h) > 0f) maxOf(h * .38f, 32f + bs * ts(s) * .45f) else h * .38f
+        g.glowText(big, bx, by, bs * ts(s), if (t.isHolidayToday) Theme.RED else ac, C.a(ac, .55f), 14f, 0, 2)
+        if (by + bs * .66f + 8f <= h) t(g, s, Fa.weekdays[t.weekday], bx, by + bs * .66f, 12f, if (t.isHolidayToday) Theme.RED else Theme.TEXT2, 0, 1, bw)
         val (j, hj, gg) = cal3(t, s); val on = calsOn(s)
         val lines = listOf(Triple(j, Theme.TEXT, on[0]), Triple(hj, 0xFF7CF2B4.toInt(), on[1]), Triple(gg, 0xFF8CC8FF.toInt(), on[2])).filter { it.third }
-        val x = al.tx(); val mw = al.textR - al.textL; var y = 24f
-        for ((i, l) in lines.withIndex()) { t(g, s, l.first, x, y, if (i == 0) 15.5f else 13.5f, l.second, al.a, if (i == 0) 2 else 1, mw); y += 23f * ts(s) }
+        val x = al.tx(); val mw = al.textR - al.textL; val step = (if (h < 72f) 18f else 23f) * ts(s); var y = if (h < 72f) maxOf(14f, (h - step * min(lines.size, 2)) / 2 + step / 2) else 24f
+        for ((i, l) in lines.withIndex()) { if (y + step * .45f > h - 2f) break; t(g, s, l.first, x, y, if (i == 0) min(15.5f, step * .7f) else min(13.5f, step * .62f), l.second, al.a, if (i == 0) 2 else 1, mw); y += step }
         if (WLegacy.detail(s) >= 1) { val occ = t.occasions.firstOrNull()?.title; if (occ != null && y < h - 8f) t(g, s, occ, x, min(y + 2f, h - 14f), 11.5f, if (t.isHolidayToday) Theme.RED else Theme.TEXT3, al.a, 0, mw) }
     }
 }

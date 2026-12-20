@@ -109,7 +109,9 @@ object HomeHooks { @JvmStatic var liveSky: ((NojumApp) -> Node)? = null
     /** v6 home cards contributed by the feature module, by TodayCards id. */
     @JvmStatic val extra = HashMap<String, (NojumApp) -> Node>()
     /** Rich AOD painter (feature module). */
-    @JvmStatic var aod: ((G2, Float, Float, KV) -> Unit)? = null }
+    @JvmStatic var aod: ((G2, Float, Float, KV) -> Unit)? = null
+    /** v13.1: blocking weather fetch (feature module) — home tile refresh / pull-to-refresh. */
+    @JvmStatic var weatherRefresh: ((Settings) -> Boolean)? = null }
 
 object TodayCards {
     val DEFAULT = listOf("livesky", "hero", "season", "clock6", "sun", "prayer", "hourring", "qamar6", "moonikh", "remain", "events", "planets", "sky")

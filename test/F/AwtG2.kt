@@ -22,6 +22,12 @@ fun readImg(f: File): BufferedImage {
 }
 
 /** java.awt backend of [G2] for desktop PNG previews. */
+/** v13.1 perf harness: TextLayout cache, the JVM stand-in for Android's Minikin layout cache behind canvas.drawText / measureText. */
+private val TL_CACHE = object : java.util.LinkedHashMap<Any, java.awt.font.TextLayout>(512, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Any, java.awt.font.TextLayout>?) = size > 4000 }
+fun tlay(s: String, f: Font, frc: java.awt.font.FontRenderContext): java.awt.font.TextLayout = TL_CACHE.getOrPut(Triple(s, f, frc)) { java.awt.font.TextLayout(s, f, frc) }
+@JvmField var PERF_MISS = 0
+@JvmField var PERF_BLIT = 0L
+val EXP_NOCLIP = System.getProperty("exp") == "noclip"
 class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
     var g2: Graphics2D = img.createGraphics()
     override val width = img.width / dpScale
@@ -128,7 +134,10 @@ class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
     override fun line(x1: Float, y1: Float, x2: Float, y2: Float, sw: Float, color: Int, round: Boolean) {
         g2.color = c(color); g2.stroke = BasicStroke(sw, if (round) BasicStroke.CAP_ROUND else BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND); val sh = Line2D.Float(x1, y1, x2, y2); g2.draw(sh); recG(sh, true, color, sw)
     }
-    private fun path(p: Path2): Path2D.Float { val o = Path2D.Float(); p.replay({ x, y -> o.moveTo(x, y) }, { x, y -> o.lineTo(x, y) }, { a, b, x, y -> o.quadTo(a, b, x, y) }, { a, b, c2, d, x, y -> o.curveTo(a, b, c2, d, x, y) }, { o.closePath() }); return o }
+    // v13.1: same native-path reuse as AndroidG2.toPath (a Path2 drawn twice keeps its converted path)
+    private fun path(p: Path2): Path2D.Float { val n = p.native; if (n is Path2D.Float && p.nativeN == p.ops.size) return n
+        if (++p.uses >= 2) { val np = path0(p); p.native = np; p.nativeN = p.ops.size; return np }; return path0(p) }
+    private fun path0(p: Path2): Path2D.Float { val o = Path2D.Float(); p.replay({ x, y -> o.moveTo(x, y) }, { x, y -> o.lineTo(x, y) }, { a, b, x, y -> o.quadTo(a, b, x, y) }, { a, b, c2, d, x, y -> o.curveTo(a, b, c2, d, x, y) }, { o.closePath() }); return o }
     override fun clipPath(p: Path2) { g2.clip(path(p)) }
     override fun fillPath(p: Path2, color: Int) { g2.color = c(color); val sh = path(p); g2.fill(sh); recG(sh, false, color) }
     override fun strokePath(p: Path2, sw: Float, color: Int) { g2.color = c(color); g2.stroke = BasicStroke(sw, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND); val sh = path(p); g2.draw(sh); recG(sh, true, color, sw) }
@@ -138,18 +147,18 @@ class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
         if (s0.isEmpty()) return
         // java.awt's TextLayout predates bidi isolates: preview LRI/PDI as LRE/PDF (same visual result for these runs; Android uses ICU isolates)
         val s = ir.nojum.calendar.gfx.ui.Fa.norm(s0, weight).replace('\u2066', '\u202A').replace('\u2069', '\u202C')
-        var f = font(size, weight); var tl = java.awt.font.TextLayout(s, f, g2.fontRenderContext)
+        var f = font(size, weight); var tl = tlay(s, f, g2.fontRenderContext)
         if (fitL != Float.NEGATIVE_INFINITY || fitR != Float.POSITIVE_INFINITY) {
             val avail = when (align) { 1 -> x - fitL; -1 -> fitR - x; else -> 2f * minOf(x - fitL, fitR - x) }
             if (avail.isFinite() && avail >= 12f && tl.advance > avail) { val k = avail / tl.advance
-                f = f.deriveFont(f.size2D * maxOf(k * .98f, AUTOSIZE_MIN)); tl = java.awt.font.TextLayout(s, f, g2.fontRenderContext)
+                f = f.deriveFont(f.size2D * maxOf(k * .98f, AUTOSIZE_MIN)); tl = tlay(s, f, g2.fontRenderContext)
                 if (k < AUTOSIZE_MIN && Check.on) Check.fit += "FIT-OVERFLOW «${s0.take(40)}» needs ${(k * 100).toInt()}% (> 1 autosize step)" } }
         val wd = tl.advance; val bx = when (align) { -1 -> x; 1 -> x - wd; else -> x - wd / 2 }
         val fm = g2.getFontMetrics(f); val base = y + (fm.ascent - fm.descent) / 2f
         g2.color = c(color); tl.draw(g2, bx, base)
         if ((color ushr 24) * alpha > 60) { val bb = tl.bounds; recT(s0, bx + bb.x.toFloat(), base + bb.y.toFloat(), bb.width.toFloat(), bb.height.toFloat()) }
     }
-    override fun textWidth(s: String, size: Float, weight: Int): Float = if (s.isEmpty()) 0f else java.awt.font.TextLayout(ir.nojum.calendar.gfx.ui.Fa.norm(s, weight).replace('\u2066', '\u202A').replace('\u2069', '\u202C'), font(size, weight), g2.fontRenderContext).advance
+    override fun textWidth(s: String, size: Float, weight: Int): Float = if (s.isEmpty()) 0f else tlay(ir.nojum.calendar.gfx.ui.Fa.norm(s, weight).replace('\u2066', '\u202A').replace('\u2069', '\u202C'), font(size, weight), g2.fontRenderContext).advance
     private fun quranFont(weight: Int, size: Float): Font = if (weight == 15 || weight == 16) Font("Dialog", if (weight == 16) Font.BOLD else Font.PLAIN, 12).deriveFont(Theme.ts(size)) /* v12.0.11: «phone font» stand-in on the JVM */ else if (weight >= 10) quranFonts.getOrPut(weight) { Font.createFont(Font.TRUETYPE_FONT, File(if (weight == 11 || weight == 14) "$NJ/res/font/nj_naskh_r.ttf" else "$NJ/assets/fonts/" + (if (false) "" else if (weight == 10) "AmiriQuran.ttf" else if (weight == 13 || weight == 16) "Vazirmatn-Bold.ttf" else "Vazirmatn-Regular.ttf"))) }.deriveFont(Theme.ts(size)) else font(size, weight)
     override fun textBlock(s0: String, x: Float, y: Float, width: Float, size: Float, color: Int, harakat: Int, weight: Int, lineMult: Float, align: Int, draw: Boolean): Float {
         if (s0.isEmpty()) return 0f
@@ -198,12 +207,19 @@ class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
     override fun cached(key: String, x: Float, y: Float, w: Float, h: Float, draw: (G2) -> Unit) {
         if (Check.on) { save(); translate(x, y); clipRect(0f, 0f, w, h); draw(this); restore(); return }
         if (layerCache.size > 60 && key !in layerCache) layerCache.clear()
-        val im = layerCache.getOrPut(key) {
+        val im = layerCache.getOrPut(key) { PERF_MISS++
             val b = BufferedImage((w * dpScale).toInt().coerceAtLeast(1), (h * dpScale).toInt().coerceAtLeast(1), BufferedImage.TYPE_INT_ARGB)
             val sub = AwtG2(b, dpScale); draw(sub); sub.g2.dispose(); b
         }
         val old = g2.composite; g2.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha)
-        g2.drawImage(im, AffineTransform(1 / dpScale, 0f, 0f, 1 / dpScale, x, y), null); g2.composite = old
+        val tq = System.nanoTime()
+        // v13.1 perf harness: a layer drawn back at 1:1 device pixels (net transform = pure translation) is blitted pixel-aligned like
+        // Android's identity-matrix drawBitmap; the generic transformed-image path (per-pixel interpolation) is a Java2D artifact.
+        val at = AffineTransform(g2.transform); at.concatenate(AffineTransform(1 / dpScale, 0f, 0f, 1 / dpScale, x, y))
+        if (Math.abs(at.scaleX - 1.0) < 2e-3 && Math.abs(at.scaleY - 1.0) < 2e-3 && Math.abs(at.shearX) < 1e-6 && Math.abs(at.shearY) < 1e-6) {
+            val t0 = g2.transform; g2.transform = AffineTransform(); g2.drawImage(im, Math.round(at.translateX).toInt(), Math.round(at.translateY).toInt(), null); g2.transform = t0 }
+        else g2.drawImage(im, AffineTransform(1 / dpScale, 0f, 0f, 1 / dpScale, x, y), null)
+        PERF_BLIT += System.nanoTime() - tq; g2.composite = old
     }
     override fun save() { stack += St(g2.transform, g2.clip, alpha, fitL, fitR) }
     override fun restore() { val s = stack.removeAt(stack.size - 1); g2.transform = s.at; g2.clip = s.clip; alpha = s.alpha; fitL = s.fl; fitR = s.fr }
@@ -211,6 +227,6 @@ class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
     override fun scale(sx: Float, sy: Float) { g2.scale(sx.toDouble(), sy.toDouble()); if (sx > 0f && sx != 1f) { fitL /= sx; fitR /= sx } }
     override fun rotate(deg: Float) { g2.rotate(Math.toRadians(deg.toDouble())); if (deg % 360f != 0f) { fitL = Float.NEGATIVE_INFINITY; fitR = Float.POSITIVE_INFINITY } }
     override fun clipRect(x: Float, y: Float, w: Float, h: Float) = g2.clip(Rectangle2D.Float(x, y, w, h))
-    override fun clipRRect(x: Float, y: Float, w: Float, h: Float, r: Float) = g2.clip(rr(x, y, w, h, r))
+    override fun clipRRect(x: Float, y: Float, w: Float, h: Float, r: Float) = if (EXP_NOCLIP) g2.clip(Rectangle2D.Float(x, y, w, h)) else g2.clip(rr(x, y, w, h, r))
     override fun alphaLayer(a: Float) { alpha *= a }
 }

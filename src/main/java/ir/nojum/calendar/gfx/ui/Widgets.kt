@@ -123,6 +123,10 @@ class ScrollView(val content: Node, var viewportH: Float = 0f, val topInset: Flo
     private val hy = FloatArray(16); private val ht = LongArray(16); private var hn = 0; private var hi = 0
     override val scrollY: Float get() = pos
     private val maxPos get() = max(0f, content.h + topInset + bottomInset - h)
+    /** v13.1 pull-to-refresh: pulling the top edge past 72 dp and releasing calls [onRefresh]; the M3E loading indicator shows while
+     *  pulled and while [refreshing] answers true. */
+    var onRefresh: (() -> Unit)? = null
+    var refreshing: () -> Boolean = { false }
     override fun measure(width: Float): Float { w = width; h = viewportH; content.x = 0f; content.y = topInset; content.measure(width); if (pos > maxPos) pos = maxPos; return h }
     override fun draw(g: G2) {
         val dt = Ui.dt.coerceAtMost(0.05f)
@@ -174,6 +178,9 @@ class ScrollView(val content: Node, var viewportH: Float = 0f, val topInset: Flo
         drawKids(g)
         Ui.fxList = pList; Ui.fxTop = pTop; Ui.fxH = pH; Ui.fxInset = pIn
         g.restore()
+        if (onRefresh != null) { val pull = (-over).coerceAtLeast(0f); val busy = refreshing()
+            if (pull > 4f || busy) { val k = if (busy) 1f else (pull / 72f).coerceIn(0f, 1f); val m = M3.c
+                g.save(); g.alphaLayer(k); Paint13.loading(g, w / 2, topInset + 28f + 24f * k, 16f, m.onPrimaryContainer, m.primaryContainer); g.restore() } }
         // standard: Android ≤11-style edge glow (only drawn while it fades; no content transform)
         val ga = if (fx == 0) maxOf(glow, (abs(ov) / 90f).coerceAtMost(1f)) else 0f
         if (ga > 0.01f) { val top = if (abs(ov) > .05f) ov < 0f else glowTop; val gy = if (top) topInset else h - bottomInset
@@ -220,7 +227,9 @@ class ScrollView(val content: Node, var viewportH: Float = 0f, val topInset: Flo
                     lastY = e.y; lastT = e.time; record(e.y, e.time)
                 }
             }
-            Ev.UP, Ev.CANCEL -> { record(e.y, e.time); vel = if (e.time - lastT > 80) 0f else estimate(); if (over != 0f) vel = 0f; dragging = false
+            Ev.UP, Ev.CANCEL -> { record(e.y, e.time); vel = if (e.time - lastT > 80) 0f else estimate()
+                if (e.type == Ev.UP && onRefresh != null && over < -72f) { Ui.haptic(); onRefresh?.invoke() }
+                if (over != 0f) vel = 0f; dragging = false
                 if (abs(vel) > 50f) { val d = Fling.distance(abs(vel)); flingT = Fling.duration(abs(vel)); flingE = 0f; flingP0 = pos; flingD = if (vel > 0) d else -d } else flingT = 0f }
         }
         Ui.frame()
@@ -267,7 +276,7 @@ open class GlassCard(val content: Node?, var pad: Float = 16f, var radius: Float
         press = approach(press, if (down) 1f else 0f, 20f)
         g.save()
         if (Theme.clean) {   // v13 M3E: pressed card morphs to a smaller corner and gets an onSurface state layer (no scale, no shadow)
-            val r = (radius * Theme.radiusK) * (1f - .28f * press)
+            val r = minOf(radius, 24f) * (1f - .3f * press)   // v13.1: 24 dp cards (16 dp for small tiles via [radius]); no multiplier
             clean(g, 0f, 0f, w, h, r)
             if (press > .01f) g.exact { e -> e.rrect(0f, 0f, w, h, r, C.a(Theme.TEXT, .10f * press)) }
             drawContent(g); g.restore(); return

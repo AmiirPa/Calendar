@@ -65,7 +65,7 @@ class NojumApp(val host: UiHost) : UiSurface {
     private class Page(val id: String, val title: String, val sub: String, var sv: ScrollView, val anim: Spring = M3.Motion.stdSpatial(0f).also { it.target = 1f }) {
         /** v13.1 instant open: the page appears at once with its header + a content-shaped skeleton; the real content is built on
          *  the frame after (never between the tap and the first visual response). */
-        var loading = false; var openedAt = 0L
+        var loading = false; var openedAt = 0L; var skelFrames = 0
     }
     private val pages = ArrayList<Page>()
     private var closing: Page? = null
@@ -147,7 +147,8 @@ class NojumApp(val host: UiHost) : UiSurface {
                 else -> SettingsScreen.build(this) } }
                 catch (t: Throwable) { onError?.invoke("section $i", t); mutableListOf<Node>(Header(sections[i].second, "این بخش فعلاً در دسترس نیست")) }
             val navBand = bottomInset + maxOf(nav.h, 72f) + 18f
-            screens[i] = ScrollView(Column(content, gap = 14f * Theme.gapK, pad = 16f, padTop = 8f, padBottom = 8f), topInset = topInset, bottomInset = navBand + 6f, clipBottom = navBand)   // v12.0.11: last card clears the floating nav (its real height + margin)
+            screens[i] = ScrollView(Column(content, gap = 12f, pad = 16f, padTop = 8f, padBottom = 8f), topInset = topInset, bottomInset = navBand + 6f, clipBottom = navBand)   // v13.1: 16 dp margins, 12 dp gutters (one grid)
+            if (i == 0) screens[i]!!.let { sv -> sv.onRefresh = { Home13.refreshWeather(this); Ui.cacheGen++; rebuild() }; sv.refreshing = { Home13.wxBusy } }
         }
         val sv = screens[i]!!; sv.viewportH = h; sv.measure(w)
     }
@@ -170,7 +171,9 @@ class NojumApp(val host: UiHost) : UiSurface {
     override fun draw(g0: G2) {
         val g: G2 = if (Theme.isLight) LightAdapt(g0) else DarkAdapt(g0)   // v12.0.12 bug 18
         Measure.g = g
-        pages.lastOrNull()?.let { if (it.loading && Ui.now > it.openedAt) finishOpen(it) }
+        // v13.1 perf: the tap's first frame shows the page with its skeleton (tap-to-first-frame stays short); the content is built
+        // on the frame after it (it used to be built inside the first frame, so the skeleton never reached the screen)
+        pages.lastOrNull()?.let { if (it.loading) { if (it.skelFrames >= 1 && Ui.now > it.openedAt) finishOpen(it) else { it.skelFrames++; Ui.frame() } } }
         val sv = screens[current] ?: run { ensure(current); screens[current]!! }
         // v6 perf: a fully opened feature page covers the section — don't render the section (and its live cards) underneath
         val topP = pages.lastOrNull()

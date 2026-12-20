@@ -27,7 +27,10 @@ object WStyle {
     fun bg(s: Settings) = s.kv.bool("widget.bg", true)
     fun alpha(s: Settings) = s.kv.int("widget.alpha", 92).coerceIn(0, 100) / 100f
     /** Default colours keep each family's previous look: v9 designs follow the old global scheme, the original ones the phone. */
-    fun colors(s: Settings, v9: Boolean = false): Int = s.kv.int("widget.colors", if (v9) when (s.kv.int("w9.scheme", 2)) { 0 -> 1; 1 -> 2; else -> 3 } else 0)
+    /** v13.1: «مطابق گوشی» (dynamic colours + system dark/light) is the default for every widget; an explicit older v9 scheme is kept. */
+    fun colors(s: Settings, v9: Boolean = false): Int = s.kv.int("widget.colors", if (v9) when (s.kv.int("w9.scheme", -1)) { 0 -> 1; 1 -> 2; 2 -> 3; else -> 0 } else 0)
+    /** Launcher's widget corner radius (dp) on Android 12+ (system_app_widget_background_radius); 0 = unknown → the shape's own radius. */
+    @JvmStatic @Volatile var sysRadius = 0f
     fun custom(s: Settings) = s.kv.int("widget.custom", SWATCHES[0])
     fun shape(s: Settings, def: Int = 2) = s.kv.int("widget.shape", def).coerceIn(0, 4)
     fun font(s: Settings) = s.kv.int("widget.font", 0).coerceIn(0, 3)
@@ -43,7 +46,7 @@ object WStyle {
         1 -> 0xFFFFFFFF.toInt(); 2 -> 0xFF1B1D2B.toInt(); 3 -> 0xFF3446B4.toInt(); else -> custom(s) or 0xFF000000.toInt() }
     /** Corner radii (top-right, top-left, bottom-left, bottom-right) for the shape — RTL-first naming, symmetric where it matters. */
     fun radii(shape: Int, w: Float, h: Float): FloatArray { val m = min(w, h) / 2
-        return when (shape) { 0 -> floatArrayOf(4f, 4f, 4f, 4f); 1 -> floatArrayOf(min(30f, m), 8f, min(30f, m), 8f); 2 -> floatArrayOf(18f, 18f, 18f, 18f)
+        return when (shape) { 0 -> floatArrayOf(4f, 4f, 4f, 4f); 1 -> floatArrayOf(min(30f, m), 8f, min(30f, m), 8f); 2 -> FloatArray(4) { if (sysRadius > 0f) min(sysRadius, m) else 18f }
             3 -> FloatArray(4) { min(30f, m) }; else -> FloatArray(4) { m } } }
     fun path(x: Float, y: Float, w: Float, h: Float, r: FloatArray): Path2 { val (tr, tl, bl, br) = r.toList()
         return Path2().moveTo(x + tl, y).lineTo(x + w - tr, y).quadTo(x + w, y, x + w, y + tr).lineTo(x + w, y + h - br).quadTo(x + w, y + h, x + w - br, y + h)

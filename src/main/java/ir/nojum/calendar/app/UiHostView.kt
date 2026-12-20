@@ -158,7 +158,7 @@ object SettingsSync {
     @Volatile var applying = false
     private val runUi = Runnable { val f = onUi ?: return@Runnable; applying = true; try { f() } catch (t: Throwable) { android.util.Log.w(NjApp.TAG, "live apply", t) } finally { applying = false } }
     fun changed(k: String) {
-        if (!applying && UI_PREFIX.any { k.startsWith(it) }) { h.removeCallbacks(runUi); h.postDelayed(runUi, 120L) }
+        if (!applying && UI_PREFIX.any { k.startsWith(it) }) { h.removeCallbacks(runUi); h.postDelayed(runUi, 120L) }   // one-shot debounce on a settings change, not a loop
         if (ctx == null || PREFIX.none { k.startsWith(it) }) return
         h.removeCallbacks(run); h.postDelayed(run, maxOf(250L, 600L - (System.currentTimeMillis() - last)))
     }

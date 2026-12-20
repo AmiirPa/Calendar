@@ -16,6 +16,7 @@ class Feature(val id: String, val title: String, val sub: String, val icon: Stri
 
 object FeatureIndex {
     init { HomeHooks.liveSky = { a -> LiveSkyCard.node(a) { Feat.openFeature(a, "planetarium") } }
+        HomeHooks.weatherRefresh = { s -> WeatherPage.refreshBlocking(s) }
         try { HomeCards6.install(); HomeHooks.aod = { g, w, h, kv -> Aod6.paint(g, w, h, kv) }
             V6Hooks.events = { kv, jdn -> V6Events.forJdn(kv, jdn).map { it.title to it.color } }
             V6Hooks.qamar = { kv -> Notif6Page.qamarRows0(kv) }

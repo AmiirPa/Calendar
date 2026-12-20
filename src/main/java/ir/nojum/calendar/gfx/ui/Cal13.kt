@@ -42,41 +42,10 @@ object Cal13 {
         val s = app.s; val c = CleanHome.cal; val y = CleanHome.shownY; val mo = CleanHome.shownM
         val start = Tri.monthStart(s, c, y, mo); val len = Tri.monthLen(s, c, y, mo)
         val ws = s.weekStart.coerceIn(0, 2); val lead = Math.floorMod(CalMath.weekdaySat0(start) - ws, 7); val rows = (lead + len + 6) / 7
-        val ph = phases(app, start, len); val sec = if (c == 0) 2 else 0
         val rowH = 64f; val top = 104f
-        val node = Custom(top + rows * rowH + 8f) { g, w, h ->
-            val m = M3.c
-            g.exact { e ->
-                // header: title, prev / next, «today»
-                e.textFit("${Tri.monthName(c, mo)} ${Fa.d(y)}", w - 6f, 26f, w - 190f, M3.T.TITLE_L, m.onSurface, 1, 2)
-                val tw = e.textWidth("امروز", M3.T.LABEL_L, 1) + 52f
-                e.rrect(0f, 8f, tw, 40f, 20f, m.primary); Icons.draw(e, "calendar", tw - 22f, 28f, 18f, m.onPrimary, 2f); e.text("امروز", tw - 36f, 28f, M3.T.LABEL_L, m.onPrimary, 1, 1)
-                for ((k, cx) in listOf(tw + 26f, tw + 70f).withIndex()) { e.circle(cx, 28f, 20f, m.surfaceContainerHigh)
-                    if (k == 1) { e.save(); e.translate(cx, 28f); e.rotate(180f); Icons.draw(e, "chevron", 0f, 0f, 18f, m.onSurface, 2.2f); e.restore() } else Icons.draw(e, "chevron", cx, 28f, 18f, m.onSurface, 2.2f) }
-                val cw = w / 7f
-                // weekday header + weekend column tint
-                for (k in 0 until 7) { val wd = (ws + k) % 7; val x = w - (k + 1) * cw; val we = Tri.weekendCol(c, wd)
-                    if (we) e.rrect(x + 3f, top - 30f, cw - 6f, rows * rowH + 34f, 18f, C.a(m.primaryContainer, if (Theme.isLight) .55f else .35f))
-                    e.text(Fa.weekdays[wd].take(1), x + cw / 2, top - 14f, M3.T.LABEL_L, if (we) m.holiday else m.onSurfaceVariant, 0, 2) }
-                for (r in 1 until rows) e.rect(4f, top + r * rowH, w - 8f, 1f, C.a(m.outlineVariant, .6f))
-                for (i in 0 until len) {
-                    val jdn = start + i; val p = lead + i; val col = p % 7; val row = p / 7
-                    val cx = w - (col + .5f) * cw; val cy = top + row * rowH + 26f
-                    val isT = jdn == today; val isS = jdn == CleanHome.selJdn; val hol = Tri.holidayIn(c, jdn)
-                    if (isT) e.fillPath(Shapes.scallop(cx, cy, minOf(cw * .46f, 24f)), m.primary)
-                    else if (isS) { e.fillPath(Shapes.cookie(cx, cy, minOf(cw * .46f, 24f)), m.secondaryContainer) }
-                    val nc = if (isT) m.onPrimary else if (isS) m.onSecondaryContainer else if (hol) m.holiday else m.onSurface
-                    e.text(Fa.d(i + 1), cx, cy, M3.T.TITLE_L - 1f, nc, 0, 2)
-                    val sd = Tri.ymd(s, sec, jdn); val sl = if (sd[2] == 1 || i == 0) "${Fa.d(sd[2])} ${Tri.monthName(sec, sd[1])}" else Fa.d(sd[2])
-                    e.textFit(sl, cx, cy + 27f, cw - 4f, M3.T.LABEL_S, if (hol) C.a(m.holiday, .85f) else Theme.TEXT3, 0, 0)
-                    val ev = Tri.eventsFor(c, jdn)
-                    if (ev.isNotEmpty()) e.circle(cx - cw * .30f, cy - 19f, 2.6f, if (ev.any { it.holiday }) m.holiday else m.tertiary)
-                    ph[jdn]?.let { q -> PhaseIcon.draw(e, cx + cw * .30f, cy - 19f, 5.5f, q, m.onSurfaceVariant) }
-                }
-            }
-        }
-        node.onTapAt = { x, yy ->
-            val w = node.w; val tw = Measure.g?.textWidth("امروز", M3.T.LABEL_L, 1)?.plus(52f) ?: 110f
+        lateinit var node: MonthGrid
+        node = MonthGrid(app, today, top, rowH) { x, yy ->
+            val w = node.w; val tw = Measure.g?.textWidth("امروز", M3.T.LABEL_L, 3)?.plus(52f) ?: 110f
             if (yy < 56f) {
                 when { x < tw -> { CleanHome.selJdn = today; val d = Tri.ymd(s, c, today); CleanHome.shownY = d[0]; CleanHome.shownM = d[1]; app.rebuild() }
                     x < tw + 48f -> CleanHome.shiftMonth(app, -1)
@@ -84,7 +53,8 @@ object Cal13 {
             } else if (yy > top - 6f) {
                 val cw = w / 7f; val col = ((w - x) / cw).toInt().coerceIn(0, 6); val row = ((yy - top + 6f) / rowH).toInt()
                 val i = row * 7 + col - lead
-                if (i in 0 until len) { val j = start + i; if (j == CleanHome.selJdn) openDay(app, j) else { CleanHome.selJdn = j; Ui.haptic(); app.rebuild() } }
+                // a tap on a day opens its details sheet (selection moves with the morph); the full day page is one tap away there
+                if (i in 0 until len) { val j = start + i; CleanHome.selJdn = j; Ui.haptic(); app.rebuild(); daySheet(app, j) }
             }
         }
         // horizontal swipe on the grid changes the month (RTL: swipe right → next)
@@ -104,6 +74,20 @@ object Cal13 {
         if (ev.size > 6) l += ListItem("${Fa.d(ev.size - 6)} مناسبت دیگر", "همه در جزئیات روز", "list", chevron = true) { openDay(app, j) }
         l += Button("جزئیات روز", "calendar", filled = false, fh = 48f) { openDay(app, j) }
         return cleanCard(Column(l, gap = 6f), 16f)
+    }
+
+    /** v13.1: tapping a day opens a bottom sheet with that day's dates and occasions (each opens its text); «جزئیات کامل» → day page. */
+    fun daySheet(app: NojumApp, j: Int) {
+        val s = app.s; val ev = (Tri.eventsFor(0, j) + Tri.extraFor(0, j)).distinctBy { it.title.trim() }
+        val col = Column(gap = 4f)
+        col.items += Label(listOf(0, 1, 2).joinToString(" · ") { Tri.fmt(s, it, j) }, M3.T.BODY_M, M3.c.onSurfaceVariant, 0, 1, 1.5f)
+        if (Tri.holidayIn(0, j)) col.items += Label(if (Tri.eventsFor(0, j).any { it.holiday }) "تعطیل رسمی: " + Tri.eventsFor(0, j).filter { it.holiday }.joinToString("، ") { it.title } else "آخر هفته",
+            M3.T.TITLE_S, Holi.holiday(), 1, 1, 1.5f)
+        if (ev.isEmpty()) col.items += Label("مناسبتی در این روز ثبت نشده است.", M3.T.BODY_M, Theme.TEXT3, 0, 1)
+        for (o in ev.take(6)) col.items += ListItem(ir.nojum.calendar.gfx.data.Terms.plain(o.title), if (o.holiday) "تعطیل رسمی" else Tri.kindName[o.kind.coerceIn(0, 4)], if (o.holiday) "celebration" else "event", Holi.color(o), chevron = true) { ExtraOccList.open(app, o) }
+        if (ev.size > 6) col.items += Label("و ${Fa.d(ev.size - 6)} مناسبت دیگر در جزئیات کامل", M3.T.BODY_S, Theme.TEXT3, 0, 1)
+        val d = Dialog("${Fa.weekdays[CalMath.weekdaySat0(j)]} ${Tri.fmt(s, CleanHome.cal, j)}", col, listOf("جزئیات کامل روز" to { openDay(app, j) }, "بستن" to {}))
+        d.sheet = true; app.showDialog(d)
     }
 
     // ------------------------------------------------------------------ day page (f4)

@@ -16,7 +16,7 @@ object PlacesPage : FPage() {
     /** Feed a GPS fix (shell / location layer): selects the nearest known place. Call from any thread. */
     @JvmStatic fun gpsFix(lat: Double, lon: Double) {
         Feat.bg("gps") {
-            val p = PlaceDb.nearest(lat, lon, 1, 50.0).firstOrNull()?.place
+            val p = PlaceDb.displayPlaceFor(lat, lon)?.place   // v13.1: same city rule as «مکان من» (a town, not an adjacent locality)
             if (p != null) PlaceStore.set(p.copy(lat = lat, lon = lon)) else PlaceStore.set(PlaceStore.Cur(0, "موقعیت من", "${FT.num(lat, 3)}، ${FT.num(lon, 3)}", lat, lon, 0.0, PlaceDb.zoneFor(lat, lon) ?: java.time.ZoneId.systemDefault().id, PlaceDb.countryAt(lat, lon) ?: ""))
             refreshAsync()
         }
@@ -57,6 +57,8 @@ object PlacesPage : FPage() {
         near.load("${c.lat},${c.lon}", root = { root }) { PlaceDb.nearest(c.lat, c.lon, 9, 60.0, includeApprox = true).filter { it.distanceKm > 0.05 }.take(8) }
         val out = ArrayList<Node>()
         out += currentCard(c)
+        // v13.1: the position is used only when the user asks (opening this page no longer changes the place)
+        out += ListCard(listOf(ListItem("مکان من", "شهر نزدیک به موقعیت فعلی گوشی (نیاز به اجازه‌ی موقعیت)", "pin", chevron = true) { app.host.action("askLocation") }))
         relPos(c)?.let { r -> out += FW.card(FW.title("موقعیت نسبی", if (r.approximate) "موقعیت تقریبی" else "از مرزهای OSM و مراکز شهرستان (ویکی‌داده)"),
             Label(r.position, 13.5f, Theme.TEXT, 0, 1, 1.7f),
             FW.kv(listOf("مختصات اعشاری" to r.decimal, "درجه، دقیقه، ثانیه" to r.dms)),

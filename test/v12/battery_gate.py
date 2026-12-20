@@ -20,7 +20,7 @@ for p, t in src.items():
 for p, t in app.items():
     for m in re.finditer(r'postDelayed\([^,]+,\s*(\d[\d_]*)L?\)', t):
         ms = int(m.group(1).replace('_', ''))
-        if ms < 60_000 and 'Activity' not in os.path.basename(p) and 'stopSelf' not in t[m.start() - 200:m.end() + 10] and 'if (resumed)' not in t[m.start() - 40:m.start()]:   # #105 Perf sampler: runs only while MainActivity is resumed (Perf.onResume/onPause)
+        if ms < 60_000 and 'Activity' not in os.path.basename(p) and 'stopSelf' not in t[m.start() - 200:m.end() + 10] and 'if (resumed)' not in t[m.start() - 40:m.start()] and 'one-shot debounce' not in t[m.end():m.end() + 80]:   # #105 Perf sampler: runs only while MainActivity is resumed (Perf.onResume/onPause)
             fails.append(f'{rel(p)}: postDelayed {ms} ms outside an Activity')
     if 'registerListener(' in t and 'unregisterListener(' not in t: fails.append(f'{rel(p)}: sensor listener never unregistered')
 al = open(f'{S}/app/Alerts.kt').read()

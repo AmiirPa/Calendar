@@ -156,7 +156,7 @@ object Sky13 {
         return out
     }
 
-    private fun hero(app: NojumApp, jdn: Int): Node = Tile(430f, { NIGHT }, { app.host.openScene("solar") }) { g, w, h ->
+    private fun hero(app: NojumApp, jdn: Int): Node = cachedTile("skyhero", 430f, { NIGHT }, { app.host.openScene("solar") }, { "$jdn" }) { g, w, h ->
         val now = app.nowMs(); val t = app.today
         SkyArt.starfield(g, w, h, 21, 1.4f)
         val r = minOf(w * .29f, 140f); val cx = w / 2; val cy = 238f
@@ -186,7 +186,7 @@ object Sky13 {
         }
     }
 
-    private fun sunMoon(app: NojumApp, t: ir.nojum.calendar.gfx.data.TodayInfo): Node = Tile(150f, onTap = { openOr(app, "moonring", "ماه") }) { g, w, h ->
+    private fun sunMoon(app: NojumApp, t: ir.nojum.calendar.gfx.data.TodayInfo): Node = cachedTile("skysm", 150f, onTap = { openOr(app, "moonring", "ماه") }, key = { if (SkyData.get(app, DayCache.todayJdn(app.s, app.nowMs())) == null) null else "d" }) { g, w, h ->
         val m = M3.c; val now = app.nowMs(); val d = SkyData.get(app, DayCache.todayJdn(app.s, now))
         g.exact { e -> e.textFit("امروز · خورشید و ماه", w - 18f, 30f, w - 36f, M3.T.TITLE_M, m.onSurface, 1, 2) }
         // sun disc
@@ -201,11 +201,11 @@ object Sky13 {
         }
     }
 
-    private fun phaseStrip(app: NojumApp, today: Int): Node = Tile(168f, onTap = { openOr(app, "moonring", "ماه") }) { g, w, h ->
+    private fun phaseStrip(app: NojumApp, today: Int): Node = cachedTile("skyph", 168f, onTap = { openOr(app, "moonring", "ماه") }, key = { if (SkyData.get(app, today) == null) null else "$today" }) { g, w, h ->
         val m = M3.c; val d = SkyData.get(app, today); val z = DayCache.zone(app.s)
         g.exact { e -> e.textFit("تقویم فاز ماه", w - 18f, 30f, w - 36f, M3.T.TITLE_M, m.onSurface, 1, 2) }
         val ph = d?.phases?.filter { it.first > app.nowMs() - 3 * 86_400_000L }?.take(4) ?: emptyList()
-        if (ph.isEmpty()) { val cw0 = (w - 20f) / 4; for (i in 0 until 4) Paint13.shimmer(g, w - 10f - (i + .5f) * cw0 - 24f, 54f, 48f, 48f, 24f); Paint13.shimmer(g, 20f, 116f, w - 40f, 14f, 7f); return@Tile }
+        if (ph.isEmpty()) { val cw0 = (w - 20f) / 4; for (i in 0 until 4) Paint13.shimmer(g, w - 10f - (i + .5f) * cw0 - 24f, 54f, 48f, 48f, 24f); Paint13.shimmer(g, 20f, 116f, w - 40f, 14f, 7f); return@cachedTile }
         val cw = (w - 20f) / ph.size
         for ((i, p) in ph.withIndex()) {
             val cx = w - 10f - (i + .5f) * cw
@@ -219,12 +219,12 @@ object Sky13 {
         }
     }
 
-    private fun planets(app: NojumApp, today: Int): Node = Tile(70f + 5 * 62f, onTap = { app.host.openScene("solar") }) { g, w, h ->
+    private fun planets(app: NojumApp, today: Int): Node = cachedTile("skypl", 70f + 5 * 62f, onTap = { app.host.openScene("solar") }, key = { if (SkyData.get(app, today)?.planets == null) null else "$today" }) { g, w, h ->
         val m = M3.c; val d = SkyData.get(app, today); val z = DayCache.zone(app.s)
         fun hm(ms: Long?) = if (ms == null) "—" else java.time.Instant.ofEpochMilli(ms).atZone(z).let { Fa.time(it.hour, it.minute) }
         g.exact { e -> e.textFit("سیارات امشب", w - 18f, 32f, w - 36f, M3.T.TITLE_M, m.onSurface, 1, 2) }
         val list = d?.planets
-        if (list == null) { for (i in 0 until 5) { val y = 62f + i * 62f + 31f; Paint13.shimmer(g, 26f, y - 18f, 36f, 36f, 18f); Paint13.shimmer(g, 90f, y - 8f, w - 108f, 16f, 8f) }; return@Tile }
+        if (list == null) { for (i in 0 until 5) { val y = 62f + i * 62f + 31f; Paint13.shimmer(g, 26f, y - 18f, 36f, 36f, 18f); Paint13.shimmer(g, 90f, y - 8f, w - 108f, 16f, 8f) }; return@cachedTile }
         for ((i, p) in list.withIndex()) {
             val y = 62f + i * 62f + 31f
             if (i > 0) g.exact { e -> e.rect(18f, y - 31f, w - 36f, 1f, m.outlineVariant) }
@@ -238,7 +238,7 @@ object Sky13 {
         }
     }
 
-    private fun events(app: NojumApp, today: Int): Node = Tile(70f + 4 * 34f, onTap = { openOr(app, "events", "رویدادهای نجومی") }) { g, w, h ->
+    private fun events(app: NojumApp, today: Int): Node = cachedTile("skyev", 70f + 4 * 34f, onTap = { openOr(app, "events", "رویدادهای نجومی") }, key = { if (SkyData.get(app, today)?.events == null) null else "$today" }) { g, w, h ->
         val m = M3.c; val d = SkyData.get(app, today); val z = DayCache.zone(app.s)
         g.exact { e -> e.textFit("رویدادهای آتی", w - 18f, 32f, w - 36f, M3.T.TITLE_M, m.onSurface, 1, 2)
             val ev = d?.events
@@ -253,7 +253,7 @@ object Sky13 {
     }
 
     private fun scenes(app: NojumApp): Node {
-        fun sc(title: String, tex: String, id: String, saturn: Boolean = false) = Tile(132f, onTap = { app.host.openScene(id) }) { g, w, h ->
+        fun sc(title: String, tex: String, id: String, saturn: Boolean = false) = cachedTile("skysc$id", 132f, onTap = { app.host.openScene(id) }) { g, w, h ->
             g.exact { e -> e.rrect(0f, 0f, w, h, 0f, NIGHT) }
             SkyArt.starfield(g, w, h, title.length, .8f)
             if (id == "earth") SkyArt.earth(g, w / 2, 56f, 34f, app.nowMs(), app.s.lat.toDouble(), app.s.lon.toDouble())

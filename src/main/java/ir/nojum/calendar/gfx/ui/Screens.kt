@@ -536,7 +536,7 @@ object SettingsScreen {
             Sources.AREAS.map { (k, n) -> sw(n, null, "info", s.kv.bool("src.$k", Sources.def(k))) { s.kv.put("src.$k", it); app.liveApply(); h.refreshNotification() } }, "منبع‌ها")
         // v13.1 battery: static scenes / no animations — automatic (follows the phone's battery saver), always, or never
         out += ListCard(listOf<Node>(SectionTitle("حالت صرفه‌جویی باتری", "صحنه‌ها ثابت، بدون پویانمایی"),
-            Seg(listOf("خودکار (ذخیره‌ی نیروی گوشی)", "همیشه", "هرگز"), s.kv.int("ui.saver", 0)) { s.kv.put("ui.saver", it); Theme.load(s); app.liveApply() }))
+            Seg(listOf("خودکار (کم‌مصرف)", "همیشه", "هرگز"), s.kv.int("ui.saver", 0)) { s.kv.put("ui.saver", it); Theme.load(s); app.liveApply() }))
         // ---- performance / lite + digits (v3)
         out += card("حالت سبک و اعداد", "برای سرعت بیشتر و مصرف باتری کمتر", listOf(
             sw("کاهش حرکت", if (Ui.systemReduceMotion) "روشن (حذف انیمیشن در تنظیمات گوشی)" else "بدون انیمیشن ورود، فنر و حرکت پس‌زمینه", "eye", s.kv.bool("ui.reduceMotion", false) || Ui.systemReduceMotion) { s.kv.put("ui.reduceMotion", it); Theme.load(s); app.restyle() },
@@ -587,6 +587,26 @@ object SettingsScreen {
             sw("روزهای جهانی", "مناسبت‌های بین‌المللی", "globe", s.showIntlDays) { s.showIntlDays = it; app.restyle() },
             sw("رویدادهای نجومی", "اعتدال‌ها، انقلاب‌ها، فازهای ماه", "star", s.showAstroEvents) { s.showAstroEvents = it; app.restyle() },
             ListItem("روش اوقات شرعی", prayerMethods.getOrElse(s.prayerMethod) { prayerMethods[0] }, "clock", chevron = true) { prayerPicker(app) }))
+        // ---- v13.1 holiday / weekend / dot colours (live)
+        run {
+            val pal = Holi.PALETTE; fun nm(c: Int) = Holi.PALETTE_NAMES[pal.indexOf(c).coerceAtLeast(0)]
+            val curH = s.kv.int("hol.color", 0); val curW = s.kv.int("hol.wkColor", 0)
+            val DOTS = intArrayOf(0, 0xFFD32F2F.toInt(), 0xFF1565C0.toInt(), 0xFF2E7D32.toInt(), 0xFF6A1B9A.toInt(), 0xFFEF6C00.toInt(), 0xFF00838F.toInt(), 0xFFAD1457.toInt())
+            out += ListCard(listOf<Node>(
+                SectionTitle("رنگ تعطیلات", "عدد روزهای تعطیل رسمی در تقویم"),
+                Chips(pal.mapIndexed { i, c -> (if (c == curH) "✓ " else "") + Holi.PALETTE_NAMES[i] to (if (c == 0) M3.c.holiday else c) }) { i -> s.kv.put("hol.color", pal[i]); app.liveApply() },
+                SectionTitle("رنگ آخر هفته", "جمعه (یا آخر هفته‌ی هر تقویم)"),
+                Chips(listOf((if (curW == 0) "✓ " else "") + "مثل تعطیلات" to Holi.holiday()) + pal.drop(1).map { c -> (if (c == curW) "✓ " else "") + nm(c) to c }) { i -> s.kv.put("hol.wkColor", if (i == 0) 0 else pal[i]); app.liveApply() },
+                sw("زمینه‌ی رنگی خانه‌ی تعطیل", "دایره‌ی کم‌رنگ پشت عدد روز تعطیل (خاموش = فقط رنگ عدد)", "palette", s.kv.bool("hol.tint", true)) { s.kv.put("hol.tint", it); app.liveApply() },
+                SectionTitle("رنگ نقطه‌ی مناسبت‌ها", "برای تغییر رنگ هر نوع، روی آن بزنید"),
+                Chips(Holi.TYPES.mapIndexed { t, n -> n to Holi.dot(t) }) { t -> val cur = s.kv.int("dot.k$t", 0); val i = DOTS.indexOf(cur).coerceAtLeast(0); s.kv.put("dot.k$t", DOTS[(i + 1) % DOTS.size]); app.liveApply() },
+                Button("رنگ‌های پیش‌فرض تقویم", "refresh", filled = false) { for (k in listOf("hol.color", "hol.wkColor", "hol.tint") + (0..6).map { "dot.k$it" }) s.kv.put(k, null); app.liveApply() }), "تعطیلات و نقطه‌ها")
+        }
+        // ---- v13.1 home order (the M3 home's sections, reorderable)
+        if (Theme.clean) { val order = Home13.order(s); val hidden = Home13.hidden(s); val names = Home13.SECTIONS.toMap()
+            out += ListCard(order.mapIndexed { i, id -> ListItem(names[id] ?: id, if (i == 0) "اول صفحه" else "برای بالا بردن بزنید", "list",
+                trailing = Switch(id !in hidden) { on -> s.kv.put("home13.hidden", (if (on) hidden - id else hidden + id).joinToString(",")); app.liveApply() }) {
+                if (i > 0) { val l = order.toMutableList(); l.removeAt(i); l.add(i - 1, id); s.kv.put("home13.order", l.joinToString(",")); app.liveApply() } } }, "چیدمان صفحه‌ی امروز") }
         // ---- moon in scorpio
         out += card("قمر در عقرب", "زمان‌ها از موتور نجومی برنامه (ELP/MPP02) تا دقیقه", seg("مبنای محاسبه", listOf("برج عقرب (منطقة‌البروج)", "صورت فلکی عقرب"), s.scorpioMode) { s.scorpioMode = it; app.restyle(); h.rescheduleAlerts() } + listOf(
             sw("هشدار شروع", "پیش از ورود ماه به عقرب", "bell", s.qamarAlerts) { s.qamarAlerts = it; h.requestNotificationPermission(); h.rescheduleAlerts() },

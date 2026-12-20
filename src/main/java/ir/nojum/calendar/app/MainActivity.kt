@@ -81,8 +81,33 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
             kv.put("first.perms.asked", true)
             offerMigration()
             askFirstRunPermissions()
-        } else updateLocationIfAuto()
+        } else resetAutoPlace()
     }
+
+    /** v13.1 (field report: widgets showed «هشترود»): the place is never switched silently from a last-known GPS fix any more —
+     *  Tehran stays until the user picks a place (or taps «مکان من»). A place that an older version set automatically (not picked by
+     *  the user) is reset to the Tehran default once; app, widgets and notifications all read the same keys. */
+    private fun resetAutoPlace() {
+        if (kv.sp.getBoolean("mig.1310.place", false)) return
+        kv.put("mig.1310.place", true)
+        if (kv.sp.getBoolean("place.manual", false)) return
+        val auto = kv.sp.getString("place.autoName", null)
+        if (auto != null && settings.placeName == auto) { resetToTehran(); return }
+        // older «مکان» page: opening it applied the last-known fix — stored as the nearest record's id with the RAW fix coordinates
+        // (a picked place keeps its record's own coordinates). Detect that off the UI thread and reset to Tehran.
+        val id = kv.str("place.id", "0").toLongOrNull() ?: 0L; val lat = settings.lat.toDouble(); val lon = settings.lon.toDouble()
+        if (id == 0L) return
+        Thread { val rec = try { ir.nojum.calendar.places.PlaceDb.byId(id) } catch (_: Throwable) { null }
+            if (rec != null && (kotlin.math.abs(rec.lat - lat) > 1e-3 || kotlin.math.abs(rec.lon - lon) > 1e-3)) runOnUiThread { resetToTehran() } }.start()
+    }
+    private fun resetToTehran() {
+        kv.sp.edit().remove("place.name").remove("place.lat").remove("place.lon").remove("place.autoName").remove("place.sub").remove("place.elev")
+            .putString("place.id", "0").putString("place.tz", "Asia/Tehran").putString("place.cc", "IR").apply()
+        app?.rebuild(); refreshNotification()
+        val c = applicationContext; Thread { try { ArtWidget.updateAll(c); DateWidget.updateAll(c) } catch (_: Throwable) {} }.start()
+    }
+    /** true only after the user explicitly asked for their position (the permission result then applies it). */
+    private var locWanted = false
 
     private fun setupWindow() {
         val w = window
@@ -198,7 +223,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         applyBars()
         if (f != lastFeat) {
             compass(f == "qibla" || f == "compass6")
-            if (f == "places") { if (!hasLocation()) askLocation() else lastLocation()?.let { featStatic("PlacesPage", "gpsFix", it.latitude, it.longitude); view?.invalidate() } }
+            // v13.1: opening «مکان» no longer applies a (possibly stale) last-known fix — the page's «مکان من» row asks explicitly
             lastFeat = f
         }
         // review H6 / #133 (v12.2): one redraw at each minute boundary, so time-based cards (prayer countdown, next prayer) never freeze
@@ -367,7 +392,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         name == "appDetails" -> { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(android.net.Uri.parse("package:" + packageName))); true }
         name == "oem" -> { Oem.open(this, arg) }
         name == "widgetsUpdate" -> { val c = applicationContext; Thread { try { ArtWidget.updateAll(c); DateWidget.updateAll(c) } catch (_: Throwable) {} }.start(); true }
-        name == "askLocation" -> { if (!hasLocation()) askLocation() else updateLocationIfAuto(); true }
+        name == "askLocation" -> { locWanted = true; if (!hasLocation()) askLocation() else updateLocationIfAuto(); true }
         name == "perfReport" -> { Perf.show(this); true }   // #105 «گزارش کندی»
         name == "aod" -> { startActivity(Intent(this, AodActivity::class.java)); true }
         name == "calendarPerm" -> { if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), 61); true }
@@ -421,16 +446,13 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (permissions.any { it == Manifest.permission.POST_NOTIFICATIONS }) refreshNotification()
-        if (permissions.any { it == Manifest.permission.ACCESS_COARSE_LOCATION || it == Manifest.permission.ACCESS_FINE_LOCATION }) updateLocationIfAuto()
+        if (locWanted && permissions.any { it == Manifest.permission.ACCESS_COARSE_LOCATION || it == Manifest.permission.ACCESS_FINE_LOCATION }) updateLocationIfAuto()
     }
 
-    /** First launch defaults to Tehran; when location permission exists and the user hasn't picked a place, use the nearest city. */
+    /** Only on the user's explicit request («مکان من»): the nearest city to a FRESH fix (≤ 30 min old) becomes the chosen place. */
     private fun updateLocationIfAuto() {
-        if (kv.sp.getBoolean("place.manual", false)) return
-        // only replace the first-launch default (Tehran) or a place we set automatically earlier — never a user's pick
-        val auto = kv.sp.getString("place.autoName", null)
-        val isDefault = !kv.sp.contains("place.name") || settings.placeName == auto
-        if (!isDefault) return
+        if (!locWanted) return
+        locWanted = false
         val ok = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                  checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         if (!ok) return
@@ -438,7 +460,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
             val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
             lm.getProviders(true).mapNotNull { p -> try { @Suppress("MissingPermission") lm.getLastKnownLocation(p) } catch (_: SecurityException) { null } }.maxByOrNull { it.time }
         } catch (t: Throwable) { null }
-        if (loc == null) return
+        if (loc == null || System.currentTimeMillis() - loc.time > 30 * 60_000L) { toast("موقعیت تازه‌ای در دسترس نیست؛ مکان را از فهرست انتخاب کنید"); return }
         val lat = loc.latitude; val lon = loc.longitude
         Thread {
             val near = try { ir.nojum.calendar.places.PlaceDb.displayPlaceFor(lat, lon)?.place } catch (t: Throwable) { Log.w(NjApp.TAG, "nearest", t); null }
@@ -450,7 +472,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
                 val changed = kotlin.math.abs(settings.lat - lat) > 0.01 || kotlin.math.abs(settings.lon - lon) > 0.01
                 val nm = name ?: "مکان من"
                 val renamed = nm != settings.placeName
-                settings.lat = lat.toFloat(); settings.lon = lon.toFloat(); settings.placeName = nm; kv.put("place.autoName", nm)
+                settings.lat = lat.toFloat(); settings.lon = lon.toFloat(); settings.placeName = nm; kv.put("place.manual", true); kv.sp.edit().remove("place.autoName").apply()
                 if (changed || renamed) { kv.put("place.id", "0"); kv.put("place.sub", ""); kv.put("place.elev", 0f); kv.put("place.tz", tz); kv.put("place.cc", cc); app?.rebuild(); refreshNotification() }
             }
         }.start()

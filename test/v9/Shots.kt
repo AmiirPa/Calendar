@@ -39,8 +39,24 @@ object Shots {
                 "settle" -> { var n = 0; while (Thread.activeCount() > 2 && n < 200) { Thread.sleep(50); n++ }; Thread.sleep(300); frame(300) }
                 "shot" -> shot(a[1])
                 "nav" -> app.select(a[1].toInt())
-                "perf" -> { val n = a[1].toInt(); val ts = LongArray(n); for (i in 0 until n) { val t0 = System.nanoTime(); Ui.now += 16; Ui.dt = .016f; val gg = g(); app.draw(gg); gg.g2.dispose(); ts[i] = System.nanoTime() - t0 }
-                    ts.sort(); println("perf ${a.getOrElse(2) { "-" }} frames=$n avg=${"%.2f".format(ts.average() / 1e6)}ms p50=${"%.2f".format(ts[n / 2] / 1e6)}ms p95=${"%.2f".format(ts[(n * 95) / 100] / 1e6)}ms (JVM/AWT software render)") }
+                "perf" -> { val n = a[1].toInt(); val ts = LongArray(n); ir.nojum.calendar.test.f.PERF_MISS = 0; ir.nojum.calendar.test.f.PERF_BLIT = 0L; for (i in 0 until n) { val t0 = System.nanoTime(); Ui.now += 16; Ui.dt = .016f; val gg = g(); app.draw(gg); gg.g2.dispose(); ts[i] = System.nanoTime() - t0 }
+                    ts.sort(); println("perf ${a.getOrElse(2) { "-" }} frames=$n avg=${"%.2f".format(ts.average() / 1e6)}ms p50=${"%.2f".format(ts[n / 2] / 1e6)}ms p95=${"%.2f".format(ts[(n * 95) / 100] / 1e6)}ms (JVM/AWT software render) cacheMiss=${ir.nojum.calendar.test.f.PERF_MISS} blit=${"%.2f".format(ir.nojum.calendar.test.f.PERF_BLIT / 1e6 / n)}ms/f") }
+                // v13.1 perf: horizontal swipe (month pager) per-frame timing; args: dx frames [label]
+                "pswipe" -> { val dx = a[1].toFloat(); val n = a.getOrElse(2) { "30" }.toInt(); val ts = LongArray(n + 40); var k = 0; val y = 420f; var x = 300f
+                    fun tf(f: () -> Unit) { val t0 = System.nanoTime(); f(); Ui.now += 16; Ui.dt = .016f; val gg = g(); app.draw(gg); gg.g2.dispose(); ts[k++] = System.nanoTime() - t0 }
+                    tf { app.touch(TouchEvent(Ev.DOWN, x, y, Ui.now)) }
+                    for (i in 1 until n) tf { x -= dx / n; app.touch(TouchEvent(Ev.MOVE, x, y, Ui.now)) }
+                    tf { app.touch(TouchEvent(Ev.UP, x, y, Ui.now)) }
+                    while (k < ts.size) tf { }
+                    val r = ts.copyOf(k); r.sort(); println("perf ${a.getOrElse(3) { "swipe" }} frames=$k avg=${"%.2f".format(r.average() / 1e6)}ms p50=${"%.2f".format(r[k / 2] / 1e6)}ms p95=${"%.2f".format(r[(k * 95) / 100] / 1e6)}ms max=${"%.2f".format(r[k - 1] / 1e6)}ms") }
+                // v13.1 perf: tap-to-first-frame for a page open (openFeature + layout + first draw), UI thread only
+                "popen" -> { val t0 = System.nanoTime(); app.openFeature(a[1]); Ui.now += 16; Ui.dt = .016f; val gg = g(); app.draw(gg); gg.g2.dispose()
+                    val t1 = System.nanoTime(); Ui.now += 16; Ui.dt = .016f; val g2b = g(); app.draw(g2b); g2b.g2.dispose()
+                    println("perf open ${a[1]} first-frame=${"%.2f".format((t1 - t0) / 1e6)}ms content-frame=${"%.2f".format((System.nanoTime() - t1) / 1e6)}ms (build ${"%.2f".format(app.lastOpenMs)}ms)") }
+                // v13.1 perf: UI-thread time of one tap (DOWN+UP handlers + the next frame)
+                "ptap" -> { val x = a[1].toFloat(); val y = a[2].toFloat(); app.touch(TouchEvent(Ev.DOWN, x, y, Ui.now)); frame(50)
+                    val t0 = System.nanoTime(); app.touch(TouchEvent(Ev.UP, x, y, Ui.now)); Ui.now += 16; Ui.dt = .016f; val gg = g(); app.draw(gg); gg.g2.dispose()
+                    println("perf tap ${a.getOrElse(3) { "$x,$y" }} ui=${"%.2f".format((System.nanoTime() - t0) / 1e6)}ms") }
                 "placekb" -> { ir.nojum.calendar.gfx.ui.feat.FPick.place(app) {}; frame(500) }   // v12.3 #136: in-app keyboard place dialog
                 "open" -> app.openFeature(a[1])
                 "day" -> Cal13.openDay(app, DayCache.todayJdn(host.settings, clock) + (a.getOrNull(1)?.toInt() ?: 0))   // v13 day page
@@ -71,6 +87,50 @@ object Shots {
                         for (k in WidgetsV9.KINDS) { sg.save(); sg.translate(10f + sc * colW, y); WidgetsV9.paint(k.id, sg, k.w.toFloat(), k.h.toFloat(), host.settings, t); sg.restore(); y += k.h + 16f } }
                     sg.g2.dispose(); ImageIO.write(sheet, "png", File(out, "widgets_v9.png")); kv.put("w9.scheme", 2); println("widgets done")
                 }
+                // v13.1 widget gate: every widget kind × Samsung-like cell sizes × light/dark → PNG contact sheet + overlap checker +
+                // text-vs-refresh-corner + text-outside-widget. args: [kinds csv]
+                "wsizes" -> {
+                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, 35.6892, 51.3890, "Asia/Tehran")
+                    val st = host.settings; kv.put("widget.colors", 0)
+                    val sizes = listOf("2x1" to (170f to 56f), "3x1" to (260f to 56f), "4x1" to (357f to 56f), "5x1" to (412f to 62f), "4x2s" to (357f to 85f),
+                        "2x2" to (170f to 150f), "3x2" to (260f to 120f), "4x2" to (357f to 150f), "5x2" to (412f to 110f), "4x3" to (357f to 230f))
+                    val old = mapOf<String, (G2, Float, Float, Settings) -> Unit>("o_date" to { g, w, h, ss -> WArt5.date(g, w, h, ss, false) }, "o_prayer" to { g, w, h, ss -> WArt5.prayer(g, w, h, ss) },
+                        "o_moon" to { g, w, h, ss -> WArt5.moon(g, w, h, ss) }, "o_countdown" to { g, w, h, ss -> WArt5.countdown(g, w, h, ss) }, "o_astro" to { g, w, h, ss -> WArt5.astro(g, w, h, ss) },
+                        "o_triple" to { g, w, h, ss -> WArt5.triple(g, w, h, ss) })
+                    val kinds = a.getOrNull(1)?.split(',') ?: (WidgetsV9.KINDS.map { it.id } + old.keys)
+                    val wd = File(out, "wsizes"); wd.mkdirs(); var issues = 0; var warns = 0; val k2 = 2.625f; val log = StringBuilder()
+                    for (kind in kinds) for (night in listOf(false, true)) {
+                        WStyle.sysNight = night
+                        val sheetW = (sizes.sumOf { it.second.first.toDouble() } / 2 + 60).toInt(); val sheet = BufferedImage((sheetW * k2 / 2).toInt() + 40, (2 * 260 * k2 / 2).toInt() + 40, BufferedImage.TYPE_INT_ARGB)
+                        val sg = sheet.createGraphics(); sg.color = java.awt.Color(if (night) 0x202024 else 0x6E8F5A); sg.fillRect(0, 0, sheet.width, sheet.height)
+                        var sx = 10; var sy = 10; var rowH = 0
+                        for ((nm, wh) in sizes) { val (w, h) = wh
+                            val im = BufferedImage((w * k2).toInt(), (h * k2).toInt(), BufferedImage.TYPE_INT_ARGB); val gg = AwtG2(im, k2); Measure.g = gg
+                            AwtG2.Check.reset(); AwtG2.Check.on = true
+                            try { WStyle.themed(st, !kind.startsWith("o_")) { if (kind.startsWith("o_")) old[kind]!!(gg, w, h, st) else WidgetsV9.paint(kind, gg, w, h, st, t) } }
+                            catch (e: Throwable) { issues++; log.append("$kind $nm: CRASH $e\n") }
+                            AwtG2.Check.on = false; gg.g2.dispose()
+                            val hits = Checker.analyse(w * k2.toDouble(), h * k2.toDouble()).toMutableList()
+                            val corner = java.awt.geom.Rectangle2D.Double(0.0, 0.0, 30.0 * k2, 30.0 * k2)
+                            for (tt in AwtG2.Check.texts) { if (h >= WidgetsV9.REFRESH_MIN_H && tt.r.intersects(corner)) hits += "text under refresh button: '${tt.s.take(30)}'"
+                                if (tt.r.minX < -1 || tt.r.maxX > w * k2 + 1 || tt.r.minY < -1 || tt.r.maxY > h * k2 + 1) hits += "text outside widget: '${tt.s.take(30)}'" }
+                            val warn = hits.count { it.startsWith("ELLIPSIS") }; warns += warn
+                            if (hits.isNotEmpty()) { issues += hits.size - warn; log.append("$kind ${if (night) "dark" else "light"} $nm (${w.toInt()}x${h.toInt()}): ${hits.size}\n"); hits.take(6).forEach { log.append("   ").append(it).append('\n') } }
+                            val dw = (w * k2 / 2).toInt(); val dh = (h * k2 / 2).toInt()
+                            if (sx + dw > sheet.width - 10) { sx = 10; sy += rowH + 12; rowH = 0 }
+                            sg.drawImage(im, sx, sy, dw, dh, null); sx += dw + 12; rowH = maxOf(rowH, dh) }
+                        sg.dispose(); ImageIO.write(sheet.getSubimage(0, 0, sheet.width, minOf(sheet.height, sy + rowH + 10)), "png", File(wd, "${kind}_${if (night) "dark" else "light"}.png")) }
+                    File(wd, "report.txt").writeText(log.toString()); print(log); println("wsizes issues: $issues (ellipsis warnings: $warns)") }
+                // v13.1 contrast gate: M3 roles (static + a sample Material-You palette) × light/dark, and the widget palettes
+                "contrast" -> { var fails = 0; var n = 0
+                    fun runSet(tag: String) { for (light in listOf(true, false)) { val m = M3.scheme(light)
+                        for ((nm, r, need) in M3.contrastPairs(m)) { n++; if (r < need) { fails++; println("contrast FAIL $tag ${if (light) "light" else "dark"} $nm ${"%.2f".format(r)} < $need") } } } }
+                    Theme.dynamicPalette = null; kv.put("theme.dynamic", false); app.restyle(); runSet("static")
+                    Theme.dynamicPalette = intArrayOf(0xFFA6D396.toInt(), 0xFFA0CFD2.toInt(), 0xFF1B4E1A.toInt(), 0xFF3A4C36.toInt(), 0xFF1E4D50.toInt(), 0xFF1A1C19.toInt(), 0xFFC1F0B0.toInt(), 0xFF3D6A33.toInt(), 0xFF38656A.toInt()); kv.put("theme.dynamic", true); app.restyle(); runSet("dynamic")
+                    for (sc in 0..3) { val pp = WidgetsV9.pal(sc); val bg = if (pp.transparent) 0xFF505050.toInt() else pp.bg
+                        fun chk(nm: String, fg: Int, b: Int, need: Double) { n++; val r = C.contrast(fg, b); if (r < need) { fails++; println("contrast FAIL widget scheme $sc $nm ${"%.2f".format(r)} < $need") } }
+                        chk("text/bg", pp.text, bg, 4.5); chk("text2/bg", pp.text2, bg, 4.5); chk("onAccent/accent", pp.onAccent, pp.accent, 4.5); chk("text/chip", pp.text, C.mix(bg, pp.chip or 0xFF000000.toInt(), (pp.chip ushr 24) / 255f), 4.5) }
+                    println("contrast checked $n pairs, failures: $fails") }
                 "wconfig" -> {   // v12 item 86: widget configuration screen (args: kind light|dark scroll)
                     val kind = a.getOrElse(1) { "day" }; val k = WidgetsV9.KINDS.firstOrNull { it.id == kind }
                     val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, 35.6892, 51.3890, "Asia/Tehran")
@@ -280,6 +340,8 @@ object Checker {
                 if (!gb.intersects(box)) continue
                 if (!g.stroke && g.shape.contains(box)) continue      // background / container, or an opaque overlay that fully hides it
                 if (!g.stroke && gb.width < 6.0 && gb.height < 6.0) continue   // v12: a sub-2 dp speck (faint star) behind a name does not impair it
+                // v13.1: an opaque full-width bar drawn AFTER the text (sticky page header / bottom bar) only clips text scrolled beneath it
+                if (!g.stroke && g.alpha >= .9f && g.seq > t.seq && gb.width >= W * .9 && gb.height < H * .2) continue
                 // v12: a line drawn BEFORE an opaque label backing that covers the whole label (and is itself drawn before the label) is masked
                 if (opaque.any { it.seq > g.seq && it.seq < t.seq && it.shape.contains(box) }) continue
                 if (g.shape.intersects(box)) out += "TEXT×${if (g.stroke) "LINE" else "SHAPE"} «$label» @(${gb.x.toInt()},${gb.y.toInt()},${gb.width.toInt()}x${gb.height.toInt()})"

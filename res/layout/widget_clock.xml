@@ -9,5 +9,5 @@
         android:fontFamily="sans-serif-light" android:shadowColor="#AA7C9CFF" android:shadowRadius="12"/>
     <!-- #87: tap = refresh this widget now -->
     <ImageView android:id="@+id/w_refresh" android:layout_width="30dp" android:layout_height="30dp" android:layout_gravity="top|left"
-        android:padding="7dp" android:src="@drawable/ic_w_refresh" android:alpha="0.55" android:tint="#FF8A8FA8" android:contentDescription="@string/widget_name"/>
+        android:padding="7dp" android:src="@drawable/ic_w_refresh" android:contentDescription="@string/widget_name"/>
 </FrameLayout>

@@ -215,6 +215,8 @@ abstract class ArtWidget : AppWidgetProvider() {
             val d0 = ctx.resources.displayMetrics.density; val d = minOf(d0, kotlin.math.sqrt(1_500_000f / (wDp.toFloat() * hDp.toFloat()).coerceAtLeast(1f)))
             val bmp = Bitmap.createBitmap((wDp * d).toInt().coerceAtLeast(1), (hDp * d).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888); val c = Canvas(bmp); c.scale(d, d)
             WStyle.sysNight = (android.content.res.Resources.getSystem().configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+            // v13.1: M3 widget corners = the launcher's radius on Android 12+
+            if (android.os.Build.VERSION.SDK_INT >= 31) try { WStyle.sysRadius = ctx.resources.getDimension(android.R.dimen.system_app_widget_background_radius) / d0 } catch (_: Throwable) {}
             FontManager.withWidgetFont(ctx, WStyle.font(s)) { WStyle.themed(s, this is W9) { paint(AndroidG2(ctx, c, d, wDp.toFloat(), hDp.toFloat()), wDp.toFloat(), hDp.toFloat(), s) } }
             val rv = views2(ctx, bmp, s, wDp.toFloat(), hDp.toFloat())   // review N6: the real dp size, not the downscaled bitmap's
             // v12: per-widget tap action (configuration screen)
@@ -224,6 +226,10 @@ abstract class ArtWidget : AppWidgetProvider() {
                 3 -> rv.setOnClickPendingIntent(R.id.widget_image, PendingIntent.getBroadcast(ctx, 9500 + id, Intent("ir.nojum.calendar.NOOP").setPackage(ctx.packageName), PendingIntent.FLAG_IMMUTABLE))
             }
             // #87: refresh button (every ArtWidget layout carries @id/w_refresh) → DailyReceiver REFRESH → widgets + notification now
+            // v13.1: refresh button readable on every scheme (was 55 % grey on indigo); hidden on widgets too short to keep its corner free
+            try { val light = WStyle.isLight(s, this is W9); val ic = if (!WStyle.bg(s)) -1 else if (light) 0xFF3C4058.toInt() else 0xFFE8EAF4.toInt()
+                rv.setInt(R.id.w_refresh, "setColorFilter", ic); rv.setInt(R.id.w_refresh, "setImageAlpha", 230)
+                rv.setViewVisibility(R.id.w_refresh, if (hDp >= ir.nojum.calendar.gfx.ui.WidgetsV9.REFRESH_MIN_H) android.view.View.VISIBLE else android.view.View.GONE) } catch (_: Throwable) {}
             try { rv.setOnClickPendingIntent(R.id.w_refresh, PendingIntent.getBroadcast(ctx, 9800, Intent(Notifier.ACTION_REFRESH).setClass(ctx, DailyReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)) } catch (_: Throwable) {}
             // v12.2 battery (M9): identical pixels + same tap config → no RemoteViews IPC / launcher redraw
             val sig = run { val px = IntArray(bmp.width * bmp.height); bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)

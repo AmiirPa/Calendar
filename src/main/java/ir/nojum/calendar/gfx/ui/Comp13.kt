@@ -42,13 +42,14 @@ class Tile(fixedH: Float, val fill: (() -> Int)? = null, val onTap: (() -> Unit)
     private val hh = fixedH
     private var down = false
     private val press = M3.Motion.fastSpatial(0f)
-    var radius = M3.R.XL
+    /** v13.1 (real-phone review): cards 24 dp everywhere — no user corner multiplier in the M3 style. */
+    var radius = 24f
     /** Optional position-aware tap (used when [onTap] is null). */
     var tapAt: ((Float, Float) -> Unit)? = null
     override fun measure(width: Float): Float { w = width; h = hh; return h }
     override fun draw(g: G2) {
         press.target = if (down) 1f else 0f; val p = if (Ui.lite && !down) { press.snap(press.target); press.target } else press.step()
-        val r = radius * Theme.radiusK * (1f - .28f * p.coerceIn(0f, 1.2f))
+        val r = radius * (1f - .3f * p.coerceIn(0f, 1.2f))
         val bg = fill?.invoke() ?: Theme.CARD
         g.exact { e -> e.rrect(0f, 0f, w, h, r, bg) }
         g.save(); g.clipRRect(0f, 0f, w, h, r); paint(g, w, h)
@@ -61,6 +62,18 @@ class Tile(fixedH: Float, val fill: (() -> Int)? = null, val onTap: (() -> Unit)
         Ui.frame(); return true
     }
 }
+
+/** v13.1 perf: a [Tile] whose content is drawn once into a layer and re-used until its key changes (palette, font scale, any
+ *  cache-generation bump — async render done, data loaded, a tap — the minute, or [key]). [key] returning null draws live (loading
+ *  shimmer, running animation). Same scheme as the home tiles. */
+fun cachedTile(name: String, h: Float, fill: (() -> Int)? = null, onTap: (() -> Unit)? = null, key: () -> String? = { "" }, paint: (G2, Float, Float) -> Unit): Tile =
+    Tile(h, fill, onTap) { g, w, hh ->
+        val k = if (!Ui.renderCache || Ui.inCache) null else key()
+        if (k == null) { paint(g, w, hh); return@Tile }
+        val full = "gc$name|${w.toInt()}x${hh.toInt()}|${Theme.paletteKey}|${Theme.fontScale}|${Ui.cacheGen}|${Ui.now / 60_000L}|$k"
+        Ui.inCache = true
+        try { g.cached(full, 0f, 0f, w, hh) { c -> paint(c, w, hh) } } finally { Ui.inCache = false }
+    }
 
 /** Two (or more) tiles side by side with fixed weights, all as tall as the tallest. */
 class TileRow(val tiles: List<Node>, val weights: FloatArray? = null, val gap: Float = 12f) : Node() {
@@ -92,6 +105,24 @@ class TopTitle(val title: String, val chip: String? = null, val chipIcon: String
 
 /** M3E icon + shape helpers used by the bento tiles. */
 object Paint13 {
+    private val LI = listOf("softburst", "cookie9", "pentagon", "pill", "sunny", "cookie4", "oval")
+    /** M3E loading indicator: a shape that morphs through the expressive set while rotating (≈ 650 ms per shape). */
+    fun loading(g: G2, cx: Float, cy: Float, r: Float, color: Int, container: Int = 0) {
+        val t = abs(Ui.sec()) / .65f; val i = Math.floorMod(t.toInt(), LI.size); val f = (t - t.toInt()).coerceIn(0f, 1f); val e0 = f * f * (3f - 2f * f)
+        g.exact { e -> if (container != 0) e.circle(cx, cy, r * 1.25f, container)
+            e.fillPath(Shapes.morph(LI[i % LI.size], LI[(i + 1) % LI.size], e0, cx, cy, r * .78f, (Ui.sec() * 140f) % 360f), color) }
+        Ui.frame()
+    }
+    /** M3E wavy linear progress (RTL: fills from the right): wavy active part, flat inactive track with a 4 dp gap and stop dot. */
+    fun wavy(g: G2, x: Float, y: Float, w: Float, f: Float, active: Int, track: Int, amp: Float = 3f, wl: Float = 20f) {
+        g.exact { e ->
+            val ax = x + w * (1f - f.coerceIn(0f, 1f))
+            if (ax - x > 6f) { e.line(x, y, ax - 6f, y, 4f, track); e.circle(x + 2f, y, 2f, active) }
+            if (x + w - ax > 2f) { val p = Path2(); var px = x + w; p.moveTo(px, y)
+                while (px > ax) { px -= 2f; val xx = maxOf(px, ax); p.lineTo(xx, y + amp * sin((x + w - xx) / wl * 2f * PI.toFloat())) }
+                e.strokePath(p, 4f, active) }
+        }
+    }
     /** M3E skeleton block with a travelling shimmer (requests frames only while drawn). */
     fun shimmer(g: G2, x: Float, y: Float, w: Float, h: Float, r: Float) {
         val m = M3.c; val ph = (Ui.sec() % 1.3f) / 1.3f

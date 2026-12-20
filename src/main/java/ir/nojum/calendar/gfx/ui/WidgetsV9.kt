@@ -50,11 +50,24 @@ object WidgetsV9 {
         g.rrect(0f, 0f, w, h, r, p.bg)
         g.strokeRRect(1f, 1f, w - 2f, h - 2f, r, 2f, if (p.bg == -1) 0x143446B4 else 0x40FFFFFF)
     }
+    /** Text-size multiplier from the per-widget «اندازه‌ی متن» setting. */
+    private fun tk(): Float = curS.get()?.let { when (it.kv.int("widget.tsize", 1)) { 0 -> .9f; 2 -> 1.12f; 3 -> 1.25f; else -> 1f } } ?: 1f
+    /** v13.1: never below 9 sp (field report: squashed, unreadable cells); text that still does not fit is shortened by the caller. */
+    const val MIN_SP = 9f
     private fun tx(g: G2, p: Pal, s: String, x: Float, y: Float, size: Float, c: Int, a: Int, wt: Int, maxW: Float = 9999f) {
-        val k = curS.get()?.let { when (it.kv.int("widget.tsize", 1)) { 0 -> .9f; 2 -> 1.12f; 3 -> 1.25f; else -> 1f } } ?: 1f
-        var sz = size * k; while (sz > 7f && g.textWidth(s, sz, wt) > maxW) sz -= .5f
+        var sz = maxOf(MIN_SP, size * tk()); while (sz > MIN_SP && g.textWidth(s, sz, wt) > maxW) sz -= .5f
         if (p.transparent) g.glowText(s, x, y, sz, c, 0xB0000000.toInt(), 5f, a, wt) else g.text(s, x, y, sz, c, a, wt)
     }
+    /** Fits at [size] (after the text-size setting, floored at 9 sp) within [maxW]? */
+    private fun fits(g: G2, s: String, size: Float, wt: Int, maxW: Float) = g.textWidth(s, maxOf(MIN_SP, size * tk()), wt) <= maxW
+    /** First option that fits [maxW] at [size] (≥ 9 sp); the last option when none does (callers end with the shortest form). */
+    private fun pick(g: G2, size: Float, wt: Int, maxW: Float, vararg o: String): String = o.firstOrNull { fits(g, it, size, wt, maxW) } ?: o.last()
+    /** Line box of a text size (the glyph block a centred text occupies), used to stack lines without overlap. */
+    private fun lh(size: Float) = maxOf(MIN_SP, size * tk()) * 1.3f
+    /** Refresh button corner (top-left, 30 dp) — content never draws there while the button is shown (h ≥ [REFRESH_MIN_H]). */
+    const val REFRESH_MIN_H = 72f
+    private fun reserve(h: Float) = if (h >= REFRESH_MIN_H) 34f else 0f
+
     private fun nowMin(zone: String): Int { val z = WLegacy.zoneOf(zone); val n = java.time.ZonedDateTime.now(z); return n.hour * 60 + n.minute }
     private val SHORT = listOf("صبح", "طلوع", "ظهر", "غروب", "مغرب", "نیمه‌شب")
     private fun numeric() = curS.get()?.kv?.int("widget.numeric", 0) == 1
@@ -70,56 +83,76 @@ object WidgetsV9 {
         when (id) {
             "prayer6" -> prayer6(g, w, h, p, t, zone)
             "prayer32" -> prayer32(g, w, h, p, t, zone)
-            "pill" -> { frame(g, w, h, p, h / 2); tx(g, p, line1(t), w / 2, h / 2, min(18f, h * .36f), if (t.isHolidayToday) p.red else p.text, 0, 2, w - 24f) }
+            "pill" -> { frame(g, w, h, p, h / 2); tx(g, p, line1(t), w / 2, h / 2, min(18f, h * .36f), if (t.isHolidayToday) p.red else p.text, 0, 2, w - 24f - 2 * reserve(h)) }
             "triple" -> triple(g, w, h, p, t)
             "month" -> month(g, w, h, p, t)
             "day" -> day(g, w, h, p, t)
             "next" -> nextW(g, w, h, p, t, zone)
-            "moon" -> { frame(g, w, h, p); g.planet("tex/moon.webp", h * .42f + 6f, h / 2, h * .3f, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat())
-                tx(g, p, "${Fa.d((t.moonIllum * 100).toInt())}٪", w - 14f, h * .3f, 22f, p.text, 1, 2); tx(g, p, t.moonPhaseName, w - 14f, h * .55f, 12.5f, p.text2, 1, 1, w - h * .9f)
-                tx(g, p, if (t.qamarDarAqrab) "قمر در عقرب" else "ماه در ${t.moonSignFa}", w - 14f, h * .78f, 12f, if (t.qamarDarAqrab) p.red else p.text2, 1, 1, w - h * .9f) }
-            "zikr" -> { frame(g, w, h, p, h / 2); tx(g, p, "ذکر روز ${Fa.weekdays[t.weekday]}", w - 18f, h * .3f, 11.5f, p.text2, 1, 1); tx(g, p, Zikr.DAYS[t.weekday], w - 18f, h * .66f, 15f, p.text, 1, 2, w - 36f) }
-            "events" -> { frame(g, w, h, p); tx(g, p, line1(t), w - 14f, 22f, 15f, if (t.isHolidayToday) p.red else p.text, 1, 2, w - 28f)
-                var y = 48f; if (t.occasions.isEmpty()) tx(g, p, "مناسبتی ثبت نشده است", w - 14f, y, 12f, p.text2, 1, 0)
-                for (o in t.occasions.take(((h - 40f) / 24f).toInt())) { g.circle(w - 18f, y, 3f, if (o.holiday) p.red else p.accent); tx(g, p, o.title, w - 28f, y, 12.5f, p.text, 1, 1, w - 42f); y += 24f } }
-            "saad" -> { frame(g, w, h, p); tx(g, p, "تفسیر سنتی", 14f, 18f, 10f, p.text2, -1, 0)
-                tx(g, p, "سعد و نحس امروز", w - 14f, 20f, 12f, p.text2, 1, 1); tx(g, p, t.saadNahsFa.ifEmpty { "—" }, w - 14f, h * .45f, 17f, if (Theme.saadColor(t.saadNahsFa) == Theme.RED) p.red else p.text, 1, 2, w - 28f)
-                tx(g, p, t.planetaryHourFa, w - 14f, h * .78f, 12f, p.text2, 1, 1, w - 28f) }
+            "moon" -> moonW(g, w, h, p, t)
+            "zikr" -> { frame(g, w, h, p, h / 2); val ls = minOf(11.5f, h * .17f); val zs = minOf(15f, h * .24f); val r = reserve(h)
+                if (h >= 48f && lh(ls) + lh(zs) <= h - 8f) { val top = (h - lh(ls) - lh(zs)) / 2
+                    tx(g, p, "ذکر روز ${Fa.weekdays[t.weekday]}", w - 18f, top + lh(ls) / 2, ls, p.text2, 1, 1, w - 36f - r); tx(g, p, Zikr.DAYS[t.weekday], w - 18f, top + lh(ls) + lh(zs) / 2, zs, p.text, 1, 2, w - 36f - r) }
+                else tx(g, p, Zikr.DAYS[t.weekday], w - 18f, h / 2, minOf(14f, h * .45f), p.text, 1, 2, w - 36f) }
+            "events" -> events(g, w, h, p, t)
+            "saad" -> saad(g, w, h, p, t)
             "week" -> week(g, w, h, p, t)
             else -> prayer6(g, w, h, p, t, zone)
         }
     }
 
-    private fun header(g: G2, w: Float, p: Pal, t: TodayInfo, y: Float) {
-        tx(g, p, line1(t), w - 16f, y, 17f, if (t.isHolidayToday) p.red else p.text, 1, 2, w - 32f)
-        tx(g, p, line2(t), w - 16f, y + 24f, 12f, p.text2, 1, 1, w - 32f)
+    private fun header(g: G2, w: Float, p: Pal, t: TodayInfo, y: Float, lines: Int = 2) {
+        val mw = w - 32f - reserve(999f)
+        tx(g, p, line1(t), w - 16f, y, 17f, if (t.isHolidayToday) p.red else p.text, 1, 2, mw)
+        if (lines >= 2) tx(g, p, line2(t), w - 16f, y + 24f, 12f, p.text2, 1, 1, mw)
+    }
+    /** v13.1 responsive header: 2 lines (≥ [h2]), 1 line (≥ [h1]) or none; returns the y where the content below may start. */
+    private fun hdr(g: G2, w: Float, h: Float, p: Pal, t: TodayInfo, h2: Float, h1: Float): Float = when {
+        h >= h2 -> { header(g, w, p, t, 22f, 2); g.rect(16f, 58f, w - 32f, 1f, if (p.bg == -1) 0x1A1A1D3D else 0x33FFFFFF); 64f }
+        h >= h1 -> { header(g, w, p, t, 20f, 1); 38f }
+        else -> 8f }
+    /** One prayer cell: name over time when the cell is tall enough, else «name time» on one line, else the time only. Never overlaps. */
+    private fun cell(g: G2, p: Pal, name: String, time: String, x: Float, y: Float, cw: Float, ch: Float, on: Boolean) {
+        g.rrect(x, y, cw, ch, minOf(12f, ch / 2), if (on) p.accent else p.chip)
+        val c1 = if (on) p.onAccent else p.text2; val c2 = if (on) p.onAccent else p.text; val iw = cw - 6f
+        val ts = minOf(15f, ch * .34f); val ns = minOf(12f, ch * .27f)
+        if (ch >= 34f && lh(ts) + lh(ns) <= ch - 4f) { val top = y + (ch - lh(ts) - lh(ns)) / 2
+            tx(g, p, name, x + cw / 2, top + lh(ns) / 2, ns, c1, 0, 1, iw); tx(g, p, time, x + cw / 2, top + lh(ns) + lh(ts) / 2, ts, c2, 0, 2, iw); return }
+        val s1 = minOf(13f, ch * .5f); val one = "$name $time"
+        if (fits(g, one, s1, 2, iw)) { tx(g, p, one, x + cw / 2, y + ch / 2, s1, c2, 0, 2, iw); return }
+        tx(g, p, time, x + cw / 2, y + ch / 2, minOf(14f, ch * .55f), c2, 0, 2, iw)
+    }
+    /** The six prayer times in the area (x0..x0+aw, y0..y0+ah): 3×2 when both rows stay readable (stacked cells), else 6×1, else
+     *  3×2 single-line cells. [prefer6] puts the 6-column row first (the «۶ ستونه» design). */
+    private fun prayers(g: G2, p: Pal, t: TodayInfo, zone: String, x0: Float, y0: Float, aw: Float, ah: Float, prefer6: Boolean) {
+        val n = next(t, nowMin(zone)); val gap = 5f
+        val ch2 = (ah - gap) / 2; val ch1 = ah
+        val cols = when { prefer6 && (aw - 5 * gap) / 6 >= 44f -> 6; !prefer6 && ch2 >= 34f -> 3; (aw - 5 * gap) / 6 >= 44f && ch1 >= 30f -> 6; else -> 3 }
+        val rows = 6 / cols; val cw = (aw - gap * (cols - 1)) / cols; val ch = (ah - gap * (rows - 1)) / rows
+        for (i in 0 until 6) { val r = i / cols; val c = i % cols
+            cell(g, p, SHORT[i], minToFa(t.prayer.getOrNull(i)?.minutesOfDay ?: -1), x0 + aw - (c + 1) * cw - c * gap, y0 + r * (ch + gap), cw, ch, i == n) }
     }
     private fun prayer6(g: G2, w: Float, h: Float, p: Pal, t: TodayInfo, zone: String) {
-        frame(g, w, h, p); header(g, w, p, t, 22f)
-        g.rect(16f, 58f, w - 32f, 1f, if (p.bg == -1) 0x1A1A1D3D else 0x33FFFFFF)
-        val n = next(t, nowMin(zone)); val gap = 5f; val cw = (w - 24f - gap * 5) / 6; val y = 66f; val ch = h - y - 10f
-        for (i in 0 until 6) { val x = w - 12f - (i + 1) * cw - i * gap; val on = i == n
-            g.rrect(x, y, cw, ch, 12f, if (on) p.accent else p.chip)
-            tx(g, p, SHORT[i], x + cw / 2, y + ch * .3f, 11.5f, if (on) p.onAccent else p.text2, 0, 1, cw - 4f)
-            tx(g, p, minToFa(t.prayer.getOrNull(i)?.minutesOfDay ?: -1), x + cw / 2, y + ch * .7f, 14f, if (on) p.onAccent else p.text, 0, 2, cw - 4f) }
+        frame(g, w, h, p); val y = hdr(g, w, h, p, t, 116f, REFRESH_MIN_H)
+        prayers(g, p, t, zone, 12f, y, w - 24f, h - y - 8f, true)
     }
     private fun prayer32(g: G2, w: Float, h: Float, p: Pal, t: TodayInfo, zone: String) {
-        frame(g, w, h, p); header(g, w, p, t, 22f)
-        val n = next(t, nowMin(zone)); val gap = 6f; val cw = (w - 24f - gap * 2) / 3; val y0 = 62f; val ch = (h - y0 - 10f - gap) / 2
-        for (i in 0 until 6) { val r = i / 3; val c = i % 3; val x = w - 12f - (c + 1) * cw - c * gap; val y = y0 + r * (ch + gap); val on = i == n
-            g.rrect(x, y, cw, ch, 12f, if (on) p.accent else p.chip)
-            tx(g, p, SHORT[i], x + cw / 2, y + ch * .32f, 12f, if (on) p.onAccent else p.text2, 0, 1, cw - 4f)
-            tx(g, p, minToFa(t.prayer.getOrNull(i)?.minutesOfDay ?: -1), x + cw / 2, y + ch * .7f, 15f, if (on) p.onAccent else p.text, 0, 2, cw - 4f) }
+        frame(g, w, h, p); val y = hdr(g, w, h, p, t, 150f, REFRESH_MIN_H)
+        prayers(g, p, t, zone, 12f, y, w - 24f, h - y - 8f, false)
     }
+    /** v13.1 responsive: 4 lines in a tall cell, «day / month» in a medium one, one line «۳۰ آذر» when short. */
     private fun triple(g: G2, w: Float, h: Float, p: Pal, t: TodayInfo) {
-        frame(g, w, h, p); val gap = 6f; val cw = (w - 20f - gap * 2) / 3
+        frame(g, w, h, p); val gap = 6f; val top = if (h >= REFRESH_MIN_H && w < 300f) 10f else 10f; val cw = (w - 20f - gap * 2) / 3; val ch = h - 20f
         val data = listOf(Triple("شمسی", t.jalali, Fa.months[t.jalali.m - 1]), Triple("قمری", t.hijri, Fa.hMonths[t.hijri.m - 1]), Triple("میلادی", t.gregorian, Fa.gMonths[t.gregorian.m - 1]))
-        for ((i, d) in data.withIndex()) { val x = w - 10f - (i + 1) * cw - i * gap
-            g.rrect(x, 10f, cw, h - 20f, 16f, p.card)
-            tx(g, p, d.first, x + cw / 2, 10f + (h - 20f) * .15f, 10.5f, p.accent.takeIf { !p.transparent && p.bg == -1 } ?: p.text2, 0, 2)
-            tx(g, p, Fa.d(d.second.d), x + cw / 2, 10f + (h - 20f) * .42f, min(30f, h * .26f), if (p.bg == -1) p.accent else p.text, 0, 2)
-            tx(g, p, d.third, x + cw / 2, 10f + (h - 20f) * .68f, 12.5f, p.text, 0, 2, cw - 6f)
-            tx(g, p, Fa.d(d.second.y), x + cw / 2, 10f + (h - 20f) * .88f, 11f, p.text2, 0, 1) }
+        for ((i, d) in data.withIndex()) { val x = w - 10f - (i + 1) * cw - i * gap; val cx = x + cw / 2; val iw = cw - 8f
+            g.rrect(x, top, cw, ch, minOf(16f, ch / 2), p.card)
+            val lc = p.accent.takeIf { !p.transparent && p.bg == -1 } ?: p.text2; val nc = if (p.bg == -1) p.accent else p.text
+            val big = minOf(30f, ch * .26f); val sizes = floatArrayOf(10.5f, big, 12.5f, 11f)
+            if (ch >= 84f && sizes.sumOf { lh(it).toDouble() } <= ch - 6f) { var y = top + (ch - sizes.sumOf { lh(it).toDouble() }.toFloat()) / 2
+                val txts = listOf(d.first, Fa.d(d.second.d), d.third, Fa.d(d.second.y)); val cols = intArrayOf(lc, nc, p.text, p.text2); val wts = intArrayOf(2, 2, 2, 1)
+                for (k in 0..3) { tx(g, p, txts[k], cx, y + lh(sizes[k]) / 2, sizes[k], cols[k], 0, wts[k], iw); y += lh(sizes[k]) } }
+            else if (ch >= 40f) { val b2 = minOf(24f, ch * .38f); val m2 = minOf(12f, ch * .22f); val y = top + (ch - lh(b2) - lh(m2)) / 2
+                tx(g, p, Fa.d(d.second.d), cx, y + lh(b2) / 2, b2, nc, 0, 2, iw); tx(g, p, d.third, cx, y + lh(b2) + lh(m2) / 2, m2, p.text, 0, 1, iw) }
+            else tx(g, p, "${Fa.d(d.second.d)} ${d.third}", cx, top + ch / 2, minOf(13f, ch * .5f), nc, 0, 2, iw) }
     }
     /** v12 responsive «روز بزرگ»: the day tile is sized from BOTH sides of the cell (it was h − 20 → wider than a narrow cell,
      *  which pushed the tile and the text panel off the left edge — screenshot 1000005360). Wide cells: tile + text side by side;
@@ -134,10 +167,13 @@ object WidgetsV9 {
             val sq = min(h - 20f, w * .38f); val ty = (h - sq) / 2
             g.rrect(w - 10f - sq, ty, sq, sq, 14f, tileC)
             tx(g, p, Fa.d(t.jalali.d), w - 10f - sq / 2, h / 2, sq * .58f, numC, 0, 2, sq - 8f)
-            val bx = 10f; val bw = w - sq - 28f
-            if (bw > 40f) { g.rrect(bx, ty, bw, sq, 14f, p.chip)
-                tx(g, p, line1(t), bx + bw / 2, ty + sq * .36f, min(15f, sq * .22f), p.text, 0, 2, bw - 10f)
-                tx(g, p, l2, bx + bw / 2, ty + sq * .70f, min(11.5f, sq * .17f), p.text2, 0, 1, bw - 10f) }
+            val bx = 10f + reserve(h); val bw = w - sq - 28f - reserve(h)
+            if (bw > 40f) { g.rrect(bx, ty, bw, sq, 14f, p.chip); val a1 = min(15f, sq * .22f); val a2 = min(11.5f, sq * .17f)
+                val gl = "${Fa.d(t.gregorian.d)} ${Fa.gMonths[t.gregorian.m - 1]}"; val l1 = pick(g, a1, 2, bw - 10f, line1(t), "${Fa.weekdays[t.weekday]} ${Fa.d(t.jalali.d)} ${Fa.months[t.jalali.m - 1]}", Fa.weekdays[t.weekday])
+                if (sq >= 50f && lh(a1) + lh(a2) <= sq - 6f) { val y = ty + (sq - lh(a1) - lh(a2)) / 2
+                    tx(g, p, l1, bx + bw / 2, y + lh(a1) / 2, a1, p.text, 0, 2, bw - 10f)
+                    val l3 = pick(g, a2, 1, bw - 10f, l2, gl, ""); if (l3.isNotEmpty() && fits(g, l3, a2, 1, bw - 10f)) tx(g, p, l3, bx + bw / 2, y + lh(a1) + lh(a2) / 2, a2, p.text2, 0, 1, bw - 10f) }
+                else tx(g, p, l1, bx + bw / 2, ty + sq / 2, a1, p.text, 0, 2, bw - 10f) }
         } else {
             val textH = if (h > 150f) 52f else 0f
             val sq = min(w - 20f, h - 20f - textH)
@@ -151,35 +187,81 @@ object WidgetsV9 {
     private fun nextW(g: G2, w: Float, h: Float, p: Pal, t: TodayInfo, zone: String) {
         frame(g, w, h, p); val nm = nowMin(zone); val n = next(t, nm); val m = t.prayer.getOrNull(n)?.minutesOfDay ?: -1
         var d = m - nm; if (d < 0) d += 1440
-        tx(g, p, "اذان بعدی", w - 14f, 20f, 11.5f, p.text2, 1, 1)
-        tx(g, p, t.prayer.getOrNull(n)?.name ?: "", w - 14f, h * .42f, 17f, p.text, 1, 2, w - 28f)
-        tx(g, p, minToFa(m), 14f, h * .42f, 17f, p.accent.takeIf { p.bg == -1 } ?: p.text, -1, 2)
-        tx(g, p, "${if (d >= 60) "${Fa.d(d / 60)} ساعت و " else ""}${Fa.d(d % 60)} دقیقه مانده", w - 14f, h * .74f, 12.5f, p.text2, 1, 1, w - 28f)
+        val name = t.prayer.getOrNull(n)?.name ?: ""; val left = "${if (d >= 60) "${Fa.d(d / 60)} ساعت و " else ""}${Fa.d(d % 60)} دقیقه مانده"
+        val tc = p.accent.takeIf { p.bg == -1 } ?: p.text; val r = reserve(h)
+        val s1 = 11.5f; val s2 = minOf(17f, h * .2f); val s3 = 12.5f
+        if (h >= 90f && lh(s1) + lh(s2) + lh(s3) <= h - 16f) { var y = (h - lh(s1) - lh(s2) - lh(s3)) / 2
+            tx(g, p, "اذان بعدی", w - 14f, y + lh(s1) / 2, s1, p.text2, 1, 1, w - 28f - r); y += lh(s1)
+            tx(g, p, name, w - 14f, y + lh(s2) / 2, s2, p.text, 1, 2, (w - 28f) * .6f); tx(g, p, minToFa(m), 14f, y + lh(s2) / 2, s2, tc, -1, 2, (w - 28f) * .38f); y += lh(s2)
+            tx(g, p, left, w - 14f, y + lh(s3) / 2, s3, p.text2, 1, 1, w - 28f) }
+        else if (h >= 44f) { val a1 = minOf(15f, h * .3f); val a2 = minOf(11.5f, h * .22f); val y = (h - lh(a1) - lh(a2)) / 2
+            tx(g, p, "$name ${minToFa(m)}", w - 14f, y + lh(a1) / 2, a1, p.text, 1, 2, w - 28f - r); tx(g, p, left, w - 14f, y + lh(a1) + lh(a2) / 2, a2, p.text2, 1, 1, w - 28f) }
+        else tx(g, p, "$name ${minToFa(m)} · $left", w / 2, h / 2, minOf(13f, h * .45f), p.text, 0, 2, w - 24f)
+    }
+    private fun moonW(g: G2, w: Float, h: Float, p: Pal, t: TodayInfo) {
+        frame(g, w, h, p); val pr = minOf(h * .3f, w * .2f); val px = pr + 14f
+        g.planet("tex/moon.webp", px, h / 2, pr, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat())
+        val tw = w - px - pr - 26f; val r = reserve(h); val pct = "${Fa.d((t.moonIllum * 100).toInt())}٪"
+        val sign = if (t.qamarDarAqrab) "قمر در عقرب" else "ماه در ${t.moonSignFa}"; val sc = if (t.qamarDarAqrab) p.red else p.text2
+        val s1 = minOf(22f, h * .2f); val s2 = 12.5f; val s3 = 12f
+        if (h >= 96f && lh(s1) + lh(s2) + lh(s3) <= h - 12f) { var y = (h - lh(s1) - lh(s2) - lh(s3)) / 2
+            tx(g, p, pct, w - 14f, y + lh(s1) / 2, s1, p.text, 1, 2, tw); y += lh(s1); tx(g, p, t.moonPhaseName, w - 14f, y + lh(s2) / 2, s2, p.text2, 1, 1, tw); y += lh(s2)
+            tx(g, p, sign, w - 14f, y + lh(s3) / 2, s3, sc, 1, 1, tw) }
+        else if (h >= 44f) { val a1 = minOf(16f, h * .3f); val a2 = minOf(11.5f, h * .22f); val y = (h - lh(a1) - lh(a2)) / 2
+            tx(g, p, pick(g, a1, 2, tw, "$pct · ${t.moonPhaseName}", pct), w - 14f, y + lh(a1) / 2, a1, p.text, 1, 2, tw); tx(g, p, sign, w - 14f, y + lh(a1) + lh(a2) / 2, a2, sc, 1, 1, tw) }
+        else { val z = minOf(13f, h * .45f); tx(g, p, pick(g, z, 2, tw, "$pct · $sign", "$pct · ${t.moonPhaseName}", pct), w - 14f, h / 2, z, p.text, 1, 2, tw) }
+        if (r > 0f && px - pr < r) Unit   // the Moon sits under the refresh corner only on tiny widgets (no refresh button there)
+    }
+    private fun events(g: G2, w: Float, h: Float, p: Pal, t: TodayInfo) {
+        frame(g, w, h, p); val r = reserve(h)
+        if (h < 60f) { val o = t.occasions.firstOrNull(); tx(g, p, o?.title ?: line1(t), w - 14f, h / 2, minOf(13f, h * .4f), if (o?.holiday == true || (o == null && t.isHolidayToday)) p.red else p.text, 1, 2, w - 28f); return }
+        tx(g, p, line1(t), w - 14f, 22f, minOf(15f, h * .2f), if (t.isHolidayToday) p.red else p.text, 1, 2, w - 28f - r)
+        val rowH = 24f; var y = 48f; val rows = ((h - 40f) / rowH).toInt().coerceAtLeast(1)
+        if (t.occasions.isEmpty()) tx(g, p, "مناسبتی ثبت نشده است", w - 14f, y, 12f, p.text2, 1, 0, w - 28f)
+        for (o in t.occasions.take(rows)) { g.circle(w - 18f, y, 3f, if (o.holiday) p.red else p.accent); tx(g, p, o.title, w - 28f, y, 12.5f, p.text, 1, 1, w - 42f); y += rowH }
+    }
+    private fun saad(g: G2, w: Float, h: Float, p: Pal, t: TodayInfo) {
+        frame(g, w, h, p); val r = reserve(h); val vc = if (Theme.saadColor(t.saadNahsFa) == Theme.RED) p.red else p.text; val v = t.saadNahsFa.ifEmpty { "—" }
+        val s1 = 12f; val s2 = minOf(17f, h * .2f); val s3 = 12f
+        if (h >= 96f && lh(s1) + lh(s2) + lh(s3) <= h - 12f) { var y = (h - lh(s1) - lh(s2) - lh(s3)) / 2
+            tx(g, p, "سعد و نحس امروز · تفسیر سنتی", w - 14f, y + lh(s1) / 2, s1, p.text2, 1, 1, w - 28f - r); y += lh(s1)
+            tx(g, p, v, w - 14f, y + lh(s2) / 2, s2, vc, 1, 2, w - 28f); y += lh(s2)
+            tx(g, p, t.planetaryHourFa, w - 14f, y + lh(s3) / 2, s3, p.text2, 1, 1, w - 28f) }
+        else if (h >= 44f) { val a1 = minOf(11f, h * .2f); val a2 = minOf(15f, h * .3f); val y = (h - lh(a1) - lh(a2)) / 2
+            tx(g, p, "سعد و نحس · تفسیر سنتی", w - 14f, y + lh(a1) / 2, a1, p.text2, 1, 1, w - 28f - r); tx(g, p, v, w - 14f, y + lh(a1) + lh(a2) / 2, a2, vc, 1, 2, w - 28f) }
+        else tx(g, p, v, w - 14f, h / 2, minOf(13f, h * .45f), vc, 1, 2, w - 28f)
     }
     private fun week(g: G2, w: Float, h: Float, p: Pal, t: TodayInfo) {
-        frame(g, w, h, p); val gap = 4f; val cw = (w - 20f - gap * 6) / 7
+        frame(g, w, h, p); val gap = 4f; val rs = reserve(h); val cw = (w - 20f - rs - gap * 6) / 7; val ch = h - 20f
         val today = Jal.jdn(t)
         val start = today - t.weekday
-        for (i in 0 until 7) { val j = start + i; val x = w - 10f - (i + 1) * cw - i * gap; val on = j == today
+        for (i in 0 until 7) { val j = start + i; val x = w - 10f - (i + 1) * cw - i * gap; val on = j == today; val cx = x + cw / 2
             val jd = ir.nojum.calendar.cal.Jalali.fromJdn(j)
-            g.rrect(x, 10f, cw, h - 20f, 12f, if (on) p.accent else p.chip)
-            tx(g, p, Fa.weekdays[i].take(1), x + cw / 2, 10f + (h - 20f) * .25f, 11f, if (on) p.onAccent else if (i == 6) p.red else p.text2, 0, 1)
-            tx(g, p, Fa.d(jd.day), x + cw / 2, 10f + (h - 20f) * .6f, 17f, if (on) p.onAccent else if (i == 6) p.red else p.text, 0, 2)
-            val gd = CalMath.jdnToGregorian(j)[2]
-            tx(g, p, Fa.d(gd), x + cw / 2, 10f + (h - 20f) * .85f, 9.5f, if (on) p.onAccent else p.text2, 0, 0) }
+            g.rrect(x, 10f, cw, ch, minOf(12f, cw / 2), if (on) p.accent else p.chip)
+            val cl = if (on) p.onAccent else if (i == 6) p.red else p.text2; val cn = if (on) p.onAccent else if (i == 6) p.red else p.text
+            val a = 11f; val b = minOf(17f, ch * .3f); val c = 9.5f; val gd = CalMath.jdnToGregorian(j)[2]
+            if (ch >= 56f && lh(a) + lh(b) + lh(c) <= ch - 4f) { var y = 10f + (ch - lh(a) - lh(b) - lh(c)) / 2
+                tx(g, p, Fa.weekdays[i].take(1), cx, y + lh(a) / 2, a, cl, 0, 1, cw - 2f); y += lh(a); tx(g, p, Fa.d(jd.day), cx, y + lh(b) / 2, b, cn, 0, 2, cw - 2f); y += lh(b)
+                tx(g, p, Fa.d(gd), cx, y + lh(c) / 2, c, if (on) p.onAccent else p.text2, 0, 0, cw - 2f) }
+            else if (ch >= 30f) { val b2 = minOf(15f, ch * .4f); val a2 = minOf(10f, ch * .26f); val y = 10f + (ch - lh(a2) - lh(b2)) / 2
+                tx(g, p, Fa.weekdays[i].take(1), cx, y + lh(a2) / 2, a2, cl, 0, 1, cw - 2f); tx(g, p, Fa.d(jd.day), cx, y + lh(a2) + lh(b2) / 2, b2, cn, 0, 2, cw - 2f) }
+            else tx(g, p, Fa.d(jd.day), cx, 10f + ch / 2, minOf(13f, ch * .55f), cn, 0, 2, cw - 2f) }
     }
+    /** v13.1: the month grid only where its rows stay ≥ 14 dp (smaller → the week strip, same data the user can read). */
     private fun month(g: G2, w: Float, h: Float, p: Pal, t: TodayInfo) {
-        frame(g, w, h, p)
-        tx(g, p, "${Fa.months[t.jalali.m - 1]} ${Fa.d(t.jalali.y)}", w - 14f, 20f, 15f, p.text, 1, 2)
-        tx(g, p, "${Fa.hMonths[t.hijri.m - 1]} • ${Fa.gMonths[t.gregorian.m - 1]}", 14f, 20f, 10.5f, p.text2, -1, 1)
         val J = ir.nojum.calendar.cal.Jalali
         val start = J.toJdn(t.jalali.y, t.jalali.m, 1); val len = J.monthLength(t.jalali.y, t.jalali.m); val first = CalMath.weekdaySat0(start)
-        val cw = (w - 16f) / 7; val top = 40f; val rows = (first + len + 6) / 7; val rh = (h - top - 22f) / rows
-        for (i in 0 until 7) tx(g, p, Fa.weekdays[i].take(1), w - 8f - (i + .5f) * cw, top, 10.5f, if (i == 6) p.red else p.text2, 0, 1)
-        for (d in 1..len) { val idx = first + d - 1; val cx = w - 8f - (idx % 7 + .5f) * cw; val cy = top + 18f + (idx / 7) * rh + rh / 2 - 6f
+        val rows = (first + len + 6) / 7; val top = 40f; val rh = (h - top - 22f) / rows
+        if (rh < 14f) { week(g, w, h, p, t); return }
+        frame(g, w, h, p); val r = reserve(h)
+        tx(g, p, "${Fa.months[t.jalali.m - 1]} ${Fa.d(t.jalali.y)}", w - 14f, 20f, 15f, p.text, 1, 2, w * .55f)
+        tx(g, p, "${Fa.hMonths[t.hijri.m - 1]} • ${Fa.gMonths[t.gregorian.m - 1]}", 14f + r, 20f, 10.5f, p.text2, -1, 1, w * .4f - r)
+        val cw = (w - 16f) / 7; val fs = minOf(12.5f, rh * .62f, cw * .45f)
+        for (i in 0 until 7) tx(g, p, Fa.weekdays[i].take(1), w - 8f - (i + .5f) * cw, top, minOf(10.5f, fs), if (i == 6) p.red else p.text2, 0, 1, cw - 2f)
+        for (d in 1..len) { val idx = first + d - 1; val cx = w - 8f - (idx % 7 + .5f) * cw; val cy = top + 16f + (idx / 7) * rh + rh / 2
             val on = d == t.jalali.d
-            if (on) g.circle(cx, cy, min(rh, cw) * .42f, p.accent)
-            tx(g, p, Fa.d(d), cx, cy, 12.5f, if (on) p.onAccent else if (idx % 7 == 6) p.red else p.text, 0, if (on) 2 else 1) }
+            if (on) g.circle(cx, cy, min(rh, cw) * .46f, p.accent)
+            tx(g, p, Fa.d(d), cx, cy, fs, if (on) p.onAccent else if (idx % 7 == 6) p.red else p.text, 0, if (on) 2 else 1, cw - 2f) }
     }
     private object Jal { fun jdn(t: TodayInfo) = ir.nojum.calendar.cal.Jalali.toJdn(t.jalali.y, t.jalali.m, t.jalali.d) }
 }
