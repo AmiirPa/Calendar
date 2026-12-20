@@ -1,0 +1,124 @@
+package ir.nojum.calendar.gfx.ui
+
+import kotlin.math.*
+
+/**
+ * v13 Material 3 Expressive components shared by every screen: connected button group (segmented), bento tile, icon button,
+ * FAB with a morphing cookie shape, top app bar title, tonal chip row. All colours come from [M3.c]; everything that carries
+ * an M3 role is drawn with exact colours (bypassing the legacy Light/Dark adapters).
+ */
+object SegPaint {
+    /** Connected button group: one rounded track; the selected segment is a primary pill that springs between positions. */
+    fun draw(g: G2, w: Float, h: Float, tabs: List<String>, p: Float, size: Float) {
+        val m = M3.c; val n = tabs.size; val gap = 2f; val tw = (w - gap * (n - 1)) / n
+        g.exact { e ->
+            // the whole group is clipped to one pill: outer ends fully round, inner corners small (M3E connected group)
+            e.save(); e.clipRRect(0f, 0f, w, h, h / 2)
+            for (i in 0 until n) { val x = w - (i + 1) * tw - i * gap; e.rrect(x, 0f, tw, h, 8f, m.surfaceContainerHigh) }
+            e.restore()
+            val ix = w - (p + 1) * tw - p * gap
+            e.rrect(ix, 0f, tw, h, h / 2, m.primary)
+            for ((i, t) in tabs.withIndex()) { val cx = w - (i + .5f) * tw - i * gap; val d = (1f - abs(p - i)).coerceIn(0f, 1f)
+                var sz = size; while (sz > 9f && e.textWidth(t, sz, 2) > tw - 10f) sz -= .5f
+                e.text(t, cx, h / 2, sz, C.mix(m.onSurfaceVariant, m.onPrimary, d), 0, if (d > .5f) 2 else 1) }
+        }
+    }
+}
+
+/** Bento tile: an M3 filled card with its own painter; tap = state layer + corner morph (28 → 20 dp). */
+class Tile(fixedH: Float, val fill: (() -> Int)? = null, val onTap: (() -> Unit)? = null, val paint: (G2, Float, Float) -> Unit) : Node() {
+    private val hh = fixedH
+    private var down = false
+    private val press = M3.Motion.fastSpatial(0f)
+    var radius = M3.R.XL
+    /** Optional position-aware tap (used when [onTap] is null). */
+    var tapAt: ((Float, Float) -> Unit)? = null
+    override fun measure(width: Float): Float { w = width; h = hh; return h }
+    override fun draw(g: G2) {
+        press.target = if (down) 1f else 0f; val p = if (Ui.lite && !down) { press.snap(press.target); press.target } else press.step()
+        val r = radius * Theme.radiusK * (1f - .28f * p.coerceIn(0f, 1.2f))
+        val bg = fill?.invoke() ?: Theme.CARD
+        g.exact { e -> e.rrect(0f, 0f, w, h, r, bg) }
+        g.save(); g.clipRRect(0f, 0f, w, h, r); paint(g, w, h)
+        if (p > .01f) g.exact { e -> e.rect(0f, 0f, w, h, C.a(if (C.lum(bg) > .4) 0xFF000000.toInt() else -1, .08f * p.coerceIn(0f, 1f))) }
+        g.restore()
+    }
+    override fun onTouch(e: TouchEvent): Boolean {
+        if (onTap == null && tapAt == null) return false
+        when (e.type) { Ev.DOWN -> down = onTap != null; Ev.UP -> { if (hit(e.x, e.y)) { if (onTap != null && down) { Ui.haptic(); onTap.invoke() } else tapAt?.invoke(e.x, e.y) }; down = false }; Ev.CANCEL -> down = false; else -> {} }
+        Ui.frame(); return true
+    }
+}
+
+/** Two (or more) tiles side by side with fixed weights, all as tall as the tallest. */
+class TileRow(val tiles: List<Node>, val weights: FloatArray? = null, val gap: Float = 12f) : Node() {
+    override val kids: List<Node> get() = tiles
+    override fun measure(width: Float): Float {
+        w = width; val ws = weights ?: FloatArray(tiles.size) { 1f }; val tot = ws.sum(); val avail = width - gap * (tiles.size - 1)
+        var x = width; var hh = 0f
+        for ((i, t) in tiles.withIndex()) { val tw = avail * ws[i] / tot; x -= tw; t.x = x; t.y = 0f; hh = maxOf(hh, t.measure(tw)); x -= gap }
+        h = hh; return h
+    }
+    override fun draw(g: G2) = drawKids(g)
+}
+
+/** Large screen title (M3 headline) with an optional trailing assist chip (left in RTL). */
+class TopTitle(val title: String, val chip: String? = null, val chipIcon: String = "pin", val onChip: (() -> Unit)? = null) : Node() {
+    override fun measure(width: Float): Float { w = width; h = 64f; return h }
+    override fun draw(g: G2) {
+        val m = M3.c
+        g.exact { e ->
+            e.textFit(title, w - 4f, h / 2 + 2f, w * .62f, M3.T.HEADLINE_M, m.onSurface, 1, 2)
+            if (chip != null) { val cw = minOf(w * .4f, e.textWidth(chip, M3.T.LABEL_L, 1) + 48f)
+                e.rrect(0f, h / 2 - 20f, cw, 40f, 20f, m.surfaceContainerHigh)
+                Icons.draw(e, chipIcon, cw - 22f, h / 2, 19f, m.primary, 2f)
+                e.textFit(chip, cw - 38f, h / 2, cw - 50f, M3.T.LABEL_L, m.onSurface, 1, 1) }
+        }
+    }
+    override fun onTouch(e: TouchEvent): Boolean { if (onChip != null && e.x < w * .45f) { if (e.type == Ev.UP) { Ui.haptic(); onChip.invoke() }; return true }; return false }
+}
+
+/** M3E icon + shape helpers used by the bento tiles. */
+object Paint13 {
+    /** Small leading badge: icon on a tonal shape (cookie / clover / circle) — used as tile headers. */
+    fun badge(g: G2, cx: Float, cy: Float, r: Float, icon: String, shape: Int, bg: Int, fg: Int) {
+        g.exact { e ->
+            when (shape) { 1 -> e.fillPath(Shapes.cookie(cx, cy, r), bg); 2 -> e.fillPath(Shapes.clover(cx, cy, r), bg); 3 -> e.fillPath(Shapes.sunny(cx, cy, r), bg); else -> e.circle(cx, cy, r, bg) }
+            Icons.draw(e, icon, cx, cy, r * 1.05f, fg, 2f)
+        }
+    }
+    /** Tile header line: label in onSurfaceVariant at the start edge (RTL right). */
+    fun label(g: G2, s: String, x: Float, y: Float, maxW: Float, color: Int = M3.c.onSurfaceVariant) { g.exact { e -> e.textFit(s, x, y, maxW, M3.T.LABEL_L, color, 1, 1) } }
+    /** Sun path arc (half ellipse) with the sun at fraction [f] (0 = sunrise, 1 = sunset; <0 / >1 = below the horizon). */
+    fun sunArc(g: G2, x: Float, y: Float, w: Float, h: Float, f: Float, dark: Boolean) {
+        val m = M3.c; val cx = x + w / 2; val base = y + h; val rx = w / 2; val ry = h
+        g.exact { e ->
+            e.line(x - 6f, base, x + w + 6f, base, 1.5f, m.outlineVariant)
+            val p = Path2(); val n = 48
+            for (i in 0..n) { val a = PI.toFloat() * i / n; val px = cx + rx * cos(a); val py = base - ry * sin(a); if (i == 0) p.moveTo(px, py) else p.lineTo(px, py) }
+            e.strokePath(p, 2f, C.a(m.outline, .55f))
+            if (f in 0f..1f) {   // travelled part in the sun colour
+                val q = Path2(); val k = (f * n).toInt().coerceAtLeast(1)
+                for (i in 0..k) { val a = PI.toFloat() * (1f - i.toFloat() / n); val px = cx + rx * cos(a); val py = base - ry * sin(a); if (i == 0) q.moveTo(px, py) else q.lineTo(px, py) }
+                e.strokePath(q, 3.5f, m.sun)
+                val a = PI.toFloat() * (1f - f); val sx = cx + rx * cos(a); val sy = base - ry * sin(a)
+                if (!Ui.lite) e.radial(sx, sy, 22f, intArrayOf(C.a(m.sunGlow, if (dark) .55f else .45f), C.a(m.sunGlow, 0f)))
+                e.circle(sx, sy, 8f, m.sunGlow); e.circle(sx, sy, 5f, 0xFFFFE6A8.toInt())
+            } else e.circle(if (f < 0f) x else x + w, base, 5f, m.outline)
+        }
+    }
+}
+
+/** Material Symbols «notifications» bell, filled when [on] (outlined + slash when off). */
+object Bell {
+    fun draw(g: G2, cx: Float, cy: Float, s: Float, c: Int, on: Boolean) {
+        val k = s / 24f
+        fun x(v: Float) = cx + (v - 12f) * k
+        fun y(v: Float) = cy + (v - 12f) * k
+        val p = Path2().moveTo(x(5f), y(17.5f)).lineTo(x(19f), y(17.5f)).lineTo(x(17.3f), y(15.4f)).lineTo(x(17.3f), y(10.6f))
+            .cubicTo(x(17.3f), y(7.3f), x(15.2f), y(4.9f), x(12f), y(4.6f)).cubicTo(x(8.8f), y(4.9f), x(6.7f), y(7.3f), x(6.7f), y(10.6f)).lineTo(x(6.7f), y(15.4f)).close()
+        if (on) g.fillPath(p, c) else g.strokePath(p, 1.8f * k, c)
+        g.circle(x(12f), y(19.6f), 1.9f * k, c); g.rect(x(11.2f), y(2.6f), 1.6f * k, 2.2f * k, c)
+        if (!on) g.line(x(4f), y(4f), x(20f), y(20f), 1.8f * k, c)
+    }
+}

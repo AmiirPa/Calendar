@@ -11,9 +11,11 @@ class Header(val title: String, val sub: String, val trailingIcon: String? = nul
     override fun draw(g: G2) {
         val trailingText = if (trailingText0 != null) (liveTrailing?.invoke() ?: trailingText0) else null
         if (Theme.clean) {
-            g.text(title, w, 30f, 26f, Theme.accent, 1, 2); g.text(sub, w, 60f, 13f, Theme.TEXT3, 1, 0)
-            if (trailingText != null) { val tw = g.textWidth(trailingText, 12.5f, 1) + 44f
-                g.rrect(0f, 14f, tw, 34f, 17f, Theme.CHIP); Icons.draw(g, trailingIcon ?: "pin", tw - 18f, 31f, 18f, Theme.accent, 1.7f); g.text(trailingText, tw - 32f, 31f, 12.5f, Theme.TEXT, 1, 1) }
+            val m = M3.c   // v13: M3 headline title in onSurface, supporting text, assist chip (left in RTL)
+            g.exact { e -> e.textFit(title, w, 30f, w * .64f, M3.T.HEADLINE_M, m.onSurface, 1, 2)
+                if (trailingText != null) { val tw = minOf(w * .36f, e.textWidth(trailingText, M3.T.LABEL_L, 1) + 48f)
+                    e.rrect(0f, 12f, tw, 40f, 20f, m.surfaceContainerHigh); Icons.draw(e, trailingIcon ?: "pin", tw - 21f, 32f, 19f, m.primary, 2f); e.textFit(trailingText, tw - 37f, 32f, tw - 46f, M3.T.LABEL_L, m.onSurface, 1, 1) } }
+            g.text(sub, w, 62f, M3.T.BODY_M, Theme.TEXT3, 1, 0)
             return
         }
         g.glowText(title, w, 30f, 28f, Theme.TEXT, C.a(Theme.accent, .55f), 14f, 1, 2)
@@ -409,6 +411,12 @@ object ToolsScreen {
         val out = ArrayList<Node>()
         val all = v9Groups + groups
         out += Header("ابزارها", "${Fa.d(all.sumOf { it.second.size })} ابزار در ${Fa.d(all.size)} دسته")
+        // v13: reminders (the former «یادآوری» tab) live at the top of Tools
+        out += Tile(76f, { M3.c.secondaryContainer }, { app.openPage("reminders", "یادآوری", "روزشمار، کارها، هشدار و اعلان‌ها") { a -> RemindersScreen.build(a).drop(1).toMutableList() } }) { g, w, h ->
+            val m = M3.c; Paint13.badge(g, w - 38f, h / 2, 22f, "bell", 1, m.primary, m.onPrimary)
+            g.exact { e -> e.textFit("یادآوری‌ها", w - 74f, h / 2 - 11f, w - 110f, M3.T.TITLE_M, m.onSecondaryContainer, 1, 2)
+                e.textFit("روزشمار، کارها، اذان‌گو، اقساط و شیفت", w - 74f, h / 2 + 13f, w - 110f, M3.T.BODY_S, m.onSecondaryContainer, 1, 0)
+                Icons.draw(e, "chevron", 22f, h / 2, 18f, m.onSecondaryContainer, 2f) } }
         for ((title, list) in all) {
             out += SectionTitle(title)
             for (i in list.indices step 3) out += Row((0..2).map { k -> list.getOrNull(i + k)?.let { cleanTile(app, it) } ?: Spacer(1f) }, gap = 10f)
@@ -416,7 +424,8 @@ object ToolsScreen {
         return out
     }
     private fun cleanTile(app: NojumApp, tl: Tool): Node = GlassCard(Custom(104f) { g, w, h ->
-        g.rrect(w / 2 - 22f, 0f, 44f, 44f, 14f, C.a(Theme.accent, if (Theme.isLight) .09f else .18f)); Icons.draw(g, tl.icon, w / 2, 22f, 24f, Theme.accent, 1.9f)
+        // v13: icon on an M3E shape (cookie / clover / sunny / circle, varied by tool) in the secondary container tone
+        val m = M3.c; Paint13.badge(g, w / 2, 22f, 23f, tl.icon, (tl.id.hashCode() and 3), m.secondaryContainer, m.onSecondaryContainer)
         var sz = 13f; while (sz > 10f && g.textWidth(tl.title, sz, 2) > w) sz -= .5f
         g.text(tl.title, w / 2, 64f, sz, Theme.TEXT, 0, 2)
         g.textFit(tl.sub, w / 2, 88f, w, 10.5f, Theme.TEXT3, 0, 0)
@@ -441,8 +450,8 @@ object SettingsScreen {
         val out = ArrayList<Node>()
         out += Header("تنظیمات", "ظاهر، قلم، تقویم، اعلان‌ها و مکان")
         // v9: clean / classic style and light / dark / follow the phone
-        out += card("ظاهر برنامه", "سبک مینیمال (پیش‌فرض) یا سبک نجومی کلاسیک · روشن، تیره یا مطابق گوشی؛ همه‌ی بخش‌ها در هر دو سبک در دسترس‌اند", listOf(
-            Seg(listOf("مینیمال", "نجومی کلاسیک"), s.kv.int("ui.style", 0)) { s.kv.put("ui.style", it); app.restyle(); h.refreshNotification() },
+        out += card("ظاهر برنامه", "سبک متریال ۳ اکسپرسیو (پیش‌فرض) یا سبک نجومی کلاسیک · روشن، تیره یا مطابق گوشی؛ همه‌ی بخش‌ها در هر دو سبک در دسترس‌اند", listOf(
+            Seg(listOf("متریال ۳ (پیش‌فرض)", "نجومی کلاسیک"), s.kv.int("ui.style", 0)) { s.kv.put("ui.style", it); app.restyle(); h.refreshNotification() },
             *(if (s.kv.int("ui.style", 0) == 1) arrayOf<Node>(ListItem("تزئینات نجومی", "کاغذ کهنه (روشن) یا بافت آسمان شب (تیره)، حلقه‌ی اسطرلاب و منطقةالبروج، قاب‌های طلایی", "sun",
                 trailing = Switch(s.kv.bool("astral.ornate", true)) { s.kv.put("astral.ornate", it); app.restyle() })) else emptyArray()),
             Seg(listOf("مطابق گوشی", "روشن", "تیره"), s.kv.int("ui.mode", 0)) { s.kv.put("ui.mode", it); app.restyle(); h.refreshNotification() },
