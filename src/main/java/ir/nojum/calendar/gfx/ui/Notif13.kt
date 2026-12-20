@@ -231,8 +231,13 @@ object Notif13 {
             if (draw) {
                 var x = w; val gap = 6f; val avail = w
                 val pills = m.verdicts.map { v -> "${v.label}: ${v.value}" to qColor(p, c, v.q) }
-                val each = (avail - gap * (pills.size - 1)) / pills.size
-                for ((txt, col) in pills) {
+                // v13: pills share the row by their natural width, so a long verdict is not cut while a short one keeps half the row
+                val free = (avail - gap * (pills.size - 1)).coerceAtLeast(1f)
+                val nat = pills.map { (txt, _) -> g.textWidth(Fa.norm(txt), sz(sS), wR(c.font)) + 26f }
+                val tot = nat.sum().coerceAtLeast(1f)
+                val widths = nat.map { (free * it / tot).coerceAtLeast(56f) }
+                for ((i, pill) in pills.withIndex()) {
+                    val (txt, col) = pill; val each = widths[i]
                     val (t, z) = fit(g, txt, each - 24f, sS, wR(c.font)); val tw = minOf(each, g.textWidth(t, sz(z), wR(c.font)) + 26f)
                     val x0 = when (c.align) { 2 -> w - x; else -> x - tw }
                     if (c.vcolors) { val q = qOf(col, p)   // #106: SOLID verdict pill (red / green / amber), white or dark text on it
