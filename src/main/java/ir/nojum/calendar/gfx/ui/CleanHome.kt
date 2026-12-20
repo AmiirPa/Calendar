@@ -555,7 +555,7 @@ object CleanHome {
                     val vw = g.textWidth(r.second, 13.5f, 2)
                     g.textFit(r.first, w - 12f, y, w - vw - 40f, 13f, Theme.TEXT2, 1, 1, .75f)
                     g.text(r.second, 12f, y, 13.5f, Theme.TEXT, -1, 2) }
-                g.textFit("سعد و نحس: مکارم الأخلاق ج۱ ص۴۷۴ و بحار ج۵۹ ص۵۴ — تفسیر سنتی، نه پیش‌بینی علمی.", w / 2, h - 9f, w, 10f, Theme.TEXT3, 0, 0, .8f) }
+                if (Sources.on("home")) g.textFit("سعد و نحس: مکارم الأخلاق ج۱ ص۴۷۴ و بحار ج۵۹ ص۵۴ — تفسیر سنتی، نه پیش‌بینی علمی.", w / 2, h - 9f, w, 10f, Theme.TEXT3, 0, 0, .8f) }
             return Column(items, gap = 10f) }
         items += Custom(if (compact) 84f else 300f) { g, w, h ->
             val t = DayCache.get(s, jdn)
@@ -577,7 +577,7 @@ object CleanHome {
             if (s.kv.bool("trad.show", true)) row("book", "سعد و نحس (مکارم)", t.saadNahsFa.ifEmpty { "—" }, Theme.TEXT)
             row("zikr", "ذکر روز (منقول)", Zikr.DAYS[CalMath.weekdaySat0(jdn)])
             if (t.qamarDarAqrab) row("moon", "قمر در عقرب", "ماه امروز در برج عقرب است (محاسبه)", Theme.RED)
-            g.textFit("سعد و نحس: مکارم الأخلاق ج۱ ص۴۷۴ و بحار ج۵۹ ص۵۴ — تفسیر سنتی، نه پیش‌بینی علمی.", w / 2, h - 8f, w, 10f, Theme.TEXT3, 0, 0, .8f)
+            if (Sources.on("home")) g.textFit("سعد و نحس: مکارم الأخلاق ج۱ ص۴۷۴ و بحار ج۵۹ ص۵۴ — تفسیر سنتی، نه پیش‌بینی علمی.", w / 2, h - 8f, w, 10f, Theme.TEXT3, 0, 0, .8f)
         }
         return Column(items, gap = 10f)
     }

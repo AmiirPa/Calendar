@@ -38,12 +38,15 @@ object FW {
     fun tradNote(caption: String = "برگرفته از متون کهن احکام نجوم؛ جنبه‌ی علمی ندارد.") = TradNote(caption)
     class TradNote(val caption: String) : Node() {
         private var lines: List<String> = listOf(caption); private var beside = true
+        private var off = false
         override fun measure(width: Float): Float { w = width; val g = Measure.g
+            off = !Sources.on("pages"); if (off) { h = 0f; return h }   // v13.1 «نمایش منبع‌ها» › صفحه‌ها
             val bw = (g?.textWidth("تفسیر سنتی", 10.5f, 1) ?: 60f) + 24f
             beside = (g?.textWidth(caption, 11f, 0) ?: 0f) <= w - bw - 10f
             lines = if (beside || g == null) listOf(caption) else g.wrap(caption, w, 11f, 0)
             h = if (beside) 26f else 26f + 4f + lines.size * 17f; return h }
         override fun draw(g: G2) {
+            if (off) return
             val bw = tradBadge(g, w, 13f)
             if (beside) g.text(caption, w - bw - 8f, 13f, 11f, Theme.TEXT3, 1, 0)
             else { var y = 26f + 4f + 8.5f; for (l in lines) { g.text(rtl(l), w, y, 11f, Theme.TEXT3, 1, 0); y += 17f } }

@@ -221,13 +221,13 @@ object CalendarScreen {
         when (tab) {
             0 -> { out += monthCard(app, t); out += dayDetail(app) }
             1 -> out += yearGrid(app, t)
-            else -> out += upcoming(t)
+            else -> out += upcoming(app, t)
         }
         return out
     }
 
     /** Occasions of the next ~3 Jalali months (real data from the calendar module). */
-    private fun upcoming(t: TodayInfo): Node {
+    private fun upcoming(app: NojumApp, t: TodayInfo): Node {
         val rows = ArrayList<Node>()
         var y = t.jalali.y; var m = t.jalali.m
         for (k in 0 until 3) {
@@ -235,7 +235,7 @@ object CalendarScreen {
             for (d in 1..mi.days) {
                 if (k == 0 && d < t.jalali.d) continue
                 for (o in mi.events[d] ?: emptyList()) if (rows.size < 40)
-                    rows += ListItem(o.title, "${Fa.d(d)} ${Fa.months[m - 1]}" + if (o.holiday) " · تعطیل رسمی" else "", if (o.kind == 1) "moon" else if (o.kind == 3) "star" else "sun", if (o.holiday) Theme.RED else 0)
+                    rows += ListItem(o.title, "${Fa.d(d)} ${Fa.months[m - 1]}" + if (o.holiday) " · تعطیل رسمی" else "", if (o.kind == 1) "moon" else if (o.kind == 3) "star" else "sun", if (o.holiday) Theme.RED else 0, chevron = true) { ExtraOccList.open(app, o) }
             }
             m++; if (m > 12) { m = 1; y++ }
         }
@@ -407,20 +407,62 @@ object ToolsScreen {
         }
         return out
     }
+    // ---------------------------------------------------------------- v13.1 information architecture (real-phone review)
+    /** One Tools entry: a single page, or a MERGED page whose related pages become tabs. Every original page id still opens
+     *  directly (deep links, widgets, search); only the duplicate entry points are gone. */
+    class Entry(val id: String, val icon: String, val title: String, val sub: String, val tabs: List<String> = emptyList())
+    val TOOLS13: List<Pair<String, List<Entry>>> = listOf(
+        "تقویم و تاریخ" to listOf(
+            Entry("m-calendars", "globe", "تقویم‌های جهان و کهن", "همه‌ی تقویم‌ها، کنار هم، جهان، کهن", listOf("calviews", "sidebyside", "world-cal", "ancient")),
+            Entry("m-dates", "convert", "تبدیل و محاسبه‌ی تاریخ", "تبدیل، سن دقیق، اختلاف سه تاریخ، سن‌های قانونی، بارداری", listOf("convert-date", "callab", "diff3", "agecalc", "v121-conception")),
+            Entry("m-occasions", "star", "مناسبت‌ها", "روزشمار مناسبت‌ها، تکمیلی، دانشنامه، تعطیلات جهان", listOf("events", "v121-occextra", "occwiki", "world-events")),
+            Entry("m-time", "clock", "روزشمار و زمان", "روزشمار و تولد، مانده‌ی زمان، ساعت جهانی، مقیاس‌های زمان", listOf("countdown", "remaining", "worldclock", "v121-time")),
+            Entry("m-year", "sun", "سال و فصل‌ها", "تحویل سال، خورشید و زمین، ماه و سیارات، مقایسه‌ی دو سال", listOf("nowruz", "sun-earth-year", "moon-planets-year", "year-compare")),
+            Entry("m-history", "book", "تاریخ و کشورها", "تقویم تاریخ ایران، نقشه‌ی تاریخی، کشورها", listOf("iran-history", "histmap", "countries"))),
+        "اوقات شرعی و مذهبی" to listOf(
+            Entry("m-prayer", "mosque", "اوقات شرعی", "امروز، دو شهر، اوقات دقیق", listOf("prayer", "prayer2", "shari-exact")),
+            Entry("m-qibla", "compass", "قبله و جهت‌ها", "قبله‌نما، قطب‌نما و تراز، حرم‌ها", listOf("qibla", "compass6", "shrines")),
+            Entry("m-quran", "book", "قرآن، دعا و ذکر", "قرآن کریم، مفاتیح، ذکر شمار، صلوات خاصه", listOf("quran", "mafatih", "tasbih", "salawat")),
+            Entry("m-religcal", "moon", "تقویم مذهبی", "تقویم شیعه، محرم و صفر، ماه‌های قمری، محاسبات شرعی", listOf("shia", "muharram", "hijri-months", "islamcalc"))),
+        "سعد و نحس (تقویم سنتی، با منبع)" to listOf(
+            Entry("m-saad", "star", "سعد و نحس و ساعات", "با منبع، ساعات کواکب، چرخ ۲۴ ساعت", listOf("saad122", "hours", "hourwheel")),
+            Entry("m-moonscorp", "moon", "ماه، عقرب و منازل", "قمر در عقرب (گرافیکی و فهرست)، منازل، حلقه‌ی ماه", listOf("qamar6", "scorpio", "mansions6", "moonring")),
+            Entry("m-natal", "planet", "زایچه و احکام", "زایچه، شرف و وبال و حدود", listOf("natal6", "dignities"))),
+        "زندگی و کار" to listOf(
+            Entry("m-plans", "list", "کارها و برنامه‌ها", "کارها، شیفت کاری، برنامه‌ی کلاسی، یادداشت‌ها", listOf("todo", "shifts", "timetable", "notes")),
+            Entry("m-money", "chart", "حساب و اقساط", "حسابداری شخصی، اقساط", listOf("accounting", "installments")),
+            Entry("bmi", "user", "شاخص توده‌ی بدن", "قد، وزن و محدوده‌ی سالم")),
+        "ابزار و آنلاین" to listOf(
+            Entry("weather", "cloud", "آب‌وهوا", "امروز و روزهای آینده"),
+            Entry("m-online", "globe", "اخبار، ارز و واحدها", "اخبار، نرخ ارز، طلا و ۶۳ مبدل", listOf("online", "units")),
+            Entry("m-distance", "pin", "فاصله‌ها", "شهرها، ماه و سیارات، دریا و رود و مرز", listOf("distance", "sea")),
+            Entry("share-studio", "share", "اشتراک و خروجی", "تصویر روز، PDF، عکس‌نوشته، تقویم گوشی")))
+    /** Astronomy lives in the Sky tab (one place), grouped the same way. */
+    val SKY13: List<Entry> = listOf(
+        Entry("astrohub", "orbit", "رصدخانه‌ی سه‌بعدی", "منظومه، ماه و زمین"),
+        Entry("m-skynight", "star", "آسمان شب", "افلاک‌نما، سیارات، اجرام در شب، ستارگان، دنباله‌دار و شهاب", listOf("planetarium", "sky", "night-altaz", "stars", "aurora")),
+        Entry("m-sun", "sun", "خورشید و روز", "گرگ‌ومیش، طلوع و غروب زنده، نمودارها، گذر عطارد و زهره", listOf("skyday", "sunscene", "sunmoon-charts", "transits-mv")),
+        Entry("m-planets", "planet", "سیارات و ماه", "مقایسه، سرعت و مقابله، اختفا و اجتماع، فاصله‌ها", listOf("planet-compare", "planet-motion", "moon-occult", "distance")),
+        Entry("m-eclipse", "sun", "گرفت‌ها", "تاریخچه‌ی گرفتگی‌ها و مسیر سایه‌ی کسوف", listOf("eclipses", "v121-eclipse-map")),
+        Entry("m-instruments", "compass", "ابزارهای نجومی", "اسطرلاب، ماشین‌حساب تلسکوپ", listOf("astrolabe", "telescope-calc")),
+        Entry("hub-121", "planet", "نجوم علمی (۱۲.۱)", "رؤیت هلال، ماهواره‌ها، کیفیت رصد، مختصات و …"),
+        Entry("glossary", "abjad", "واژه‌نامه", "معنی ساده‌ی اصطلاحات"))
+    /** Ids that appear inside a merged page or the Sky list → the 12.1 hub skips them (nothing in two places). */
+    val placed: Set<String> by lazy { (TOOLS13.flatMap { it.second } + SKY13).flatMap { e -> if (e.tabs.isEmpty()) listOf(e.id) else e.tabs }.toSet() }
+
+    fun open(app: NojumApp, e: Entry) { if (e.tabs.isEmpty()) openOr(app, e.id, e.title) else Merged.open(app, e.id, e.title, e.sub, e.tabs) }
+    fun rows(app: NojumApp, list: List<Entry>): List<Node> = list.map { e -> ListItem(e.title, e.sub, e.icon, chevron = true) { open(app, e) } }
+
     private fun buildClean(app: NojumApp): MutableList<Node> {
         val out = ArrayList<Node>()
-        val all = v9Groups + groups
-        out += Header("ابزارها", "${Fa.d(all.sumOf { it.second.size })} ابزار در ${Fa.d(all.size)} دسته")
+        out += Header("ابزارها", "${Fa.d(TOOLS13.sumOf { it.second.size })} ابزار در ${Fa.d(TOOLS13.size)} دسته · نجوم در زبانه‌ی آسمان، تنظیمات در زبانه‌ی تنظیمات")
         // v13: reminders (the former «یادآوری» tab) live at the top of Tools
         out += Tile(76f, { M3.c.secondaryContainer }, { app.openPage("reminders", "یادآوری", "روزشمار، کارها، هشدار و اعلان‌ها") { a -> RemindersScreen.build(a).drop(1).toMutableList() } }) { g, w, h ->
             val m = M3.c; Paint13.badge(g, w - 38f, h / 2, 22f, "bell", 1, m.primary, m.onPrimary)
-            g.exact { e -> e.textFit("یادآوری‌ها", w - 74f, h / 2 - 11f, w - 110f, M3.T.TITLE_M, m.onSecondaryContainer, 1, 2)
+            g.exact { e -> e.textFit("یادآوری‌ها", w - 74f, h / 2 - 11f, w - 110f, M3.T.TITLE_M, m.onSecondaryContainer, 1, 1)
                 e.textFit("روزشمار، کارها، اذان‌گو، اقساط و شیفت", w - 74f, h / 2 + 13f, w - 110f, M3.T.BODY_S, m.onSecondaryContainer, 1, 0)
-                Icons.draw(e, "chevron", 22f, h / 2, 18f, m.onSecondaryContainer, 2f) } }
-        for ((title, list) in all) {
-            out += SectionTitle(title)
-            for (i in list.indices step 3) out += Row((0..2).map { k -> list.getOrNull(i + k)?.let { cleanTile(app, it) } ?: Spacer(1f) }, gap = 10f)
-        }
+                Icons.draw(e, "chevron", 24f, h / 2, 24f, m.onSecondaryContainer) } }.also { it.radius = 24f }
+        for ((title, list) in TOOLS13) out += ListCard(rows(app, list), title)
         return out
     }
     private fun cleanTile(app: NojumApp, tl: Tool): Node = GlassCard(Custom(104f) { g, w, h ->
@@ -480,6 +522,21 @@ object SettingsScreen {
             ListItem("نوار وضعیت", "عدد روز شمسی، قمری، میلادی و روز هفته", "bell", chevron = true) { openOr(app, "statusbar", "نوار وضعیت") },
             ListItem("باتری و صفحه‌ی قفل", "اجرای مطمئن اذان و اعلان", "sensor", chevron = true) { openOr(app, "battery", "باتری") },
             ListItem("پشتیبان، بازیابی، بازنشانی و چیدمان", "فایل JSON · ترتیب کارت‌های صفحه‌ی اول", "convert", chevron = true) { openOr(app, "backup", "پشتیبان") }), "دسته‌های تنظیمات")
+        // v13.1 IA: settings-type pages that used to sit in Tools (each now lives only here)
+        out += ListCard(listOf(
+            ListItem("قالب اعلان، نوار وضعیت و ویجت", "تاریخ و ساعت در اعلان و ویجت‌ها با پیش‌نمایش", "font", chevron = true) { openOr(app, "datetpl", "قالب تاریخ") },
+            ListItem("نمایش ثانیه", "برنامه، اعلان، ویجت", "clock", chevron = true) { openOr(app, "seconds", "نمایش ثانیه") },
+            ListItem("اذان‌گو", "اذان و پیش از اذان، صدا و زمان", "alarm", chevron = true) { openOr(app, "adhan", "اذان‌گو") },
+            ListItem("همیشه‌روشن (AOD)", "ساعت و تاریخ روی صفحه‌ی قفل", "eye", chevron = true) { openOr(app, "aod", "همیشه‌روشن") },
+            ListItem("عیب‌یابی هشدارها", "مجوزها و آزمایش اذان", "battery", chevron = true) { openOr(app, "diagnostics", "عیب‌یابی") },
+            ListItem("تنظیمات نجوم علمی", "احکام سنتی، شب قرمز، کنتراست، شکست نور", "planet", chevron = true) { openOr(app, "v121-settings", "تنظیمات") },
+            ListItem("منابع داده و مجوزها", "داده‌های آفلاین و مجوزها", "info", chevron = true) { openOr(app, "credits", "منابع") }), "اعلان، اذان و نجوم")
+        // v13.1: source / attribution lines — one global switch + per area (display only; the data stays)
+        out += ListCard(listOf(sw("نمایش منبع‌ها", "خط منبع و «تفسیر سنتی» زیر متن‌ها", "book", s.kv.bool("src.show", true)) { s.kv.put("src.show", it); app.liveApply(); h.refreshNotification() }) +
+            Sources.AREAS.map { (k, n) -> sw(n, null, "info", s.kv.bool("src.$k", Sources.def(k))) { s.kv.put("src.$k", it); app.liveApply(); h.refreshNotification() } }, "منبع‌ها")
+        // v13.1 battery: static scenes / no animations — automatic (follows the phone's battery saver), always, or never
+        out += ListCard(listOf<Node>(SectionTitle("حالت صرفه‌جویی باتری", "صحنه‌ها ثابت، بدون پویانمایی"),
+            Seg(listOf("خودکار (ذخیره‌ی نیروی گوشی)", "همیشه", "هرگز"), s.kv.int("ui.saver", 0)) { s.kv.put("ui.saver", it); Theme.load(s); app.liveApply() }))
         // ---- performance / lite + digits (v3)
         out += card("حالت سبک و اعداد", "برای سرعت بیشتر و مصرف باتری کمتر", listOf(
             sw("کاهش حرکت", if (Ui.systemReduceMotion) "روشن (حذف انیمیشن در تنظیمات گوشی)" else "بدون انیمیشن ورود، فنر و حرکت پس‌زمینه", "eye", s.kv.bool("ui.reduceMotion", false) || Ui.systemReduceMotion) { s.kv.put("ui.reduceMotion", it); Theme.load(s); app.restyle() },
@@ -539,6 +596,7 @@ object SettingsScreen {
         // ---- notifications
         out += ListCard(listOf(
             sw("اعلان دائمی تاریخ", "تاریخ امروز با عدد روز در نوار وضعیت", "bell", s.ongoingNotification) { s.ongoingNotification = it; h.requestNotificationPermission(); h.refreshNotification() },
+            sw("اعلان ثابت (غیرقابل حذف)", "سرویس پیش‌زمینه‌ی سبک؛ اگر کنار زده شود بی‌درنگ برمی‌گردد · بدون کار در پس‌زمینه", "battery", s.kv.bool("nt.fgs", false)) { s.kv.put("nt.fgs", it); h.refreshNotification() },
             sw("ساعت سیاره‌ای در اعلان", "سیاره‌ی ساعت جاری و متن مکارم امروز", "clock", s.notifShowHour) { s.notifShowHour = it; h.rescheduleAlerts() },
             sw("اعلان با قلم برنامه", "متن اعلان با قلم انتخابی شما", "font", s.notifCustomFont) { s.notifCustomFont = it; h.refreshNotification() },
             sw("آغاز ساعت زهره و مشتری", "هشدار", "star", s.hourAlertSaad) { s.hourAlertSaad = it; h.requestNotificationPermission(); h.rescheduleAlerts() },

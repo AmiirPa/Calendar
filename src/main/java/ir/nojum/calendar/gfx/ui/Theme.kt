@@ -48,7 +48,7 @@ class Settings(val kv: KV) {
     var qamarAlerts: Boolean get() = kv.bool("notif.qamar", true); set(v) = kv.put("notif.qamar", v)
     var persianDigits: Boolean get() = kv.bool("ui.faDigits", true); set(v) = kv.put("ui.faDigits", v)
     var haptics: Boolean get() = kv.bool("ui.haptics", true); set(v) = kv.put("ui.haptics", v)
-    var highRefresh: Boolean get() = kv.bool("ui.120hz", false)   /* v12.0.11 battery (bug 8): off by default — 120 Hz doubles frame work */; set(v) = kv.put("ui.120hz", v)
+    var highRefresh: Boolean get() = kv.bool("ui.120hz", true)   /* v13.1: native refresh (90/120 Hz) by default; dropped to 60 Hz in battery saver */   /* v12.0.11 battery (bug 8): off by default — 120 Hz doubles frame work */; set(v) = kv.put("ui.120hz", v)
     /** v12.0.11 (bug 17): immersive full screen (status + navigation bars hidden; a swipe from the edge shows them briefly). */
     var fullscreen: Boolean get() = kv.bool("ui.fullscreen", false); set(v) = kv.put("ui.fullscreen", v)
     var placeName: String get() = kv.str("place.name", "تهران"); set(v) = kv.put("place.name", v)
@@ -217,7 +217,7 @@ object Theme {
     var fontScale = 1f
     var weightShift = 0
     fun ts(s: Float) = s * fontScale
-    fun w(weight: Int) = (weight + weightShift).coerceIn(0, 2)
+    fun w(weight: Int) = if (weight == 3) (if (weightShift == 0) 3 else if (weightShift > 0) 1 else 0) else (weight + weightShift).coerceIn(0, 2)   // 3 = medium
 
     /** v12.0.3 one-time upgrade: standard (non-bitmap) date notification, plain-Persian terms ON, a digits-only status icon
      *  (the ring / disc / square / app-symbol styles are gone), the old separate graphic cards (n8.mode 0) merged. */
@@ -240,6 +240,8 @@ object Theme {
         Fa.persian = s.persianDigits
         ir.nojum.calendar.gfx.gl.glPersianDigits = s.persianDigits   // v12.0.12 (bug 21): 3D scene HUD/labels follow the digit setting
         Ui.lite = s.kv.bool("ui.lite", true)
+        Ui.saver = when (s.kv.int("ui.saver", 0)) { 1 -> true; 2 -> false; else -> Ui.systemPowerSave }
+        try { ir.nojum.calendar.gfx.ui.occasion.OccasionFx.powerSave = Ui.saver } catch (_: Throwable) {}
         Ui.reduceMotion = s.kv.bool("ui.reduceMotion", false) || Ui.systemReduceMotion
         ir.nojum.calendar.gfx.data.Terms.on = s.kv.bool("ui.plainTerms", true)
         val kv = s.kv

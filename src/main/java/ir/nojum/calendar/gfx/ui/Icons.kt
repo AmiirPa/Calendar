@@ -6,7 +6,45 @@ import kotlin.math.PI
 
 /** Vector line icons drawn with the toolkit (no bitmaps). Each draws centred at (cx,cy) inside a size×size box. */
 object Icons {
-    fun draw(g: G2, name: String, cx: Float, cy: Float, s: Float, c: Int, sw: Float = s * 0.085f) {
+    /** v13.1: app icon names → Material Symbols Rounded glyphs (SymData). Names without a symbol (kaaba, zikr, abjad, qibla
+     *  needle …) keep their hand-drawn glyph below, drawn at the same optical size. */
+    private val SYM = hashMapOf("today" to "light_mode", "sun" to "light_mode", "calendar" to "calendar_month", "planet" to "planet",
+        "tools" to "widgets", "settings" to "settings", "moon" to "dark_mode", "star" to "star", "bell" to "notifications",
+        "font" to "text_fields", "palette" to "palette", "pin" to "location_on", "clock" to "schedule", "compass" to "explore",
+        "chevron" to "chevron_left", "back" to "arrow_forward", "play" to "play_arrow", "pause" to "pause", "check" to "check",
+        "plus" to "add", "eye" to "visibility", "convert" to "swap_horiz", "book" to "menu_book", "globe" to "public",
+        "sensor" to "sensors", "home" to "home", "grid" to "grid_view", "cloud" to "cloud", "help" to "help", "map" to "map",
+        "refresh" to "refresh", "share" to "share", "alarm" to "alarm", "list" to "format_list_bulleted", "edit" to "edit",
+        "search" to "search", "battery" to "battery_full", "chart" to "bar_chart", "user" to "person", "heart" to "favorite",
+        "trash" to "delete", "bookmarkOn" to "bookmark", "info" to "info", "arrowup" to "arrow_upward", "wave" to "waves",
+        "infinity" to "all_inclusive", "football" to "sports_soccer", "close" to "close", "mosque" to "mosque", "event" to "event",
+        "timer" to "timer", "hourglass" to "hourglass_top", "history" to "history", "spark" to "auto_awesome", "more" to "more_vert",
+        "expand" to "expand_more", "drop" to "water_drop", "celebration" to "celebration", "flower" to "local_florist", "cake" to "cake",
+        "orbit" to "orbit", "night" to "nights_stay", "twilight" to "wb_twilight", "language" to "language", "today2" to "today")
+    private val cache = HashMap<String, Path2>()
+    /** Material Symbols glyph path (24-unit box) or null. */
+    fun sym(name: String, fill: Boolean): Path2? {
+        val sn = SYM[name] ?: if (SymData.D.containsKey(name)) name else return null
+        val key = if (fill) "$sn#1" else sn
+        return synchronized(cache) { cache.getOrPut(key) { parse(SymData.D[sn]!![if (fill) 1 else 0]) } }
+    }
+    fun has(name: String) = SYM.containsKey(name) || SymData.D.containsKey(name)
+    private fun parse(d: String): Path2 {
+        val p = Path2(); var i = 0; val n = d.length; val buf = FloatArray(6)
+        while (i < n) {
+            val op = d[i++]; var k = 0
+            while (i < n && !d[i].isLetter()) { var j = i; while (j < n && d[j] != ',' && !d[j].isLetter()) j++
+                buf[k++] = d.substring(i, j).toFloat(); i = if (j < n && d[j] == ',') j + 1 else j }
+            when (op) { 'M' -> p.moveTo(buf[0], buf[1]); 'L' -> p.lineTo(buf[0], buf[1]); 'Q' -> p.quadTo(buf[0], buf[1], buf[2], buf[3])
+                'C' -> p.cubicTo(buf[0], buf[1], buf[2], buf[3], buf[4], buf[5]); 'Z' -> p.close() }
+        }
+        return p
+    }
+    /** Selected / active variant: FILL = 1 (Material Symbols), e.g. the current navigation destination. */
+    fun drawFilled(g: G2, name: String, cx: Float, cy: Float, s: Float, c: Int) = draw(g, name, cx, cy, s, c, s * .085f, true)
+    fun draw(g: G2, name: String, cx: Float, cy: Float, s: Float, c: Int, sw: Float = s * 0.085f, fill: Boolean = false) {
+        val sp = sym(name, fill)
+        if (sp != null) { val k = s / 24f; g.save(); g.translate(cx - 12f * k, cy - 12f * k); g.scale(k, k); g.fillPath(sp, c); g.restore(); return }
         val r = s / 2
         when (name) {
             "today", "sun" -> {

@@ -105,7 +105,7 @@ object Home13 {
             val name = CleanHome.shortPrayer7[ni]; val label = if (ni == 1 || ni == 3 || ni == 6) name else "اذان $name"
             e.textFit(label, w - 16f, 92f, w - 28f, M3.T.TITLE_M + 1f, m.onSurface, 1, 2)
             val txt = (if (d >= 60) "${Fa.d(d / 60)} ساعت و " else "") + "${Fa.d(d % 60)} دقیقه دیگر"
-            e.textFit(txt, w - 16f, 118f, w - 28f, M3.T.BODY_M, m.onSurfaceVariant, 1, 1)
+            e.textFit(txt, w - 16f, 118f, w - 28f, M3.T.BODY_M, m.onSurfaceVariant, 1, 0, .66f)
             e.textFit(minToFa(cells[ni]) + if (tomorrow != null) " · فردا" else "", w - 16f, 143f, w - 28f, M3.T.TITLE_M, m.primary, 1, 2)
         }
     }
@@ -147,7 +147,7 @@ object Home13 {
         val hol = ev.any { it.holiday }
         Paint13.badge(g, w - 34f, 34f, 20f, if (hol) "star" else "heart", 3, if (hol) m.errorContainer else m.tertiaryContainer, if (hol) m.onErrorContainer else m.onTertiaryContainer)
         g.exact { e ->
-            e.textFit(if (ev.isEmpty()) "مناسبت امروز" else "مناسبت${if (ev.size > 1) "‌ها" else ""} امروز", w - 64f, 34f, w - 76f, M3.T.LABEL_L, m.onSurfaceVariant, 1, 1)
+            e.textFit(if (ev.isEmpty()) "مناسبت امروز" else "مناسبت${if (ev.size > 1) "‌ها" else ""} امروز", w - 64f, 34f, w - 76f, M3.T.LABEL_L, m.onSurfaceVariant, 1, 3, .66f)
             if (ev.isEmpty()) e.textFit("مناسبتی ثبت نشده", w - 16f, 96f, w - 28f, M3.T.TITLE_S, Theme.TEXT3, 1, 1)
             else { val title = ir.nojum.calendar.gfx.data.Terms.plain(ev[0].title)
                 var sz = M3.T.TITLE_M; var ls = e.wrap(title, w - 28f, sz, 2); while (ls.size > 3 && sz > 12f) { sz -= .5f; ls = e.wrap(title, w - 28f, sz, 2) }
@@ -197,13 +197,14 @@ object Home13 {
 
     // ------------------------------------------------------------------ quick tiles (moon / مکارم / planetary hour)
     private fun quickRow(app: NojumApp, t: TodayInfo): Node {
-        fun q(icon: String, title: String, value: String, id: String, shape: Int) = tile(96f, onTap = { openOr(app, id, title) }) { g, w, h ->
+        // v13.1 (gate 320 dp / 1.3×): badge on its own row, label under it at full tile width, value below — nothing shares a line
+        fun q(icon: String, title: String, value: String, id: String, shape: Int) = tile(122f, onTap = { openOr(app, id, title) }) { g, w, h ->
             val m = M3.c
-            Paint13.badge(g, w - 26f, 28f, 16f, icon, shape, m.secondaryContainer, m.onSecondaryContainer)
-            g.exact { e -> e.textFit(title, w - 50f, 28f, w - 56f, M3.T.LABEL_M, m.onSurfaceVariant, 1, 1)
-                var sz = M3.T.TITLE_S; var ls = e.wrap(value, w - 20f, sz, 2); while (ls.size > 2 && sz > 10f) { sz -= .5f; ls = e.wrap(value, w - 20f, sz, 2) }
-                val lh = Theme.ts(sz) * 1.3f; var y = 66f - lh * (ls.size.coerceAtMost(2) - 1) / 2f
-                for (l in ls.take(2)) { e.textFit(l, w - 12f, y, w - 20f, sz, m.onSurface, 1, 2, .8f); y += lh } }
+            Paint13.badge(g, w - 28f, 26f, 17f, icon, shape, m.secondaryContainer, m.onSecondaryContainer)
+            g.exact { e -> e.textFit(title, w - 12f, 56f, w - 20f, M3.T.LABEL_M, m.onSurfaceVariant, 1, 3, .7f)
+                var sz = M3.T.TITLE_S; var ls = e.wrap(value, w - 20f, sz, 1); while (ls.size > 2 && sz > 10f) { sz -= .5f; ls = e.wrap(value, w - 20f, sz, 1) }
+                val lh = Theme.ts(sz) * 1.3f; var y = 90f - lh * (ls.size.coerceAtMost(2) - 1) / 2f
+                for (l in ls.take(2)) { e.textFit(l, w - 12f, y, w - 20f, sz, m.onSurface, 1, 1, .7f); y += lh } }
         }
         return TileRow(listOf(
             q("moon", "ماه", "${t.moonPhaseName.substringBefore(" (")}، ${Fa.d((t.moonIllum * 100).toInt())}٪", "moonring", 1),

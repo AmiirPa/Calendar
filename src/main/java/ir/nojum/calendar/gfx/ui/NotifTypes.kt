@@ -41,7 +41,7 @@ object NotifTypes {
     fun showRange(kv: KV, t: String) = kv.bool(k(t, "range"), true)
     fun showFields(kv: KV, t: String) = kv.bool(k(t, "fieldsOn"), true)
     fun trad(kv: KV, t: String) = kv.int(k(t, "trad"), if (t == "hour") 1 else 0).coerceIn(0, 2)
-    fun showSrc(kv: KV, t: String) = kv.bool(k(t, "src"), true)
+    fun showSrc(kv: KV, t: String) = kv.bool(k(t, "src"), true) && Sources.on(kv, "alerts")   // v13.1 global / per-area source switch
     fun lock(kv: KV, t: String) = kv.bool(k(t, "lock"), true)
     fun sound(kv: KV, t: String) = kv.int(k(t, "sound"), type(t).soundDef).coerceIn(0, 3)
     /** v12.0.4 per-type accent (stripe, glyph, source tag, system header tint); index 0 = the type's own colour. */

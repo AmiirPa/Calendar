@@ -89,6 +89,17 @@ object WeatherPage : FPage() {
     private var force = false
 
     override fun onOpen(app: NojumApp) { PlaceStore.init(app.s) }
+    /** v13.1: background / pull-to-refresh fetch of the current reading (blocking — call off the UI thread). Writes the same keys the
+     *  page writes (n8.wx, n8.wxcode, n8.wxat) so the home tile, notification and scenes follow. */
+    @JvmStatic fun refreshBlocking(s: Settings): Boolean = try {
+        PlaceStore.init(s); val c = PlaceStore.current
+        val r = FNet.meteo.forecast(c.lat, c.lon, "auto", true)
+        val cu = r.data.current
+        if (cu != null) { s.kv.put("n8.wx", "${c.name}: ${FT.num(cu.temperature, 0)}° ${WeatherCodes.of(cu.weatherCode).fa}")
+            s.kv.put("n8.wxcode", cu.weatherCode); s.kv.put("n8.wxat", r.fetchedAtMs.toString()); s.kv.put("n8.wxIsDay", cu.isDay)
+            ir.nojum.calendar.gfx.ui.occasion.OccMap.realWeather = ir.nojum.calendar.gfx.ui.occasion.OccMap.weatherOf(cu.weatherCode)
+            ir.nojum.calendar.gfx.ui.occasion.OccMap.realWeatherAt = r.fetchedAtMs; true } else false
+    } catch (_: Throwable) { false }
 
     private fun load() {
         val c = PlaceStore.current; val k = "${c.lat},${c.lon}"; val f = force; force = false

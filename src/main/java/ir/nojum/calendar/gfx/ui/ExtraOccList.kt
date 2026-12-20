@@ -21,11 +21,24 @@ object ExtraOccList {
         return Column(rows, gap = 4f)
     }
 
+    /** v13.1: opens ANY occasion row (was: day-card rows in the calendar tab had no tap target → «زیارت / دعا / غسل …» did nothing).
+     *  Extra occasions open their full text page, official ones their description page, astronomical ones the events page. */
+    fun open(app: NojumApp, o: Occasion) {
+        when {
+            o.kind == 4 || o.dsc.isNotEmpty() -> detail(app, o)
+            o.kind == 3 -> openOr(app, "events", "رویدادهای نجومی")
+            else -> { OccDescReq.id = o.eventId; OccDescReq.title = o.title; openOr(app, "occdesc", "توضیحی در منابع یافت نشد") }
+        }
+    }
+
+    /** Full entry as a page (title, category / source, the whole description text — no 900-character cut, scrollable). */
     fun detail(app: NojumApp, o: Occasion) {
-        val body = ArrayList<Node>()
-        body += Label("${CAL[o.cal.coerceIn(0, 3)]} · ${sub(o)}", 12f, Theme.TEXT3, 0, 1, 1.5f)
-        if (o.dsc.isNotEmpty()) body += Label(if (o.dsc.length > 900) o.dsc.take(900) + "…" else o.dsc, 13.5f, Theme.TEXT2, 0, 1, 1.7f)
-        body += Label("داده: مجموعه‌ی مناسبت‌های تکمیلی (با اصلاحات املایی ثبت‌شده).", 10.5f, Theme.TEXT3, 0, 1, 1.4f)
-        app.showDialog(Dialog(o.title, Column(body, gap = 8f), listOf("بستن" to {}, "صفحه‌ی مناسبت‌های تکمیلی" to { if (app.hasFeature("v121-occextra")) app.openFeature("v121-occextra") })))
+        app.openPage("xocc${o.title.hashCode()}", o.title, "${CAL[o.cal.coerceIn(0, 3)]} · ${sub(o)}") { _ ->
+            val body = ArrayList<Node>()
+            if (o.dsc.isNotEmpty()) body += GlassCard(Label(o.dsc, M3.T.BODY_L, Theme.TEXT, 0, 1, M3.T.LH_BODY + .1f), pad = 16f)
+            else body += GlassCard(Label("متنی برای این مورد در داده‌ها ثبت نشده است؛ عنوان و منبع بالا آمده است.", M3.T.BODY_M, Theme.TEXT2, 0, 1, M3.T.LH_BODY), pad = 16f)
+            body += Label("داده: مجموعه‌ی مناسبت‌های تکمیلی (با اصلاحات املایی ثبت‌شده).", M3.T.BODY_S, Theme.TEXT3, 0, 1, 1.5f)
+            body += Button("صفحه‌ی مناسبت‌های تکمیلی", "book", filled = false) { if (app.hasFeature("v121-occextra")) app.openFeature("v121-occextra") }
+            body }
     }
 }

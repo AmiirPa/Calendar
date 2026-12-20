@@ -101,7 +101,7 @@ object V121 {
         override fun content(app: NojumApp): List<Node> {
             val out = ArrayList<Node>()
             out += FW.hero("هر عدد با روش، منبع و دقت", "احکام سنتی جدا، برچسب‌دار و قابل خاموش · محاسبه‌ها آفلاین", "planet", Theme.accent)   // #133: no repeat of the page title
-            for ((id, t, sub) in PAGES) out += GlassCard(ListItem(t, sub, "star", Theme.accent, chevron = true) { app.openFeature(id) }, pad = 8f)
+            for ((id, t, sub) in PAGES) if (id !in ToolsScreen.placed) out += GlassCard(ListItem(t, sub, "star", Theme.accent, chevron = true) { app.openFeature(id) }, pad = 8f)
             return out
         }
     }

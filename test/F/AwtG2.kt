@@ -58,7 +58,7 @@ class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
     companion object {
         /** One autosize step: text may shrink to 80 % of its size, never more, and is never ellipsized (same as AndroidG2). */
         const val AUTOSIZE_MIN = .8f
-        val fonts: Array<Font> by lazy { arrayOf("Regular", "Bold", "Black").map { Font.createFont(Font.TRUETYPE_FONT, File("$NJ/assets/fonts/Vazirmatn-$it.ttf")) }.toTypedArray() }
+        val fonts: Array<Font> by lazy { arrayOf("Regular", "Bold", "Black", "Medium").map { Font.createFont(Font.TRUETYPE_FONT, File("$NJ/assets/fonts/Vazirmatn-$it.ttf")) }.toTypedArray() }
         val texCache = HashMap<String, Triple<IntArray, Int, Int>>()
         val imgCache = HashMap<String, BufferedImage>()
         val layerCache = HashMap<String, BufferedImage>()

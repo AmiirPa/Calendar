@@ -8,21 +8,33 @@ import kotlin.math.*
  * an M3 role is drawn with exact colours (bypassing the legacy Light/Dark adapters).
  */
 object SegPaint {
-    /** Connected button group: one rounded track; the selected segment is a primary pill that springs between positions. */
+    /** M3E connected button group: segments 2 dp apart, outer corners fully round, inner corners 8 dp; the selected segment fills
+     *  with primary and its inner corners morph to fully round (expressive spring driven by [p]). */
     fun draw(g: G2, w: Float, h: Float, tabs: List<String>, p: Float, size: Float) {
-        val m = M3.c; val n = tabs.size; val gap = 2f; val tw = (w - gap * (n - 1)) / n
+        val m = M3.c; val n = tabs.size; val gap = 2f; val tw = (w - gap * (n - 1)) / n; val full = h / 2; val inner = 8f
         g.exact { e ->
-            // the whole group is clipped to one pill: outer ends fully round, inner corners small (M3E connected group)
-            e.save(); e.clipRRect(0f, 0f, w, h, h / 2)
-            for (i in 0 until n) { val x = w - (i + 1) * tw - i * gap; e.rrect(x, 0f, tw, h, 8f, m.surfaceContainerHigh) }
-            e.restore()
-            val ix = w - (p + 1) * tw - p * gap
-            e.rrect(ix, 0f, tw, h, h / 2, m.primary)
-            for ((i, t) in tabs.withIndex()) { val cx = w - (i + .5f) * tw - i * gap; val d = (1f - abs(p - i)).coerceIn(0f, 1f)
-                var sz = size; while (sz > 9f && e.textWidth(t, sz, 2) > tw - 10f) sz -= .5f
-                e.text(t, cx, h / 2, sz, C.mix(m.onSurfaceVariant, m.onPrimary, d), 0, if (d > .5f) 2 else 1) }
+            for ((i, t) in tabs.withIndex()) {
+                val x = w - (i + 1) * tw - i * gap; val d = (1f - abs(p - i)).coerceIn(0f, 1f)
+                val rIn = inner + (full - inner) * d
+                val rR = if (i == 0) full else rIn; val rL = if (i == n - 1) full else rIn
+                e.fillPath(rr4(x, 0f, tw, h, rL, rR, rR, rL), C.mix(m.surfaceContainerHigh, m.primary, d))
+                val cx = x + tw / 2
+                var sz = size; while (sz > 9f && e.textWidth(t, sz, 3) > tw - 12f) sz -= .5f
+                e.text(t, cx, h / 2, sz, C.mix(m.onSurfaceVariant, m.onPrimary, d), 0, if (d > .5f) 1 else 3)
+            }
         }
     }
+}
+
+/** Rounded rect with four corner radii (tl, tr, br, bl) — asymmetric M3E group corners. Circular arcs as cubic Béziers. */
+fun rr4(x: Float, y: Float, w: Float, h: Float, tl0: Float, tr0: Float, br0: Float, bl0: Float): Path2 {
+    val mx = minOf(w, h) / 2; val tl = tl0.coerceIn(0f, mx); val tr = tr0.coerceIn(0f, mx); val br = br0.coerceIn(0f, mx); val bl = bl0.coerceIn(0f, mx)
+    val k = .5523f; val p = Path2()
+    p.moveTo(x + tl, y); p.lineTo(x + w - tr, y); p.cubicTo(x + w - tr + tr * k, y, x + w, y + tr - tr * k, x + w, y + tr)
+    p.lineTo(x + w, y + h - br); p.cubicTo(x + w, y + h - br + br * k, x + w - br + br * k, y + h, x + w - br, y + h)
+    p.lineTo(x + bl, y + h); p.cubicTo(x + bl - bl * k, y + h, x, y + h - bl + bl * k, x, y + h - bl)
+    p.lineTo(x, y + tl); p.cubicTo(x, y + tl - tl * k, x + tl - tl * k, y, x + tl, y)
+    return p.close()
 }
 
 /** Bento tile: an M3 filled card with its own painter; tap = state layer + corner morph (28 → 20 dp). */
@@ -80,6 +92,14 @@ class TopTitle(val title: String, val chip: String? = null, val chipIcon: String
 
 /** M3E icon + shape helpers used by the bento tiles. */
 object Paint13 {
+    /** M3E skeleton block with a travelling shimmer (requests frames only while drawn). */
+    fun shimmer(g: G2, x: Float, y: Float, w: Float, h: Float, r: Float) {
+        val m = M3.c; val ph = (Ui.sec() % 1.3f) / 1.3f
+        g.exact { e -> e.rrect(x, y, w, h, r, m.surfaceContainerHigh)
+            val sx = x + w * (1.3f * (1f - ph) - .15f)
+            e.save(); e.clipRRect(x, y, w, h, r); e.gradRRect(sx - 40f, y, 80f, h, 0f, sx - 40f, 0f, sx + 40f, 0f, intArrayOf(C.a(m.onSurface, 0f), C.a(m.onSurface, .07f), C.a(m.onSurface, 0f))); e.restore() }
+        Ui.frame()
+    }
     /** Small leading badge: icon on a tonal shape (cookie / clover / circle) — used as tile headers. */
     fun badge(g: G2, cx: Float, cy: Float, r: Float, icon: String, shape: Int, bg: Int, fg: Int) {
         g.exact { e ->

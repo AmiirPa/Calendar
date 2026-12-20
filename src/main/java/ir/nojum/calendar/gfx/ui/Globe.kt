@@ -22,7 +22,30 @@ class Tex(val px: IntArray, val w: Int, val h: Int) {
 /** Texture loader installed by the backend (Android: BitmapFactory from assets; JVM: ImageIO / ImageMagick). */
 object TexPix {
     @Volatile @JvmStatic var loader: ((String, Int) -> Tex?)? = null
-    fun load(asset: String, maxW: Int): Tex? = try { loader?.invoke(asset, maxW) } catch (_: Throwable) { null }
+    /** v13.1 (sky-tab stalls on the phone): decoded textures are CACHED (was: every globe render decoded a 4096×2048 WebP into a
+     *  new 32 MB bitmap + 32 MB IntArray → GC storms that slowed the whole app). A request picks the smallest pre-scaled asset that
+     *  covers [maxW] («name_1k», «name_2k», then the original), decoded once; the cache is bounded to [BUDGET] bytes (LRU). */
+    private const val BUDGET = 40L shl 20
+    private val cache = object : LinkedHashMap<String, Tex>(16, .75f, true) {}
+    private var bytes = 0L
+    fun load(asset: String, maxW: Int): Tex? {
+        val base = asset.removeSuffix(".webp")
+        val cands = if (!asset.endsWith(".webp")) listOf(asset) else when {
+            maxW <= 1024 -> listOf("${base}_1k.webp", "${base}_2k.webp", asset)
+            maxW <= 2048 -> listOf("${base}_2k.webp", asset)
+            else -> listOf(asset) }
+        synchronized(cache) { for (c in cands) cache[c]?.let { return it } }
+        for (c in cands) {
+            val t = try { loader?.invoke(c, maxW) } catch (_: Throwable) { null } ?: continue
+            synchronized(cache) { cache[c] = t; bytes += t.px.size * 4L
+                val it = cache.entries.iterator(); while (bytes > BUDGET && it.hasNext()) { val e = it.next(); if (e.key == c) continue; bytes -= e.value.px.size * 4L; it.remove() } }
+            return t
+        }
+        return null
+    }
+    /** Texture width that covers a disc of [discPx] device pixels (half the globe spans the disc → 2·px), power of two, ≤ 2048 in 2D. */
+    fun widthFor(discPx: Int): Int { var w = 512; while (w < discPx * 2 && w < 2048) w *= 2; return w }
+    fun trim() { synchronized(cache) { cache.clear(); bytes = 0L } }
 }
 
 /**

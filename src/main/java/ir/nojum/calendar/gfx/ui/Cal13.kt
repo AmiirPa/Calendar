@@ -100,7 +100,8 @@ object Cal13 {
             g.exact { e -> e.textFit((if (j == today) "مناسبت‌های امروز" else "مناسبت‌های ${Fa.weekdays[CalMath.weekdaySat0(j)]}"), w, 16f, w - 8f, M3.T.TITLE_M, m.onSurface, 1, 2)
                 e.textFit(listOf(0, 1, 2).joinToString(" · ") { Tri.fmt(s, it, j) }, w, 40f, w - 8f, M3.T.LABEL_M, Theme.TEXT3, 1, 0) } }
         if (ev.isEmpty()) l += Label("مناسبتی در این روز ثبت نشده است.", 13f, Theme.TEXT3, 0, 1)
-        for (o in ev.take(6)) l += ListItem(ir.nojum.calendar.gfx.data.Terms.plain(o.title), if (o.holiday) "تعطیل رسمی" else Tri.kindName[o.kind.coerceIn(0, 4)], if (o.holiday) "star" else "book", Tri.kindColor(o))
+        for (o in ev.take(6)) l += ListItem(ir.nojum.calendar.gfx.data.Terms.plain(o.title), if (o.holiday) "تعطیل رسمی" else Tri.kindName[o.kind.coerceIn(0, 4)], if (o.holiday) "star" else "book", Tri.kindColor(o), chevron = true) { ExtraOccList.open(app, o) }
+        if (ev.size > 6) l += ListItem("${Fa.d(ev.size - 6)} مناسبت دیگر", "همه در جزئیات روز", "list", chevron = true) { openDay(app, j) }
         l += Button("جزئیات روز", "calendar", filled = false, fh = 48f) { openDay(app, j) }
         return cleanCard(Column(l, gap = 6f), 16f)
     }

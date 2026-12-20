@@ -35,20 +35,21 @@ object Notif13 {
 
     class Cfg(val layout: Int, val font: Int, val k: Float, val align: Int, val bg: Int, val chrono: Boolean, val vcolors: Boolean, val verdict: Boolean,
               val prayers: Boolean, val moon: Boolean, val occasion: Boolean, val sun: Boolean, val personal: Boolean, val weekday: Boolean,
-              val calJ: Boolean, val calH: Boolean, val calG: Boolean, val primary: Int, val holidayRed: Boolean, val fgs: Boolean)
+              val calJ: Boolean, val calH: Boolean, val calG: Boolean, val primary: Int, val holidayRed: Boolean, val fgs: Boolean,
+              val src: Boolean = false, val nextLine: Boolean = false)
 
     fun cfg(kv: KV): Cfg = Cfg(
         kv.int("nt.layout", 1).coerceIn(0, 2), kv.int("n12.font", 0).coerceIn(0, 2), kv.float("n12.size", 1f).coerceIn(.8f, 1.4f),
         kv.int("n12.align", 0).coerceIn(0, 2), bgSetting(kv), kv.bool("nt.chrono", false), kv.bool("nt.vcolors", true),
-        kv.bool("nt.verdict", true), kv.bool("notif.prayerRow", true), kv.bool("notif.moon", true), kv.bool("notif.occasion", true),
+        kv.bool("nt.verdict", false), kv.bool("notif.prayerRow", true), kv.bool("notif.moon", false), kv.bool("notif.occasion", true),
         kv.bool("notif.sun", false), kv.bool("notif.countdown", true), kv.bool("notif.weekday", true),
         kv.bool("notif.cal.j", true), kv.bool("notif.cal.h", true), kv.bool("notif.cal.g", true), kv.int("notif.primary", 0).coerceIn(0, 2),
-        kv.bool("notif.holidayRed", true), kv.bool("nt.fgs", false))
+        kv.bool("notif.holidayRed", true), kv.bool("nt.fgs", false), Sources.on(kv, "notif"), kv.bool("notif.nextLine", false))
 
     /** Every key that changes what is posted. Part of the post signature → a changed setting can never be skipped as «same». */
     val KEYS = listOf("nt.layout", "n12.font", "n12.size", "n12.align", "nt.bg", "nt.chrono", "nt.vcolors", "nt.verdict", "notif.prayerRow", "notif.moon",
         "notif.occasion", "notif.sun", "notif.countdown", "notif.weekday", "notif.cal.j", "notif.cal.h", "notif.cal.g", "notif.primary", "notif.holidayRed",
-        "nt.fgs", "ui.faDigits", "ui.digits", "terms.plain", "fmt.h12", "fmt.j", "fmt.h", "fmt.g", "fmt.wd", "notif.iconStyle", "notif.iconDigits", "notif.iconCal", "fmt.wdigits", "font.custom", "notif.tmrw", "notif.tmrwHour")   // #103: app font / notif digits re-post live
+        "nt.fgs", "ui.faDigits", "ui.digits", "terms.plain", "fmt.h12", "fmt.j", "fmt.h", "fmt.g", "fmt.wd", "notif.iconStyle", "notif.iconDigits", "notif.iconCal", "fmt.wdigits", "font.custom", "notif.tmrw", "notif.tmrwHour", "src.show", "src.notif", "notif.nextLine")   // #103: app font / notif digits re-post live
     fun sig(kv: KV): String = KEYS.joinToString(",") { it + "=" + (kv.raw(it) ?: "") }
 
     // ------------------------------------------------------------------ builder flags (bug 36)
@@ -206,70 +207,54 @@ object Notif13 {
         if (b.isNotEmpty()) g.text(b, right, y, sz(z), fg, 1, wt)
     }
 
-    /** Expanded body (≤ 252 dp). Lines that do not fit are dropped from the bottom (lowest priority last). Returns the height used. */
+    /** Expanded body (≤ 252 dp). v13.1 clean layout (real-phone review): header (big day number + date line + other calendars),
+     *  ONE row of prayer times with the next one highlighted, ONE line of today's occasions. Secondary lines (traditional verdict
+     *  pills, their source line, the next-prayer line, the Moon line) only when switched on in Settings (default off).
+     *  Type sizes: title 16, sub 13, cell label 11.5, cell time 14, occasion 13 (× the notification size setting); 8 dp rhythm. */
     fun paintExpanded(g: G2, w: Float, c: Cfg, m: Model, p: Pal, draw: Boolean = true): Float {
         val k = c.k; val MAX = 250f; val al = when (c.align) { 1 -> 0; 2 -> -1; else -> 1 }
-        val tS = 15.5f * k; val bS = 13f * k; val sS = 11.5f * k
-        val big = c.layout == 1; val numW = if (big) 54f * minOf(k, 1.15f) else 0f
-        var y = 2f
-        // header: [big day number] title / sub
-        val hdrH = maxOf(lh(tS) + (if (m.sub.isNotEmpty()) lh(bS) else 0f), if (big) 50f * minOf(k, 1.15f) else 0f)
+        val tS = 16f * k; val bS = 13f * k; val sS = 11.5f * k
+        val big = c.layout == 1; val numW = if (big) 52f * minOf(k, 1.15f) else 0f
+        var y = 4f
+        val hdrH = maxOf(lh(tS) + (if (m.sub.isNotEmpty()) lh(bS) else 0f), if (big) 48f * minOf(k, 1.15f) else 0f)
         if (draw) {
             var right = w
             if (big) { val (t, z) = fit(g, m.day, numW - 4f, 40f * minOf(k, 1.15f), wB(c.font)); g.text(t, w - numW / 2, y + hdrH / 2 + 1f, sz(z), if (m.holiday) p.holiday else p.acc, 0, wB(c.font)); right = w - numW - 8f }
-            if (big && c.align == 1) right = w - 2f * (numW + 8f)   // v12.0.17 #111: symmetric width, centred on full card width
+            if (big && c.align == 1) right = w - 2f * (numW + 8f)
             val ax = when (c.align) { 1 -> w / 2; 2 -> 0f; else -> right }
             val ty = y + (hdrH - lh(tS) - (if (m.sub.isNotEmpty()) lh(bS) else 0f)) / 2
             line(g, m.title, ax, ty + lh(tS) / 2, right, tS, if (m.holiday) p.holiday else p.fg, al, wB(c.font))
             if (m.sub.isNotEmpty()) line(g, m.sub, ax, ty + lh(tS) + lh(bS) / 2, right, bS, p.fg2, al, wR(c.font))
         }
-        y += hdrH + 6f
+        y += hdrH + 8f
         val ax = when (c.align) { 1 -> w / 2; 2 -> 0f; else -> w }
-        // verdict pills (traditional reading) — coloured by quality, never red for neutral
-        if (m.verdicts.isNotEmpty() && y + lh(sS) + 14f < MAX) {
-            val ph = lh(sS) + 8f
-            if (draw) {
-                var x = w; val gap = 6f; val avail = w
-                val pills = m.verdicts.map { v -> "${v.label}: ${v.value}" to qColor(p, c, v.q) }
-                // v13: pills share the row by their natural width, so a long verdict is not cut while a short one keeps half the row
-                val free = (avail - gap * (pills.size - 1)).coerceAtLeast(1f)
-                val nat = pills.map { (txt, _) -> g.textWidth(Fa.norm(txt), sz(sS), wR(c.font)) + 26f }
-                val tot = nat.sum().coerceAtLeast(1f)
-                val widths = nat.map { (free * it / tot).coerceAtLeast(56f) }
-                for ((i, pill) in pills.withIndex()) {
-                    val (txt, col) = pill; val each = widths[i]
-                    val (t, z) = fit(g, txt, each - 24f, sS, wR(c.font)); val tw = minOf(each, g.textWidth(t, sz(z), wR(c.font)) + 26f)
-                    val x0 = when (c.align) { 2 -> w - x; else -> x - tw }
-                    if (c.vcolors) { val q = qOf(col, p)   // #106: SOLID verdict pill (red / green / amber), white or dark text on it
-                        g.rrect(x0, y, tw, ph, ph / 2, vSolid(q)); g.circle(x0 + tw - 10f, y + ph / 2, 3.5f, vOn(q)); g.text(t, x0 + tw - 17f, y + ph / 2, sz(z), vOn(q), 1, wR(c.font))
-                    } else {
-                    g.rrect(x0, y, tw, ph, ph / 2, C.withA(col, if (p.dark) 40 else 30))
-                    g.circle(x0 + tw - 10f, y + ph / 2, 3.5f, col)
-                    g.text(t, x0 + tw - 17f, y + ph / 2, sz(z), col, 1, wR(c.font)) }
-                    x -= tw + gap }
-            }
-            y += ph + 2f
-            if (draw) line(g, "مکارم الأخلاق ج۱ ص۴۷۴ · تفسیر سنتی — نه پیش‌بینی علمی", ax, y + lh(10f * k) / 2, w, 10f * k, p.fg2, al, wR(c.font))
-            y += lh(10f * k) + 4f
-        }
-        // prayer cells (≤ 6 in one row; rows of 3 when the text is large)
+        // prayer times: one aligned row (equal columns), the next one on a tonal pill
         if (m.prayers.isNotEmpty()) {
-            val n = m.prayers.size.coerceAtMost(6); val per = if (k >= 1.15f && n > 3) 3 else n; val rows = (n + per - 1) / per
-            val cellH = lh(11f * k) + lh(13.5f * k) + 6f
+            val n = m.prayers.size.coerceAtMost(6); val per = if (k >= 1.2f && n > 3) 3 else n; val rows = (n + per - 1) / per
+            val cellH = lh(sS) + lh(14f * k) + 4f
             if (y + rows * (cellH + 4f) <= MAX) {
-                if (draw) for (i in 0 until n) { val r = i / per; val cI = i % per; val cw = w / per
+                if (draw) { if (rows == 1) g.rect(0f, y - 4f, w, 1f, C.withA(p.fg2, 40))
+                    for (i in 0 until n) { val r = i / per; val cI = i % per; val cw = w / per
                     val cx = w - cw * (cI + .5f); val cy = y + r * (cellH + 4f); val hot = i == m.next
-                    if (hot) g.rrect(cx - cw / 2 + 2f, cy, cw - 4f, cellH, 10f, C.withA(p.acc, if (p.dark) 46 else 30))
-                    else g.rrect(cx - cw / 2 + 2f, cy, cw - 4f, cellH, 10f, p.cell)
-                    line(g, m.prayers[i].label, cx, cy + 3f + lh(11f * k) / 2, cw - 8f, 11f * k, if (hot) p.acc else p.fg2, 0, wR(c.font))
-                    line(g, m.prayers[i].time, cx, cy + 3f + lh(11f * k) + lh(13.5f * k) / 2, cw - 8f, 13.5f * k, if (hot) p.acc else p.fg, 0, wB(c.font)) }
-                y += rows * (cellH + 4f) + 2f
+                    if (hot) g.rrect(cx - cw / 2 + 2f, cy, cw - 4f, cellH, 12f, C.withA(p.acc, if (p.dark) 52 else 34))
+                    line(g, m.prayers[i].label, cx, cy + 2f + lh(sS) / 2, cw - 6f, sS, if (hot) p.acc else p.fg2, 0, wR(c.font))
+                    line(g, m.prayers[i].time, cx, cy + 2f + lh(sS) + lh(14f * k) / 2, cw - 6f, 14f * k, if (hot) p.acc else p.fg, 0, wB(c.font)) } }
+                y += rows * (cellH + 4f) + 4f
             }
         }
-        if (!c.chrono && m.nextLine.isNotEmpty() && y + lh(bS) <= MAX) { if (draw) line(g, m.nextLine, ax, y + lh(bS) / 2, w, bS, p.acc, al, wR(c.font)); y += lh(bS) }
-        if (m.moon.isNotEmpty() && y + lh(bS) <= MAX) { if (draw) line(g, m.moon, ax, y + lh(bS) / 2, w, bS, p.fg2, al, wR(c.font)); y += lh(bS) }
-        for ((txt, hol) in m.lines) { if (y + lh(bS) > MAX) break; if (draw) line(g, txt, ax, y + lh(bS) / 2, w, bS, if (hol) p.holiday else p.fg2, al, wR(c.font)); y += lh(bS) }
-        return (y + 2f).coerceAtMost(MAX + 2f)
+        if (c.nextLine && !c.chrono && m.nextLine.isNotEmpty() && y + lh(bS) <= MAX) { if (draw) line(g, m.nextLine, ax, y + lh(bS) / 2, w, bS, p.acc, al, wR(c.font)); y += lh(bS) }
+        // today's occasions: one line, «•»-joined (holiday colour when any is a holiday)
+        if (m.lines.isNotEmpty() && y + lh(bS) <= MAX) {
+            val txt = m.lines.joinToString(" • ") { it.first }; val hol = m.lines.any { it.second }
+            if (draw) line(g, txt, ax, y + lh(bS) / 2, w, bS, if (hol) p.holiday else p.fg, al, wR(c.font)); y += lh(bS) + 2f }
+        // optional secondary lines
+        if (c.verdict && m.verdicts.isNotEmpty() && y + lh(sS) + 8f < MAX) {
+            val txt = m.verdicts.joinToString(" • ") { "${it.label}: ${it.value}" }
+            if (draw) line(g, txt, ax, y + lh(sS) / 2, w, sS, p.fg2, al, wR(c.font)); y += lh(sS)
+            if (c.src && y + lh(10f * k) < MAX) { if (draw) line(g, "مکارم الأخلاق ج۱ ص۴۷۴ · تفسیر سنتی — نه پیش‌بینی علمی", ax, y + lh(10f * k) / 2, w, 10f * k, p.fg2, al, wR(c.font)); y += lh(10f * k) }
+        }
+        if (c.moon && m.moon.isNotEmpty() && y + lh(sS) <= MAX) { if (draw) line(g, m.moon, ax, y + lh(sS) / 2, w, sS, p.fg2, al, wR(c.font)); y += lh(sS) }
+        return (y + 4f).coerceAtMost(MAX + 2f)
     }
 
     /** In-app preview: a phone-like card (header row like the system's, then the body) — the same painters the phone posts. */

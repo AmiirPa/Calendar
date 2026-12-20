@@ -1,6 +1,7 @@
 package ir.nojum.calendar.gfx.ui
 
 import ir.nojum.calendar.gfx.data.Providers
+import kotlin.math.abs
 
 /**
  * Root of the custom-drawn app UI: starfield backdrop, five sections behind a floating bottom nav, dialog overlay.
@@ -16,7 +17,7 @@ class NojumApp(val host: UiHost) : UiSurface {
     val sections = listOf("home" to "امروز", "calendar" to "تقویم", "planet" to "آسمان", "grid" to "ابزارها", "settings" to "تنظیمات")
     var current = 0
     private var prev = -1
-    private val trans = Spring(1f, 190f, 15f)
+    private val trans = M3.Motion.stdSpatial(1f)   // v13.1: M3E standard spatial spring (700 / 0.9) — no bounce, settles < 300 ms
     private val screens = arrayOfNulls<ScrollView>(5)
     val nav = BottomNav(sections, 0) { select(it) }
     private val dialogs = ArrayList<Dialog>()
@@ -55,25 +56,53 @@ class NojumApp(val host: UiHost) : UiSurface {
         } catch (t: Throwable) { onError?.invoke("feature index", t); null }
     }
     fun hasFeature(id: String) = lookup(id) != null
-    private class Page(val id: String, val title: String, val sub: String, var sv: ScrollView, val anim: Spring = Spring(0f, 260f, 28f).also { it.target = 1f })
+    /** v13.1 merged pages: a feature's title and freshly built content (embedded as a tab of another page). */
+    fun featureTitle(id: String): String? = lookup(id)?.title
+    fun featureContent(id: String): MutableList<Node>? = try { lookup(id)?.build?.invoke(this) } catch (t: Throwable) { onError?.invoke("feature $id", t); null }
+    /** Harness: number of open dialogs and the current toast text. */
+    val dialogCount: Int get() = dialogs.size
+    val toastNow: String? get() = toastText
+    private class Page(val id: String, val title: String, val sub: String, var sv: ScrollView, val anim: Spring = M3.Motion.stdSpatial(0f).also { it.target = 1f }) {
+        /** v13.1 instant open: the page appears at once with its header + a content-shaped skeleton; the real content is built on
+         *  the frame after (never between the tap and the first visual response). */
+        var loading = false; var openedAt = 0L
+    }
     private val pages = ArrayList<Page>()
     private var closing: Page? = null
     /** Id of the feature page on top, or null when a section is showing. */
     val currentFeature: String? get() = pages.lastOrNull()?.id
 
-    private fun buildPage(id: String, title: String, sub: String, content: List<Node>): ScrollView {
+    private fun buildPage(id: String, title: String, sub: String, content: List<Node>, stagger: Boolean = false): ScrollView {
         val items = ArrayList<Node>(); items += PageHeader(title, sub) { back() }; items.addAll(content)
-        val sv = ScrollView(Column(items, gap = 14f * Theme.gapK, pad = 16f, padTop = 8f, padBottom = 8f), topInset = topInset, bottomInset = bottomInset + 24f)
+        val col = Column(items, gap = 14f * Theme.gapK, pad = 16f, padTop = 8f, padBottom = 8f); if (stagger) col.enterAt = Ui.now
+        val sv = ScrollView(col, topInset = topInset, bottomInset = bottomInset + 24f)
         sv.viewportH = h; sv.measure(w); return sv
     }
 
-    /** Opens feature [id] (see feat/FeatureIndex) as a full-screen page over the current section. */
+    /** Opens feature [id] (see feat/FeatureIndex) as a full-screen page over the current section.
+     *  v13.1: the transition starts on the tap's own frame with the page header and an M3E skeleton; the content is built on the
+     *  next frame and fades / rises in (staggered). Open latency to first visual response = one frame. */
     fun openFeature(id: String) {
         val f = lookup(id)
         if (f == null) { toast("این بخش در دسترس نیست"); return }
-        val content = try { f.build(this) } catch (t: Throwable) { onError?.invoke("feature $id", t); toast("این بخش فعلاً در دسترس نیست"); return }
-        pages += Page(id, f.title, f.sub, buildPage(id, f.title, f.sub, content)); Ui.frame()
+        val pg = Page(id, f.title, f.sub, buildPage(id, f.title, f.sub, listOf(Skeleton())))
+        pg.loading = true; pg.openedAt = Ui.now; pages += pg; Ui.frame(); onPageChange?.invoke()
     }
+    /** Host hook: the page on top changed (sensors / location / bars follow it; replaces the old 1 Hz poll). */
+    var onPageChange: (() -> Unit)? = null
+    /** Builds the content of a page that opened with a skeleton (called from draw, after the first transition frame). */
+    private fun finishOpen(pg: Page) {
+        pg.loading = false
+        val f = lookup(pg.id) ?: return
+        val t0 = System.nanoTime()
+        val content = try { f.build(this) } catch (t: Throwable) { onError?.invoke("feature ${pg.id}", t); pages.remove(pg); toast("این بخش فعلاً در دسترس نیست"); return }
+        pg.sv = buildPage(pg.id, pg.title, pg.sub, content, stagger = true)
+        lastOpenMs = (System.nanoTime() - t0) / 1e6; Ui.frame()
+    }
+    /** Build + layout time of the last opened page (ms), for the perf harness. */
+    @Volatile var lastOpenMs = 0.0
+    /** True while a page is still showing its skeleton. */
+    val pageLoading: Boolean get() = pages.lastOrNull()?.loading == true
 
     /** Rebuilds the feature page on top (keeps the scroll position). */
     fun rebuildFeature() {
@@ -83,14 +112,17 @@ class NojumApp(val host: UiHost) : UiSurface {
         val content = try { f.build(this) } catch (t: Throwable) { onError?.invoke("feature ${p.id}", t); return }
         p.sv = buildPage(p.id, p.title, p.sub, content); p.sv.pos = pos; Ui.frame()
     }
-    fun closeFeature(): Boolean { val p = pages.removeLastOrNull() ?: return false; closing = p; p.anim.target = 0f; Ui.frame(); return true }
+    fun closeFeature(): Boolean { val p = pages.removeLastOrNull() ?: return false; closing = p; p.anim.target = 0f; Ui.frame(); onPageChange?.invoke(); return true }
     /** Error sink (Android host logs it). */
     var onError: ((String, Throwable) -> Unit)? = null
 
     init { applyPrefs() }
 
     /** Applies every persisted preference to the theme and the data layer. */
+    /** v13.1 instant apply: called (debounced) after any appearance / calendar / format setting is written. */
+    fun liveApply() { Ui.cacheGen++; restyle() }
     fun applyPrefs() {
+        Sources.kv = s.kv
         Theme.load(s); bg.animate = s.particles && s.animIntensity > 0.01f
         GlassCard.strength = s.kv.float("ui.glass", 1f); GlassCard.frost = s.kv.float("ui.blur", .2f); ir.nojum.calendar.gfx.data.EarthTex.labels = s.kv.bool("earth.labels", true)
         try { ir.nojum.calendar.gfx.data.Real.configure(s.hijriMethod, s.prayerMethod, s.showIntlDays, s.showAstroEvents); ir.nojum.calendar.gfx.data.Real.hijriAtMaghrib = s.kv.bool("cal.hijriMaghrib", false) } catch (_: Throwable) {}
@@ -98,7 +130,10 @@ class NojumApp(val host: UiHost) : UiSurface {
         DateFmt.load(s.kv)
     }
 
-    fun select(i: Int) { if (i == current) return; prev = current; current = i; nav.selected = i; trans.snap(0f); trans.target = 1f; ensure(i); Ui.frame() }
+    fun select(i: Int) { if (i == current) return; prev = current; current = i; nav.selected = i; trans.snap(0f); trans.target = 1f; ensure(i)
+        (screens[i]?.content as? Column)?.enterAt = Ui.now; onSection?.invoke(i); Ui.frame() }
+    /** Host hook: the visible section changed (cancels / prewarms off-thread work, e.g. sky renders). */
+    var onSection: ((Int) -> Unit)? = null
 
     fun rebuild() { val pos = screens[current]?.pos ?: 0f; for (i in screens.indices) screens[i] = null; ensure(current); screens[current]?.pos = pos; if (pages.isNotEmpty()) rebuildFeature(); Ui.frame() }
 
@@ -135,6 +170,7 @@ class NojumApp(val host: UiHost) : UiSurface {
     override fun draw(g0: G2) {
         val g: G2 = if (Theme.isLight) LightAdapt(g0) else DarkAdapt(g0)   // v12.0.12 bug 18
         Measure.g = g
+        pages.lastOrNull()?.let { if (it.loading && Ui.now > it.openedAt) finishOpen(it) }
         val sv = screens[current] ?: run { ensure(current); screens[current]!! }
         // v6 perf: a fully opened feature page covers the section — don't render the section (and its live cards) underneath
         val topP = pages.lastOrNull()
@@ -144,8 +180,10 @@ class NojumApp(val host: UiHost) : UiSurface {
         if (SeasonFx.external) backdropScroll = sv.pos else bg.draw(g, w, h, sv.pos)
         val t = trans.step().coerceIn(0f, 1f)
         if ((t < 1f || kotlin.math.abs(trans.value - 1f) > .003f || kotlin.math.abs(trans.vel) > .01f) && prev >= 0) { Ui.frame()
-            screens[prev]?.let { p -> g.save(); g.alphaLayer(1f - t); g.translate(if (current > prev) 70f * t else -70f * t, 0f); p.draw(g); g.restore() }
-            g.save(); g.alphaLayer(t); val tr = trans.value; g.translate(if (current > prev) -90f * (1 - tr) else 90f * (1 - tr), 0f); sv.draw(g); g.restore()
+            // M3 shared-axis X (RTL): outgoing fades out over the first 35 % while moving 30 dp, incoming fades in and travels 30 dp
+            val outA = (1f - t / .35f).coerceIn(0f, 1f); val inA = ((t - .2f) / .8f).coerceIn(0f, 1f)
+            if (outA > 0f) screens[prev]?.let { p -> g.save(); g.alphaLayer(outA); g.translate(if (current > prev) 30f * t else -30f * t, 0f); p.draw(g); g.restore() }
+            g.save(); g.alphaLayer(inA); val tr = trans.value; g.translate(if (current > prev) -30f * (1 - tr) else 30f * (1 - tr), 0f); sv.draw(g); g.restore()
         } else sv.draw(g)
         // top scrim so content fades under the status bar
         statusScrim(g)
@@ -166,7 +204,8 @@ class NojumApp(val host: UiHost) : UiSurface {
             if (toastT > 2.5f) toastText = null else {
                 val tw = g.textWidth(toastText!!, 13f, 1) + 36f; val ty = nav.y - 56f
                 g.save(); g.alphaLayer(a)
-                if (Theme.clean) g.exact { e -> GlassCard.elevated(e, (w - tw) / 2, ty, tw, 44f, 14f, M3.c.inverseSurface); e.text(toastText!!, w / 2, ty + 22f, 13.5f, M3.c.inverseOnSurface, 0, 1) }   // v13 M3 snackbar
+                if (Theme.clean) g.exact { e -> val sw = minOf(w - 32f, e.textWidth(toastText!!, M3.T.BODY_M, 0) + 48f); val sy = ty + 4f * (1f - a)   // v13.1 M3 snackbar: inverse surface, 4 dp corners, body-medium
+                    GlassCard.elevated(e, (w - sw) / 2, sy, sw, 48f, M3.R.XS, M3.c.inverseSurface); e.textFit(toastText!!, w / 2, sy + 24f, sw - 32f, M3.T.BODY_M, M3.c.inverseOnSurface, 0, 0) }
                 else { g.rrect((w - tw) / 2, ty, tw, 40f, 20f, 0xF0141020.toInt()); GlassCard.glass(g, (w - tw) / 2, ty, tw, 40f, 20f, Theme.accent); g.text(toastText!!, w / 2, ty + 20f, 13f, Theme.TEXT, 0, 1) }
                 g.restore(); Ui.frame()
             }
@@ -180,22 +219,41 @@ class NojumApp(val host: UiHost) : UiSurface {
     private fun statusScrim(g: G2) { val hh = topInset + 22f; val bgc = if (SeasonFx.external || Theme.clean || Theme.isLight) Theme.BG else 0xFF05040A.toInt()
         // v12.0.3: a SOLID band exactly as tall as the status bar (content is also clipped below it in ScrollView), then a short fade
         g.exact { e -> e.rect(0f, 0f, w, topInset, bgc or 0xFF000000.toInt()); e.gradRRect(0f, topInset, w, hh - topInset, 0f, 0f, topInset, 0f, hh, intArrayOf(bgc or 0xFF000000.toInt(), C.a(bgc, 0f)), null) } }
+    /** v13.1 M3E collapsing top app bar: once the large page title has scrolled under the status bar a compact bar (surface
+     *  container, back button + title-large) fades in, pinned under the status bar. Tapping its back button goes back. */
+    private fun pinnedBar(g: G2, sv: ScrollView) {
+        if (!Theme.clean) return
+        val p = pages.lastOrNull() ?: return; if (p.sv !== sv) return
+        val k = ((sv.pos - 40f) / 40f).coerceIn(0f, 1f); pinnedK = k; if (k <= 0f) return
+        val m = M3.c; val y = topInset; val bh = 56f
+        g.exact { e -> e.save(); e.alphaLayer(k)
+            e.rect(0f, y, w, bh, m.surfaceContainer)
+            Icons.draw(e, "back", w - 28f, y + bh / 2, 24f, m.onSurface)
+            e.textFit(p.title, w - 60f, y + bh / 2, w - 80f, M3.T.TITLE_L, m.onSurface, 1, 3)
+            e.restore() }
+    }
+    @Volatile private var pinnedK = 0f
     private fun drawPage(g: G2, sv: ScrollView, t: Float, covered: Boolean = true) {
-        g.save(); g.alphaLayer(t)
+        g.save(); g.alphaLayer(((t - .05f) / .6f).coerceIn(0f, 1f))
         // v10: with the render-thread backdrop the page is transparent once nothing else is drawn beneath it (the
         // backdrop shows through); while a section or dialog is underneath it gets an opaque wash so nothing bleeds through.
         if (!SeasonFx.external) { g.rect(0f, 0f, w, h, C.a(Theme.BG, .92f)); bg.draw(g, w, h, sv.pos) }
         // v12.0.11 (bug 10): while a page slides in it gets the SAME backdrop the render thread shows once it settles (was a flat
         // Theme.BG wash → a visible colour jump at the end of every page-open in Classic Astro, whose backdrop is parchment / night sky)
         else if (covered || t < .999f) { bg.draw(g, w, h, sv.pos, fx = false) }   // particles stay on the render thread only (no shared state across threads) else backdropScroll = sv.pos
-        g.translate(-(1f - t) * w * .35f, 0f); sv.draw(g); g.restore()
+        g.translate(-(1f - t) * 48f, 0f); sv.draw(g); pinnedBar(g, sv); g.restore()
         g.save(); g.alphaLayer(t); statusScrim(g); g.restore()
     }
 
     // horizontal fling between sections (jelly transition); evaluated on release so taps, scrolls and sliders keep working
     private var fx = 0f; private var fy = 0f; private var ft = 0L
     private var claimed = false
+    private var pinnedDown = false
     override fun touch(e: TouchEvent): Boolean {
+        if (pages.isNotEmpty() && dialogs.isEmpty() && pinnedK > .5f && Theme.clean) {   // collapsed app bar back button
+            if (e.type == Ev.DOWN) pinnedDown = e.y in topInset..(topInset + 56f) && e.x > w - 60f
+            if (pinnedDown) { if (e.type == Ev.UP) { pinnedDown = false; Ui.haptic(); back() }; if (e.type == Ev.CANCEL) pinnedDown = false; return true }
+        }
         if (e.type == Ev.DOWN) claimed = false
         val r = router.dispatch(e)
         if (Ui.holdScroll) claimed = true   // a slider/pan owned this gesture → never a section swipe
@@ -230,18 +288,28 @@ class NojumApp(val host: UiHost) : UiSurface {
 /** Back header of a feature page: round back button (right, RTL) + title and subtitle. */
 class PageHeader(val title: String, val sub: String, val onBack: () -> Unit) : Node() {
     private var down = false
+    private val ps = M3.Motion.fastSpatial(0f)
     /** v10: a subtitle that does not fit on one line wraps (measured) instead of running off-screen or being truncated. */
-    private var subLines: List<String> = listOf(sub)
+    private var subLines: List<String> = listOf(sub); private var titleLines: List<String> = listOf(title)
     override fun measure(width: Float): Float { w = width; val g = Measure.g
+        if (Theme.clean) {   // v13.1 M3E medium flexible top app bar: 56 dp row with the navigation button, then a headline title + subtitle
+            titleLines = if (g == null) listOf(title) else g.wrap(title, w - 8f, M3.T.HEADLINE_M, 3).take(3)
+            subLines = if (sub.isEmpty()) emptyList() else if (g == null) listOf(sub) else g.wrap(sub, w - 8f, M3.T.BODY_M, 0)
+            h = 56f + titleLines.size * Theme.ts(M3.T.HEADLINE_M) * M3.T.LH_HEADLINE + subLines.size * Theme.ts(M3.T.BODY_M) * 1.5f + 10f; return h }
         subLines = if (sub.isEmpty() || g == null || g.textWidth(sub, 12.5f) <= w - 58f - 8f) listOf(sub) else g.wrap(sub, w - 58f - 8f, 12.5f, 0)
         h = 70f + (subLines.size - 1) * 19f; return h }
     override fun draw(g: G2) {
-        if (Theme.clean) {   // v13 M3 top app bar: 48 dp icon button (state layer when pressed), title large in onSurface
-            val m = M3.c
-            g.exact { e -> e.circle(w - 24f, 30f, 24f, if (down) C.a(m.onSurface, .12f) else m.surfaceContainerHigh)
-                Icons.draw(e, "back", w - 24f, 30f, 22f, m.onSurface, 2.2f)
-                e.textFit(title, w - 60f, if (sub.isNotEmpty()) 24f else 30f, w - 64f, M3.T.TITLE_L, m.onSurface, 1, 2) }
-            if (sub.isNotEmpty()) subLines.forEachIndexed { i, l -> g.text(l, w - 60f, 52f + i * 19f, M3.T.BODY_S, Theme.TEXT3, 1, 0) }
+        if (Theme.clean) {
+            val m = M3.c; ps.target = if (down) 1f else 0f; val k = ps.step(); if (abs(ps.vel) > .01f || abs(k - ps.target) > .003f) Ui.frame()
+            g.exact { e ->
+                // tonal icon button: circle that squashes toward a rounded square while pressed (M3E shape morph)
+                e.fillPath(if (k < .01f) Shapes.cached("circle", w - 24f, 28f, 24f) else Shapes.morph("circle", "square", k, w - 24f, 28f, 24f), m.surfaceContainerHigh)
+                if (k > .01f) e.circle(w - 24f, 28f, 24f, C.a(m.onSurface, M3.State.PRESSED * k.coerceIn(0f, 1f)))
+                Icons.draw(e, "back", w - 24f, 28f, 24f, m.onSurface)
+                val tlh = Theme.ts(M3.T.HEADLINE_M) * M3.T.LH_HEADLINE; var y = 56f + tlh / 2
+                for (l in titleLines) { e.textFit(l, w - 4f, y, w - 8f, M3.T.HEADLINE_M, m.onSurface, 1, 3); y += tlh }
+                val slh = Theme.ts(M3.T.BODY_M) * 1.5f; y += slh / 2 - tlh / 2 + 2f
+                for (l in subLines) { e.text(l, w - 4f, y, M3.T.BODY_M, m.onSurfaceVariant, 1, 0); y += slh } }
             return
         }
         g.circle(w - 22f, 30f, 22f, if (down) C.a(Theme.accent, .3f) else 0x1AFFFFFF); g.strokeCircle(w - 22f, 30f, 22f, 1f, Theme.HAIRLINE)
@@ -250,7 +318,7 @@ class PageHeader(val title: String, val sub: String, val onBack: () -> Unit) : N
         if (sub.isNotEmpty()) subLines.forEachIndexed { i, l -> g.text(l, w - 58f, 52f + i * 19f, 12.5f, Theme.TEXT2, 1, 0) }
     }
     override fun onTouch(e: TouchEvent): Boolean {
-        if (e.x < w - 60f) return false
+        if (e.x < w - 60f || (Theme.clean && e.y > 56f)) return false
         when (e.type) { Ev.DOWN -> down = true; Ev.UP -> { if (down) { Ui.haptic(); onBack() }; down = false }; Ev.CANCEL -> down = false; else -> {} }
         Ui.frame(); return true
     }

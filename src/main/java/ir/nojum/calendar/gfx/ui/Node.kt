@@ -34,11 +34,15 @@ object Ui {
     /** Render cache for static cards (Settings › performance). */
     @JvmStatic var renderCache = true
     /** v7 battery: ambient (decorative) frame rate and idle stop delay (0 = never stop). */
-    @JvmStatic var ambientFps = 30
+    @JvmStatic var ambientFps = 60   // v13.1: scenes animate at up to 60 fps (time-based), still stopped after idle / off-screen
     /** v12.3 (redesign §6): reduce motion — springs and fades jump to their end state; ambient motion off. Settings or the
      *  phone's «remove animations» (animator duration scale 0, set by the host in [systemReduceMotion]). */
     @JvmStatic var reduceMotion = false
     @JvmStatic var systemReduceMotion = false
+    /** v13.1 battery saver: static scenes, no ambient animation. [systemPowerSave] is the phone's battery saver (host);
+     *  Settings «ui.saver»: 0 follow the phone, 1 always, 2 never → [saver]. */
+    @JvmStatic var systemPowerSave = false
+    @JvmStatic var saver = false
     /** v13: device pixels per dp (set by the backend) — sizes the off-thread globe renders. */
     @JvmStatic var pxPerDp = 2.75f
     @JvmStatic var idleStopMs = 10_000L   // v12.2 battery: was 2 min

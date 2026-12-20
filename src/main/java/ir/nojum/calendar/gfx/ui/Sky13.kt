@@ -38,12 +38,12 @@ object SkyArt {
     }
 
     /** Photoreal Moon disc at (cx, cy) radius r. */
-    fun moon(g: G2, cx: Float, cy: Float, r: Float, now: Long, illum: Double, waxing: Boolean, glow: Boolean = false, limbDeg: Double = moonLimbDeg(now, waxing)) {
+    fun moon(g: G2, cx: Float, cy: Float, r: Float, now: Long, illum: Double, waxing: Boolean, glow: Boolean = false, limbDeg: Double = moonLimbDeg(now, waxing), slot: String = "") {
         val px = (r * 2 * Ui.pxPerDp).toInt().coerceIn(16, 1400)
         val ib = (illum * 200).roundToInt(); val lb = (limbDeg / 3).roundToInt()
         if (glow && !Ui.lite) g.exact { e -> e.radial(cx, cy, r * 1.5f, intArrayOf(C.a(0xFFDDE4F5.toInt(), .10f + .12f * illum.toFloat()), C.a(0xFFDDE4F5.toInt(), 0f))) }
-        val ok = g.async("moon|$px|$ib|$lb", px, px, cx - r, cy - r, 2 * r, 2 * r) {
-            val tex = TexPix.load("tex/moon.webp", if (px > 700) 4096 else 2048) ?: return@async null
+        val ok = g.async("moon$slot$px|$ib|$lb", px, px, cx - r, cy - r, 2 * r, 2 * r) {
+            val tex = TexPix.load("tex/moon.webp", TexPix.widthFor(px)) ?: return@async null
             val sd = Globe.moonSun(ib / 200.0, lb * 3.0); Globe.moon(px, tex, sd[0], sd[1], sd[2])
         }
         if (!ok) g.exact { e -> e.circle(cx, cy, r, 0xFF2A2C33.toInt()) }
@@ -54,10 +54,10 @@ object SkyArt {
         val discK = .86f; val R = r / discK
         val px = (R * 2 * Ui.pxPerDp).toInt().coerceIn(32, 1500)
         val bucket = now / 600_000L; val vLat = (lat * .55).roundToInt(); val vLon = lon.roundToInt()
-        val ok = g.async("earth|$px|$bucket|$vLat|$vLon", px, px, cx - R, cy - R, 2 * R, 2 * R) {
-            val tw = if (px > 900) 4096 else 2048
+        val ok = g.async("earth$px|$bucket|$vLat|$vLon", px, px, cx - R, cy - R, 2 * R, 2 * R) {
+            val tw = TexPix.widthFor((px * discK).toInt())
             val day = TexPix.load("tex/earth_day.webp", tw) ?: return@async null
-            val night = TexPix.load("tex/earth_night.webp", tw); val clouds = TexPix.load("tex/earth_clouds.webp", 2048); val spec = TexPix.load("tex/earth_spec.webp", 1024)
+            val night = TexPix.load("tex/earth_night.webp", tw); val clouds = TexPix.load("tex/earth_clouds.webp", tw); val spec = TexPix.load("tex/earth_spec.webp", 1024)
             val ss = try { Providers.earthSun.subsolar(bucket * 600_000L + 300_000L) } catch (_: Throwable) { doubleArrayOf(0.0, 0.0) }
             Globe.earth(px, vLat.toDouble(), vLon.toDouble(), ss[0], ss[1], day, night, clouds, spec, discK)
         }
@@ -133,7 +133,7 @@ object SkyData {
                 data = Data(key, pl, mrs?.rise, mrs?.set, ph, ev)
             } catch (_: Throwable) {} finally { busy = -1 }
             Ui.cacheGen++; Ui.frame(); Ui.poke?.invoke()
-        }, "nj-sky").apply { isDaemon = true; priority = Thread.MIN_PRIORITY + 1 }.start()
+        }, "nj-sky").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
         return d
     }
 }
@@ -151,12 +151,8 @@ object Sky13 {
         out += planets(app, today)
         out += events(app, today)
         out += scenes(app)
-        out += ListCard(listOf(
-            ListItem("افلاک‌نما", "آسمان واقعی همین لحظه · ستاره‌ها و صورت‌های فلکی", "eye", chevron = true) { openOr(app, "planetarium", "افلاک‌نما") },
-            ListItem("رویدادهای نجومی", "کسوف، خسوف، مقارنه‌ها و بارش شهابی", "star", chevron = true) { openOr(app, "events", "رویدادهای نجومی") },
-            ListItem("ماه و منازل", "حلقه‌ی ۲۸ منزل و ۱۲ برج، فازها", "moon", chevron = true) { openOr(app, "moonring", "ماه") },
-            ListItem("فاصله‌ها", "فاصله‌ی لحظه‌ای خورشید، ماه و سیارات", "sun", chevron = true) { openOr(app, "distance", "فاصله‌ها") },
-            ListItem("ستارگان و صورت‌های فلکی", "نام فارسی ستاره‌ها و ۸۸ صورت فلکی", "planet", chevron = true) { openOr(app, "stars", "ستارگان") }))
+        // v13.1: every astronomy page lives here (merged groups), not in Tools
+        out += ListCard(ToolsScreen.rows(app, ToolsScreen.SKY13), "ابزارهای نجوم")
         return out
     }
 
@@ -178,7 +174,9 @@ object Sky13 {
         if (behind) SkyArt.moon(g, mx, my, mr, now, t.moonIllum, t.moonWaxing)
         SkyArt.earth(g, cx, cy, r, now, app.s.lat.toDouble(), app.s.lon.toDouble())
         SkyArt.orbit(g, cx, cy, rx, ry, tilt, true, 0xFFC9DAFF.toInt(), 1.8f)
-        if (!behind) SkyArt.moon(g, mx, my, mr, now, t.moonIllum, t.moonWaxing)
+        // v13.1: in this diorama the Sun is toward the screen right → the Moon's bright limb faces right, with the TRUE illuminated
+        // fraction (the same % as the card below; was lit by the sky position angle and read as «full»)
+        if (!behind) SkyArt.moon(g, mx, my, mr, now, t.moonIllum, t.moonWaxing, limbDeg = 0.0)
         g.exact { e ->
             e.gradRRect(0f, 0f, w, 110f, 0f, 0f, 0f, 0f, 110f, intArrayOf(C.a(NIGHT, .85f), C.a(NIGHT, 0f)))
             e.text(Fa.weekdays[CalMath.weekdaySat0(jdn)], w / 2, 30f, M3.T.TITLE_M, 0xFFE3E6F0.toInt(), 0, 1)
@@ -207,13 +205,13 @@ object Sky13 {
         val m = M3.c; val d = SkyData.get(app, today); val z = DayCache.zone(app.s)
         g.exact { e -> e.textFit("تقویم فاز ماه", w - 18f, 30f, w - 36f, M3.T.TITLE_M, m.onSurface, 1, 2) }
         val ph = d?.phases?.filter { it.first > app.nowMs() - 3 * 86_400_000L }?.take(4) ?: emptyList()
-        if (ph.isEmpty()) { g.exact { e -> e.text("در حال محاسبه…", w / 2, 100f, M3.T.BODY_M, Theme.TEXT3, 0, 0) }; return@Tile }
+        if (ph.isEmpty()) { val cw0 = (w - 20f) / 4; for (i in 0 until 4) Paint13.shimmer(g, w - 10f - (i + .5f) * cw0 - 24f, 54f, 48f, 48f, 24f); Paint13.shimmer(g, 20f, 116f, w - 40f, 14f, 7f); return@Tile }
         val cw = (w - 20f) / ph.size
         for ((i, p) in ph.withIndex()) {
             val cx = w - 10f - (i + .5f) * cw
             val info = try { ir.nojum.calendar.astro.Lunar.info(p.first) } catch (_: Throwable) { null }
             val il = info?.illumination ?: .5; val wax = (info?.elongationLonDeg ?: 90.0) < 180.0
-            SkyArt.moon(g, cx, 78f, 24f, p.first, il, wax, limbDeg = if (wax) 0.0 else 180.0)
+            SkyArt.moon(g, cx, 78f, 24f, p.first, il, wax, limbDeg = if (wax) 0.0 else 180.0, slot = "p$i")
             val zd = java.time.Instant.ofEpochMilli(p.first).atZone(z); val jd = CalMath.jdnOfMillis(p.first, zd.offset.totalSeconds / 60)
             val dd = Tri.ymd(app.s, 0, jd)
             g.exact { e -> e.textFit("${Fa.d(dd[2])} ${Fa.months[dd[1] - 1]}", cx, 122f, cw - 6f, M3.T.LABEL_M, m.onSurface, 0, 1)
@@ -226,7 +224,7 @@ object Sky13 {
         fun hm(ms: Long?) = if (ms == null) "—" else java.time.Instant.ofEpochMilli(ms).atZone(z).let { Fa.time(it.hour, it.minute) }
         g.exact { e -> e.textFit("سیارات امشب", w - 18f, 32f, w - 36f, M3.T.TITLE_M, m.onSurface, 1, 2) }
         val list = d?.planets
-        if (list == null) { g.exact { e -> e.text("در حال محاسبه…", w / 2, 120f, M3.T.BODY_M, Theme.TEXT3, 0, 0) }; return@Tile }
+        if (list == null) { for (i in 0 until 5) { val y = 62f + i * 62f + 31f; Paint13.shimmer(g, 26f, y - 18f, 36f, 36f, 18f); Paint13.shimmer(g, 90f, y - 8f, w - 108f, 16f, 8f) }; return@Tile }
         for ((i, p) in list.withIndex()) {
             val y = 62f + i * 62f + 31f
             if (i > 0) g.exact { e -> e.rect(18f, y - 31f, w - 36f, 1f, m.outlineVariant) }
@@ -244,7 +242,7 @@ object Sky13 {
         val m = M3.c; val d = SkyData.get(app, today); val z = DayCache.zone(app.s)
         g.exact { e -> e.textFit("رویدادهای آتی", w - 18f, 32f, w - 36f, M3.T.TITLE_M, m.onSurface, 1, 2)
             val ev = d?.events
-            if (ev == null) { e.text("در حال محاسبه…", w / 2, 100f, M3.T.BODY_M, Theme.TEXT3, 0, 0); return@exact }
+            if (ev == null) { for (i in 0 until 4) Paint13.shimmer(e, 18f, 62f + i * 34f, w - 36f, 16f, 8f); return@exact }
             if (ev.isEmpty()) { e.text("رویداد مهمی در دو ماه آینده نیست", w / 2, 100f, M3.T.BODY_M, Theme.TEXT3, 0, 0); return@exact }
             for ((i, p) in ev.take(4).withIndex()) { val y = 70f + i * 34f
                 val zd = java.time.Instant.ofEpochMilli(p.first).atZone(z); val dd = Tri.ymd(app.s, 0, CalMath.jdnOfMillis(p.first, zd.offset.totalSeconds / 60))
