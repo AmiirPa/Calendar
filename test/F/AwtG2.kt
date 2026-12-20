@@ -7,7 +7,19 @@ import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
 
-const val NJ = "/workspace/work/nj"
+/** v12.4 (review N13): repo root — NJ_ROOT, else the first parent of the working directory that holds build.sh. */
+val NJ: String by lazy {
+    System.getenv("NJ_ROOT") ?: generateSequence(File(System.getProperty("user.dir")).absoluteFile) { it.parentFile }.firstOrNull { File(it, "build.sh").isFile && File(it, "assets").isDirectory }?.path ?: "."
+}
+
+/** ImageIO has no WebP reader: decode through ImageMagick into a temp PNG (v12.4 textures are WebP). */
+fun readImg(f: File): BufferedImage {
+    ImageIO.read(f)?.let { return it }
+    val png = File(System.getProperty("java.io.tmpdir"), "njimg_" + f.path.hashCode().toUInt() + "_" + f.lastModified() + ".png")
+    if (!png.isFile) { val tmp = File(png.path + "." + ProcessHandle.current().pid() + ".png")   // parallel gate runs: convert privately, then rename
+        ProcessBuilder("convert", f.path, tmp.path).inheritIO().start().waitFor(); if (!tmp.renameTo(png)) tmp.delete() }
+    return ImageIO.read(png) ?: error("cannot decode $f")
+}
 
 /** java.awt backend of [G2] for desktop PNG previews. */
 class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
@@ -53,7 +65,7 @@ class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
         val planetCache = HashMap<String, BufferedImage>()
         val quranFonts = HashMap<Int, Font>()
         fun tex(asset: String) = texCache.getOrPut(asset) {
-            val src = ImageIO.read(if (asset.startsWith("/")) File(asset) else File("$NJ/assets/$asset")); val tw = 1024; val th = 512
+            val src = readImg(if (asset.startsWith("/")) File(asset) else File("$NJ/assets/$asset")); val tw = 1024; val th = 512
             val b = BufferedImage(tw, th, BufferedImage.TYPE_INT_ARGB); val g = b.createGraphics()
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR); g.drawImage(src, 0, 0, tw, th, null); g.dispose()
             Triple(b.getRGB(0, 0, tw, th, null, 0, tw), tw, th)
@@ -153,7 +165,7 @@ class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
         text(s, x, y, size, color, align, weight)
     }
     override fun image(asset: String, x: Float, y: Float, w: Float, h: Float, alpha: Float, circle: Boolean) {
-        val im = imgCache.getOrPut(asset) { val src = ImageIO.read(if (asset.startsWith("/")) File(asset) else File("$NJ/assets/$asset")); val b = BufferedImage(1024, (1024f * src.height / src.width).toInt(), BufferedImage.TYPE_INT_RGB)
+        val im = imgCache.getOrPut(asset) { val src = readImg(if (asset.startsWith("/")) File(asset) else File("$NJ/assets/$asset")); val b = BufferedImage(1024, (1024f * src.height / src.width).toInt(), BufferedImage.TYPE_INT_RGB)
             val g = b.createGraphics(); setup(g); g.drawImage(src, 0, 0, b.width, b.height, null); g.dispose(); b }
         val old = g2.composite; g2.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (alpha * this.alpha).coerceIn(0f, 1f))
         val sc = g2.clip; if (circle) g2.clip(Ellipse2D.Float(x, y, w, h))

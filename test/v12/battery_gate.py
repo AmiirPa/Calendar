@@ -5,7 +5,7 @@ scheduleAtFixedRate, JobScheduler periods < 15 min, Handler loops < 60 s outside
 runs the full refresh (icon aliases + jobs) on every alarm, sensors without an unregister, occasion scenes not paused when hidden.
 Also #82: every alert notification is drawn with the app font (bitmap path) and the source line has a contrast fix."""
 import re, os, sys, glob
-N = '/workspace/work/nj'; S = f'{N}/src/main/java/ir/nojum/calendar'; fails = []; info = []
+N = __import__('os').environ.get('NJ_ROOT') or __import__('os').path.abspath(__import__('os').path.join(__import__('os').path.dirname(__file__), '../..')); S = f'{N}/src/main/java/ir/nojum/calendar'; fails = []; info = []  # v12.4: repo-relative (review N13)
 src = {p: open(p).read() for p in glob.glob(f'{S}/**/*.kt', recursive=True)}
 app = {p: t for p, t in src.items() if '/app/' in p}
 def rel(p): return p.replace(S + '/', '')

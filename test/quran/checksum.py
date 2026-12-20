@@ -6,7 +6,7 @@
  3. Each of the 3 Persian translations + the plain Arabic search text has exactly 6,236 lines, none empty.
  4. SHA-256 of the normalised text is pinned."""
 import hashlib, sys
-N='/workspace/work/nj'
+N = __import__('os').environ.get('NJ_ROOT') or __import__('os').path.abspath(__import__('os').path.join(__import__('os').path.dirname(__file__), '../..'))  # v12.4: repo-relative (review N13)
 def body(p): return [l for l in open(p,encoding='utf-8').read().split('\n') if l and not l.startswith('#')]
 ok=True
 def chk(c,msg):
@@ -27,7 +27,7 @@ chk(not d and len(a)==len(off), f'text == official Tanzil (tatweel-normalised); 
 h=hashlib.sha256('\n'.join(n(x) for x in a).encode()).hexdigest()
 PIN='2e967699a45c23dcd0beeb1ecf8910105dd83ca57b178906b428a942df4b408d'
 chk(h==PIN, f'sha256 {h[:16]}… pinned')
-for f in ['ar.txt','fa_ansarian.txt','fa_fooladvand.txt','fa_makarem.txt']:
+for f in ['ar.txt','fa_ansarian.txt','fa_fooladvand.txt','fa_makarem.txt','fa_ghomshei.txt']:
     L=open(N+'/assets/quran/'+f,encoding='utf-8').read().split('\n')
     L=L[:6236] if len(L)>6236 and not any(L[6236:]) else L
     chk(len(L)==6236 and all(x.strip() for x in L), f'{f}: {len(L)} lines, none empty')

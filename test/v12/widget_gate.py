@@ -6,7 +6,7 @@ glyphs (Vazirmatn metrics) must land inside the TextClock box for every digital 
 Boot: RestartReceiver handles BOOT_COMPLETED, LOCKED_BOOT_COMPLETED, MY_PACKAGE_REPLACED, TIME_SET, TIMEZONE_CHANGED,
 DATE_CHANGED; the widget job (JobScheduler, persisted) is declared and scheduled after boot."""
 import re, sys, os
-N = '/workspace/work/nj'; fails = []; ok = 0
+N = __import__('os').environ.get('NJ_ROOT') or __import__('os').path.abspath(__import__('os').path.join(__import__('os').path.dirname(__file__), '../..')); fails = []; ok = 0  # v12.4: repo-relative (review N13)
 man = open(f'{N}/android/AndroidManifest.xml').read()
 def chk(c, msg):
     global ok

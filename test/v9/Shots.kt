@@ -2,6 +2,7 @@ package ir.nojum.calendar.test.v9
 import ir.nojum.calendar.gfx.data.Real
 import ir.nojum.calendar.gfx.ui.*
 import ir.nojum.calendar.test.f.AwtG2
+import ir.nojum.calendar.test.f.NJ
 import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
@@ -10,7 +11,7 @@ import javax.imageio.ImageIO
 object Shots {
     class Host(override val settings: Settings) : UiHost { override fun toast(s: String) { println("toast: $s") } }
     @JvmStatic fun main(args: Array<String>) {
-        val out = File(args.getOrElse(0) { "/workspace/work/nj/v9shots" }); out.mkdirs()
+        val out = File(args.getOrElse(0) { "$NJ/v9shots" }); out.mkdirs()
         Real.install(); Real.warmUp(); ir.nojum.calendar.places.Sql12.backend = ir.nojum.calendar.test.v12.SqlJvm()
         val pxW = 1080; val pxH = 2340; val sc = pxW / 412f
         val kv = MemKV(); kv.put("place.name", "تهران"); kv.put("place.lat", 35.6892f); kv.put("place.lon", 51.3890f); kv.put("place.tz", "Asia/Tehran"); kv.put("n8.wx", "تهران: ۶° قسمتی ابری")
@@ -55,8 +56,8 @@ object Shots {
                 "back" -> app.back()
                 "home" -> { a.getOrNull(1)?.let { CleanHome.view = it.toInt() }; a.getOrNull(2)?.let { CleanHome.cal = it.toInt(); CleanHome.shownY = 0 }; app.rebuild() }
                 "widgets" -> {   // launcher previews (res/drawable-nodpi/wprev_*.png) + a contact sheet of every scheme
-                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, 35.6892, 51.3890)
-                    val res = File("/workspace/work/nj/res/drawable-nodpi"); res.mkdirs()
+                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, 35.6892, 51.3890, "Asia/Tehran")
+                    val res = File("$NJ/res/drawable-nodpi"); res.mkdirs()
                     val k2 = 2.5f; kv.put("widget.bg", true); kv.put("widget.alpha", 100)   // #72: opaque card → readable on any picker background
                     for (k in WidgetsV9.KINDS) {
                         kv.put("w9.scheme", 2)
@@ -71,7 +72,7 @@ object Shots {
                 }
                 "wconfig" -> {   // v12 item 86: widget configuration screen (args: kind light|dark scroll)
                     val kind = a.getOrElse(1) { "day" }; val k = WidgetsV9.KINDS.firstOrNull { it.id == kind }
-                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, 35.6892, 51.3890)
+                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, 35.6892, 51.3890, "Asia/Tehran")
                     val st = host.settings
                     val painter: (ir.nojum.calendar.gfx.ui.G2, Float, Float, Settings) -> Unit = if (k != null) { g, w, h, ss -> WidgetsV9.paint(kind, g, w, h, ss, t) } else { g, w, h, ss -> WArt5.triple(g, w, h, ss) }
                     val ui = WidgetConfigUi(k?.fa ?: "سه تقویم", (k?.w ?: 300).toFloat(), (k?.h ?: 130).toFloat(), kv, k != null, painter, { println("saved $it") }, {})
@@ -101,7 +102,7 @@ object Shots {
                     run { val st = ir.nojum.calendar.gfx.ui.WClock12.STYLES[1]; kv.put("widget.colors", 2)
                         val im = BufferedImage((st.w * k2).toInt(), (st.h * k2).toInt(), BufferedImage.TYPE_INT_ARGB); val gg = AwtG2(im, k2); Measure.g = gg
                         ir.nojum.calendar.gfx.ui.WClock12.preview(gg, st.w.toFloat(), st.h.toFloat(), host.settings, 1, clock, z); gg.g2.dispose()
-                        ImageIO.write(im, "png", File("/workspace/work/nj/res/drawable-nodpi/wprev_c12.png")); kv.put("widget.colors", 0) }
+                        ImageIO.write(im, "png", File("$NJ/res/drawable-nodpi/wprev_c12.png")); kv.put("widget.colors", 0) }
                     println("clockstyles done")
                 }
                 "urltest" -> {   // v12.0.6: digits inside URLs stay Latin, other digits follow the setting
@@ -110,7 +111,7 @@ object Shots {
                     for (c in cases) println("URLTEST «" + c + "» → «" + Fa.norm(c).filter { it != '\u2066' && it != '\u2069' } + "»")
                 }
                 "legacyprev" -> {   // v12: launcher previews of the 8 original widgets, drawn by their real painters (WArt5/WLegacy)
-                    val res = File("/workspace/work/nj/res/drawable-nodpi"); val k2 = 2.5f; kv.put("widget.bg", true); kv.put("widget.alpha", 100)   // #72
+                    val res = File("$NJ/res/drawable-nodpi"); val k2 = 2.5f; kv.put("widget.bg", true); kv.put("widget.alpha", 100)   // #72
                     val today = ir.nojum.calendar.cal.CalMath.jdnOfMillis(clock, 210)
                     Personal.saveItems(kv, listOf(Personal.Item(1, "نوروز ۱۴۰۶", 0, today, ir.nojum.calendar.cal.Jalali.toJdn(1406, 1, 1), 0xFF66BB6A.toInt(), true),
                         Personal.Item(2, "شب یلدا", 0, today, ir.nojum.calendar.cal.Jalali.toJdn(1405, 9, 30), 0xFFFF7043.toInt(), true)))

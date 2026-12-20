@@ -5,4 +5,4 @@ N=$(cd "$(dirname "$0")/../.." && pwd); T=${NJ_TOOLS:-/workspace/work/tools}; J=
 export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
 CP=$(ls $J/*.jar | grep -v "/app.jar\|/r.jar" | tr '\n' ':')
 $T/kotlinc/kotlinc/bin/kotlinc -nowarn -cp $CP:$T/platform/android-34/android.jar $N/test/perf/HomePerf.kt -d $O/perf.jar 2>&1 | grep -v warning
-java -Dnj.assets=$N/assets ${TRACE:+-Dtrace=1} ${SEQ:+-Dseq=1} -Djava.awt.headless=true -cp $CP:$O/perf.jar:$T/kotlinc/kotlinc/lib/kotlin-stdlib.jar njperf.PerfKt "$@"
+java -Dnj.assets=$N/assets ${TRACE:+-Dtrace=1} ${SEQ:+-Dseq=1} -Djava.awt.headless=true -cp $CP:$O/perf.jar:$T/kotlinc/kotlinc/lib/kotlin-stdlib.jar njperf.HomePerfKt "$@"

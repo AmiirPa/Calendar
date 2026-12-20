@@ -7,7 +7,7 @@ T=${NJ_TOOLS:-/workspace/work/tools}; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/
 N=${NJ_ROOT:-$(cd "$(dirname "$0")" && pwd)}; B=${NJ_BUILD:-$N/build}; S=$N/src/main/java/ir/nojum/calendar
 AJ=$T/platform/android-34/android.jar; BT=$T/bt/android-14; ST=$T/sdk-tools/build-tools; STD=$T/kotlinc/kotlinc/lib/kotlin-stdlib.jar
 OUT=$N/out; mkdir -p $B $OUT
-VC=${VC:-1}; VN=${VN:-1.0.0}
+VC=${VC:-1240}; VN=${VN:-12.4.0}   # v12.4.0 (v12.3.0 was versionCode 1220)
 stages=${@:-mods data gl ui feat feat9 res app r8 pkg}
 for st in $stages; do case $st in
 mods) DEPS="" $N/kc.sh core $S/core
