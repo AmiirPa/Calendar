@@ -12,11 +12,12 @@ class NojumApp(val host: UiHost) : UiSurface {
     val bg = Starfield()
     var w = 412f; var h = 915f; var topInset = 24f; var bottomInset = 16f
     var nowMs: () -> Long = { System.currentTimeMillis() }
-    val sections = listOf("home" to "خانه", "grid" to "ابزارها", "bell" to "یادآوری", "settings" to "تنظیمات")
+    /** v13: five destinations in the floating toolbar — today (bento), calendar, sky, tools (incl. reminders), settings. */
+    val sections = listOf("home" to "امروز", "calendar" to "تقویم", "planet" to "آسمان", "grid" to "ابزارها", "settings" to "تنظیمات")
     var current = 0
     private var prev = -1
     private val trans = Spring(1f, 190f, 15f)
-    private val screens = arrayOfNulls<ScrollView>(4)
+    private val screens = arrayOfNulls<ScrollView>(5)
     val nav = BottomNav(sections, 0) { select(it) }
     private val dialogs = ArrayList<Dialog>()
     private var toastText: String? = null; private var toastT = 0f
@@ -33,7 +34,10 @@ class NojumApp(val host: UiHost) : UiSurface {
     private val featCache = HashMap<String, FeatRef?>()
     /** v12.2: removed unsourced sa'd/nahs pages → the sourced «سعد و نحس (با منبع)» page (old shortcuts, widgets and notifications keep working). */
     private val ALIAS = mapOf("saadnahs" to "saad122", "saadcal" to "saad122", "month-ikh" to "saad122", "activity-hours" to "saad122")
-    private fun lookup(id0: String): FeatRef? { val id = ALIAS[id0] ?: id0; return lookup0(id) }
+    private fun lookup(id0: String): FeatRef? { dynPages[id0]?.let { return it }; val id = ALIAS[id0] ?: id0; return lookup0(id) }
+    /** v13: pages built by the shell itself (day details, reminders) — opened like feature pages, with the same back header. */
+    private val dynPages = HashMap<String, FeatRef>()
+    fun openPage(id: String, title: String, sub: String, build: (NojumApp) -> MutableList<Node>) { dynPages[id] = FeatRef(title, sub, build); openFeature(id) }
     private fun lookup0(id: String): FeatRef? = featCache.getOrPut(id) {
         try {   // v9 pages first (feat9 unit), then the classic index
             val c9 = Class.forName("ir.nojum.calendar.gfx.ui.feat9.Index9"); val i9 = c9.getField("INSTANCE").get(null)
@@ -100,7 +104,13 @@ class NojumApp(val host: UiHost) : UiSurface {
 
     private fun ensure(i: Int) {
         if (screens[i] == null) {
-            val content = when (i) { 0 -> (if (Theme.clean) CleanHome.build(this) else TodayScreen.build(this)); 1 -> ToolsScreen.build(this); 2 -> RemindersScreen.build(this); else -> SettingsScreen.build(this) }
+            val content = try { when (i) {
+                0 -> if (Theme.clean) Home13.build(this) else TodayScreen.build(this)
+                1 -> if (Theme.clean) Cal13.build(this) else ArrayList<Node>().also { it += Header("تقویم", "ماهانه · هفتگی · روزانه"); it += CleanHome.monthCalendar(this) }
+                2 -> Sky13.build(this)
+                3 -> ToolsScreen.build(this)
+                else -> SettingsScreen.build(this) } }
+                catch (t: Throwable) { onError?.invoke("section $i", t); mutableListOf<Node>(Header(sections[i].second, "این بخش فعلاً در دسترس نیست")) }
             val navBand = bottomInset + maxOf(nav.h, 72f) + 18f
             screens[i] = ScrollView(Column(content, gap = 14f * Theme.gapK, pad = 16f, padTop = 8f, padBottom = 8f), topInset = topInset, bottomInset = navBand + 6f, clipBottom = navBand)   // v12.0.11: last card clears the floating nav (its real height + margin)
         }
@@ -155,8 +165,10 @@ class NojumApp(val host: UiHost) : UiSurface {
             toastT += Ui.dt; val a = when { toastT < .25f -> toastT / .25f; toastT > 2.2f -> (2.5f - toastT) / .3f; else -> 1f }.coerceIn(0f, 1f)
             if (toastT > 2.5f) toastText = null else {
                 val tw = g.textWidth(toastText!!, 13f, 1) + 36f; val ty = nav.y - 56f
-                g.save(); g.alphaLayer(a); if (Theme.clean) { g.shadowRRect((w - tw) / 2, ty, tw, 40f, 20f, 18f, Theme.SHADOW, 4f); g.rrect((w - tw) / 2, ty, tw, 40f, 20f, if (Theme.isLight) 0xFF1A1D3D.toInt() else 0xFFEDEEF8.toInt()) } else { g.rrect((w - tw) / 2, ty, tw, 40f, 20f, 0xF0141020.toInt()); GlassCard.glass(g, (w - tw) / 2, ty, tw, 40f, 20f, Theme.accent) }
-                g.text(toastText!!, w / 2, ty + 20f, 13f, if (Theme.clean) (if (Theme.isLight) -1 else 0xFF1A1D3D.toInt()) else Theme.TEXT, 0, 1); g.restore(); Ui.frame()
+                g.save(); g.alphaLayer(a)
+                if (Theme.clean) g.exact { e -> GlassCard.elevated(e, (w - tw) / 2, ty, tw, 44f, 14f, M3.c.inverseSurface); e.text(toastText!!, w / 2, ty + 22f, 13.5f, M3.c.inverseOnSurface, 0, 1) }   // v13 M3 snackbar
+                else { g.rrect((w - tw) / 2, ty, tw, 40f, 20f, 0xF0141020.toInt()); GlassCard.glass(g, (w - tw) / 2, ty, tw, 40f, 20f, Theme.accent); g.text(toastText!!, w / 2, ty + 20f, 13f, Theme.TEXT, 0, 1) }
+                g.restore(); Ui.frame()
             }
         }
         }
@@ -187,7 +199,7 @@ class NojumApp(val host: UiHost) : UiSurface {
         if (e.type == Ev.DOWN) claimed = false
         val r = router.dispatch(e)
         if (Ui.holdScroll) claimed = true   // a slider/pan owned this gesture → never a section swipe
-        if (dialogs.isEmpty() && pages.isEmpty() && current != 3 && s.kv.bool("ui.swipe", true)) when (e.type) {
+        if (dialogs.isEmpty() && pages.isEmpty() && current != 4 && s.kv.bool("ui.swipe", true)) when (e.type) {
             Ev.DOWN -> { fx = e.x; fy = e.y; ft = e.time }
             Ev.UP -> { val dx = e.x - fx; val dy = e.y - fy
                 if (!claimed && kotlin.math.abs(dx) > 90f && kotlin.math.abs(dx) > 2.4f * kotlin.math.abs(dy) && e.time - ft < 450 && e.y < nav.y) {
@@ -224,11 +236,12 @@ class PageHeader(val title: String, val sub: String, val onBack: () -> Unit) : N
         subLines = if (sub.isEmpty() || g == null || g.textWidth(sub, 12.5f) <= w - 58f - 8f) listOf(sub) else g.wrap(sub, w - 58f - 8f, 12.5f, 0)
         h = 70f + (subLines.size - 1) * 19f; return h }
     override fun draw(g: G2) {
-        if (Theme.clean) {
-            g.circle(w - 22f, 30f, 22f, if (down) C.a(Theme.accent, .18f) else Theme.CARD); if (Theme.isLight) g.strokeCircle(w - 22f, 30f, 22f, 1f, Theme.HAIRLINE)
-            Icons.draw(g, "back", w - 22f, 30f, 20f, Theme.accent, 2.2f)
-            g.text(title, w - 58f, if (sub.isNotEmpty()) 24f else 30f, 22f, Theme.accent, 1, 2)
-            if (sub.isNotEmpty()) subLines.forEachIndexed { i, l -> g.text(l, w - 58f, 52f + i * 19f, 12.5f, Theme.TEXT3, 1, 0) }
+        if (Theme.clean) {   // v13 M3 top app bar: 48 dp icon button (state layer when pressed), title large in onSurface
+            val m = M3.c
+            g.exact { e -> e.circle(w - 24f, 30f, 24f, if (down) C.a(m.onSurface, .12f) else m.surfaceContainerHigh)
+                Icons.draw(e, "back", w - 24f, 30f, 22f, m.onSurface, 2.2f)
+                e.textFit(title, w - 60f, if (sub.isNotEmpty()) 24f else 30f, w - 64f, M3.T.TITLE_L, m.onSurface, 1, 2) }
+            if (sub.isNotEmpty()) subLines.forEachIndexed { i, l -> g.text(l, w - 60f, 52f + i * 19f, M3.T.BODY_S, Theme.TEXT3, 1, 0) }
             return
         }
         g.circle(w - 22f, 30f, 22f, if (down) C.a(Theme.accent, .3f) else 0x1AFFFFFF); g.strokeCircle(w - 22f, 30f, 22f, 1f, Theme.HAIRLINE)

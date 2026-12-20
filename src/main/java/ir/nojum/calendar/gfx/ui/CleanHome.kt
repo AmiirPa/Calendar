@@ -110,9 +110,10 @@ object Zikr {
 
 /** Segmented control (clean): compact pill tabs. */
 class Seg(val tabs: List<String>, var selected: Int, val size: Float = 13f, val onSelect: (Int) -> Unit) : Node() {
-    private val ind = Spring(selected.toFloat(), 280f, 28f)
+    private val ind = M3.Motion.fastSpatial(selected.toFloat())
     override fun measure(width: Float): Float { w = width; h = 40f; return h }
     override fun draw(g: G2) {
+        if (Theme.clean) { ind.target = selected.toFloat(); SegPaint.draw(g, w, h, tabs, ind.step(), size); return }   // v13 M3E connected button group
         g.rrect(0f, 0f, w, h, h / 2, Theme.CHIP)
         val tw = w / tabs.size; ind.target = selected.toFloat(); val p = ind.step(); val ix = w - (p + 1) * tw
         g.shadowRRect(ix + 3f, 3f, tw - 6f, h - 6f, (h - 6f) / 2, 8f, C.a(Theme.accent, .22f), 2f)
@@ -129,7 +130,7 @@ class Seg(val tabs: List<String>, var selected: Int, val size: Float = 13f, val 
 }
 
 /** Clean card wrapper: rounded white/ink card with soft shadow. */
-fun cleanCard(n: Node, pad: Float = 14f, onTap: (() -> Unit)? = null) = GlassCard(n, pad = pad, radius = 26f, onTap = onTap)
+fun cleanCard(n: Node, pad: Float = 14f, onTap: (() -> Unit)? = null) = GlassCard(n, pad = pad, radius = M3.R.XL, onTap = onTap)   // v13: M3 extra-large corner
 
 /** v12.2 (review H1): animation clock for the home scene — seconds since the first frame, wrapped every 2 h. */
 object HomeClock {
@@ -341,7 +342,7 @@ object CleanHome {
         return cleanCard(Column(items, gap = 14f), 14f)
     }
 
-    private fun shiftMonth(app: NojumApp, k: Int) { var m = shownM + k; var y = shownY; if (m < 1) { m = 12; y-- }; if (m > 12) { m = 1; y++ }; shownY = y; shownM = m; app.rebuild() }
+    fun shiftMonth(app: NojumApp, k: Int) { var m = shownM + k; var y = shownY; if (m < 1) { m = 12; y-- }; if (m > 12) { m = 1; y++ }; shownY = y; shownM = m; app.rebuild() }
 
     /** Month grid in the chosen primary calendar with secondary numerals, red Fridays/holidays and event dots. */
     private fun monthGrid(app: NojumApp, today: Int): Node {
@@ -400,7 +401,7 @@ object CleanHome {
         return node
     }
 
-    private fun legend(app: NojumApp): Node {
+    fun legend(app: NojumApp): Node {
         val s = app.s; val start = Tri.monthStart(s, cal, shownY, shownM); val len = Tri.monthLen(s, cal, shownY, shownM)
         var hol = 0; val kinds = IntArray(5)
         for (j in start until start + len) { val ev = Tri.eventsFor(cal, j); if (ev.any { it.holiday }) hol++; for (o in ev) if (!o.holiday) kinds[o.kind.coerceIn(0, 3)]++; kinds[4] += Tri.extraFor(cal, j).size }
@@ -462,7 +463,7 @@ object CleanHome {
 
     // ---------------------------------------------------------------- weekly (v12: day cards, like a planner)
     private fun weekStart(app: NojumApp): Int { val ws = app.s.weekStart.coerceIn(0, 2); return selJdn - Math.floorMod(CalMath.weekdaySat0(selJdn) - ws, 7) }
-    private fun weekHeader(app: NojumApp): Node {
+    fun weekHeader(app: NojumApp): Node {
         val s = app.s; val w0 = weekStart(app)
         val n = Custom(64f) { g, w, h ->
             g.rrect(0f, 0f, w, h, 22f, Theme.CHIP)
@@ -477,7 +478,7 @@ object CleanHome {
         n.onTapAt = { x, _ -> if (x > n.w - 50f) { selJdn -= 7; app.rebuild() } else if (x < 50f) { selJdn += 7; app.rebuild() } }
         return n
     }
-    private fun weekCards(app: NojumApp, today: Int): Node {
+    fun weekCards(app: NojumApp, today: Int): Node {
         val s = app.s; val w0 = weekStart(app); val cards = ArrayList<Node>()
         for (i in 0 until 7) {
             val j = w0 + i; val isToday = j == today; val hol = Tri.holidayIn(cal, j); val ev = Tri.eventsFor(cal, j)
@@ -509,7 +510,7 @@ object CleanHome {
     }
 
     // ---------------------------------------------------------------- daily
-    private fun dayHeader(app: NojumApp, today: Int): Node {
+    fun dayHeader(app: NojumApp, today: Int): Node {
         val s = app.s
         val n = Custom(118f) { g, w, h ->
             val d = Tri.ymd(s, cal, selJdn); val hol = Tri.holidayIn(cal, selJdn)
@@ -526,7 +527,7 @@ object CleanHome {
     }
 
     /** Events, prayer times, sun/moon, sa'd/nahs (traditional, labelled) and the day's zikr for [jdn]. */
-    private fun dayBody(app: NojumApp, jdn: Int, compact: Boolean): Node {
+    fun dayBody(app: NojumApp, jdn: Int, compact: Boolean): Node {
         val s = app.s
         val items = ArrayList<Node>()
         val ev = Tri.events(jdn).sortedBy { if (it.kind == cal) 0 else 1 }

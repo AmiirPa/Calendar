@@ -138,7 +138,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
                 android.app.AlertDialog.Builder(this).setTitle(ttl).setView(android.widget.ScrollView(this).apply { addView(tv) }).setPositiveButton("بستن", null).show() } catch (t: Throwable) { Log.w(NjApp.TAG, "full text", t) }
             return }
         val o = i?.getStringExtra("open") ?: return; i.removeExtra("open")
-        try { if (o == "month") { app?.select(0); CleanHome.view = 0; app?.rebuild() } else app?.openFeature(o) } catch (t: Throwable) { Log.w(NjApp.TAG, "open $o", t) } }
+        try { if (o == "month") { CleanHome.view = 0; app?.select(1); app?.rebuild() } else app?.openFeature(o) } catch (t: Throwable) { Log.w(NjApp.TAG, "open $o", t) } }
     /** review N14 (v12.4): the package name and the signing key changed, so this build cannot update an older install and its data
      *  is not carried over. On a fresh install, offer the existing backup import once (to-dos, personal dates, settings) and remind
      *  the user to remove the old app so the date notification and adhans are not doubled. */
