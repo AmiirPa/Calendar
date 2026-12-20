@@ -111,8 +111,8 @@ object NumberWords {
             val r = BigDecimal(ipv).add(fraction)
             return if (neg) r.negate() else r
         }
-        val v = parseInt(t) ?: return null
-        return BigDecimal(if (neg) v.negate() else v)
+        val v = parseDec(t) ?: return null
+        return if (neg) v.negate() else v
     }
 
     /** Try every " و " split point: the numerator must be < 10^scale; pick the split where both sides parse. */
@@ -127,11 +127,15 @@ object NumberWords {
         return "" to body
     }
 
-    private fun parseInt(text: String): BigInteger? {
+    private fun parseInt(text: String): BigInteger? = parseDec(text)?.let { try { it.toBigIntegerExact() } catch (_: ArithmeticException) { null } }
+
+    /** v12.4 (review logic-M12): accumulates in BigDecimal, so «۲.۵ میلیون» = 2 500 000 and «دو و نیم میلیون» = 2 500 000
+     *  (a decimal digit token may use '.', '٫' or '/' as the separator). */
+    private fun parseDec(text: String): BigDecimal? {
         val tokens = text.replace(" و ", " ").split(Regex("\\s+")).filter { it.isNotEmpty() && it != "و" }
         if (tokens.isEmpty()) return null
-        var total = BigInteger.ZERO
-        var group = BigInteger.ZERO
+        var total = BigDecimal.ZERO
+        var group = BigDecimal.ZERO
         var lastScale = Int.MAX_VALUE
         for (tk0 in tokens) {
             val tk = tk0.removePrefix("و")
@@ -140,22 +144,23 @@ object NumberWords {
                 sc != null -> {
                     if (sc >= lastScale) {
                         // e.g. "هزار میلیارد" : multiply accumulated total
-                        total = (total.add(group)).multiply(BigInteger.TEN.pow(3 * sc)); group = BigInteger.ZERO
+                        total = (total.add(group)).multiply(BigDecimal.TEN.pow(3 * sc)); group = BigDecimal.ZERO
                     } else {
-                        val g = if (group.signum() == 0) BigInteger.ONE else group
-                        total = total.add(g.multiply(BigInteger.TEN.pow(3 * sc))); group = BigInteger.ZERO
+                        val g = if (group.signum() == 0) BigDecimal.ONE else group
+                        total = total.add(g.multiply(BigDecimal.TEN.pow(3 * sc))); group = BigDecimal.ZERO
                     }
                     lastScale = sc
                 }
-                wordValues.containsKey(tk) -> group = group.add(BigInteger.valueOf(wordValues[tk]!!))
-                tk.all { it.isDigit() || it == ',' || it == '.' } -> {
-                    val bd = tk.replace(",", "").toBigDecimalOrNull() ?: return null
-                    group = group.add(bd.toBigInteger())
+                tk == "نیم" -> group = group.add(BigDecimal("0.5"))
+                wordValues.containsKey(tk) -> group = group.add(BigDecimal.valueOf(wordValues[tk]!!))
+                tk.all { it.isDigit() || it == ',' || it == '.' || it == '٫' || it == '/' } -> {
+                    val bd = tk.replace(",", "").replace('٫', '.').replace('/', '.').toBigDecimalOrNull() ?: return null
+                    group = group.add(bd)
                 }
                 else -> return null
             }
         }
-        return total.add(group)
+        return total.add(group).stripTrailingZeros().let { if (it.scale() < 0) it.setScale(0) else it }
     }
 
     // ---------------- English

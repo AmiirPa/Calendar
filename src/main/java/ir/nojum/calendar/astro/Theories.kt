@@ -127,7 +127,13 @@ object ElpMpp02 {
  * Outside that range a Keplerian fallback with mean elements is used (≈1°).
  */
 object PlutoTheory {
+    /** Validity of the Meeus 37 series (JDE of 1885-01-01 … 2099-12-31). */
+    const val VALID_FROM = 2409543.5; const val VALID_TO = 2488069.5
+    fun inRange(jde: Double) = jde in VALID_FROM..VALID_TO
     fun heliocentricJ2000(jde: Double): Spherical {
+        // v12.4 (review astro-5): outside 1885–2099 the periodic series diverges (−1000: 14° off, latitude above the inclination);
+        // use the promised Keplerian orbit from J2000 mean elements instead (≈1° class accuracy, flagged by [inRange]).
+        if (!inRange(jde)) return kepler(jde)
         val t = AstroTime.centuries(jde)
         val j = 34.35 + 3034.9057 * t; val s = 50.08 + 1222.1138 * t; val p = 238.96 + 144.96 * t
         var l = 0.0; var b = 0.0; var r = 0.0
@@ -142,5 +148,21 @@ object PlutoTheory {
             i += 9
         }
         return Spherical(AMath.norm2Pi((l + 238.958116 + 144.96 * t) * DEG), (b - 3.908239) * DEG, r + 40.7241346)
+    }
+    /** Two-body orbit with JPL (Standish) J2000 mean elements and rates (heliocentric J2000 ecliptic). */
+    private fun kepler(jde: Double): Spherical {
+        val t = (jde - 2451545.0) / 36525.0
+        val a = 39.48211675 - 0.00031596 * t; val e = 0.24882730 + 0.00005170 * t
+        val i = (17.14001206 + 0.00004818 * t) * DEG
+        val L = 238.92903833 + 145.20780515 * t; val varpi = 224.06891629 - 0.04062942 * t; val node = (110.30393684 - 0.01183482 * t) * DEG
+        val m = Math.toRadians(((L - varpi) % 360 + 360) % 360)
+        var ea = m + e * sin(m); repeat(30) { ea -= (ea - e * sin(ea) - m) / (1 - e * cos(ea)) }
+        val xv = a * (cos(ea) - e); val yv = a * kotlin.math.sqrt(1 - e * e) * sin(ea)
+        val v = kotlin.math.atan2(yv, xv); val r = kotlin.math.sqrt(xv * xv + yv * yv)
+        val w = varpi * DEG - node; val u = v + w
+        val x = r * (cos(node) * cos(u) - sin(node) * sin(u) * cos(i))
+        val y = r * (sin(node) * cos(u) + cos(node) * sin(u) * cos(i))
+        val z = r * sin(u) * sin(i)
+        return Spherical(AMath.norm2Pi(kotlin.math.atan2(y, x)), kotlin.math.atan2(z, kotlin.math.sqrt(x * x + y * y)), r)
     }
 }

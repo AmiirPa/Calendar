@@ -167,6 +167,7 @@ object WeatherPage : FPage() {
 
     private fun daily(r: OpenMeteo.WeatherReport): Node {
         val ds = r.daily.take(7)
+        if (ds.isEmpty()) return Spacer(0f)   // review: minOf on an empty forecast crashed
         val lo = ds.minOf { it.tMin }; val hi = ds.maxOf { it.tMax }; val span = max(1.0, hi - lo)
         return FW.card(FW.title("پیش‌بینی ۷ روز"), Custom(ds.size * 50f) { g, w, _ ->
             for ((i, d) in ds.withIndex()) {
@@ -189,16 +190,18 @@ object WeatherPage : FPage() {
     private fun details(r: OpenMeteo.WeatherReport): Node {
         val c = r.current ?: return Spacer(0f); val d = r.daily.firstOrNull(); val z = r.zone
         val (bf, bfName) = WeatherText.beaufort(c.windSpeed)
+        // v12.4 (review logic-M3): a missing value shows «—» (roundToInt() on NaN used to throw)
+        fun n(x: Double) = if (x.isNaN() || x.isInfinite()) "—" else Fa.d(x.roundToInt())
         return FW.tiles(listOf(
-            Triple("رطوبت", "${Fa.d(c.humidity.roundToInt())}٪", FW.BLUE),
-            Triple("باد از ${WeatherText.windDirection(c.windDirection)}", "${Fa.d(c.windSpeed.roundToInt())} کیلومتر", Theme.accent2),
-            Triple("بوفورت ${Fa.d(bf)}", bfName, Theme.accent2),
-            Triple("فشار", "${Fa.d(c.pressureMsl.roundToInt())} هکتوپاسکال", FW.VIOLET),
-            Triple("شاخص فرابنفش", "${FT.num(c.uvIndex, 1)} · ${WeatherText.uvCategory(c.uvIndex)}", FW.AMBER),
-            Triple("ابرناکی", "${Fa.d(c.cloudCover.roundToInt())}٪", Theme.TEXT2),
+            Triple("رطوبت", "${n(c.humidity)}٪", FW.BLUE),
+            Triple("باد از ${WeatherText.windDirection(c.windDirection)}", "${n(c.windSpeed)} کیلومتر بر ساعت", Theme.accent2),
+            Triple(if (bf < 0) "بوفورت" else "بوفورت ${Fa.d(bf)}", bfName, Theme.accent2),
+            Triple("فشار", "${n(c.pressureMsl)} هکتوپاسکال", FW.VIOLET),
+            Triple("شاخص فرابنفش", "${if (c.uvIndex.isNaN()) "—" else FT.num(c.uvIndex, 1)} · ${WeatherText.uvCategory(c.uvIndex)}", FW.AMBER),
+            Triple("ابرناکی", "${n(c.cloudCover)}٪", Theme.TEXT2),
             Triple("نقطه‌ی شبنم", t(c.dewPoint), FW.BLUE),
-            Triple("طلوع", d?.let { FT.hm(it.sunrise * 1000, z) } ?: "—", Theme.accent),
-            Triple("غروب", d?.let { FT.hm(it.sunset * 1000, z) } ?: "—", 0xFFFF8A5C.toInt())), 3, 66f, 14f)
+            Triple("طلوع", d?.takeIf { it.sunrise > 0 }?.let { FT.hm(it.sunrise * 1000, z) } ?: "—", Theme.accent),
+            Triple("غروب", d?.takeIf { it.sunset > 0 }?.let { FT.hm(it.sunset * 1000, z) } ?: "—", 0xFFFF8A5C.toInt())), 3, 66f, 14f)
     }
 
     private fun air(a: OpenMeteo.AirQuality): Node {

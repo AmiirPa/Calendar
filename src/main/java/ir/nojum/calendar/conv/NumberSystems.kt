@@ -129,6 +129,17 @@ object NumberSystems {
     /** Abjad letters → number; a «غ» multiplies the value accumulated before it (بغ = 2000). Plain letter sum if [multiplier]=false. */
     fun fromAbjad(s: String, multiplier: Boolean = true): Long {
         val t = normalizeAbjad(s)
+        // v12.4 (review logic-M13): «غ» multiplies only in a real numeral (canonical largest-first form whose thousands are written
+        // with one letter, e.g. «بغ» 2000, «غتج» 1403). An ordinary word such as «باغ» or «تیغ» is a plain letter sum (1003, 1410).
+        if (multiplier && t.contains('غ')) {
+            val m = fromAbjadRaw(t, true)
+            val canonical = m > 0 && try { toAbjad(m) == t.filter { abjadLetters.containsKey(it) } } catch (_: Throwable) { false }
+            val singleLetterThousands = t.split('غ').dropLast(1).all { it.filter { c -> abjadLetters.containsKey(c) }.length <= 1 }
+            return if (canonical && singleLetterThousands) m else fromAbjadRaw(t, false)
+        }
+        return fromAbjadRaw(t, multiplier)
+    }
+    private fun fromAbjadRaw(t: String, multiplier: Boolean): Long {
         var total = 0L; var acc = 0L
         for (c in t) {
             val v = abjadLetters[c] ?: continue

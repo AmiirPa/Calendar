@@ -167,7 +167,7 @@ object AncientCalPage : FPage() {
             "اسکندرانی (سلوکی)" to "${Fa.d(ag + 311)}")))
         val zl = ArrayList<RowList.Row4>()
         for ((m, p) in AncientCal.JASHN.toSortedMap()) { val jj = Jalali.toJdn(if (Jalali.toJdn(j.year, m, p.first) < FT.todayJdn()) j.year + 1 else j.year, m, p.first); zl += RowList.Row4(p.second, "${Fa.d(p.first)} ${Fa.months[m - 1]} · ${FT.jLong(jj)}", "${Fa.d(jj - FT.todayJdn())} روز", 0xFFFFB84A.toInt()) }
-        zl += RowList.Row4("نوروز", "۱ فروردین", null, Theme.GREEN); zl += RowList.Row4("سده", "۱۰ بهمن", null, Theme.RED); zl += RowList.Row4("چهارشنبه‌سوری", "آخرین سه‌شنبه‌شب سال", null, Theme.RED); zl += RowList.Row4("شب یلدا (چله)", "۳۰ آذر", null, 0xFF7C9CFF.toInt())
+        zl += RowList.Row4("نوروز", "۱ فروردین", null, Theme.GREEN); zl += RowList.Row4("سده", "۱۰ بهمن", null, Theme.RED); zl += RowList.Row4("چهارشنبه‌سوری", "شب آخرین چهارشنبه‌ی سال", null, Theme.RED); zl += RowList.Row4("شب یلدا (چله)", "۳۰ آذر", null, 0xFF7C9CFF.toInt())
         out += FW.card(FW.title("جشن‌های ماهانه‌ی ایران باستان"), RowList(zl, 56f))
         out += FW.attribution("مبدأهای تقویم‌های تاریخی و تبدیل‌ها قراردادی‌اند و در منابع گوناگون یکی دو سال اختلاف دارند.")
         return out

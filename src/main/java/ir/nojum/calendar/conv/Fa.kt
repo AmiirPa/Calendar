@@ -41,6 +41,7 @@ object Fa {
     /** Parses user input with any digit script, thousands separators, '٫' decimal. Returns null if invalid. */
     fun parseNumber(input: String): BigDecimal? {
         var t = toLatinDigits(input.trim()).replace(",", "").replace(" ", "").replace("\u200c", "").replace("_", "")
+        t = t.replace('٫', '.').replace(Regex("(?<=\\d)/(?=\\d)"), ".")   // v12.4 (review logic-L5): «۳/۵» and «۳٫۵» = 3.5
         if (t.startsWith("+")) t = t.substring(1)
         if (t.isEmpty()) return null
         return try { BigDecimal(t) } catch (e: NumberFormatException) { null }

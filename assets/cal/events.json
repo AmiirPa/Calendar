@@ -5669,8 +5669,9 @@
    "calendar": "solar",
    "rule": "last_weekday",
    "month": 12,
-   "weekday": 3,
-   "title": "چهارشنبه‌سوری (آخرین سه‌شنبهٔ سال)",
+   "weekday": 4,
+   "offset": -1,
+   "title": "چهارشنبه‌سوری (شب آخرین چهارشنبهٔ سال)",
    "holiday": false,
    "type": "national",
    "tags": [

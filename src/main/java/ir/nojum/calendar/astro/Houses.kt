@@ -72,8 +72,9 @@ object Houses {
     fun computeArmc(armcDeg: Double, latDeg: Double, epsDeg: Double, system: HouseSystem): HouseCusps {
         val asc = ascendant(armcDeg, latDeg, epsDeg)
         val mc = mc(armcDeg, epsDeg)
-        // vertex: ascendant for co-latitude on the opposite meridian
-        val vtx = ascFromOa(armcDeg + 90.0 + 180.0, if (latDeg >= 0) -(90.0 - latDeg) else 90.0 + latDeg, epsDeg)
+        // vertex (v12.4, review astro-1): western intersection of the ecliptic with the prime vertical — the "ascendant" of the
+        // co-latitude (90−φ, or −90−φ south) at RAMC−180. Checked against a brute-force prime-vertical search (< 0.001°).
+        val vtx = ascFromOa(armcDeg - 90.0, if (latDeg >= 0) 90.0 - latDeg else -90.0 - latDeg, epsDeg)
         val polar = abs(latDeg) > 90.0 - epsDeg
         var used = system
         val c = DoubleArray(12)

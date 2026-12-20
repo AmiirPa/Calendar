@@ -274,7 +274,18 @@ object Ephemeris {
                 val om = (169.508470 + 1.394681 * t + 0.000412 * t * t) * DEG
                 val lam = p.lonDeg * DEG; val bet = p.latDeg * DEG
                 val sb = abs(sin(inc) * cos(bet) * sin(lam - om) - cos(inc) * sin(bet))
-                -8.88 + l - 2.60 * sb + 1.25 * sb * sb
+                // v12.4 (review astro-11): Meeus 41 ΔU term — difference of the Saturnicentric longitudes (in the ring plane) of the
+                // Sun and the Earth. Saturn's heliocentric direction = geocentric vector − the Sun's geocentric vector.
+                val du = try {
+                    val sun = position(Body.SUN, p.epochMillis, false)
+                    fun vec(lo: Double, la: Double, r: Double) = doubleArrayOf(r * cos(la * DEG) * cos(lo * DEG), r * cos(la * DEG) * sin(lo * DEG), r * sin(la * DEG))
+                    val g = vec(p.lonDeg, p.latDeg, d); val sv = vec(sun.lonDeg, sun.latDeg, sun.distanceAU)
+                    val hx = g[0] - sv[0]; val hy = g[1] - sv[1]; val hz = g[2] - sv[2]
+                    val hl = kotlin.math.atan2(hy, hx); val hb = kotlin.math.atan2(hz, kotlin.math.sqrt(hx * hx + hy * hy))
+                    fun u(lo: Double, la: Double) = kotlin.math.atan2(sin(inc) * sin(la) + cos(inc) * cos(la) * sin(lo - om), cos(la) * cos(lo - om))
+                    val x = Math.toDegrees(u(hl, hb) - u(lam, bet)); abs(((x % 360) + 540) % 360 - 180)
+                } catch (_: Throwable) { 0.0 }
+                -8.88 + l + 0.044 * du - 2.60 * sb + 1.25 * sb * sb
             }
             Body.URANUS -> -7.19 + l
             Body.NEPTUNE -> -6.87 + l

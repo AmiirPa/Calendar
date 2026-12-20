@@ -24,7 +24,11 @@ object WeatherText {
         "جنوب", "جنوب‌جنوب‌غربی", "جنوب‌غربی", "غرب‌جنوب‌غربی", "غرب", "غرب‌شمال‌غربی", "شمال‌غربی", "شمال‌شمال‌غربی")
     private val dirs16En = arrayOf("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW")
     /** Direction the wind blows FROM. */
+    /** v12.4 (review logic-M3): a missing value (NaN / infinite) is «نامشخص», never «شمال» / «هاریکن» / «خطرناک». */
+    const val UNKNOWN_FA = "نامشخص"
+    private fun bad(x: Double) = x.isNaN() || x.isInfinite()
     fun windDirection(deg: Double, persian: Boolean = true): String {
+        if (bad(deg)) return if (persian) UNKNOWN_FA else "Unknown"
         val i = (((deg % 360 + 360) % 360) / 22.5 + 0.5).toInt() % 16
         return if (persian) dirs16[i] else dirs16En[i]
     }
@@ -33,11 +37,13 @@ object WeatherText {
         val lim = doubleArrayOf(1.0, 6.0, 12.0, 20.0, 29.0, 39.0, 50.0, 62.0, 75.0, 89.0, 103.0, 118.0)
         val names = arrayOf("آرام", "نسیم بسیار ملایم", "نسیم ملایم", "نسیم آرام", "نسیم متوسط", "نسیم تازه", "باد قوی",
             "باد نزدیک به تند", "تندباد", "تندباد شدید", "توفان", "توفان شدید", "هاریکن")
+        if (bad(kmh) || kmh < 0) return -1 to UNKNOWN_FA
         val b = lim.indexOfFirst { kmh < it }.let { if (it < 0) 12 else it }
         return b to names[b]
     }
     /** WHO UV index category. */
     fun uvCategory(uv: Double, persian: Boolean = true): String = when {
+        bad(uv) || uv < 0 -> if (persian) UNKNOWN_FA else "Unknown"
         uv < 3 -> if (persian) "کم" else "Low"
         uv < 6 -> if (persian) "متوسط" else "Moderate"
         uv < 8 -> if (persian) "زیاد" else "High"
@@ -46,6 +52,7 @@ object WeatherText {
     }
     /** US EPA AQI category (as used by Tehran AQCC). Returns (fa, en, colorHex). */
     fun usAqiCategory(aqi: Double): Triple<String, String, String> = when {
+        bad(aqi) || aqi < 0 -> Triple(UNKNOWN_FA, "Unknown", "#9E9E9E")
         aqi <= 50 -> Triple("پاک", "Good", "#00E400")
         aqi <= 100 -> Triple("قابل قبول", "Moderate", "#FFFF00")
         aqi <= 150 -> Triple("ناسالم برای گروه‌های حساس", "Unhealthy for sensitive groups", "#FF7E00")
@@ -54,6 +61,7 @@ object WeatherText {
         else -> Triple("خطرناک", "Hazardous", "#7E0023")
     }
     fun europeanAqiCategory(aqi: Double): Pair<String, String> = when {
+        bad(aqi) || aqi < 0 -> UNKNOWN_FA to "Unknown"
         aqi <= 20 -> "خوب" to "Good"; aqi <= 40 -> "منصفانه" to "Fair"; aqi <= 60 -> "متوسط" to "Moderate"
         aqi <= 80 -> "ضعیف" to "Poor"; aqi <= 100 -> "بسیار ضعیف" to "Very poor"; else -> "به‌شدت ضعیف" to "Extremely poor"
     }
