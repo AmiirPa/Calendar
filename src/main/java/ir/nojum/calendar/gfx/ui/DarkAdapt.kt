@@ -78,6 +78,7 @@ class DarkAdapt(val b: G2) : G2 {
     override fun image(asset: String, x: Float, y: Float, w: Float, h: Float, alpha: Float, circle: Boolean) { if (w * h > 30000f && !asset.contains("icon")) pass = true; b.image(asset, x, y, w, h, alpha, circle) }
     override fun netImage(url: String, x: Float, y: Float, w: Float, h: Float, radius: Float) = b.netImage(url, x, y, w, h, radius)
     override fun planet(asset: String, cx: Float, cy: Float, r: Float, lightDeg: Float, phase: Float, rotDeg: Float) = b.planet(asset, cx, cy, r, lightDeg, phase, rotDeg)
+    override fun async(key: String, pw: Int, ph: Int, x: Float, y: Float, w: Float, h: Float, alpha: Float, produce: () -> IntArray?): Boolean = b.async(key, pw, ph, x, y, w, h, alpha, produce)
     override fun cached(key: String, x: Float, y: Float, w: Float, h: Float, draw: (G2) -> Unit) {
         val p = pass
         b.cached("D$p|$key", x, y, w, h) { c -> val a = DarkAdapt(c); a.pass = p; draw(a) }

@@ -57,7 +57,7 @@ class Settings(val kv: KV) {
 
     // ---- appearance (additive)
     /** Material You: use the Android 12+ system palette instead of the preset colours. */
-    var dynamicColor: Boolean get() = kv.bool("theme.dynamic", false); set(v) = kv.put("theme.dynamic", v)
+    var dynamicColor: Boolean get() = kv.bool("theme.dynamic", true)   /* v13: Material You on by default (Android 12+; fallback seed elsewhere) */; set(v) = kv.put("theme.dynamic", v)
     /** 0 = preset; custom palette set by the theme studio (Theme.setCustomColors). */
     var accent2: Int get() = kv.int("theme.accent2", 0); set(v) = kv.put("theme.accent2", v)
     /** Comma-separated ARGB ints ("" = preset nebula). */
@@ -164,29 +164,29 @@ object Theme {
     // v12.0.12 (bug 19): with Material You on, surfaces take the system neutral/accent tones too, so accent, background,
     // cards and chips read as one palette (before only the accent changed → pastel accent on unrelated lavender/indigo surfaces).
     private val dynS: IntArray? get() = if (useDynamic) dynamicPalette?.takeIf { it.size > 6 } else null
-    val BG: Int get() { val b = if (light) 0xFFF4F3FB.toInt() else if (!clean) 0xFF000000.toInt() else 0xFF0E0F1A.toInt()
-        val d = dynS ?: return b; return if (light) C.mix(b, d[6], .30f) else if (!clean) b else C.mix(b, d[5], .60f) }
-    val TEXT: Int get() = if (isLight) 0xFF1A1D3D.toInt() else 0xFFF1F0FA.toInt()
-    val TEXT2: Int get() = if (isLight) 0xFF4B4F72.toInt() else 0xB8E6E3F5.toInt()
-    val TEXT3: Int get() = if (isLight) 0xFF7E82A3.toInt() else if (clean) 0x8CD9D6EE.toInt() else 0x73D9D2EE
+    // v13 (Material 3 Expressive): in the clean style every legacy token is an M3 colour role (M3.kt) — light/dark tonal schemes,
+    // dynamic colour from the wallpaper (Android 12+) or the fallback seed. The classic astral style keeps its own palette.
+    private val m get() = M3.c
+    val BG: Int get() = if (clean) m.background else if (light) 0xFFF4F3FB.toInt() else 0xFF000000.toInt()
+    val TEXT: Int get() = if (clean) m.onSurface else if (isLight) 0xFF1A1D3D.toInt() else 0xFFF1F0FA.toInt()
+    val TEXT2: Int get() = if (clean) m.onSurfaceVariant else if (isLight) 0xFF4B4F72.toInt() else 0xB8E6E3F5.toInt()
+    /** Captions / hints: neutral-variant tone 45 (light) / 70 (dark) — AA (≥ 4.5:1) on tiles and on the backdrop. */
+    val TEXT3: Int get() = if (clean) m.nv.t(if (isLight) 42 else 72) else if (isLight) 0xFF7E82A3.toInt() else 0x73D9D2EE
     val GLASS_TOP: Int get() = if (isLight) 0x0F3A3F8F else 0x1FFFFFFF
     val GLASS_BOTTOM: Int get() = if (isLight) 0x063A3F8F else 0x0AFFFFFF
-    val HAIRLINE: Int get() = if (isLight) 0x1C2A2F7A else 0x24FFFFFF
-    val RED: Int get() = if (isLight) 0xFFE0323F.toInt() else 0xFFFF5C6E.toInt()
-    val GREEN: Int get() = if (isLight) 0xFF1E9E5A.toInt() else 0xFF5CF29A.toInt()
-    /** Clean card fill / tinted chip fill / page tint. */
-    /** Text/icon colour on an accent-filled surface. */
-    // v12.0.11 (bug 19): chosen from the accent's own luminance — Material You pastels got white text before (unreadable)
-    val ON_ACCENT: Int get() = if (C.lum(accent) > 0.42) 0xFF0E0F1A.toInt() else if (light) ON_WHITE else 0xFFFFFFFF.toInt()
+    val HAIRLINE: Int get() = if (clean) m.outlineVariant else if (isLight) 0x1C2A2F7A else 0x24FFFFFF
+    val RED: Int get() = if (clean) m.holiday else if (isLight) 0xFFE0323F.toInt() else 0xFFFF5C6E.toInt()
+    val GREEN: Int get() = if (clean) m.success else if (isLight) 0xFF1E9E5A.toInt() else 0xFF5CF29A.toInt()
+    /** Text/icon colour on an accent-filled surface (M3 onPrimary in the clean style). */
+    val ON_ACCENT: Int get() = if (clean) m.onPrimary else if (C.lum(accent) > 0.42) 0xFF0E0F1A.toInt() else if (light) ON_WHITE else 0xFFFFFFFF.toInt()
     /** White that the light-theme colour adapter must not darken (text on accent fills). */
     const val ON_WHITE = 0xFFFFFFFE.toInt()
-    val CARD: Int get() { val b = if (isLight) 0xFFFFFFFF.toInt() else 0xFF1A1C2D.toInt(); val d = dynS ?: return b
-        return if (isLight) C.mix(b, d[6], .12f) else C.mix(b, d[2], .30f) }
-    val CHIP: Int get() { val b = if (isLight) 0xFFF1F0FA.toInt() else 0xFF24273B.toInt(); val d = dynS ?: return b
-        return if (isLight) C.mix(b, d[6], .50f) else C.mix(b, d[2], .45f) }
+    /** Card (bento tile) and tinted chip fill. */
+    val CARD: Int get() = if (clean) m.tile else if (isLight) 0xFFFFFFFF.toInt() else 0xFF1A1C2D.toInt()
+    val CHIP: Int get() = if (clean) (if (isLight) m.surfaceContainerHigh else m.tileHigh) else if (isLight) 0xFFF1F0FA.toInt() else 0xFF24273B.toInt()
     /** #97/#93: نحس / بدیمن → red, ممتزج → amber, سعد / خوش‌یمن → green (checked in that order: «نحس (بدیمن)» never turns green). */
     fun saadColor(@Suppress("UNUSED_PARAMETER") s: String): Int = TEXT2   // v12.2: no sa'd/nahs colours (no sourced colour scale)
-    val SHADOW: Int get() = if (isLight) 0x223A3F8F else 0x66000000
+    val SHADOW: Int get() = if (isLight) 0x14202840 else 0x66000000
     const val CLEAN_INDIGO = 0xFF3446B4.toInt()
     const val CLEAN_INDIGO_DARK = 0xFF8E9CFF.toInt()
 
@@ -203,15 +203,15 @@ object Theme {
     var animIntensity = 1f
     private val dyn get() = if (useDynamic) dynamicPalette else null
     val preset get() = presets[presetIdx.coerceIn(0, presets.size - 1)]
-    val accent: Int get() = if (customAccent != 0) customAccent else dyn?.let { d -> if (light && d.size > 8) d[7] else d[0] } ?: if (clean) (if (seasonClean) seasonCleanAccent() else if (light) CLEAN_INDIGO else CLEAN_INDIGO_DARK) else preset.accent
+    val accent: Int get() = if (clean) M3.c.primary else if (customAccent != 0) customAccent else dyn?.let { d -> if (light && d.size > 8) d[7] else d[0] } ?: if (clean) (if (seasonClean) seasonCleanAccent() else if (light) CLEAN_INDIGO else CLEAN_INDIGO_DARK) else preset.accent
     /** v12.0.11 (bug 25): «پوسته‌ی فصلی خودکار» also in the Minimal style — the season's accent (deepened on light backgrounds for
      *  contrast) plus a faint seasonal tint of the background wash (Starfield); the seasonal particles already run in Minimal. */
     @JvmStatic var seasonClean = false
     private fun seasonCleanAccent(): Int = if (light) C.mix(preset.accent, 0xFF1A1D3D.toInt(), .38f) else preset.accent
-    val accent2: Int get() = if (customAccent2 != 0) customAccent2 else dyn?.let { d -> if (light && d.size > 8) d[8] else d[1] } ?: if (clean) (if (light) 0xFF0F8F8A.toInt() else 0xFF4FD1C5.toInt()) else preset.accent2
+    val accent2: Int get() = if (clean) M3.c.tertiary else if (customAccent2 != 0) customAccent2 else dyn?.let { d -> if (light && d.size > 8) d[8] else d[1] } ?: if (clean) (if (light) 0xFF0F8F8A.toInt() else 0xFF4FD1C5.toInt()) else preset.accent2
     val nebula: IntArray get() = customNebula ?: dyn?.let { intArrayOf(it[2], it[3], it[4]) } ?: preset.nebula
     /** Key that changes whenever the palette changes (cache keys for pre-rendered layers). */
-    val paletteKey get() = "$presetIdx-${accent}-${nebula.contentHashCode()}-$bg-$useDynamic-$clean$light$ornate"
+    val paletteKey get() = "$presetIdx-${accent}-${nebula.contentHashCode()}-$bg-$useDynamic-$clean$light$ornate-${M3.userSeed}-${M3.wallpaper?.contentHashCode()}"
 
     /** Typography scale (dp before user font scale). */
     var fontScale = 1f
@@ -248,6 +248,9 @@ object Theme {
         Ui.scrollFx = kv.int("ui.scrollFx", 0).coerceIn(0, 5)   // v12.0.11 item 40b
         if (kv.bool("theme.seasonAuto", false)) presetIdx = 6 + SeasonFx.currentSeason()
         seasonClean = clean && kv.bool("theme.seasonAuto", false)
+        // v13: the clean (M3) scheme is generated from one seed — the theme studio's accent, else the season's accent, else the
+        // wallpaper (dynamic colour) or the fallback seed
+        M3.userSeed = if (!clean) 0 else if (customAccent != 0) customAccent else if (seasonClean) preset.accent else 0
         SeasonFx.configure(kv)
         try { ir.nojum.calendar.gfx.ui.occasion.OccasionFx.configure(kv) } catch (_: Throwable) {}
     }

@@ -58,6 +58,11 @@ interface G2 {
      *  in screen plane (0 = from right), phase = 0 fully dark .. 1 fully lit. Implemented by the backends with a cache. */
     fun planet(asset: String, cx: Float, cy: Float, r: Float, lightDeg: Float, phase: Float, rotDeg: Float = 0f)
 
+    /** v13: an ARGB pixel buffer [pw]×[ph] produced OFF the UI thread (photoreal globes, Globe.kt) and drawn scaled into (x, y, w, h).
+     *  [produce] runs once per [key] on a worker; until it is ready the last finished buffer with the same key prefix (text before
+     *  the first '|') is shown, else nothing. Returns true when something was drawn. Backends without support draw nothing. */
+    fun async(key: String, pw: Int, ph: Int, x: Float, y: Float, w: Float, h: Float, alpha: Float = 1f, produce: () -> IntArray?): Boolean = false
+
     /** Draws [draw] into a cached offscreen layer of size w×h (dp) keyed by [key]; redrawn only when key changes. */
     fun cached(key: String, x: Float, y: Float, w: Float, h: Float, draw: (G2) -> Unit)
 

@@ -39,6 +39,8 @@ object Ui {
      *  phone's «remove animations» (animator duration scale 0, set by the host in [systemReduceMotion]). */
     @JvmStatic var reduceMotion = false
     @JvmStatic var systemReduceMotion = false
+    /** v13: device pixels per dp (set by the backend) — sizes the off-thread globe renders. */
+    @JvmStatic var pxPerDp = 2.75f
     @JvmStatic var idleStopMs = 10_000L   // v12.2 battery: was 2 min
     /** v12.0.11 (item 40b): scroll animation style, Settings › ظاهر › «انیمیشن پیمایش» (applies on the next frame, every page):
      *  0 standard (hard stop + edge glow), 1 stretch overscroll (Android 12+), 2 bounce / spring (iOS-like rubber band),
