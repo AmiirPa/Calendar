@@ -84,25 +84,42 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         } else resetAutoPlace()
     }
 
-    /** v13.1 (field report: widgets showed «هشترود»): the place is never switched silently from a last-known GPS fix any more —
-     *  Tehran stays until the user picks a place (or taps «مکان من»). A place that an older version set automatically (not picked by
-     *  the user) is reset to the Tehran default once; app, widgets and notifications all read the same keys. */
+    /** review 1-H3 (v13.1.1): a place an older version set automatically is NEVER reset silently any more (v13.1 moved those users
+     *  to Tehran — adhans ~30 min off in Mashhad, Tehran dates abroad). The place, its zone and coordinates are kept, a backup copy
+     *  is written to place.prev.*, the place is marked unconfirmed and the user is asked once: «تأیید» keeps it (manual), «انتخاب
+     *  مکان» opens the place page. A user already moved to Tehran by 13.1.0 gets the same question with «بازگرداندن مکان قبلی». */
     private fun resetAutoPlace() {
-        if (kv.sp.getBoolean("mig.1310.place", false)) return
-        kv.put("mig.1310.place", true)
+        if (kv.sp.getBoolean("mig.1311.place", false)) return
+        kv.put("mig.1311.place", true)
         if (kv.sp.getBoolean("place.manual", false)) return
-        val auto = kv.sp.getString("place.autoName", null)
-        if (auto != null && settings.placeName == auto) { resetToTehran(); return }
-        // older «مکان» page: opening it applied the last-known fix — stored as the nearest record's id with the RAW fix coordinates
-        // (a picked place keeps its record's own coordinates). Detect that off the UI thread and reset to Tehran.
-        val id = kv.str("place.id", "0").toLongOrNull() ?: 0L; val lat = settings.lat.toDouble(); val lon = settings.lon.toDouble()
-        if (id == 0L) return
-        Thread { val rec = try { ir.nojum.calendar.places.PlaceDb.byId(id) } catch (_: Throwable) { null }
-            if (rec != null && (kotlin.math.abs(rec.lat - lat) > 1e-3 || kotlin.math.abs(rec.lon - lon) > 1e-3)) runOnUiThread { resetToTehran() } }.start()
+        val sp = kv.sp
+        val hasPrev = sp.contains("place.prev.name")
+        // never had a non-default place → nothing to ask; but an upgrade that 13.1.0 may have reset to Tehran (mig.1310.place set,
+        // no place stored, not manual) is asked once so the user can pick the real place again
+        if (!sp.contains("place.name") && !hasPrev && !sp.getBoolean("mig.1310.place", false)) return
+        if (!hasPrev) sp.edit().putString("place.prev.name", settings.placeName).putFloat("place.prev.lat", settings.lat).putFloat("place.prev.lon", settings.lon)
+            .putString("place.prev.tz", kv.str("place.tz", "")).putString("place.prev.cc", kv.str("place.cc", "")).putString("place.prev.id", kv.str("place.id", "0")).apply()
+        kv.put("place.unconfirmed", true)
+        askConfirmPlace()
     }
-    private fun resetToTehran() {
-        kv.sp.edit().remove("place.name").remove("place.lat").remove("place.lon").remove("place.autoName").remove("place.sub").remove("place.elev")
-            .putString("place.id", "0").putString("place.tz", "Asia/Tehran").putString("place.cc", "IR").apply()
+    private fun askConfirmPlace() { try {
+        val name = settings.placeName
+        val tv = android.widget.TextView(this).apply { textSize = 16f; setPadding(48, 24, 48, 8); setLineSpacing(0f, 1.25f); textDirection = View.TEXT_DIRECTION_RTL
+            text = "مکان فعلی برنامه «$name» است. اوقات شرعی، اذان، تاریخ و منطقه‌ی زمانی بر اساس همین مکان حساب می‌شوند.\nاگر درست است تأیید کنید؛ وگرنه مکان خود را انتخاب کنید."
+            try { typeface = FontManager.face(0) } catch (_: Throwable) {} }
+        val b = android.app.AlertDialog.Builder(this).setTitle("تأیید مکان").setView(tv).setCancelable(false)
+            .setPositiveButton("تأیید «$name»") { _, _ -> kv.put("place.manual", true); kv.put("place.unconfirmed", false) }
+            .setNegativeButton("انتخاب مکان") { _, _ -> kv.put("place.unconfirmed", false); app?.let { ir.nojum.calendar.gfx.ui.openOr(it, "places", "مکان") } }
+        val prev = kv.sp.getString("place.prev.name", null)
+        if (prev != null && prev != name) b.setNeutralButton("بازگرداندن «$prev»") { _, _ -> restorePrevPlace() }
+        b.show()
+    } catch (t: Throwable) { Log.w(NjApp.TAG, "confirm place", t) } }
+    private fun restorePrevPlace() {
+        val sp = kv.sp
+        sp.edit().putString("place.name", sp.getString("place.prev.name", "تهران")).putFloat("place.lat", sp.getFloat("place.prev.lat", 35.6892f))
+            .putFloat("place.lon", sp.getFloat("place.prev.lon", 51.389f)).putString("place.tz", sp.getString("place.prev.tz", "Asia/Tehran"))
+            .putString("place.cc", sp.getString("place.prev.cc", "IR")).putString("place.id", sp.getString("place.prev.id", "0"))
+            .putBoolean("place.manual", true).putBoolean("place.unconfirmed", false).apply()
         app?.rebuild(); refreshNotification()
         val c = applicationContext; Thread { try { ArtWidget.updateAll(c); DateWidget.updateAll(c) } catch (_: Throwable) {} }.start()
     }
@@ -466,7 +483,11 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
             val near = try { ir.nojum.calendar.places.PlaceDb.displayPlaceFor(lat, lon)?.place } catch (t: Throwable) { Log.w(NjApp.TAG, "nearest", t); null }
             val name = near?.displayName
             // review cal-H1 (v12.4): the zone follows the fix (place record → country polygon → device zone), never the previous place's
-            val tz = near?.tz?.takeIf { it.isNotEmpty() } ?: try { ir.nojum.calendar.places.PlaceDb.zoneFor(lat, lon) } catch (_: Throwable) { null } ?: ""
+            // review 4-H2: without a place record the PHONE's zone (set by the network where the phone is) beats a country guess from a
+            // coarse border polygon (a census village in Sistan was put on Asia/Karachi); the guess is used only for a UTC/GMT device
+            val dev = java.util.TimeZone.getDefault().id
+            val tz = near?.tz?.takeIf { it.isNotEmpty() } ?: (if (dev.isNotEmpty() && !dev.startsWith("UTC") && !dev.startsWith("GMT") && !dev.startsWith("Etc/")) dev else null)
+                ?: try { ir.nojum.calendar.places.PlaceDb.zoneFor(lat, lon) } catch (_: Throwable) { null } ?: ""
             val cc = near?.countryCode ?: (try { ir.nojum.calendar.places.PlaceDb.countryAt(lat, lon) } catch (_: Throwable) { null } ?: "")
             runOnUiThread {
                 val changed = kotlin.math.abs(settings.lat - lat) > 0.01 || kotlin.math.abs(settings.lon - lon) > 0.01

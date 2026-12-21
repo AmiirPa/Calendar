@@ -78,9 +78,14 @@ object PlaceDb {
         // across the border — and so never to Asia/Tehran. The polygon test runs only inside Iran's grid box (border areas).
         val inIrGrid = ir.inGrid(lat, lon)
         val cc = if (inIrGrid) countryAt(lat, lon) else null
-        val abroad = cc != null && cc != "IR"
+        // review 4-H2 (v13.1.1): the simplified Natural Earth border (~1 km) put 159 census villages of Iran «abroad» (Asia/Karachi,
+        // Kabul, Baku …). A fix within 3 km of an Iranian census record (population > 0, not a known foreign row) stays in Iran.
+        val nearCensus = inIrGrid && cc != null && cc != "IR" && ir.nearest(lat, lon, 3, 3.0) { r -> (ir.place(r).population ?: 0) > 0 && ir.place(r).id !in FOREIGN_IN_IR }.isNotEmpty()
+        val abroad = cc != null && cc != "IR" && !nearCensus
         if (inIrGrid && !abroad) {
-            for ((r, d) in ir.nearest(lat, lon, limit, maxKm, acceptOf(ir))) { out.add(NearPlace(ir.place(r), d)); irBest = minOf(irBest, d) }
+            for ((r, d) in ir.nearest(lat, lon, limit + FOREIGN_IN_IR.size, maxKm, acceptOf(ir))) { val p = ir.place(r)
+                if (p.id in FOREIGN_IN_IR) continue   // GeoNames rows across the border labelled IR (Culfa / Nakhchivan, Astara / Azerbaijan)
+                if (out.size < limit) { out.add(NearPlace(p, d)); irBest = minOf(irBest, d) } }
         }
         if (!inIrGrid || abroad || irBest > borderKm || out.size < limit) {
             val w = worldOrNull
@@ -109,6 +114,9 @@ object PlaceDb {
     }
 
     var borderKm = 25.0
+    /** review 4-H2: rows of ir.bin that are towns of a neighbouring country (Culfa in Nakhchivan, Astara in Azerbaijan) — never
+     *  returned for a GPS fix, so a fix there never resolves to Asia/Tehran. */
+    val FOREIGN_IN_IR = setOf(200782121689L, 103710920196L, 200177763092L)
 
     /** ISO-2 code of the country containing the point (Natural Earth, assets/v12/ne_geo.bin), or null (sea / data missing). */
     fun countryAt(lat: Double, lon: Double): String? = try { Data12.countryAt(lat, lon)?.code?.takeIf { it.length == 2 } } catch (_: Throwable) { null }
