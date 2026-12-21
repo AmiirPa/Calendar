@@ -16,7 +16,7 @@ import kotlin.math.min
 /** Day data cache: TodayInfo for any local day, computed off the UI thread. */
 object DayCache {
     private val m = ConcurrentHashMap<Int, TodayInfo>()
-    private val pending = ConcurrentHashMap.newKeySet<Int>()
+    private val pending = ConcurrentHashMap.newKeySet<String>()
     @Volatile var key = ""
     fun zone(s: Settings): java.time.ZoneId = WLegacy.zone(s)
     fun noonMs(s: Settings, jdn: Int): Long { val g = CalMath.jdnToGregorian(jdn); return java.time.LocalDate.of(g[0], g[1], g[2]).atTime(12, 0).atZone(zone(s)).toInstant().toEpochMilli() }
@@ -27,12 +27,16 @@ object DayCache {
         val k = "${s.lat},${s.lon},${zone(s).id},${s.kv.int("prayer.method", 0)},${ir.nojum.calendar.gfx.data.Real.prayerSettings.hashCode()},${s.kv.float("place.elev", 0f)},${s.hijriMethod},${ir.nojum.calendar.gfx.data.Terms.on},${ir.nojum.calendar.cal.Hijri.userAdjustDays}"
         if (k != key) { key = k; m.clear() }
         m[jdn]?.let { return it }
-        if (pending.add(jdn)) Thread({
-            try { m[jdn] = Providers.today.today(noonMs(s, jdn), s.lat.toDouble(), s.lon.toDouble(), zone(s).id) } catch (_: Throwable) {}
-            finally { pending.remove(jdn); Ui.cacheGen++; Ui.frame(); Ui.poke?.invoke() }
-        }, "day-$jdn").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1; start() }
+        // review 1-M4/2-M4: inputs captured with the key; a worker started for an older key never writes into the new cache;
+        // a bounded pool instead of one thread per day
+        val pk = "$k#$jdn"
+        if (pending.add(pk)) { val lat = s.lat.toDouble(); val lon = s.lon.toDouble(); val z = zone(s).id; val ms = noonMs(s, jdn)
+            exec.execute {
+                try { val r = Providers.today.today(ms, lat, lon, z); if (key == k) m[jdn] = r } catch (_: Throwable) {}
+                finally { pending.remove(pk); Ui.cacheGen++; Ui.frame(); Ui.poke?.invoke() } } }
         return null
     }
+    private val exec = java.util.concurrent.Executors.newFixedThreadPool(2) { r -> Thread(r, "day").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
     fun now(s: Settings, jdn: Int): TodayInfo? = m[jdn]
 }
 
