@@ -59,7 +59,10 @@ object NumberWords {
         val fp = a.subtract(BigDecimal(ip)).movePointRight(scale).toBigInteger()
         val fracName = if (scale < fracNames.size) fracNames[scale] else "به توان منفی " + toWords(scale.toLong()) + " ده"
         val fw = toWords(fp) + " " + fracName
-        val s = if (ip.signum() == 0) fw else toWords(ip) + (if (useMomayez) " ممیز " else AND) + fw
+        var s = if (ip.signum() == 0) fw else toWords(ip) + (if (useMomayez) " ممیز " else AND) + fw
+        // review 5-H3: «X و Y صدم» can read two ways (120.05 = «صد و بیست و پنج صدم» also reads 100.25); when the «و» form would not
+        // parse back to this value, the unambiguous «ممیز» form is used instead
+        if (!useMomayez && ip.signum() != 0 && fromWords(s)?.compareTo(a) != 0) s = toWords(ip) + " ممیز " + fw
         return (if (neg) "منفی " else "") + s
     }
     fun toWords(d: Double): String = toWords(BigDecimal(d.toString()))
@@ -96,11 +99,13 @@ object NumberWords {
         var neg = false
         if (t.startsWith("منفی")) { neg = true; t = t.removePrefix("منفی").trim() }
         // fraction: "... ممیز X صدم" or "... و X صدم" ending with a fraction name
-        val fracIdx = fracNames.withIndex().filter { it.index > 0 }.sortedByDescending { it.value.length }
-            .firstOrNull { t.replace(" ", "").endsWith(it.value.replace("‌", "").replace(" ", "")) }
+        // review 5-H3: the fraction name is matched on whole TOKENS («نوزده هزارم» is 19 thousandths, not «… ده‌هزارم»)
+        val toks = t.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val fracIdx = fracNames.withIndex().filter { it.index > 0 }.map { it to it.value.replace("\u200c", " ").split(' ').filter { x -> x.isNotEmpty() } }
+            .sortedByDescending { it.second.size }.firstOrNull { (_, ft) -> toks.size >= ft.size && toks.takeLast(ft.size) == ft }?.first
         if (fracIdx != null) {
-            val fname = fracIdx.value.replace("‌", " ")
-            val body = t.removeSuffix(fname).removeSuffix(fracIdx.value).trim()
+            val nft = fracIdx.value.replace("\u200c", " ").split(' ').filter { it.isNotEmpty() }.size
+            val body = toks.dropLast(nft).joinToString(" ").trim()
             // split integer part from fraction numerator by "ممیز" or the last " و " preceding a sub-1000*... value
             val mom = body.indexOf("ممیز")
             val (ip, fpText) = if (mom >= 0) body.substring(0, mom).trim() to body.substring(mom + 4).trim()
@@ -115,10 +120,13 @@ object NumberWords {
         return if (neg) v.negate() else v
     }
 
-    /** Try every " و " split point: the numerator must be < 10^scale; pick the split where both sides parse. */
+    /** review 5-H3: try the « و » split points from the LEFT (largest numerator first, as «بیست و پنج صدم» = 0.25 is read) and take the
+     *  first where both sides are grammatical numbers and the numerator is < 10^scale; a bare fraction name («ده هزارم») means 1. */
     private fun splitIntFrac(body: String, scale: Int): Pair<String, String> {
-        val idxs = Regex(" و ").findAll(body).map { it.range.first }.toList()
+        if (body.isBlank()) return "" to "یک"
         val limit = BigInteger.TEN.pow(scale)
+        parseInt(body)?.let { if (it < limit) return "" to body }
+        val idxs = Regex(" و ").findAll(body).map { it.range.first }.toList()
         for (i in idxs) {
             val a = body.substring(0, i); val b = body.substring(i + 3)
             val bv = parseInt(b); val av = parseInt(a)
@@ -137,11 +145,20 @@ object NumberWords {
         var total = BigDecimal.ZERO
         var group = BigDecimal.ZERO
         var lastScale = Int.MAX_VALUE
+        // review 5-H3: a group is hundreds → tens/teens → units, each at most once and in that order («پنج سه», «صد صد» are rejected)
+        var stage = 0   // 0 empty · 1 hundreds · 2 tens · 3 units/teens/digits
         for (tk0 in tokens) {
             val tk = tk0.removePrefix("و")
             val sc = scaleValues[tk]
+            val wv = wordValues[tk]
+            if (wv != null) {
+                val ok = when { wv == 0L -> stage == 0 && tokens.size == 1; wv >= 100 -> stage == 0; wv >= 20 -> stage <= 1; wv >= 10 -> stage <= 1; else -> stage <= 2 }
+                if (!ok) return null
+                stage = when { wv >= 100 -> 1; wv >= 20 -> 2; else -> 3 }
+            }
             when {
                 sc != null -> {
+                    stage = 0
                     if (sc >= lastScale) {
                         // e.g. "هزار میلیارد" : multiply accumulated total
                         total = (total.add(group)).multiply(BigDecimal.TEN.pow(3 * sc)); group = BigDecimal.ZERO
@@ -154,6 +171,7 @@ object NumberWords {
                 tk == "نیم" -> group = group.add(BigDecimal("0.5"))
                 wordValues.containsKey(tk) -> group = group.add(BigDecimal.valueOf(wordValues[tk]!!))
                 tk.all { it.isDigit() || it == ',' || it == '.' || it == '٫' || it == '/' } -> {
+                    if (stage != 0) return null; stage = 3
                     val bd = tk.replace(",", "").replace('٫', '.').replace('/', '.').toBigDecimalOrNull() ?: return null
                     group = group.add(bd)
                 }
