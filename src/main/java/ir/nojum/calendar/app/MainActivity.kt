@@ -84,56 +84,10 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         if (savedInstanceState == null && !deep) kv.str("ui.startPage", "").takeIf { it.isNotEmpty() }?.let { p -> try { if (app?.hasFeature(p) == true) app?.openFeature(p); Unit } catch (t: Throwable) { Log.w(NjApp.TAG, "start page", t) } }
         applyNightFilter()
         if (ir.nojum.calendar.gfx.ui.Simple.on) initTts()
-        if (!kv.sp.getBoolean("first.perms.asked", false)) {
-            kv.put("first.perms.asked", true)
-            // review 1-M7: the default coordinates (Tehran) always go with the Tehran zone; a phone set to another zone is asked for its place
-            if (!kv.sp.contains("place.tz") && !kv.sp.contains("place.name")) { kv.sp.edit().putString("place.tz", "Asia/Tehran").putString("place.cc", "IR").apply()
-                if (java.util.TimeZone.getDefault().id != "Asia/Tehran") { kv.put("mig.1311.place", true); askConfirmPlace() } }
-            offerMigration()
-            offerSimple()
-            askFirstRunPermissions()
-        } else resetAutoPlace()
+        // v13.1.2: a cold start opens NO dialog or sheet (fresh install and upgrades alike) — see LaunchPolicy
+        try { ir.nojum.calendar.gfx.ui.LaunchPolicy.coldStart(kv, { kv.sp.contains(it) }, java.util.TimeZone.getDefault().id) } catch (t: Throwable) { Log.w(NjApp.TAG, "launch", t) }
     }
 
-    /** review 1-H3 (v13.1.1): a place an older version set automatically is NEVER reset silently any more (v13.1 moved those users
-     *  to Tehran — adhans ~30 min off in Mashhad, Tehran dates abroad). The place, its zone and coordinates are kept, a backup copy
-     *  is written to place.prev.*, the place is marked unconfirmed and the user is asked once: «تأیید» keeps it (manual), «انتخاب
-     *  مکان» opens the place page. A user already moved to Tehran by 13.1.0 gets the same question with «بازگرداندن مکان قبلی». */
-    private fun resetAutoPlace() {
-        if (kv.sp.getBoolean("mig.1311.place", false)) return
-        kv.put("mig.1311.place", true)
-        if (kv.sp.getBoolean("place.manual", false)) return
-        val sp = kv.sp
-        val hasPrev = sp.contains("place.prev.name")
-        // never had a non-default place → nothing to ask; but an upgrade that 13.1.0 may have reset to Tehran (mig.1310.place set,
-        // no place stored, not manual) is asked once so the user can pick the real place again
-        if (!sp.contains("place.name") && !hasPrev && !sp.getBoolean("mig.1310.place", false)) return
-        if (!hasPrev) sp.edit().putString("place.prev.name", settings.placeName).putFloat("place.prev.lat", settings.lat).putFloat("place.prev.lon", settings.lon)
-            .putString("place.prev.tz", kv.str("place.tz", "")).putString("place.prev.cc", kv.str("place.cc", "")).putString("place.prev.id", kv.str("place.id", "0")).apply()
-        kv.put("place.unconfirmed", true)
-        askConfirmPlace()
-    }
-    private fun askConfirmPlace() { try {
-        val name = settings.placeName
-        val tv = android.widget.TextView(this).apply { textSize = 16f; setPadding(48, 24, 48, 8); setLineSpacing(0f, 1.25f); textDirection = View.TEXT_DIRECTION_RTL
-            text = "مکان فعلی برنامه «$name» است. اوقات شرعی، اذان، تاریخ و منطقه‌ی زمانی بر اساس همین مکان حساب می‌شوند.\nاگر درست است تأیید کنید؛ وگرنه مکان خود را انتخاب کنید."
-            try { typeface = FontManager.face(0) } catch (_: Throwable) {} }
-        val b = android.app.AlertDialog.Builder(this).setTitle("تأیید مکان").setView(tv).setCancelable(false)
-            .setPositiveButton("تأیید «$name»") { _, _ -> kv.put("place.manual", true); kv.put("place.unconfirmed", false) }
-            .setNegativeButton("انتخاب مکان") { _, _ -> kv.put("place.unconfirmed", false); app?.let { ir.nojum.calendar.gfx.ui.openOr(it, "places", "مکان") } }
-        val prev = kv.sp.getString("place.prev.name", null)
-        if (prev != null && prev != name) b.setNeutralButton("بازگرداندن «$prev»") { _, _ -> restorePrevPlace() }
-        b.show()
-    } catch (t: Throwable) { Log.w(NjApp.TAG, "confirm place", t) } }
-    private fun restorePrevPlace() {
-        val sp = kv.sp
-        sp.edit().putString("place.name", sp.getString("place.prev.name", "تهران")).putFloat("place.lat", sp.getFloat("place.prev.lat", 35.6892f))
-            .putFloat("place.lon", sp.getFloat("place.prev.lon", 51.389f)).putString("place.tz", sp.getString("place.prev.tz", "Asia/Tehran"))
-            .putString("place.cc", sp.getString("place.prev.cc", "IR")).putString("place.id", sp.getString("place.prev.id", "0"))
-            .putBoolean("place.manual", true).putBoolean("place.unconfirmed", false).apply()
-        app?.rebuild(); refreshNotification()
-        val c = applicationContext; Thread { try { ArtWidget.updateAll(c); DateWidget.updateAll(c) } catch (_: Throwable) {} }.start()
-    }
     /** true only after the user explicitly asked for their position (the permission result then applies it). */
     private var locWanted = false
 
@@ -193,19 +147,6 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
             return }
         val o = i?.getStringExtra("open") ?: return; i.removeExtra("open")
         try { if (o == "month") { CleanHome.view = 0; app?.select(1); app?.rebuild() } else app?.openFeature(o) } catch (t: Throwable) { Log.w(NjApp.TAG, "open $o", t) } }
-    /** review N14 (v12.4): the package name and the signing key changed, so this build cannot update an older install and its data
-     *  is not carried over. On a fresh install, offer the existing backup import once (to-dos, personal dates, settings) and remind
-     *  the user to remove the old app so the date notification and adhans are not doubled. */
-    private fun offerMigration() { try {
-        if (kv.sp.getBoolean("migrate.offered", false)) return
-        kv.sp.edit().putBoolean("migrate.offered", true).apply()
-        val tv = android.widget.TextView(this).apply { textSize = 15f; setPadding(48, 24, 48, 8); setLineSpacing(0f, 1.25f); textDirection = View.TEXT_DIRECTION_RTL
-            text = "اگر نسخه‌ی قبلی تقویم نجومی روی این گوشی نصب است، این نسخه جدا نصب شده و داده‌های آن را ندارد.\n\n" +
-                "۱. در نسخه‌ی قبلی: تنظیمات › پشتیبان › «ذخیره‌ی فایل پشتیبان».\n۲. این‌جا «بازیابی از فایل» را بزنید.\n۳. سپس نسخه‌ی قبلی را حذف کنید تا اعلان تاریخ و اذان دو بار نیاید."
-            try { typeface = FontManager.face(0) } catch (_: Throwable) {} }
-        android.app.AlertDialog.Builder(this).setTitle("انتقال از نسخه‌ی قبلی").setView(tv)
-            .setPositiveButton("بازیابی از فایل") { _, _ -> action("backupImport", "") }.setNegativeButton("نصب تازه است", null).show()
-    } catch (t: Throwable) { Log.w(NjApp.TAG, "migration hint", t) } }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); handleOpen(i) }
 
     override fun onResume() {
@@ -490,22 +431,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
                 if (r >= android.speech.tts.TextToSpeech.LANG_AVAILABLE) { tts?.language = loc; true } else false } catch (_: Throwable) { false }
             ir.nojum.calendar.gfx.ui.Simple.ttsOk = ok
             runOnUiThread { if (ok && ir.nojum.calendar.gfx.ui.Simple.on) app?.rebuild() } } } catch (t: Throwable) { Log.w(NjApp.TAG, "tts", t) } }
-    /** v13.1.1: the first launch offers «حالت ساده» once, in large plain words. */
-    private fun offerSimple() { try {
-        val tv = android.widget.TextView(this).apply { text = "نوشته‌ها خیلی درشت و صفحه‌ها ساده باشند؟\n\nفقط تاریخ امروز، مناسبت و اوقات اذان نشان داده می‌شود. بعداً در «تنظیمات» می‌توانید عوضش کنید."
-            textSize = 22f; setPadding(48, 40, 48, 8); textDirection = View.TEXT_DIRECTION_RTL; try { typeface = FontManager.face(0) } catch (_: Throwable) {} }
-        android.app.AlertDialog.Builder(this).setTitle("حالت ساده").setView(tv)
-            .setPositiveButton("بله، حالت ساده") { _, _ -> app?.let { ir.nojum.calendar.gfx.ui.Simple.setOn(it, true) } }
-            .setNegativeButton("نه، حالت کامل", null).show().also { d -> for (b in listOf(android.content.DialogInterface.BUTTON_POSITIVE, android.content.DialogInterface.BUTTON_NEGATIVE)) d.getButton(b)?.let { it.textSize = 20f; it.minHeight = (56 * resources.displayMetrics.density).toInt() } }
-    } catch (t: Throwable) { Log.w(NjApp.TAG, "simple offer", t) } }
     override fun onDestroy() { try { tts?.shutdown() } catch (_: Throwable) {}; tts = null; super.onDestroy() }
-    private fun askFirstRunPermissions() {
-        val want = ArrayList<String>()
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) want += Manifest.permission.POST_NOTIFICATIONS
-        // v13.1: NO location request at start — Tehran (or the user's manual pick) until a feature that needs the position is opened
-        if (want.isNotEmpty()) requestPermissions(want.toTypedArray(), REQ_PERMS)
-    }
-
     private fun hasLocation() = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
     /** Asked only when a feature needs the position (place picker «مکان من», automatic place). */
     private fun askLocation() { try { requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION), REQ_PERMS) } catch (_: Throwable) {} }
@@ -545,6 +471,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
                 val renamed = nm != settings.placeName
                 settings.lat = lat.toFloat(); settings.lon = lon.toFloat(); settings.placeName = nm; kv.put("place.manual", true); kv.sp.edit().remove("place.autoName").apply()
                 if (changed || renamed) { kv.put("place.id", "0"); kv.put("place.sub", ""); kv.put("place.elev", 0f); kv.put("place.tz", tz); kv.put("place.cc", cc); app?.rebuild(); refreshNotification() }
+                rescheduleAlerts()   // v13.1.2: adhan text/times follow the place the app shows
             }
         }.start()
     }

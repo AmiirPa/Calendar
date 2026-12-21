@@ -198,6 +198,10 @@ object BackupPage : FPage() {
         out += FW.card(FW.title("پشتیبان‌گیری", "همه‌ی تنظیمات، یادداشت‌ها، رویدادها، اقساط و حساب‌ها در یک فایل JSON"),
             Button("ذخیره‌ی فایل پشتیبان", "plus") { if (!app.host.action("backupExport", V6Hooks.backup(kv))) app.toast("${Fa.d(kv.keys().size)} مورد آماده‌ی پشتیبان") },
             Button("بازیابی از فایل", "convert", filled = false) { if (!app.host.action("backupImport")) app.toast("در گوشی اجرا کنید") })
+        // v13.1.2: the old launch sheet «انتقال از نسخه‌ی قبلی» lives here now (never shown at start)
+        out += FW.card(FW.title("انتقال از نسخه‌ی قبلی", "اگر نسخه‌ی قبلی تقویم نجومی روی این گوشی نصب است، این نسخه جدا نصب شده و داده‌های آن را ندارد"),
+            Label("۱. در نسخه‌ی قبلی: تنظیمات › پشتیبان › «ذخیره‌ی فایل پشتیبان».\n۲. این‌جا «بازیابی از فایل» را بزنید.\n۳. سپس نسخه‌ی قبلی را حذف کنید تا اعلان تاریخ و اذان دو بار نیاید.", 14f, Theme.TEXT2),
+            Button("بازیابی از فایل", "convert", filled = true) { if (!app.host.action("backupImport")) app.toast("در گوشی اجرا کنید") })
         out += FW.card(FW.title("بازنشانی"),
             Button("بازنشانی تنظیمات (داده‌های شخصی می‌ماند)", "convert", filled = false) { Feat.showDialog(app, Dialog("بازنشانی تنظیمات؟", Label("ظاهر، اعلان‌ها، تقویم و ویجت‌ها به حالت پیش‌فرض برمی‌گردند. یادداشت‌ها، رویدادها، اقساط، حساب‌ها و مکان حفظ می‌شوند.", 13f, Theme.TEXT2), listOf("بازنشانی" to { V6Hooks.reset(kv, false); app.restyle(); app.host.rescheduleAlerts(); app.toast("بازنشانی شد") }, "انصراف" to {}))) },
             Button("پاک کردن همه‌چیز", "convert", filled = false) { Feat.showDialog(app, Dialog("همه‌چیز پاک شود؟", Label("همه‌ی تنظیمات و داده‌های شخصی پاک می‌شوند و برنامه مثل روز اول می‌شود. پیش از آن پشتیبان بگیرید.", 13f, Theme.RED), listOf("پاک کن" to { V6Hooks.reset(kv, true); app.restyle(); app.host.rescheduleAlerts() }, "انصراف" to {}))) })
@@ -314,6 +318,9 @@ object Notif6Page : FPage() {
         fun ch(k: String, v: Any) { kv.put(k, v); app.host.refreshNotification(); refresh() }
         val c = Notif13.cfg(kv); val m = try { model13(kv) } catch (_: Throwable) { null }
         out += FW.hero("اعلان تاریخ", "هر تغییر همان لحظه روی اعلان اعمال می‌شود", "bell", Theme.accent)
+        // v13.1.2: system text (default) reads on every shade; the picture card is an option with its own opaque background
+        out += FW.card(FW.title("شیوه‌ی نمایش اعلان‌ها", "«متن سیستمی» رنگ نوشته را خود گوشی تعیین می‌کند و در سایه‌ی روشن، تیره و شیشه‌ای همیشه خواناست"),
+            Seg(listOf("متن سیستمی (خوانا)", "نمایش تصویری"), kv.int("notif.render", 0)) { ch("notif.render", it); app.host.rescheduleAlerts() })
         if (m != null) {
             out += FW.title("پیش‌نمایش زنده", "بسته و باز — همان تصویری که روی گوشی رسم می‌شود")
             for (exp in listOf(false, true)) out += object : Node() {
