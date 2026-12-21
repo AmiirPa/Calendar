@@ -24,6 +24,8 @@ object Ui {
     @JvmStatic var scrollVel = 0f
     /** A child that pans (planetarium, maps) sets this while the finger is down so scroll containers don't steal the drag. */
     @JvmStatic var holdScroll = false
+    /** review 2-M1: true while a finger is down (set by the touch router); a card under the finger never serves its cached layer. */
+    @JvmStatic var pointerDown = false
     var host: UiHost? = null
     /** Counts redraw requests; a node whose draw adds none is static and may be served from a cached layer. */
     @JvmStatic var reqCount = 0L
@@ -187,6 +189,8 @@ class TouchRouter(val root: () -> Node) {
     fun dispatch(e: TouchEvent): Boolean {
         when (e.type) {
             Ev.DOWN -> {
+                // a gesture that ended without UP/CANCEL (page closed mid-drag) must not leave scrolling locked app-wide
+                Ui.holdScroll = false; Ui.pointerDown = true
                 chain.clear(); target = null
                 collect(root(), e.x, e.y, 0f, 0f)
                 for (en in chain) en.node.preDown(TouchEvent(Ev.DOWN, e.x - en.ox, e.y - en.oy, e.time))
@@ -211,7 +215,7 @@ class TouchRouter(val root: () -> Node) {
                     }
                 }
                 t.node.onTouch(TouchEvent(e.type, e.x - t.ox, e.y - t.oy, e.time))
-                if (e.type == Ev.UP || e.type == Ev.CANCEL) { if (t.node !is ScrollView && e.type == Ev.UP) Ui.cacheGen++; target = null }
+                if (e.type == Ev.UP || e.type == Ev.CANCEL) { if (t.node !is ScrollView && e.type == Ev.UP) Ui.cacheGen++; target = null; Ui.pointerDown = false }
                 Ui.frame()
                 return true
             }

@@ -116,7 +116,7 @@ object Home13 {
             // v13.1 (gate, 320 dp × 1.3): the countdown takes only the room the title leaves (short form when it does not fit)
             val room = w - 52f - tw - 12f - 16f
             val left = (if (d >= 60) "${Fa.d(d / 60)} ساعت و " else "") + "${Fa.d(d % 60)} دقیقه تا $name"
-            val leftS = if (e.textWidth(left, M3.T.LABEL_L, 3) * .7f <= room) left else (if (d >= 60) "${Fa.d(d / 60)}:${Fa.d(d % 60).padStart(2, '۰')}" else "${Fa.d(d % 60)} دقیقه") + " تا $name"
+            val leftS = if (e.textWidth(left, M3.T.LABEL_L, 3) * .7f <= room) left else (if (d >= 60) "${Fa.d(d / 60)}:${Fa.d(String.format(java.util.Locale.US, "%02d", d % 60))}" else "${Fa.d(d % 60)} دقیقه") + " تا $name"
             e.textFit(leftS, 16f, 30f, room, M3.T.LABEL_L, m.primary, -1, 3, .7f)
             // M3E wavy linear progress toward the next time
             Paint13.wavy(e, 16f, 54f, w - 32f, frac, m.primary, m.secondaryContainer)
@@ -218,7 +218,9 @@ object Home13 {
             Icons.draw(e, "moon", cx, 40f, 30f, m.tertiary, fill = true) }
         g.exact { e ->
             val y = 128f
-            if (night) { e.textFit("شب · طلوع بعدی ${minToFa(t.sunrise)}", w - 16f, y, w - 32f, M3.T.LABEL_L, m.onSurface, 1, 3, .7f) }
+            // review 2-L7: after sunset the next sunrise is tomorrow's
+            val nextRise = if (nowMin > t.sunset) DayCache.get(app.s, DayCache.todayJdn(app.s, app.nowMs()) + 1)?.sunrise ?: t.sunrise else t.sunrise
+            if (night) { e.textFit("شب · طلوع بعدی ${minToFa(nextRise)}", w - 16f, y, w - 32f, M3.T.LABEL_L, m.onSurface, 1, 3, .7f) }
             else { e.textFit(minToFa(t.sunrise), w - 16f, y, (w - 32f) / 3, M3.T.LABEL_L, m.onSurface, 1, 3)
                 e.textFit(minToFa(t.noon), w / 2, y, (w - 32f) / 3, M3.T.LABEL_L, m.onSurfaceVariant, 0, 3)
                 e.textFit(minToFa(t.sunset), 16f, y, (w - 32f) / 3, M3.T.LABEL_L, m.onSurface, -1, 3) }

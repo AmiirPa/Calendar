@@ -46,12 +46,13 @@ object Cal13 {
         lateinit var node: MonthGrid
         node = MonthGrid(app, today, top, rowH) { x, yy ->
             val w = node.w; val tw = Measure.g?.textWidth("امروز", M3.T.LABEL_L, 3)?.plus(52f) ?: 110f
+            if (MonthGrid.isMoving) return@MonthGrid   // review 2-H2: no cell taps while the pager moves
             if (yy < 56f) {
                 when { x < tw -> { CleanHome.selJdn = today; val d = Tri.ymd(s, c, today); CleanHome.shownY = d[0]; CleanHome.shownM = d[1]; app.rebuild() }
                     x < tw + 48f -> CleanHome.shiftMonth(app, -1)
                     x < tw + 96f -> CleanHome.shiftMonth(app, 1) }
             } else if (yy > top - 6f) {
-                val cw = w / 7f; val col = ((w - x) / cw).toInt().coerceIn(0, 6); val row = ((yy - top + 6f) / rowH).toInt()
+                val cw = w / 7f; val col = ((w - x) / cw).toInt().coerceIn(0, 6); val row = ((yy - top) / rowH).toInt()   // review 2-M7: the hit boundary is the drawn divider
                 val i = row * 7 + col - lead
                 // a tap on a day opens its details sheet (selection moves with the morph); the full day page is one tap away there
                 if (i in 0 until len) { val j = start + i; CleanHome.selJdn = j; Ui.haptic(); app.rebuild(); daySheet(app, j) }
@@ -129,9 +130,9 @@ object Cal13 {
             val sunTile = Tile(176f, onTap = { openOr(app, "sunscene", "طلوع و غروب") }) { g, w, h -> val m = M3.c
                 val f = if (jdn == today && t.sunset > t.sunrise) (CleanHome.nowMinutes(app) - t.sunrise).toFloat() / (t.sunset - t.sunrise) else .5f
                 Paint13.sunArc(g, 22f, 22f, w - 44f, 64f, f, !Theme.isLight)
-                g.exact { e -> e.textFit(minToFa(t.sunrise), 16f, 110f, (w - 32f) / 3, M3.T.LABEL_L, m.onSurface, -1, 1)
+                g.exact { e -> e.textFit(minToFa(t.sunrise), w - 16f, 110f, (w - 32f) / 3, M3.T.LABEL_L, m.onSurface, 1, 1)   // review 2-H4: sunrise on the arc's start (right)
                     e.textFit(minToFa(t.noon), w / 2, 110f, (w - 32f) / 3, M3.T.LABEL_L, m.onSurfaceVariant, 0, 1)
-                    e.textFit(minToFa(t.sunset), w - 16f, 110f, (w - 32f) / 3, M3.T.LABEL_L, m.onSurface, 1, 1)
+                    e.textFit(minToFa(t.sunset), 16f, 110f, (w - 32f) / 3, M3.T.LABEL_L, m.onSurface, -1, 1)
                     val dl = t.sunset - t.sunrise
                     e.textFit("طلوع و غروب خورشید", w / 2, 138f, w - 20f, M3.T.TITLE_S, m.onSurface, 0, 2)
                     e.textFit("طول روز ${Fa.d(dl / 60)} ساعت و ${Fa.d(dl % 60)} دقیقه", w / 2, 160f, w - 20f, M3.T.LABEL_M, Theme.TEXT3, 0, 0) } }

@@ -150,12 +150,13 @@ object Paint13 {
             e.strokePath(p, 2f, C.a(m.outline, .55f))
             if (f in 0f..1f) {   // travelled part in the sun colour
                 val q = Path2(); val k = (f * n).toInt().coerceAtLeast(1)
-                for (i in 0..k) { val a = PI.toFloat() * (1f - i.toFloat() / n); val px = cx + rx * cos(a); val py = base - ry * sin(a); if (i == 0) q.moveTo(px, py) else q.lineTo(px, py) }
+                for (i in 0..k) { val a = PI.toFloat() * (i.toFloat() / n); val px = cx + rx * cos(a); val py = base - ry * sin(a); if (i == 0) q.moveTo(px, py) else q.lineTo(px, py) }
                 e.strokePath(q, 3.5f, m.sun)
-                val a = PI.toFloat() * (1f - f); val sx = cx + rx * cos(a); val sy = base - ry * sin(a)
+                // review 2-H4: RTL — the path starts at the RIGHT end (sunrise label side) and the Sun travels to the left
+                val a = PI.toFloat() * f; val sx = cx + rx * cos(a); val sy = base - ry * sin(a)
                 if (!Ui.lite) e.radial(sx, sy, 22f, intArrayOf(C.a(m.sunGlow, if (dark) .55f else .45f), C.a(m.sunGlow, 0f)))
                 e.circle(sx, sy, 8f, m.sunGlow); e.circle(sx, sy, 5f, 0xFFFFE6A8.toInt())
-            } else e.circle(if (f < 0f) x else x + w, base, 5f, m.outline)
+            } else e.circle(if (f < 0f) x + w else x, base, 5f, m.outline)
         }
     }
 }

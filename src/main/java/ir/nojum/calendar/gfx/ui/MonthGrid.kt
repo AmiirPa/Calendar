@@ -22,7 +22,11 @@ object Holi {
     /** Weekend numerals (default = the holiday colour). */
     fun weekend(): Int { val m = M3.c; val pick = kv()?.int("hol.wkColor", 0) ?: 0; return if (pick == 0) holiday() else aa(pick, m.tile) }
     fun tint(): Boolean = kv()?.bool("hol.tint", true) ?: true
-    private fun defDot(t: Int): Int { val dk = !Theme.isLight; return when (t) {
+    /** review 2-H3: the HCT solves are cached per colour scheme (they cost ~60 µs each and ran for every cell on every frame). */
+    private val dotCache = HashMap<Int, Int>(); private var dotScheme: Any? = null
+    private fun defDot(t: Int): Int { val sc = M3.c; if (sc !== dotScheme) { dotCache.clear(); dotScheme = sc }
+        return dotCache.getOrPut(t * 2 + (if (Theme.isLight) 1 else 0)) { defDot0(t) } }
+    private fun defDot0(t: Int): Int { val dk = !Theme.isLight; return when (t) {
         0 -> holiday(); 1 -> M3.hct(255.0, 50.0, if (dk) 75.0 else 45.0); 2 -> M3.hct(150.0, 48.0, if (dk) 75.0 else 42.0)
         3 -> M3.hct(305.0, 44.0, if (dk) 75.0 else 45.0); 4 -> M3.c.sun; 5 -> M3.hct(195.0, 40.0, if (dk) 75.0 else 42.0); else -> M3.c.tertiary } }
     fun dot(t: Int): Int { val pick = kv()?.int("dot.k$t", 0) ?: 0; return if (pick == 0) defDot(t) else pick or 0xFF000000.toInt() }
@@ -46,20 +50,35 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
         /** Pager offset (dp, + = dragged right) and its settle spring; selection glide state survives the rebuild after a tap. */
         private var off = 0f; private val snap = M3.Motion.stdSpatial(0f); private var settling = false; private var target = 0f
         private var selFrom = 0; private var selTo = 0; private val selK = M3.Motion.spatial(1f)
-        private var phaseCache = HashMap<Long, Map<Int, Int>>()
+        private val phaseCache = java.util.concurrent.ConcurrentHashMap<String, Map<Int, Int>>()
+        private val phasePending = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        /** review 2-H2: true while the pager is off-centre or settling — a tap then must not map to a cell. */
+        private var dragAny = false
+        @JvmStatic val isMoving: Boolean get() = off != 0f || settling
+        /** review 2-H2: a pager left off-centre (e.g. after a rebuild mid-gesture) is reset instead of drawing forever. */
+        @JvmStatic fun resetPager() { dragAny = false; off = 0f; settling = false; target = 0f; snap.snap(0f) }
     }
-    private fun phases(start: Int, len: Int): Map<Int, Int> = phaseCache.getOrPut(start.toLong() * 100 + len) {
-        if (phaseCache.size > 12) phaseCache.clear()
-        val z = DayCache.zone(s); val g = CalMath.jdnToGregorian(start)
-        val t0 = java.time.LocalDate.of(g[0], g[1], g[2]).atStartOfDay(z).toInstant().toEpochMilli()
-        try { ir.nojum.calendar.astro.Lunar.phases(t0, t0 + len * 86_400_000L).associate { p ->
-            val o = z.rules.getOffset(java.time.Instant.ofEpochMilli(p.epochMs)).totalSeconds / 60; CalMath.jdnOfMillis(p.epochMs, o) to p.type.ordinal } } catch (_: Throwable) { emptyMap() }
+    /** review 2-L3: Moon quarters are computed on a worker (not inside draw), keyed by zone + month, then the grid redraws. */
+    private fun phases(start: Int, len: Int): Map<Int, Int> {
+        val z = DayCache.zone(s); val key = "${z.id}|$start|$len"
+        phaseCache[key]?.let { return it }
+        if (phasePending.add(key)) Thread({
+            try { if (phaseCache.size > 24) phaseCache.clear()
+                val g = CalMath.jdnToGregorian(start)
+                val t0 = java.time.LocalDate.of(g[0], g[1], g[2]).atStartOfDay(z).toInstant().toEpochMilli()
+                phaseCache[key] = try { ir.nojum.calendar.astro.Lunar.phases(t0, t0 + len * 86_400_000L).associate { p ->
+                    val o = z.rules.getOffset(java.time.Instant.ofEpochMilli(p.epochMs)).totalSeconds / 60; CalMath.jdnOfMillis(p.epochMs, o) to p.type.ordinal } } catch (_: Throwable) { emptyMap() }
+            } finally { phasePending.remove(key); Ui.cacheGen++; Ui.frame(); Ui.poke?.invoke() }
+        }, "phases").apply { isDaemon = true; start() }
+        return emptyMap()
     }
 
     override fun draw(g: G2) {
         if (settling) { snap.target = target; off = snap.step()
             if (abs(off - target) < .6f && abs(snap.vel) < 5f) { settling = false
-                if (target != 0f) { val k = if (target > 0f) 1 else -1; off = 0f; snap.snap(0f); CleanHome.shiftMonth(app, k); return } else off = 0f } }
+                // review 2-L1: draw this frame normally (no blank frame) and switch the month right after it
+                if (target != 0f) { val k = if (target > 0f) 1 else -1; target = 0f; off = 0f; snap.snap(0f); CleanHome.shiftMonth(app, k) } else off = 0f } }   // rebuild only clears the screens; this frame goes on with the new month at off = 0
+        else if (!dragAny && off != 0f) { target = 0f; snap.snap(off); settling = true }   // review 2-H2: never stay half-dragged
         val m = M3.c
         g.exact { e ->
             // header row (title + «today» + prev / next) stays put
@@ -72,7 +91,10 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
             val cw = w / 7f; val ws = s.weekStart.coerceIn(0, 2)
             for (k in 0 until 7) { val wd = (ws + k) % 7; val x = w - (k + 1) * cw; val we = Tri.weekendCol(c, wd)
                 e.text(Fa.weekdays[wd].take(1), x + cw / 2, top - 14f, M3.T.LABEL_L, if (we) Holi.weekend() else m.onSurfaceVariant, 0, 3) }
-            e.save(); e.clipRect(0f, top - 4f, w, h - top + 4f)
+            // review 2-L1: while paging, clip to the taller of the two months so a 6th row does not pop in at the end
+            val nbRows = if (off != 0f) months(if (off > 0f) 1 else -1).let { rowsOf(it[0], it[1]) } else 0
+            val clipH = max(h - top + 4f, top + max(rowsOf(ym[0], ym[1]), nbRows) * rowH + 8f - top + 4f)
+            e.save(); e.clipRect(0f, top - 4f, w, clipH)
             if (off != 0f) { val nb = if (off > 0f) 1 else -1; e.save(); e.translate(off - nb * w, 0f); grid(e, months(nb), cw, false); e.restore() }
             e.save(); e.translate(off, 0f); grid(e, ym, cw, true); e.restore()
             e.restore()
@@ -116,21 +138,29 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
 
     // ---- gestures: tap (cells / header) and the direction-locked horizontal pager
     private var dx0 = 0f; private var dy0 = 0f; private var paging = false; private var decided = false; private var lastX = 0f; private var lastT = 0L; private var vx = 0f
+    private var off0 = 0f; private var moved = false; private var wasMoving = false
     override fun intercept(e: TouchEvent): Boolean = false
     override fun onTouch(e: TouchEvent): Boolean {
         when (e.type) {
-            Ev.DOWN -> { dx0 = e.x; dy0 = e.y; paging = false; decided = false; lastX = e.x; lastT = e.time; vx = 0f; if (settling) { settling = false } }
+            // review 2-H2: a touch during the settle spring catches the page where it is (off0) instead of freezing it half-way
+            Ev.DOWN -> { dx0 = e.x; dy0 = e.y; paging = false; decided = false; moved = false; lastX = e.x; lastT = e.time; vx = 0f
+                wasMoving = off != 0f || settling; if (settling) { settling = false; snap.snap(off) }; off0 = off }
             Ev.MOVE -> {
                 val dx = e.x - dx0; val dy = e.y - dy0
-                if (!decided && e.y > top - 30f && (abs(dx) > 8f || abs(dy) > 8f)) { decided = true; paging = abs(dx) > abs(dy); if (paging) Ui.holdScroll = true else return false }
-                if (paging) { val dt = max(1L, e.time - lastT); vx = .7f * vx + .3f * ((e.x - lastX) / dt * 1000f); lastX = e.x; lastT = e.time; off = dx; Ui.frame() }
+                if (abs(dx) > 8f || abs(dy) > 8f) moved = true
+                // review 2-M5: direction is decided from where the finger went DOWN (dy0), and a moved finger is never a header tap
+                if (!decided && dy0 > top - 30f && moved) { decided = true; paging = abs(dx) > abs(dy) || off0 != 0f; if (paging) { Ui.holdScroll = true; dragAny = true } else return false }
+                if (paging) { val dt = max(1L, e.time - lastT); vx = .7f * vx + .3f * ((e.x - lastX) / dt * 1000f); lastX = e.x; lastT = e.time; off = off0 + dx; Ui.frame() }
                 else if (decided) return false
             }
             Ev.UP, Ev.CANCEL -> {
-                if (paging) { Ui.holdScroll = false; paging = false
-                    target = if (off > w * .25f || vx > 600f) w else if (off < -w * .25f || vx < -600f) -w else 0f
+                if (paging) { Ui.holdScroll = false; paging = false; dragAny = false
+                    // review 2-L2: a clear fling decides first (a quick flick back cancels the page turn)
+                    target = when { vx > 600f -> if (off >= 0f) w else 0f; vx < -600f -> if (off <= 0f) -w else 0f
+                        off > w * .25f -> w; off < -w * .25f -> -w; else -> 0f }
                     snap.snap(off); snap.vel = vx; settling = true; if (target != 0f) Ui.haptic(); Ui.frame() }
-                else if (!decided && e.type == Ev.UP) onHeaderTap(e.x, e.y)
+                else if (off != 0f) { target = if (abs(off) > w / 2) sign(off) * w else 0f; snap.snap(off); settling = true; Ui.frame() }   // review 2-H2
+                else if (!decided && !moved && !wasMoving && e.type == Ev.UP) onHeaderTap(e.x, e.y)
                 decided = false
             }
         }

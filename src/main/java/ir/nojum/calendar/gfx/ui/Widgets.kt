@@ -216,7 +216,8 @@ class ScrollView(val content: Node, var viewportH: Float = 0f, val topInset: Flo
                 if (!dragging && abs(e.y - startY) > 8f) dragging = true
                 if (dragging) {
                     val d = lastY - e.y
-                    if (Ui.scrollFx == 5 && over == 0f) pos = (pos + d).coerceIn(0f, maxPos)   // «none»: plain clamp, no overscroll
+                    if (Ui.scrollFx == 5 && over == 0f && !(onRefresh != null && pos <= 0f && d < 0f)) pos =   // review 2-L5: pull-to-refresh still works with «none»
+                        (pos + d).coerceIn(0f, maxPos)   // «none»: plain clamp, no overscroll
                     else if (over != 0f || (pos <= 0f && d < 0f) || (pos >= maxPos && d > 0f)) {
                         // pulling past an edge stretches with resistance; pushing back un-stretches first
                         val res = 1f / (1f + abs(over) / 60f)
@@ -298,7 +299,9 @@ open class GlassCard(val content: Node?, var pad: Float = 16f, var radius: Float
         // review H6 / #133 (v12.2): a cached card is re-drawn once per clock minute, so countdowns / «next prayer» never go stale
         val min = Ui.now / 60_000L; if (min != lastMin) { lastMin = min; if (staticFrames >= 3) markDirty() }
         val ok = Ui.renderCache && !Ui.inCache && content != null && press == 0f && h in 24f..2600f && w > 24f
-        if (ok && staticFrames >= 3 && (!dirty || Ui.now - stableAt >= 250L)) {
+        // review 2-M1: while the finger that went down on this card is still down, its content (a pager, a slider) is drawn live
+        if (fingerOn && !Ui.pointerDown) fingerOn = false
+        if (ok && !fingerOn && staticFrames >= 3 && (!dirty || Ui.now - stableAt >= 250L)) {
             if (dirty) { cver++; dirty = false }
             val m = 10f
             Ui.inCache = true
@@ -312,7 +315,8 @@ open class GlassCard(val content: Node?, var pad: Float = 16f, var radius: Float
         if (dirty && ok) Ui.frame()   // keep frames coming until the stable window elapses, then re-cache once
     }
     /** v7: only the card under the finger leaves its cached layer. v12.0.17: no key counter, just dirty. */
-    override fun preDown(e: TouchEvent) { markDirty() }
+    private var fingerOn = false
+    override fun preDown(e: TouchEvent) { markDirty(); fingerOn = true }
     override fun onTouch(e: TouchEvent): Boolean {
         if (onTap == null) return false
         when (e.type) { Ev.DOWN -> down = true; Ev.UP -> { if (down && hit(e.x, e.y)) { Ui.haptic(); onTap.invoke() }; down = false }; Ev.CANCEL -> down = false; else -> {} }
@@ -983,12 +987,15 @@ class Dialog(val title: String, val body: Node, val buttons: List<Pair<String, (
     }
     override fun intercept(e: TouchEvent): Boolean {
         // sheet: a vertical drag that starts on the handle band, or anywhere while the content does not take it, moves the sheet
-        if (!sheet) return false
-        val top = h - ch
-        if (e.type == Ev.DOWN) { dy0 = e.y; dragging = false; return false }
-        if (e.type == Ev.MOVE && !dragging && e.y - dy0 > 10f && dy0 < top + 48f) { dragging = true; return true }
+        // review 2-H1: the router calls intercept for MOVE only — the start point is recorded in preDown; only a mostly
+        // vertical downward drag that STARTED on the handle band (top 48 dp of the sheet) takes the gesture from a row.
+        if (!sheet || e.type != Ev.MOVE || dragging) return false
+        val top = h - ch; val dy = e.y - dy0; val dx = e.x - dx0
+        if (dy > 10f && abs(dy) > abs(dx) && dy0 >= top && dy0 < top + 48f) { dragging = true; return true }
         return false
     }
+    private var dx0 = 0f
+    override fun preDown(e: TouchEvent) { dx0 = e.x; dy0 = e.y; dragging = false }
     override fun onTouch(e: TouchEvent): Boolean {
         if (sheet && (dragging || (e.type == Ev.DOWN && e.y >= h - ch && e.y < h - ch + 48f))) {
             when (e.type) {
