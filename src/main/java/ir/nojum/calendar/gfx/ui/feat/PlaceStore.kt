@@ -49,6 +49,9 @@ object PlaceStore {
             kv.put("place.manual", true)   // v13.1: an explicit pick — never replaced or reset automatically
             addRecent(kv, c)
         }
+        // v13.1.2: adhan/alert alarms and their locked-boot mirror follow the new place at once (an old place name — e.g. a GPS village —
+        // used to stay in the scheduled adhan text until the next reschedule)
+        try { ir.nojum.calendar.gfx.ui.Ui.host?.rescheduleAlerts(); ir.nojum.calendar.gfx.ui.Ui.host?.refreshNotification() } catch (_: Throwable) {}
         val ls = synchronized(listeners) { ArrayList(listeners) }
         for (l in ls) try { l(c) } catch (_: Exception) {}
     }

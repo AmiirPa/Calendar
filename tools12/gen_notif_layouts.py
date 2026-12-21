@@ -7,8 +7,10 @@ import os
 OUT = os.path.join(os.path.dirname(__file__), '..', 'res', 'layout')
 FONTS = {0: ('@font/nj_vazir_b', '@font/nj_vazir_r'), 1: ('@font/nj_naskh_r', '@font/nj_naskh_r'), 2: (None, None)}
 T = '@android:style/TextAppearance.Material.Notification.Title'
-B = '@android:style/TextAppearance.Material.Notification'
-I = '@android:style/TextAppearance.Material.Notification.Info'
+# v13.1.2 (owner: labels unreadable on dark shades): body and info rows take the Title appearance too — the system's PRIMARY notification
+# text colour (≥ 4.5:1 on every shade); sizes are set per view in code (NText.style)
+B = '@android:style/TextAppearance.Material.Notification.Title'
+I = '@android:style/TextAppearance.Material.Notification.Title'
 
 def tv(id_, app, font, extra=''):
     ff = f' android:fontFamily="{font}"' if font else ''

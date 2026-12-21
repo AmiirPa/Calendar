@@ -89,7 +89,7 @@ object NText {
         val iT = id(ctx, "s_title"); val iS = id(ctx, "s_sub")
         small.setTextViewText(iT, title); small.setTextViewText(iS, NFont.dig(P, o.body.firstOrNull() ?: o.fields.joinToString(" ${o.sep} ")))
         st(small, iT, TITLE_SP); st(small, iS, BODY_SP)
-        if (f != 2) try {
+        if (f != 2 && kv.int("notif.render", 0) == 1) try {   // v13.1.2: picture body only on request — default = system text colours
             val bmp = alertBitmap(ctx, o, f, k, gr, acc, ty.glyph)
             val lay = when (ir.nojum.calendar.gfx.ui.NotifTypes.align(kv, m.type)) { 1 -> "n14_img_c"; 2 -> "n14_img_l"; else -> "n14_img_r" }
             val img = RemoteViews(ctx.packageName, ctx.resources.getIdentifier(lay, "layout", ctx.packageName))
@@ -115,8 +115,7 @@ object NText {
         else { big.setTextViewText(aF, fieldsSpan(o.fields.map { NFont.dig(P, it) }, o.sep)); st(big, aF, 12f) }
         if (o.title.isEmpty()) big.setViewVisibility(aT, android.view.View.GONE) else { big.setTextViewText(aT, NFont.dig(P, o.title)); st(big, aT, TITLE_SP) }
         if (o.body.isEmpty()) big.setViewVisibility(aB, android.view.View.GONE) else { big.setTextViewText(aB, NFont.dig(P, o.body.joinToString("\n"))); st(big, aB, BODY_SP) }
-        if (o.tag.isEmpty()) big.setViewVisibility(aG, android.view.View.GONE) else { big.setTextViewText(aG, NFont.dig(P, o.tag)); st(big, aG, INFO_SP)
-            big.setTextColor(aG, tagColor(acc, (android.content.res.Resources.getSystem().configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES)) }
+        if (o.tag.isEmpty()) big.setViewVisibility(aG, android.view.View.GONE) else { big.setTextViewText(aG, NFont.dig(P, o.tag)); st(big, aG, INFO_SP) }   // v13.1.2: system Info ink
         big.setInt(id(ctx, "a_stripe"), "setBackgroundColor", (acc and 0x00FFFFFF) or 0xBB000000.toInt())
         try { big.setImageViewBitmap(id(ctx, "a_glyph"), glyph(ctx, ty.glyph, acc)) } catch (_: Throwable) { big.setViewVisibility(id(ctx, "a_glyph"), android.view.View.GONE) }
         b.setContentTitle(title).setContentText(NFont.dig(P, o.body.firstOrNull() ?: ""))

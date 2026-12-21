@@ -105,6 +105,8 @@ object NFont {
         val p = if (kv != null) persian(kv) else Fa.persian
         val t = dig(p, title); val x = dig(p, text)
         b.setContentTitle(t).setContentText(x).setShowWhen(false).setUsesChronometer(false)
+        // v13.1.2: system notification text (readable on any shade) unless the user chose the picture rendering
+        if (kv == null || kv.int("notif.render", 0) == 0) { try { NText.apply(ctx, kv ?: Notifier.settings(ctx).kv, b, t, x.split('\n')) } catch (e: Throwable) { android.util.Log.w(NjApp.TAG, "ntext plain", e) }; return }
         try {
             val font = if (kv == null) 0 else if (type.isNotEmpty()) ir.nojum.calendar.gfx.ui.NotifTypes.font(kv, type) else kv.int("n12.font", 0).coerceIn(0, 2)
             val k = if (kv == null) 1f else kv.float("n12.size", 1f).coerceIn(.85f, 1.4f)

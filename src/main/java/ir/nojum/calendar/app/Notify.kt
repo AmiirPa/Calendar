@@ -173,7 +173,10 @@ object Notifier {
         if (!s.ongoingNotification) { if (DateService.running) try { ctx.stopService(Intent(ctx, DateService::class.java)) } catch (_: Throwable) {}; nm.cancel(ID_TODAY); return }
         if (!notifAllowed(ctx)) return
         // v12.0.11: one engine (Notif13) for the date notification; the older paths below run only if it throws
-        try { if (Notif13A.post(ctx, s, force)) { StatusItems.post(ctx, s, Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id), System.currentTimeMillis()); return } }
+        // v13.1.2 (owner, top priority): the date notification is drawn with SYSTEM text (TextAppearance.Material.Notification.*, no
+        // hard-coded ink) so it is readable on every shade — light, dark, translucent/blurred. The picture card (Notif13A, own colours
+        // on an opaque card) runs only when the user picks «نمایش تصویری» (notif.render = 1).
+        try { if (kv.int("notif.render", 0) == 1 && Notif13A.post(ctx, s, force)) { StatusItems.post(ctx, s, Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id), System.currentTimeMillis()); return } }
         catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "notif13", t) }
         val now = System.currentTimeMillis()
         val t = Providers.today.today(now, s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id)
@@ -225,7 +228,7 @@ object Notifier {
         // ---- v12 (default): STANDARD notification. Collapsed = the system's own title/text row; expanded = notif12_big.xml
         // (system text appearances, wrap_content rows, autosizing prayer cells, a system-ticked Chronometer). No bitmaps, so
         // nothing is cropped or scaled by One UI and the phone's font size / light-dark shade are respected.
-        if (kv.int("n12.style", 0) == 0) try {
+        if (kv.int("notif.render", 0) == 0 || kv.int("n12.style", 0) == 0) try {
             val z = AppZone.of(s); val d0 = java.time.Instant.ofEpochMilli(now).atZone(z).toLocalDate()
             val pts = try { PrayerPlan.times(s, now).filter { java.time.Instant.ofEpochMilli(it.second).atZone(z).toLocalDate() == d0 && it.first.name in setOf("FAJR", "SUNRISE", "DHUHR", "SUNSET", "MAGHRIB", "ISHA", "MIDNIGHT") }   // #70: «غروب» added
                 .map { Triple(NotifV8.SHORT[it.first.name] ?: it.first.titleFa, DateFmt.digits(Alerts.fmt(it.second)), it.second) } } catch (_: Throwable) { emptyList() }
@@ -234,7 +237,7 @@ object Notifier {
             val nextI = if (tgt == null) -1 else pts.indexOfFirst { it.third == tgt.second }
             val titleS = ir.nojum.calendar.gfx.ui.DateTpl.notif(kv, t) ?: DateFmt.digits(title)   // v12.0.4 «قالب تاریخ»
             // Persian Hijri + Jalali line (the Persian counterpart of One UI's English «Hijri calendar» lock-screen line)
-            val subS = DateFmt.digits(others.joinToString(" · "))
+            val subS = DateFmt.digits((if (t.isHolidayToday && kv.bool("notif.holidayRed", true)) listOf("تعطیل") else emptyList<String>()).plus(others).joinToString(" · "))
             val det = ArrayList<String>()
             if (kv.bool("notif.moon", true)) det += DateFmt.digits(ir.nojum.calendar.gfx.data.Terms.plain("ماه در ${t.moonSignFa}" + (if (t.qamarDarAqrab) " (قمر در عقرب)" else "") + " · ${t.moonPhaseName}"))
             if (kv.bool("notif.occasion", true)) t.occasions.filter { it.kind != 3 }.take(3).forEach { det += DateFmt.digits((if (it.holiday) "تعطیل: " else "") + it.title) }
@@ -244,7 +247,7 @@ object Notifier {
             fun rid(n: String) = ctx.resources.getIdentifier(n, "id", ctx.packageName)
             val iT = rid("s_title"); val iS = rid("s_sub")
             for (r in listOf(big, small)) { r.setTextViewText(iT, titleS); r.setTextViewText(iS, subS); NText.style(r, kv, iT, NText.TITLE_SP); NText.style(r, kv, iS, NText.BODY_SP)
-                if (t.isHolidayToday && kv.bool("notif.holidayRed", true)) r.setTextColor(iT, 0xFFE53935.toInt()) }
+ }   // v13.1.2: no hard-coded red ink (unreadable on dark shades) — the sub line starts with «تعطیل»
             val acc = kv.int("notif.color", 0).takeIf { it != 0 } ?: Theme.CLEAN_INDIGO
             // ≤ 6 prayer cells in one row; at the two largest text sizes (or > 6 items) they split into rows of 3 so each time keeps its width
             val split = NText.k(kv) >= 1.12f
@@ -259,7 +262,7 @@ object Notifier {
                 val li = rid("s_l$c"); val ti = rid("s_t$c")
                 big.setTextViewText(li, p.first); big.setTextViewText(ti, p.second)
                 NText.style(big, kv, li, 12f, false); NText.style(big, kv, ti, 14.5f, false)
-                if (i == nextI) { big.setTextColor(li, acc); big.setTextColor(ti, acc) } }
+                big.setInt(rid("s_c$c"), "setBackgroundResource", if (i == nextI) R.drawable.n_pill else 0) }   // v13.1.2: pill, system ink
             val tgtLabel = tgt?.let { NotifV8.SHORT[it.first.name] ?: it.first.titleFa } ?: ""
             if (tgt != null && Build.VERSION.SDK_INT >= 24 && kv.bool("sec.notif", false)) {
                 // system-ticked Chronometer: live seconds without re-posting the notification
@@ -269,6 +272,7 @@ object Notifier {
             } else if (tgt != null) { big.setTextViewText(rid("s_clabel"), DateFmt.digits("بعدی: $tgtLabel ساعت ${Alerts.fmt(tgt.second)}")); NText.style(big, kv, rid("s_clabel"), NText.BODY_SP, false); big.setViewVisibility(rid("s_chrono"), android.view.View.GONE) }
             else big.setViewVisibility(rid("s_crow"), android.view.View.GONE)
             big.setTextViewText(rid("s_detail"), det.joinToString("\n")); NText.style(big, kv, rid("s_detail"), NText.BODY_SP)
+            if (ir.nojum.calendar.gfx.ui.Simple.on) { det.clear(); for (r in listOf("s_prow", "s_prow2")) big.setViewVisibility(rid(r), android.view.View.GONE) }   // «حالت ساده»: date + next adhan only
             if (det.isEmpty()) big.setViewVisibility(rid("s_detail"), android.view.View.GONE)
             b.setContentTitle(titleS).setContentText(subS.ifEmpty { det.firstOrNull() ?: "" })
             b.setStyle(Notification.DecoratedCustomViewStyle()).setCustomContentView(small).setCustomBigContentView(big)
@@ -337,8 +341,7 @@ object Notifier {
                     }
                     rv.setTextViewTextSize(R.id.n_title, android.util.TypedValue.COMPLEX_UNIT_SP, (if (big) 15.5f else 14.5f) * sz)
                     rv.setTextViewTextSize(R.id.n_line2, android.util.TypedValue.COMPLEX_UNIT_SP, 13f * sz)
-                    if (kv.bool("notif.titleAccent", false)) rv.setTextColor(R.id.n_title, if (t.isHolidayToday) 0xFFE53935.toInt() else Theme.accent)
-                    else if (t.isHolidayToday && kv.bool("notif.holidayRed", true)) rv.setTextColor(R.id.n_title, 0xFFE53935.toInt())
+                    // v13.1.2: no hard-coded title ink (accent/red were unreadable on dark shades); system TextAppearance only
                     if (big) {
                         val rest = detail.joinToString("\n"); rv.setTextViewText(R.id.n_line3, rest)
                         rv.setViewVisibility(R.id.n_line3, if (rest.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE)
