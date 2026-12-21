@@ -14,6 +14,8 @@ object Ui {
     var needFrame = false
     /** Background-only animation (twinkle, clock hands): redrawn at a capped rate instead of every vsync. */
     var needAmbient = false
+    /** v13.1.1: weather particles were drawn in this frame (lets the lite host keep its ≤ 30 fps ambient loop for them only). */
+    @JvmStatic var needParticles = false
     /** Lite mode (v12.4: ON by default): no glow/blur/shadow/gradients, flat static backdrop drawn by the UI view itself (no backdrop
      *  render thread), static occasion banner, no ambient motion. Clocks still tick through [second]. */
     @JvmStatic var lite = true
@@ -36,7 +38,7 @@ object Ui {
     /** Render cache for static cards (Settings › performance). */
     @JvmStatic var renderCache = true
     /** v7 battery: ambient (decorative) frame rate and idle stop delay (0 = never stop). */
-    @JvmStatic var ambientFps = 60   // v13.1: scenes animate at up to 60 fps (time-based), still stopped after idle / off-screen
+    @JvmStatic var ambientFps = 30   // v13.1.1 battery: ambient scenes ≤ 30 fps (time-based), stopped after idle / off-screen; 15 with «حرکت کم»
     /** v12.3 (redesign §6): reduce motion — springs and fades jump to their end state; ambient motion off. Settings or the
      *  phone's «remove animations» (animator duration scale 0, set by the host in [systemReduceMotion]). */
     @JvmStatic var reduceMotion = false
@@ -65,6 +67,8 @@ object Ui {
     @JvmStatic var trace: ((Boolean) -> Unit)? = null
     /** review 3-H2/3-M1: a painter that throws no longer closes the app — the error is logged by the host and the card stays blank. */
     @JvmStatic var onPaintError: ((Throwable) -> Unit)? = null
+    /** review 1-H1: paragraph alignment (Settings › جهت متن): 0 auto, 1 right, 2 centre, 3 left. */
+    @JvmStatic @Volatile var paraAlign = 0
     /** Wakes the render loop from a worker thread (set by the Android host view). */
     @JvmStatic var poke: (() -> Unit)? = null
     fun haptic() { host?.haptic() }

@@ -19,7 +19,7 @@ object SeasonFx {
     @JvmStatic var density = 1f
     @JvmStatic var rain = true
     @JvmStatic var speed = 1f
-    fun configure(kv: KV) { level = kv.int("fx.mode", 0); mode = kv.int("fx.season", if (Theme.clean) 0 else 1); density = kv.float("fx.density", 1f); rain = kv.bool("fx.rain", true); speed = kv.float("fx.speed", 1f) }
+    fun configure(kv: KV) { level = kv.int("fx.mode", 0); mode = kv.int("fx.season", 1);   /* v13.1.1: weather effects on by default (follow the real weather) */ density = kv.float("fx.density", 1f); rain = kv.bool("fx.rain", true); speed = kv.float("fx.speed", 1f) }
     /** 0 spring … 3 winter from today's Jalali month. */
     /** v12.2 (#134/#136): «auto» follows the real calendar of the user's place AND the real weather: no particles when the weather is
      *  unknown (never fetched or older than 3 h); leaves only from Mehr to mid-Azar, winter from 16 Azar. */
@@ -30,8 +30,13 @@ object SeasonFx {
             val j = Jalali.fromJdn(ir.nojum.calendar.cal.CalMath.jdnOfMillis(now, zoneOffMin))
             if (j.month == 9 && j.day > 15) 3 else (j.month - 1) / 3 }
     } catch (_: Throwable) { -1 }
-    fun season(): Int = when (mode) { 0 -> -1; 1 -> currentSeason(); else -> (mode - 2).coerceIn(0, 3) }
-    val NAMES = listOf("خاموش", "خودکار (فصل جاری)", "بهار · شکوفه", "تابستان · نور و کرم شب‌تاب", "پاییز · برگ و باران", "زمستان · برف و باران")
+    /** v13.1.1: the real weather of the last reading (< 3 h): 4 = rain, 5 = snow, else -1. */
+    fun weatherKind(): Int = try { val O = ir.nojum.calendar.gfx.ui.occasion.OccMap; val now = System.currentTimeMillis()
+        if (O.realWeatherAt <= 0L || now - O.realWeatherAt !in 0L..3 * 3_600_000L) -1 else when (O.realWeather) { 2 -> 4; 3 -> 5; else -> -1 } } catch (_: Throwable) { -1 }
+    /** 0 off · 1 auto: rain / snow when it is really raining / snowing here, otherwise the season's light decoration (only with a
+     *  fresh weather reading) · 2–5 a chosen season · 6 rain · 7 snow. */
+    fun season(): Int = when (mode) { 0 -> -1; 1 -> weatherKind().takeIf { it >= 0 } ?: currentSeason(); 6 -> 4; 7 -> 5; else -> (mode - 2).coerceIn(0, 3) }
+    val NAMES = listOf("خاموش", "خودکار (هوای واقعی)", "بهار · شکوفه", "تابستان · نور و کرم شب‌تاب", "پاییز · برگ و باران", "زمستان · برف و باران", "باران", "برف")
 
     val bg = SeasonParticles()
     /** v9: global fade (0..1). Particles never freeze mid-air: when motion must stop (idle, battery saver, hidden) they fade
@@ -63,7 +68,9 @@ object SeasonFx {
         fade += (target - fade) * (dt.coerceIn(0f, .05f) * 3f).coerceAtMost(1f); if (fade < .01f && target == 0f) { fade = 0f; return }
         // v12.0.11 (bugs 27, 37c): particles stay a soft background layer — lower opacity on light/parchment themes
         g.save(); g.alphaLayer(easeInOut(fade.coerceIn(0f, 1f)) * (if (Theme.isLight) .30f else .50f)); bg.draw(g, w, h, season(), dt, now); g.restore()
-        if (!renderThread) Ui.frame()   // in-view fallback (scenes / previews): animate at the display rate while visible
+        // v13.1.1 battery: in-view particles ask for AMBIENT frames (≤ 30 fps, stopped after idle, off-screen and in battery saver),
+        // never a display-rate Ui.frame() loop
+        if (!renderThread) { Ui.needParticles = true; Ui.ambient() }
     }
 }
 
@@ -107,9 +114,9 @@ class SeasonParticles {
     fun draw(g: G2, w: Float, h: Float, se: Int, dt0: Float = Ui.dt, now: Long = Ui.now) {
         if (se < 0 || SeasonFx.density <= 0.01f || Theme.animIntensity <= 0.01f) return
         if (se != lastSeason || w != lw || h != lh) { lastSeason = se; lw = w; lh = h; ps.clear(); drops.clear(); splash.clear()
-            val n = (when (se) { 0 -> 16; 1 -> 20; 2 -> 12; else -> 44 }   /* v12.0.12 items 26/27/37c: sparser */ * SeasonFx.density * SeasonFx.quality * (if (SeasonFx.level == 1) .4f else 1f)).toInt().coerceIn(0, 160)
+            val n = (when (se) { 0 -> 16; 1 -> 20; 2 -> 12; 4 -> 0; 5 -> 60; else -> 44 }   /* v12.0.12 items 26/27/37c: sparser */ * SeasonFx.density * SeasonFx.quality * (if (SeasonFx.level == 1) .4f else 1f)).toInt().coerceIn(0, 160)
             repeat(n) { ps += spawn(null, se, w, h, false).also { it.ph2 = .45f + rnd.nextFloat() * .55f } }
-            if (SeasonFx.rain && (se == 2 || se == 3)) repeat(((if (se == 2) 70 else 40) * SeasonFx.density.coerceAtMost(2f) * SeasonFx.quality).toInt().coerceIn(0, CAP - ps.size)) { drops += P(rnd.nextFloat() * w, rnd.nextFloat() * h, -60f, 620f + rnd.nextFloat() * 260f, 0f, 0f, 10f + rnd.nextFloat() * 12f, 0, 0f, 9).also { it.ph2 = .45f + rnd.nextFloat() * .55f } } }
+            if ((SeasonFx.rain && (se == 2 || se == 3)) || se == 4) repeat(((if (se == 4) 110 else if (se == 2) 70 else 40) * SeasonFx.density.coerceAtMost(2f) * SeasonFx.quality).toInt().coerceIn(0, CAP - ps.size)) { drops += P(rnd.nextFloat() * w, rnd.nextFloat() * h, -60f, 620f + rnd.nextFloat() * 260f, 0f, 0f, 10f + rnd.nextFloat() * 12f, 0, 0f, 9).also { it.ph2 = .45f + rnd.nextFloat() * .55f } } }
         val k = SeasonFx.speed * Theme.animIntensity.coerceIn(.2f, 2f)
         acc = (acc + dt0.coerceIn(0f, 1f / 15f)).coerceAtMost(4f / 120f)
         val t = Ui.sec(now)
@@ -126,7 +133,7 @@ class SeasonParticles {
                     else { g.radial(p.x, p.y, s * 2.6f, intArrayOf(C.a(0x66FFFFFF, al), 0x00FFFFFF)); g.circle(p.x, p.y, s, C.a(0xEEFFFFFF.toInt(), al)) } }
             }
         }
-        for (d in drops) { val len = d.s * (.45f + .35f * d.ph2); g.line(d.x, d.y, d.x - d.vx * .010f, d.y - len, .45f + .35f * d.ph2, C.a(if (se == 3) 0x44CFE4FF else 0x4DA9C8FF, (.35f + .45f * d.ph2) * (if (Theme.isLight) .55f else 1f))) }   // v12.0.11: finer, fainter streaks
+        for (d in drops) { val len = d.s * (.45f + .35f * d.ph2); g.line(d.x, d.y, d.x - d.vx * .010f, d.y - len, .45f + .35f * d.ph2, C.a(if (se == 3) 0x44CFE4FF else if (se == 4) 0x66A9C8FF else 0x4DA9C8FF, (.35f + .45f * d.ph2) * (if (Theme.isLight) .55f else 1f))) }   // v12.0.11: finer, fainter streaks
         for (q in splash) { val a = (q.ph / .28f).coerceIn(0f, 1f); g.strokeCircle(q.x, q.y, 1.5f + (1f - a) * 5f * q.s, .7f, C.a(0x88B9D3FF.toInt(), a * .7f)) }
     }
 

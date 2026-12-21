@@ -273,7 +273,7 @@ object WxScene {
             g.gradRRect(0f, h - 34f, w, 34f, 0f, 0f, h - 34f, 0f, h, intArrayOf(0x00000000, 0x88000000.toInt()))
             g.text((cur?.info?.fa ?: "") + (if (cur != null) " · ابر ${if (cur.cloudCover.isNaN()) "—" else Fa.d((cloud * 100).roundToInt())}٪ · باد ${if (cur.windSpeed.isNaN()) "—" else Fa.d(cur.windSpeed.roundToInt())} km/h" else ""), w - 12f, h - 14f, 12f, -1, 1, 1)
             g.restore()
-            if (!Ui.lite) Ui.ambient()
+            if (!Ui.reduceMotion) Ui.ambient()   // v13.1.1: the weather scene animates (≤ 30 fps, stops when idle / off-screen) also in lite
         }, pad = 0f)
     }
 }
