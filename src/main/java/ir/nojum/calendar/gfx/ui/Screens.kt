@@ -491,6 +491,10 @@ object SettingsScreen {
         val s = app.s; val h = app.host
         val out = ArrayList<Node>()
         out += Header("تنظیمات", "ظاهر، قلم، تقویم، اعلان‌ها و مکان")
+        // v13.1.1 «حالت ساده»: first row of Settings
+        out += GlassCard(Column(arrayListOf(ListItem("حالت ساده (درشت و آسان)", "تاریخ، مناسبت و اوقات اذان با نوشته‌ی خیلی درشت؛ برای سالمندان و کم‌سوها", "eye", Theme.accent,
+            trailing = Switch(Simple.on) { Simple.setOn(app, it) }),
+            Button("روشن کردن حالت ساده", "eye", filled = true) { Simple.setOn(app, true) }), gap = 10f), pad = 14f)
         // v9: clean / classic style and light / dark / follow the phone
         out += card("ظاهر برنامه", "سبک متریال ۳ اکسپرسیو (پیش‌فرض) یا سبک نجومی کلاسیک · روشن، تیره یا مطابق گوشی؛ همه‌ی بخش‌ها در هر دو سبک در دسترس‌اند", listOf(
             Seg(listOf("متریال ۳ (پیش‌فرض)", "نجومی کلاسیک"), s.kv.int("ui.style", 0)) { s.kv.put("ui.style", it); app.restyle(); h.refreshNotification() },

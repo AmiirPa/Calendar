@@ -76,6 +76,16 @@ object Shots {
                 "tap" -> { val x = a[1].toFloat(); val y = a[2].toFloat(); app.touch(TouchEvent(Ev.DOWN, x, y, Ui.now)); frame(50); app.touch(TouchEvent(Ev.UP, x, y, Ui.now)); frame(200) }
                 "back" -> app.back()
                 "home" -> { a.getOrNull(1)?.let { CleanHome.view = it.toInt() }; a.getOrNull(2)?.let { CleanHome.cal = it.toInt(); CleanHome.shownY = 0 }; app.rebuild() }
+                "simplew" -> {   // v13.1.1 «حالت ساده»: widgets 2×2 / 4×2 and the notification line, light + dark (+ launcher previews)
+                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, 35.6892, 51.3890, "Asia/Tehran"); val k2 = 3f
+                    for (dark in listOf(false, true)) { kv.put("ui.mode", if (dark) 2 else 1); app.restyle()
+                        for ((nm, ww, hh) in listOf(Triple("w2", 160f, 160f), Triple("w4", 320f, 160f), Triple("notif", 360f, ir.nojum.calendar.gfx.ui.Simple.NOTIF_H))) {
+                            val im = BufferedImage((ww * k2).toInt(), (hh * k2).toInt(), BufferedImage.TYPE_INT_ARGB); val gg = AwtG2(im, k2); Measure.g = gg
+                            if (nm == "notif") { gg.rrect(0f, 0f, ww, hh, 16f, if (dark) 0xFF2B2B2B.toInt() else 0xFFF3F3F3.toInt()); gg.translate(12f, 0f); ir.nojum.calendar.gfx.ui.Simple.paintNotif(gg, ww - 24f, hh, host.settings, t, clock, dark) }
+                            else ir.nojum.calendar.gfx.ui.Simple.paintWidget(gg, ww, hh, host.settings, t, clock, nm == "w2")
+                            gg.g2.dispose(); ImageIO.write(im, "png", File(out, "simple_${nm}_${if (dark) "dark" else "light"}.png"))
+                            if (!dark && nm != "notif") ImageIO.write(im, "png", File("$NJ/res/drawable-nodpi", "wprev_simple${if (nm == "w2") 2 else 4}.png")) } }
+                    println("simplew done") }
                 "widgets" -> {   // launcher previews (res/drawable-nodpi/wprev_*.png) + a contact sheet of every scheme
                     val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, 35.6892, 51.3890, "Asia/Tehran")
                     val res = File("$NJ/res/drawable-nodpi"); res.mkdirs()

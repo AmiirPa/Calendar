@@ -617,6 +617,14 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w9_week_info"/>
         </receiver>
+        <receiver android:name=".app.W13Simple2" android:exported="true" android:label="@string/w13_simple2">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w13_simple2_info"/>
+        </receiver>
+        <receiver android:name=".app.W13Simple4" android:exported="true" android:label="@string/w13_simple4">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w13_simple4_info"/>
+        </receiver>
         <receiver android:name=".app.DateWidget" android:exported="true" android:label="@string/widget_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>

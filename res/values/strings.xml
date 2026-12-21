@@ -22,5 +22,7 @@
     <string name="w9_zikr">تقویم نجومی · ذکر روز</string>
     <string name="w9_events">تقویم نجومی · مناسبت‌های امروز</string>
     <string name="w9_saad">تقویم نجومی · سعد و نحس</string>
+    <string name="w13_simple2">حالت ساده · کوچک (تاریخ و اذان)</string>
+    <string name="w13_simple4">حالت ساده · بزرگ (تاریخ، مناسبت و اذان)</string>
     <string name="w9_week">تقویم نجومی · هفته</string>
 </resources>

@@ -19,7 +19,13 @@ class NojumApp(val host: UiHost) : UiSurface {
     private var prev = -1
     private val trans = M3.Motion.stdSpatial(1f)   // v13.1: M3E standard spatial spring (700 / 0.9) — no bounce, settles < 300 ms
     private val screens = arrayOfNulls<ScrollView>(5)
-    val nav = BottomNav(sections, 0) { select(it) }
+    var nav = BottomNav(sections, 0) { select(it) }
+    /** v13.1.1 «حالت ساده»: three destinations, swapped in when the mode changes. */
+    val simpleSections = listOf("home" to "امروز", "calendar" to "ماه", "settings" to "تنظیمات")
+    private var navSimple = false
+    private fun fixNav() { if (Simple.on == navSimple) return; navSimple = Simple.on
+        nav = BottomNav(if (Simple.on) simpleSections else sections, 0) { select(it) }; current = 0; prev = -1; pages.clear(); for (i in screens.indices) screens[i] = null
+        nav.x = 14f; nav.measure(w - 28f); nav.y = h - bottomInset - nav.h - 10f }
     private val dialogs = ArrayList<Dialog>()
     private var toastText: String? = null; private var toastT = 0f
     private val router = TouchRouter { rootNode }
@@ -129,6 +135,7 @@ class NojumApp(val host: UiHost) : UiSurface {
             ir.nojum.calendar.gfx.data.Real.setHijriAdjust(s.kv.int("cal.hijriAdj", 0), s.kv.str("cal.hijriStarts", "")) } catch (_: Throwable) {}
         try { ir.nojum.calendar.gfx.data.Real.setPrayer(PrayerPrefs.settings(s.kv)); ir.nojum.calendar.gfx.data.Real.elevM = s.kv.float("place.elev", 0f).toDouble() } catch (_: Throwable) {}
         DateFmt.load(s.kv)
+        fixNav()
     }
 
     fun select(i: Int) { if (i == current) return; prev = current; current = i; nav.selected = i; trans.snap(0f); trans.target = 1f; ensure(i)
@@ -140,7 +147,7 @@ class NojumApp(val host: UiHost) : UiSurface {
 
     private fun ensure(i: Int) {
         if (screens[i] == null) {
-            val content = try { when (i) {
+            val content = try { if (Simple.on) when (i) { 0 -> Simple.home(this); 1 -> Simple.month(this); else -> Simple.settings(this) } else when (i) {
                 0 -> if (Theme.clean) Home13.build(this) else TodayScreen.build(this)
                 1 -> if (Theme.clean) Cal13.build(this) else ArrayList<Node>().also { it += Header("تقویم", "ماهانه · هفتگی · روزانه"); it += CleanHome.monthCalendar(this) }
                 2 -> Sky13.build(this)
@@ -181,7 +188,7 @@ class NojumApp(val host: UiHost) : UiSurface {
         if (topP != null && closing == null && topP.anim.value >= .999f && kotlin.math.abs(topP.anim.vel) < .01f && dialogs.isEmpty()) {
             drawPage(g, topP.sv, 1f, covered = false); drawToast(g); return
         }
-        if (SeasonFx.external) backdropScroll = sv.pos else bg.draw(g, w, h, sv.pos)
+        if (Simple.on) g.exact { e -> e.rect(0f, 0f, w, h, Simple.BG) } else if (SeasonFx.external) backdropScroll = sv.pos else bg.draw(g, w, h, sv.pos)
         val t = trans.step().coerceIn(0f, 1f)
         if ((t < 1f || kotlin.math.abs(trans.value - 1f) > .003f || kotlin.math.abs(trans.vel) > .01f) && prev >= 0) { Ui.frame()
             // M3 shared-axis X (RTL): outgoing fades out over the first 35 % while moving 30 dp, incoming fades in and travels 30 dp
@@ -261,7 +268,7 @@ class NojumApp(val host: UiHost) : UiSurface {
         if (e.type == Ev.DOWN) claimed = false
         val r = router.dispatch(e)
         if (Ui.holdScroll) claimed = true   // a slider/pan owned this gesture → never a section swipe
-        if (dialogs.isEmpty() && pages.isEmpty() && current != 4 && s.kv.bool("ui.swipe", true)) when (e.type) {
+        if (dialogs.isEmpty() && pages.isEmpty() && current != 4 && !Simple.on && s.kv.bool("ui.swipe", true)) when (e.type) {
             Ev.DOWN -> { fx = e.x; fy = e.y; ft = e.time }
             Ev.UP -> { val dx = e.x - fx; val dy = e.y - fy
                 if (!claimed && kotlin.math.abs(dx) > 90f && kotlin.math.abs(dx) > 2.4f * kotlin.math.abs(dy) && e.time - ft < 450 && e.y < nav.y) {

@@ -81,14 +81,18 @@ object Notif13A {
         // day/night mode — on a dark lock-screen shade in light mode the text was dark-on-dark («dimmed»). Now always an opaque card.
         // bg 0 («پیش‌فرض گوشی»): transparent — the shade's own surface shows through and the ink follows the SYSTEM night mode
         // (Resources.getSystem(), not the app's forced light/dark), so the card never turns white inside a dark shade.
-        val small = Notifier.art(ctx, (wC * dens).toInt(), (hC * dens).toInt()) { g -> g.translate(padX, 0f); Notif13.paintCollapsed(g, wC - 2 * padX, c, m, p) }
-        val big = Notifier.art(ctx, (wE * dens).toInt(), (hE * dens).toInt()) { g -> g.translate(padX, 4f); Notif13.paintExpanded(g, wE - 2 * padX, c, m, p) }
+        val simple = ir.nojum.calendar.gfx.ui.Simple.on   // v13.1.1 «حالت ساده»: one big line + holiday + next adhan, static
+        val sH = ir.nojum.calendar.gfx.ui.Simple.NOTIF_H
+        val small = if (simple) Notifier.art(ctx, (wC * dens).toInt(), (sH * dens).toInt()) { g -> g.translate(padX, 0f); ir.nojum.calendar.gfx.ui.Simple.paintNotif(g, wC - 2 * padX, sH, s, t, now, night) }
+            else Notifier.art(ctx, (wC * dens).toInt(), (hC * dens).toInt()) { g -> g.translate(padX, 0f); Notif13.paintCollapsed(g, wC - 2 * padX, c, m, p) }
+        val big = if (simple) Notifier.art(ctx, (wE * dens).toInt(), (sH * dens).toInt()) { g -> g.translate(padX, 0f); ir.nojum.calendar.gfx.ui.Simple.paintNotif(g, wE - 2 * padX, sH, s, t, now, night) }
+            else Notifier.art(ctx, (wE * dens).toInt(), (hE * dens).toInt()) { g -> g.translate(padX, 4f); Notif13.paintExpanded(g, wE - 2 * padX, c, m, p) }
         val lay = when (c.align) { 1 -> R.layout.n14_img_c; 2 -> R.layout.n14_img_l; else -> R.layout.n14_img_r }
         val rvS = RemoteViews(ctx.packageName, lay); rvS.setImageViewBitmap(R.id.n14_img, small)
         rvS.setContentDescription(R.id.n14_img, m.title + "، " + m.sub)
         val rvB = RemoteViews(ctx.packageName, lay); rvB.setImageViewBitmap(R.id.n14_img, big)
         rvB.setContentDescription(R.id.n14_img, (listOf(m.title, m.sub) + m.verdicts.map { "${it.label}: ${it.value}" } + m.nextLine + m.moon).filter { it.isNotEmpty() }.joinToString("، "))
-        if (c.chrono && m.nextMs > now && Build.VERSION.SDK_INT >= 24) {
+        if (!simple && c.chrono && m.nextMs > now && Build.VERSION.SDK_INT >= 24) {
             // the ONLY ticking element, and only when the user turned the timer on (system-ticked, no wakeups)
             val lbl = m.prayers.getOrNull(m.next)?.label ?: (rolled?.second ?: "")
             rvB.setViewVisibility(R.id.n14_crow, android.view.View.VISIBLE)
