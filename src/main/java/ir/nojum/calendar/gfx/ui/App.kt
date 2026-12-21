@@ -125,7 +125,8 @@ class NojumApp(val host: UiHost) : UiSurface {
         Sources.kv = s.kv
         Theme.load(s); bg.animate = s.particles && s.animIntensity > 0.01f
         GlassCard.strength = s.kv.float("ui.glass", 1f); GlassCard.frost = s.kv.float("ui.blur", .2f); ir.nojum.calendar.gfx.data.EarthTex.labels = s.kv.bool("earth.labels", true)
-        try { ir.nojum.calendar.gfx.data.Real.configure(s.hijriMethod, s.prayerMethod, s.showIntlDays, s.showAstroEvents); ir.nojum.calendar.gfx.data.Real.hijriAtMaghrib = s.kv.bool("cal.hijriMaghrib", false) } catch (_: Throwable) {}
+        try { ir.nojum.calendar.gfx.data.Real.configure(s.hijriMethod, s.prayerMethod, s.showIntlDays, s.showAstroEvents); ir.nojum.calendar.gfx.data.Real.hijriAtMaghrib = s.kv.bool("cal.hijriMaghrib", false)
+            ir.nojum.calendar.gfx.data.Real.setHijriAdjust(s.kv.int("cal.hijriAdj", 0), s.kv.str("cal.hijriStarts", "")) } catch (_: Throwable) {}
         try { ir.nojum.calendar.gfx.data.Real.setPrayer(PrayerPrefs.settings(s.kv)); ir.nojum.calendar.gfx.data.Real.elevM = s.kv.float("place.elev", 0f).toDouble() } catch (_: Throwable) {}
         DateFmt.load(s.kv)
     }

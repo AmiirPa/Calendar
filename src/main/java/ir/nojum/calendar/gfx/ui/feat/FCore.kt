@@ -145,9 +145,9 @@ object FT {
 /** Hijri lookups are slow far from the official table (~0.3 s): cache whole months. */
 object HijriCache {
     private class M(val start: Int, val len: Int, val y: Int, val m: Int)
-    private val months = HashMap<HijriMode, ArrayList<M>>()
+    private val months = HashMap<String, ArrayList<M>>()
     @Synchronized fun of(jdn: Int, mode: HijriMode = HijriMode.IRAN): HijriDate {
-        val l = months.getOrPut(mode) { ArrayList() }
+        val l = months.getOrPut("$mode|${Hijri.userAdjustDays}") { ArrayList() }   // review 4-H3: the user's ± correction is part of the key
         for (x in l) if (jdn >= x.start && jdn < x.start + x.len) return HijriDate(x.y, x.m, jdn - x.start + 1, mode)
         val h = Hijri.fromJdn(jdn, mode)
         val len = try { Hijri.monthLength(h.year, h.month, mode) } catch (_: Exception) { 30 }
@@ -155,7 +155,7 @@ object HijriCache {
         return h
     }
     @Synchronized fun monthLength(jdn: Int, mode: HijriMode = HijriMode.IRAN): Int {
-        of(jdn, mode); val l = months[mode]!!
+        of(jdn, mode); val l = months["$mode|${Hijri.userAdjustDays}"]!!
         return l.first { jdn >= it.start && jdn < it.start + it.len }.len
     }
 }

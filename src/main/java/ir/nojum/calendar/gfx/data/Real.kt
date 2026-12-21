@@ -64,6 +64,17 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
         hijriMode = hm; prayerSettings = ir.nojum.calendar.cal.PrayerSettings(method = pm); includeIntl = intl; includeAstro = astro
         synchronized(todayCache) { todayCache.clear() }; synchronized(monthCache) { monthCache.clear() }
     }
+    /** review 4-H3: user correction of the Iranian / astronomical lunar date (±1/±2 days, Settings › تقویم), and announced month
+     *  starts («cal.hijriStarts» = "y-m=jdn,…") that anchor the prediction beyond the official table. */
+    fun setHijriAdjust(days: Int, starts: String) {
+        val d = days.coerceIn(-2, 2); val key = "$d|$starts"
+        if (key == hijriAdjKey) return; hijriAdjKey = key
+        Hijri.userAdjustDays = -d; Hijri.clearOverrides()   // [days] shifts the DATE (+1 = one day later); Hijri's value shifts the month START
+        for (e in starts.split(',')) { val p = e.split('='); val ym = p.getOrNull(0)?.split('-'); val j = p.getOrNull(1)?.trim()?.toIntOrNull()
+            if (ym != null && ym.size == 2 && j != null) try { Hijri.setMonthStart(ym[0].trim().toInt(), ym[1].trim().toInt(), j) } catch (_: Throwable) {} }
+        Hijri.clearCaches(); synchronized(todayCache) { todayCache.clear() }; synchronized(monthCache) { monthCache.clear() }
+    }
+    @Volatile private var hijriAdjKey = "0|"
     /** v6: full prayer preferences (Asr school, Isha/Fajr angles, high latitude) on top of [configure]. */
     fun setPrayer(ps: ir.nojum.calendar.cal.PrayerSettings) {
         if (ps == prayerSettings) return

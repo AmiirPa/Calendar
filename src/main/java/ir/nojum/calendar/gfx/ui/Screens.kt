@@ -583,7 +583,11 @@ object SettingsScreen {
             // v12.0.3: weekend of each calendar's own culture (month grid red days, weekday header, «آخر هفته» ribbon)
             (0..2).flatMap { c -> val ch = Tri.WK_CHOICES[c]; val cur = s.kv.int("cal.wk.$c", Tri.WK_DEF[c])
                 seg("آخر هفته در تقویم ${Tri.calName[c]}", ch.map { it.first }, ch.indexOfFirst { it.second == cur }.coerceAtLeast(0)) { i -> s.kv.put("cal.wk.$c", ch[i].second); Tri.loadWeekend(s); app.restyle() } } +
-            seg("روش تقویم قمری", listOf("رسمی ایران", "ام‌القری", "جدولی", "نجومی"), s.hijriMethod) { s.hijriMethod = it; app.restyle(); h.rescheduleAlerts() } + listOf(
+            seg("روش تقویم قمری", listOf("رسمی ایران", "ام‌القری", "جدولی", "نجومی"), s.hijriMethod) { s.hijriMethod = it; app.restyle(); h.rescheduleAlerts() } +
+            // review 4-H3: the official Iranian table ends at 1448/10; later months are predicted (crescent visibility). A ± correction
+            // lets the user match an announced start (applies to «رسمی ایران» and «نجومی»).
+            (if (s.hijriMethod == 0 || s.hijriMethod == 3) seg("تصحیح تاریخ قمری", listOf("۲- روز", "۱- روز", "بدون تصحیح", "۱+ روز", "۲+ روز"), s.kv.int("cal.hijriAdj", 0).coerceIn(-2, 2) + 2) {
+                s.kv.put("cal.hijriAdj", it - 2); ir.nojum.calendar.gfx.data.Real.setHijriAdjust(it - 2, s.kv.str("cal.hijriStarts", "")); Ui.cacheGen++; app.restyle(); h.rescheduleAlerts() } else emptyList()) + listOf(
             sw("روزهای جهانی", "مناسبت‌های بین‌المللی", "globe", s.showIntlDays) { s.showIntlDays = it; app.restyle() },
             sw("رویدادهای نجومی", "اعتدال‌ها، انقلاب‌ها، فازهای ماه", "star", s.showAstroEvents) { s.showAstroEvents = it; app.restyle() },
             ListItem("روش اوقات شرعی", prayerMethods.getOrElse(s.prayerMethod) { prayerMethods[0] }, "clock", chevron = true) { prayerPicker(app) }))

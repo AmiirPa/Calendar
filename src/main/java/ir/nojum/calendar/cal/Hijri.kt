@@ -165,7 +165,7 @@ object Hijri {
     /** True when (y,m) in IRAN mode comes from the published official table or an injected override. */
     fun isIranMonthOfficial(y: Int, m: Int): Boolean {
         val idx = monthIndex(y, m)
-        return overrides.containsKey(idx) || idx in IR_FIRST_IDX until IRAN_TABLE_LAST_INDEX
+        return overrides.containsKey(idx) || idx in IR_FIRST_IDX..IRAN_TABLE_LAST_INDEX   // review 4-L1: the last table month is official too
     }
 
     // ---------------- generic API ----------------

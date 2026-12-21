@@ -24,7 +24,7 @@ object DayCache {
     /** Cached day info, or null while it is computed on a worker thread (the UI redraws when it lands). */
     fun get(s: Settings, jdn: Int): TodayInfo? {
         // review N-M7: the key covers every input of the day data (place, zone, all prayer preferences, hijri method)
-        val k = "${s.lat},${s.lon},${zone(s).id},${s.kv.int("prayer.method", 0)},${ir.nojum.calendar.gfx.data.Real.prayerSettings.hashCode()},${s.kv.float("place.elev", 0f)},${s.hijriMethod},${ir.nojum.calendar.gfx.data.Terms.on}"
+        val k = "${s.lat},${s.lon},${zone(s).id},${s.kv.int("prayer.method", 0)},${ir.nojum.calendar.gfx.data.Real.prayerSettings.hashCode()},${s.kv.float("place.elev", 0f)},${s.hijriMethod},${ir.nojum.calendar.gfx.data.Terms.on},${ir.nojum.calendar.cal.Hijri.userAdjustDays}"
         if (k != key) { key = k; m.clear() }
         m[jdn]?.let { return it }
         if (pending.add(jdn)) Thread({

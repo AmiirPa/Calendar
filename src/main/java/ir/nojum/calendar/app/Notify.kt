@@ -105,7 +105,8 @@ object Notifier {
     fun prefs(ctx: Context): Settings {
         val s = settings(ctx)
         DynamicColor.install(ctx); Theme.load(s)
-        try { ir.nojum.calendar.gfx.data.Real.configure(s.hijriMethod, s.prayerMethod, s.showIntlDays, s.showAstroEvents); ir.nojum.calendar.gfx.data.Real.hijriAtMaghrib = s.kv.bool("cal.hijriMaghrib", false) } catch (_: Throwable) {}
+        try { ir.nojum.calendar.gfx.data.Real.configure(s.hijriMethod, s.prayerMethod, s.showIntlDays, s.showAstroEvents); ir.nojum.calendar.gfx.data.Real.hijriAtMaghrib = s.kv.bool("cal.hijriMaghrib", false)
+            ir.nojum.calendar.gfx.data.Real.setHijriAdjust(s.kv.int("cal.hijriAdj", 0), s.kv.str("cal.hijriStarts", "")) } catch (_: Throwable) {}
         // v12.1 (#133): the background process used the method defaults (no user Fajr/Isha/Asr/offsets, no elevation) while the
         // UI used PrayerPrefs → Classic and Minimal differed by a minute. Same settings + same elevation everywhere now.
         try { ir.nojum.calendar.gfx.data.Real.setPrayer(PrayerPrefs.settings(s.kv)); ir.nojum.calendar.gfx.data.Real.elevM = s.kv.float("place.elev", 0f).toDouble() } catch (_: Throwable) {}
