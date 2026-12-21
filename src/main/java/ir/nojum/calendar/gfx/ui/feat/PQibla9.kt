@@ -216,7 +216,8 @@ object Qibla9 : FPage() {
             }
             g.strokeCircle(cx, cy, R, 2f, Theme.accent)
             // in this projection every great circle through the centre is a straight line: the qibla path is exact
-            val q = GeoMap.aeqd(lat, lon, kLat, kLon)!!
+            // review 3-H2: the projection is defined up to π (antipode); no «!!» inside a painter (Papeete, Pitcairn, Rarotonga crashed)
+            val q = GeoMap.aeqd(lat, lon, kLat, kLon, maxC = PI) ?: doubleArrayOf(0.0, 0.0)
             val kx = cx + (q[0] * scale).toFloat(); val ky = cy + (q[1] * scale).toFloat()
             g.line(cx, cy, kx, ky, 3f, Theme.accent2)
             g.circle(cx, cy, 6f, Theme.accent); g.strokeCircle(cx, cy, 10f, 2f, C.a(Theme.accent, .5f))

@@ -75,7 +75,7 @@ open class Custom(var fixedH: Float, val onTap: (() -> Unit)? = null, val painte
     /** Tap with local coordinates (for grids drawn inside one Custom). */
     var onTapAt: ((Float, Float) -> Unit)? = null
     override fun measure(width: Float): Float { w = width; h = fixedH; return h }
-    override fun draw(g: G2) { pressed = approach(pressed, if (down) 1f else 0f, 18f); g.setFit(-6f, w + 6f); try { painter(g, w, h) } finally { g.setFit(Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY) } }
+    override fun draw(g: G2) { pressed = approach(pressed, if (down) 1f else 0f, 18f); g.setFit(-6f, w + 6f); try { painter(g, w, h) } catch (t: Throwable) { Ui.onPaintError?.invoke(t) } finally { g.setFit(Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY) } }
     override fun onTouch(e: TouchEvent): Boolean {
         if (onTap == null && onTapAt == null) return false
         when (e.type) { Ev.DOWN -> down = true; Ev.UP -> { if (down && hit(e.x, e.y)) { Ui.haptic(); onTap?.invoke(); onTapAt?.invoke(e.x, e.y) }; down = false }; Ev.CANCEL -> down = false; else -> {} }

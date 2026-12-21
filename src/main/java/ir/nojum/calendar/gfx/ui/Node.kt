@@ -63,6 +63,8 @@ object Ui {
     fun second() { needSecond = true; trace?.invoke(false) }
     /** Debug/perf hook (JVM perf harness): called on every redraw request. Null in the app. */
     @JvmStatic var trace: ((Boolean) -> Unit)? = null
+    /** review 3-H2/3-M1: a painter that throws no longer closes the app — the error is logged by the host and the card stays blank. */
+    @JvmStatic var onPaintError: ((Throwable) -> Unit)? = null
     /** Wakes the render loop from a worker thread (set by the Android host view). */
     @JvmStatic var poke: (() -> Unit)? = null
     fun haptic() { host?.haptic() }

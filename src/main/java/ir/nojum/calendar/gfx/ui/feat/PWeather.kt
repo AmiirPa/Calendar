@@ -187,7 +187,7 @@ object WeatherPage : FPage() {
                 val wd = Fa.weekdays[(d.date.dayOfWeek.value + 1) % 7]
                 g.text(if (i == 0) "امروز" else wd, w, y, 13.5f, Theme.TEXT, 1, if (i == 0) 2 else 1)
                 WxIcon.draw(g, d.info.iconKey(true), w - 104f, y, 30f)
-                if (d.precipProbMax >= 10) g.text("${Fa.d(d.precipProbMax.roundToInt())}٪", w - 136f, y, 10.5f, FW.BLUE, 1, 1)
+                if (!d.precipProbMax.isNaN() && d.precipProbMax >= 10) g.text("${Fa.d(d.precipProbMax.roundToInt())}٪", w - 136f, y, 10.5f, FW.BLUE, 1, 1)
                 val bx0 = 44f; val bx1 = w - 176f; val bw = bx1 - bx0
                 g.rrect(bx0, y - 3f, bw, 6f, 3f, 0x16FFFFFF)
                 val xa = bx1 - bw * ((d.tMin - lo) / span).toFloat(); val xb = bx1 - bw * ((d.tMax - lo) / span).toFloat()
@@ -247,7 +247,7 @@ object WxScene {
         val cur = r.current
         return GlassCard(Custom(210f) { g, w, h ->
             val key = cur?.icon ?: "unknown"; val day = cur?.isDay != false; val t = Ui.sec()
-            val cloud = ((cur?.cloudCover ?: 30.0) / 100.0).toFloat(); val wind = ((cur?.windSpeed ?: 5.0) / 40.0).toFloat().coerceIn(.05f, 1.5f)
+            val cloud = ((cur?.cloudCover?.takeIf { !it.isNaN() } ?: 30.0) / 100.0).toFloat().coerceIn(0f, 1f); val wind = ((cur?.windSpeed?.takeIf { !it.isNaN() } ?: 5.0) / 40.0).toFloat().coerceIn(.05f, 1.5f)   // review 3-M1: NaN-safe
             val sky = if (day) intArrayOf(C.mix(0xFF2E7BD6.toInt(), 0xFF5B6475.toInt(), cloud), C.mix(0xFF8CC8FF.toInt(), 0xFF9AA3B0.toInt(), cloud)) else intArrayOf(0xFF04061A.toInt(), C.mix(0xFF1A2050.toInt(), 0xFF2A2D3A.toInt(), cloud))
             g.save(); g.clipRRect(0f, 0f, w, h, 18f); g.gradRRect(0f, 0f, w, h, 18f, 0f, 0f, 0f, h, sky)
             if (!day) for (st in starsW) g.circle(st[0] * w, st[1] * h, .9f, C.a(-1, ((.5f + .5f * sin(t * 1.7f + st[2])) * (1f - cloud)).coerceIn(0f, 1f)))
@@ -271,7 +271,7 @@ object WxScene {
             if (key.contains("fog")) for (i in 0 until 5) { val y = 60f + i * 28f; val off = sin(t * .3f + i) * 30f; g.rrect(-40f + off, y, w + 80f, 16f, 8f, 0x33FFFFFF) }
             if (wind > .6f) for (i in 0 until 6) { val y = 40f + i * 26f; val x = ((t * 220f + i * 90f) % (w + 120f)) - 60f; g.line(x, y, x + 50f, y, 1.2f, 0x55FFFFFF) }
             g.gradRRect(0f, h - 34f, w, 34f, 0f, 0f, h - 34f, 0f, h, intArrayOf(0x00000000, 0x88000000.toInt()))
-            g.text((cur?.info?.fa ?: "") + (if (cur != null) " · ابر ${Fa.d((cloud * 100).roundToInt())}٪ · باد ${Fa.d(cur.windSpeed.roundToInt())} km/h" else ""), w - 12f, h - 14f, 12f, -1, 1, 1)
+            g.text((cur?.info?.fa ?: "") + (if (cur != null) " · ابر ${if (cur.cloudCover.isNaN()) "—" else Fa.d((cloud * 100).roundToInt())}٪ · باد ${if (cur.windSpeed.isNaN()) "—" else Fa.d(cur.windSpeed.roundToInt())} km/h" else ""), w - 12f, h - 14f, 12f, -1, 1, 1)
             g.restore()
             if (!Ui.lite) Ui.ambient()
         }, pad = 0f)

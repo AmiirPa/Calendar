@@ -50,6 +50,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         setupWindow()
         try { FontManager.load(this, settings) } catch (t: Throwable) { Log.e(NjApp.TAG, "font", t); settings.customFont = ""; FontManager.load(this, settings) }
         Ui.host = this
+        ir.nojum.calendar.gfx.ui.Ui.onPaintError = { t -> Log.e(NjApp.TAG, "paint", t) }   // review 3-H2/3-M1: a failing card is logged, never fatal
         val a = NojumApp(this)
         a.onError = { m, t -> Log.e(NjApp.TAG, m, t) }
         app = a
@@ -79,6 +80,9 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         handleOpen(intent)
         if (!kv.sp.getBoolean("first.perms.asked", false)) {
             kv.put("first.perms.asked", true)
+            // review 1-M7: the default coordinates (Tehran) always go with the Tehran zone; a phone set to another zone is asked for its place
+            if (!kv.sp.contains("place.tz") && !kv.sp.contains("place.name")) { kv.sp.edit().putString("place.tz", "Asia/Tehran").putString("place.cc", "IR").apply()
+                if (java.util.TimeZone.getDefault().id != "Asia/Tehran") { kv.put("mig.1311.place", true); askConfirmPlace() } }
             offerMigration()
             askFirstRunPermissions()
         } else resetAutoPlace()
@@ -254,8 +258,12 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         ticker.postDelayed(this, 60_000L - System.currentTimeMillis() % 60_000L + 30L)
     } }
     private var lastMinute = 0L; private var lastTickJdn = 0
+    // review 3-L9: the reflective hook is resolved once per (class, method, arity) — not on every compass sensor event
+    private val hookCache = HashMap<String, java.lang.reflect.Method?>()
     private fun featStatic(cls: String, m: String, vararg a: Any?): Any? = try {
-        Class.forName("ir.nojum.calendar.gfx.ui.feat.$cls").methods.firstOrNull { it.name == m && it.parameterTypes.size == a.size }?.invoke(null, *a)
+        val k = "$cls.$m/${a.size}"
+        val mt = if (hookCache.containsKey(k)) hookCache[k] else (try { Class.forName("ir.nojum.calendar.gfx.ui.feat.$cls").methods.firstOrNull { it.name == m && it.parameterTypes.size == a.size } } catch (_: Throwable) { null }).also { hookCache[k] = it }
+        mt?.invoke(null, *a)
     } catch (t: Throwable) { Log.w(NjApp.TAG, "hook $cls.$m", t); null }
     private var compassOn = false
     private fun compass(on: Boolean) {
@@ -267,7 +275,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         else if (!on && compassOn) { sm.unregisterListener(this); compassOn = false; featStatic("QiblaPage", "setHeading", null as Float?); featStatic("Qibla9", "clearSensor") }
     }
     private val rotM = FloatArray(9); private val ori = FloatArray(3); private var smooth = Float.NaN
-    private var decl = Float.NaN; private var magAcc = -1; private var fieldUT = Float.NaN
+    private var decl = Float.NaN; private var magAcc = -1; private var fieldUT = Float.NaN; private var declKey = ""; @Volatile private var trueHeading = 0f
     override fun onSensorChanged(e: android.hardware.SensorEvent) {
         if (e.sensor.type == android.hardware.Sensor.TYPE_MAGNETIC_FIELD) {
             fieldUT = Math.sqrt((e.values[0] * e.values[0] + e.values[1] * e.values[1] + e.values[2] * e.values[2]).toDouble()).toFloat(); magAcc = e.accuracy; return }
@@ -275,6 +283,12 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
             android.hardware.SensorManager.getRotationMatrixFromVector(rotM, e.values); android.hardware.SensorManager.getOrientation(rotM, ori)
             var az = Math.toDegrees(ori[0].toDouble()).toFloat(); az = (az + 360f) % 360f
             smooth = if (smooth.isNaN()) az else { var d = az - smooth; if (d > 180) d -= 360; if (d < -180) d += 360; (smooth + d * .2f + 360f) % 360f }
+            // review 3-H1: the rotation vector gives a MAGNETIC azimuth; Compass6 draws true bearings (qibla, Sun, Moon) → true heading =
+            // magnetic + WMM declination of the CURRENT place (recomputed when the place changes)
+            val s0 = settings; val dk = "${s0.lat},${s0.lon}"
+            if (dk != declKey) { declKey = dk; try { decl = android.hardware.GeomagneticField(s0.lat, s0.lon, s0.kv.float("place.elev", 0f), System.currentTimeMillis()).declination } catch (_: Throwable) {} }
+            trueHeading = ((smooth + (if (decl.isNaN()) 0f else decl)) % 360f + 360f) % 360f
+            if (ir.nojum.calendar.gfx.ui.V6Hooks.heading == null) ir.nojum.calendar.gfx.ui.V6Hooks.heading = { if (compassOn) trueHeading else null }
             featStatic("QiblaPage", "setHeading", smooth); featStatic("Qibla9", "setSensor", az, decl, magAcc, fieldUT); V6Android.tilt = floatArrayOf(Math.toDegrees(ori[1].toDouble()).toFloat(), Math.toDegrees(ori[2].toDouble()).toFloat()); Ui.frame(); view?.postInvalidateOnAnimation()
         } catch (_: Throwable) {}
     }
