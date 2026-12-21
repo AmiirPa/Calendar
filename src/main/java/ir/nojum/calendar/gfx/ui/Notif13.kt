@@ -49,7 +49,7 @@ object Notif13 {
     /** Every key that changes what is posted. Part of the post signature → a changed setting can never be skipped as «same». */
     val KEYS = listOf("nt.layout", "n12.font", "n12.size", "n12.align", "nt.bg", "nt.chrono", "nt.vcolors", "nt.verdict", "notif.prayerRow", "notif.moon",
         "notif.occasion", "notif.sun", "notif.countdown", "notif.weekday", "notif.cal.j", "notif.cal.h", "notif.cal.g", "notif.primary", "notif.holidayRed",
-        "nt.fgs", "ui.faDigits", "ui.digits", "terms.plain", "fmt.h12", "fmt.j", "fmt.h", "fmt.g", "fmt.wd", "notif.iconStyle", "notif.iconDigits", "notif.iconCal", "fmt.wdigits", "font.custom", "notif.tmrw", "notif.tmrwHour", "src.show", "src.notif", "notif.nextLine")   // #103: app font / notif digits re-post live
+        "nt.fgs", "ui.faDigits", "ui.digits", "terms.plain", "fmt.h12", "fmt.j", "fmt.h", "fmt.g", "fmt.wd", "notif.iconStyle", "notif.iconDigits", "notif.iconCal", "fmt.wdigits", "font.custom", "notif.tmrw", "notif.tmrwHour", "src.show", "src.notif", "notif.nextLine", "ui.simple")   // #103: app font / notif digits re-post live
     fun sig(kv: KV): String = KEYS.joinToString(",") { it + "=" + (kv.raw(it) ?: "") }
 
     // ------------------------------------------------------------------ builder flags (bug 36)

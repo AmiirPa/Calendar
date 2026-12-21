@@ -171,9 +171,12 @@ object Theme {
     private val m get() = M3.c
     val BG: Int get() = if (clean) m.background else if (light) 0xFFF4F3FB.toInt() else 0xFF000000.toInt()
     val TEXT: Int get() = if (clean) m.onSurface else if (isLight) 0xFF1A1D3D.toInt() else 0xFFF1F0FA.toInt()
-    val TEXT2: Int get() = if (clean) m.onSurfaceVariant else if (isLight) 0xFF4B4F72.toInt() else 0xB8E6E3F5.toInt()
+    /** review 1-H1 (ui.hiContrast): secondary text takes the primary text colour, captions the secondary one. */
+    @JvmStatic @Volatile var hiContrast = false
+    val TEXT2: Int get() = if (hiContrast) TEXT0 else if (clean) m.onSurfaceVariant else if (isLight) 0xFF4B4F72.toInt() else 0xB8E6E3F5.toInt()
     /** Captions / hints: neutral-variant tone 45 (light) / 70 (dark) — AA (≥ 4.5:1) on tiles and on the backdrop. */
-    val TEXT3: Int get() = if (clean) m.nv.t(if (isLight) 42 else 72) else if (isLight) 0xFF7E82A3.toInt() else 0x73D9D2EE
+    private val TEXT0: Int get() = if (clean) m.onSurface else if (isLight) 0xFF1A1D3D.toInt() else 0xFFF1F0FA.toInt()
+    val TEXT3: Int get() = if (hiContrast) (if (clean) m.onSurfaceVariant else if (isLight) 0xFF33364F.toInt() else 0xFFE6E3F5.toInt()) else if (clean) m.nv.t(if (isLight) 42 else 72) else if (isLight) 0xFF7E82A3.toInt() else 0x73D9D2EE
     val GLASS_TOP: Int get() = if (isLight) 0x0F3A3F8F else 0x1FFFFFFF
     val GLASS_BOTTOM: Int get() = if (isLight) 0x063A3F8F else 0x0AFFFFFF
     val HAIRLINE: Int get() = if (clean) m.outlineVariant else if (isLight) 0x1C2A2F7A else 0x24FFFFFF
@@ -245,10 +248,13 @@ object Theme {
         Ui.lite = s.kv.bool("ui.lite", true)
         Ui.saver = when (s.kv.int("ui.saver", 0)) { 1 -> true; 2 -> false; else -> Ui.systemPowerSave }
         try { ir.nojum.calendar.gfx.ui.occasion.OccasionFx.powerSave = Ui.saver } catch (_: Throwable) {}
-        Ui.reduceMotion = s.kv.bool("ui.reduceMotion", false) || Ui.systemReduceMotion
+        val motion = s.kv.int("ui.motion", 0)   // review 1-H1 (#124): 0 full · 1 low (15 fps ambient) · 2 off
+        Ui.ambientFps = if (motion == 1) 15 else 30
+        Simple.on = s.kv.bool("ui.simple", false)   // v13.1.1 «حالت ساده»: no animation at all
+        Ui.reduceMotion = s.kv.bool("ui.reduceMotion", false) || Ui.systemReduceMotion || motion == 2 || Simple.on
         ir.nojum.calendar.gfx.data.Terms.on = s.kv.bool("ui.plainTerms", true)
         val kv = s.kv
-        radiusK = kv.float("gfx.radius", 1f); gapK = kv.float("gfx.gap", 1f); cardFill = kv.float("gfx.cardFill", 0f); meteorRate = kv.float("gfx.meteors", 1f)
+        radiusK = kv.float("gfx.radius", 1f); gapK = kv.float("gfx.gap", 1f) * floatArrayOf(.78f, 1f, 1.28f)[kv.int("ui.density", 1).coerceIn(0, 2)]   /* review 1-H1: ui.density */; hiContrast = kv.bool("ui.hiContrast", false); Ui.paraAlign = kv.int("ui.align", 0); cardFill = kv.float("gfx.cardFill", 0f); meteorRate = kv.float("gfx.meteors", 1f)
         Ui.renderCache = kv.bool("perf.cache", true)
         Ui.scrollFx = kv.int("ui.scrollFx", 0).coerceIn(0, 5)   // v12.0.11 item 40b
         if (kv.bool("theme.seasonAuto", false)) presetIdx = 6 + SeasonFx.currentSeason()

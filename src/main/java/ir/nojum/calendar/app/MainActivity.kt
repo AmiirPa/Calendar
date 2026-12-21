@@ -50,6 +50,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         setupWindow()
         try { FontManager.load(this, settings) } catch (t: Throwable) { Log.e(NjApp.TAG, "font", t); settings.customFont = ""; FontManager.load(this, settings) }
         Ui.host = this
+        try { ir.nojum.calendar.gfx.ui.Simple.sysFont = resources.configuration.fontScale } catch (_: Throwable) {}   // «حالت ساده» follows the phone font size
         ir.nojum.calendar.gfx.ui.Ui.onPaintError = { t -> Log.e(NjApp.TAG, "paint", t) }   // review 3-H2/3-M1: a failing card is logged, never fatal
         val a = NojumApp(this)
         a.onError = { m, t -> Log.e(NjApp.TAG, m, t) }
@@ -77,13 +78,19 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
             app?.rebuild(); view?.invalidate()
             Thread { try { Notifier.refreshAll(applicationContext) } catch (t: Throwable) { Log.e(NjApp.TAG, "refresh", t) } }.start()
         }
+        // review 1-H1 (ui.startPage): a cold start without a deep link opens the chosen start page
+        val deep = intent?.hasExtra("open") == true || intent?.hasExtra("fullText") == true
         handleOpen(intent)
+        if (savedInstanceState == null && !deep) kv.str("ui.startPage", "").takeIf { it.isNotEmpty() }?.let { p -> try { if (app?.hasFeature(p) == true) app?.openFeature(p); Unit } catch (t: Throwable) { Log.w(NjApp.TAG, "start page", t) } }
+        applyNightFilter()
+        if (ir.nojum.calendar.gfx.ui.Simple.on) initTts()
         if (!kv.sp.getBoolean("first.perms.asked", false)) {
             kv.put("first.perms.asked", true)
             // review 1-M7: the default coordinates (Tehran) always go with the Tehran zone; a phone set to another zone is asked for its place
             if (!kv.sp.contains("place.tz") && !kv.sp.contains("place.name")) { kv.sp.edit().putString("place.tz", "Asia/Tehran").putString("place.cc", "IR").apply()
                 if (java.util.TimeZone.getDefault().id != "Asia/Tehran") { kv.put("mig.1311.place", true); askConfirmPlace() } }
             offerMigration()
+            offerSimple()
             askFirstRunPermissions()
         } else resetAutoPlace()
     }
@@ -449,8 +456,21 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         name == "adhanPreview" -> { startActivity(Intent(this, AdhanActivity::class.java).putExtra("title", "وقت اذان ظهر").putExtra("text", "پیش‌نمایش نمایش تمام‌صفحه").putExtra("prayer", arg.toIntOrNull() ?: 1)); true }
         name == "testAlarm" -> { val secs = arg.toIntOrNull() ?: 60; Thread { try { Alerts.scheduleTest(applicationContext, secs) } catch (t: Throwable) { Log.w(NjApp.TAG, "test alarm", t) } }.start(); true }
         name == "diag" -> { Diag.fill(this); true }
+        // v13.1.1 «حالت ساده»: read aloud (Persian TextToSpeech, only when the phone has a Persian voice)
+        name == "ttsInit" -> { initTts(); true }
+        name == "speak" -> { val t = tts; if (t != null && ir.nojum.calendar.gfx.ui.Simple.ttsOk) t.speak(arg, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "nj") else initTts(); true }
+        // review 1-H1: the actions of Settings › تنظیمات نجوم علمی (were missing → «else -> false»)
+        name == "astroAlerts" || name == "settingsChanged" -> { val c = applicationContext; Thread { try { Alerts.scheduleAll(c); Notifier.refreshAll(c) } catch (t: Throwable) { Log.w(NjApp.TAG, "replan", t) } }.start(); app?.restyle(); true }
+        name == "nightFilter" -> { applyNightFilter(); app?.restyle(); view?.invalidate(); true }
         name == "fullScreenPerm" -> { if (Build.VERSION.SDK_INT >= 34) startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).setData(android.net.Uri.parse("package:" + packageName))); true }
         else -> false } } catch (t: Throwable) { Log.w(NjApp.TAG, "action $name", t); app?.toast("این گزینه روی این گوشی در دسترس نیست"); false }
+    /** review 1-H1 (ui.nightRed): observing mode — the whole window through a red-only colour matrix (luminance → red channel). */
+    private fun applyNightFilter() { try {
+        val on = settings.kv.bool("ui.nightRed", false); val d = window.decorView
+        if (on) { val m = android.graphics.ColorMatrix(floatArrayOf(.30f, .59f, .11f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 1f, 0f))
+            d.setLayerType(View.LAYER_TYPE_HARDWARE, android.graphics.Paint().apply { colorFilter = android.graphics.ColorMatrixColorFilter(m) }) }
+        else d.setLayerType(View.LAYER_TYPE_NONE, null)
+    } catch (t: Throwable) { Log.w(NjApp.TAG, "night", t) } }
     override fun back() { onBackPressed() }
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         val k = event.keyCode
@@ -463,6 +483,22 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
     }
 
     // ------------------------------------------------------------------------------------------ permissions & location
+    private var tts: android.speech.tts.TextToSpeech? = null
+    private fun initTts() { if (tts != null) return
+        try { tts = android.speech.tts.TextToSpeech(applicationContext) { st ->
+            val ok = st == android.speech.tts.TextToSpeech.SUCCESS && try { val loc = java.util.Locale("fa", "IR"); val r = tts?.isLanguageAvailable(loc) ?: -2
+                if (r >= android.speech.tts.TextToSpeech.LANG_AVAILABLE) { tts?.language = loc; true } else false } catch (_: Throwable) { false }
+            ir.nojum.calendar.gfx.ui.Simple.ttsOk = ok
+            runOnUiThread { if (ok && ir.nojum.calendar.gfx.ui.Simple.on) app?.rebuild() } } } catch (t: Throwable) { Log.w(NjApp.TAG, "tts", t) } }
+    /** v13.1.1: the first launch offers «حالت ساده» once, in large plain words. */
+    private fun offerSimple() { try {
+        val tv = android.widget.TextView(this).apply { text = "نوشته‌ها خیلی درشت و صفحه‌ها ساده باشند؟\n\nفقط تاریخ امروز، مناسبت و اوقات اذان نشان داده می‌شود. بعداً در «تنظیمات» می‌توانید عوضش کنید."
+            textSize = 22f; setPadding(48, 40, 48, 8); textDirection = View.TEXT_DIRECTION_RTL; try { typeface = FontManager.face(0) } catch (_: Throwable) {} }
+        android.app.AlertDialog.Builder(this).setTitle("حالت ساده").setView(tv)
+            .setPositiveButton("بله، حالت ساده") { _, _ -> app?.let { ir.nojum.calendar.gfx.ui.Simple.setOn(it, true) } }
+            .setNegativeButton("نه، حالت کامل", null).show().also { d -> for (b in listOf(android.content.DialogInterface.BUTTON_POSITIVE, android.content.DialogInterface.BUTTON_NEGATIVE)) d.getButton(b)?.let { it.textSize = 20f; it.minHeight = (56 * resources.displayMetrics.density).toInt() } }
+    } catch (t: Throwable) { Log.w(NjApp.TAG, "simple offer", t) } }
+    override fun onDestroy() { try { tts?.shutdown() } catch (_: Throwable) {}; tts = null; super.onDestroy() }
     private fun askFirstRunPermissions() {
         val want = ArrayList<String>()
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) want += Manifest.permission.POST_NOTIFICATIONS

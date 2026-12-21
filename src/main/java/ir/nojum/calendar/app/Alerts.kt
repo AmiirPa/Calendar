@@ -204,7 +204,8 @@ object Alerts {
         planSnooze(ctx, s)
         // ---- v12.0.6: «تاریخ و اذان» clock-widget style highlights the next prayer → one NON-waking refresh at the next prayer time
         try { val ids = android.appwidget.AppWidgetManager.getInstance(ctx).getAppWidgetIds(android.content.ComponentName(ctx, W12Clock::class.java))
-            val need = ids.any { id -> ir.nojum.calendar.gfx.ui.WClock12.style(Settings(WidgetKV(s.kv, id))) == 5 }
+            val need = ids.any { id -> ir.nojum.calendar.gfx.ui.WClock12.style(Settings(WidgetKV(s.kv, id))) == 5  } ||
+                listOf(W13Simple2::class.java, W13Simple4::class.java).any { android.appwidget.AppWidgetManager.getInstance(ctx).getAppWidgetIds(android.content.ComponentName(ctx, it)).isNotEmpty() }   // «حالت ساده» widgets show the next adhan
             val z = zone(s); val t = ir.nojum.calendar.gfx.data.Providers.today.today(now, s.lat.toDouble(), s.lon.toDouble(), z.id)
             val d0 = java.time.LocalDate.now(z).atStartOfDay(z).toInstant().toEpochMilli()
             val nx = t.prayer.map { d0 + it.minutesOfDay * 60_000L + 30_000L }.filter { it > now }.minOrNull()
@@ -219,8 +220,12 @@ object Alerts {
         // ---- v12.0.5: eclipse visible here → Salat al-Ayat alert at its local start (Shari.eclipses, cached per place and day)
         try { val e = if (NotifTypes.on(s.kv, "ayat")) nextAyat(s, now) else null
             if (e != null) setClock(ctx, RC_AYAT, "ayat", maxOf(e.startMs, now + 5_000L), e.endMs) else cancel(ctx, RC_AYAT) } catch (e: Throwable) { Log.w(NjApp.TAG, "ayat", e) }
+        // ---- review 1-H1: astronomical alerts (Settings › تنظیمات نجوم علمی › اعلان‌های نجومی): one informational, Doze-batched entry
+        try { val nx = if (AstroAlerts.anyOn(s)) AstroAlerts.next(s, now) else null
+            if (nx != null) set(ctx, RC_ASTRO, "astro", nx.first, nx.second.ms) else cancel(ctx, RC_ASTRO) } catch (e: Throwable) { Log.w(NjApp.TAG, "astro plan", e) }
         commit(ctx)
     }
+    private const val RC_ASTRO = 59; private const val ID_ASTRO = 109
     private var ayatKey = ""; private var ayatList: List<ir.nojum.calendar.gfx.data.Shari.Ecl> = emptyList()
     private fun nextAyat(s: Settings, now: Long): ir.nojum.calendar.gfx.data.Shari.Ecl? {
         val key = "${s.lat}|${s.lon}|${now / 86_400_000L}"
@@ -347,6 +352,11 @@ object Alerts {
                 for (z in due) postT(ctx, z.nid, NotifTypes.Msg(z.f[0], z.f[1], z.f[2], z.f[3], z.f[4], z.f[5], z.f[6], z.at, z.f[7]), null, z.key)
             } catch (t: Throwable) { Log.w(NjApp.TAG, "snooze fire", t) }
             "salawat" -> if (!late) Salawat.fire(ctx, s, at, x.toInt())
+            "astro" -> if (!late || System.currentTimeMillis() < x + 30 * 60_000L) try {   // review 1-H1
+                val e = AstroAlerts.upcoming(s, at - 2 * 3_600_000L - AstroAlerts.leadMs(s)).firstOrNull { it.ms == x }
+                if (e != null && AstroAlerts.on(s, e.key)) { val (t, b) = AstroAlerts.message(s, e)
+                    postT(ctx, ID_ASTRO, NotifTypes.Msg("reminder", t, "رویداد نجومی", "", b, "", "محاسبه‌ی نجومی برای افق ${s.placeName}", at), null, "astro") }
+            } catch (t: Throwable) { Log.w(NjApp.TAG, "astro fire", t) }
             "ayat" -> if (NotifTypes.on(s.kv, "ayat") && System.currentTimeMillis() < x) try { val e = nextAyat(s, at - 60_000L)
                 if (e != null) postT(ctx, ID_AYAT, NotifTypes.Msg("ayat", e.title + " آغاز شد", "نماز آیات", "",
                     "از ${fmt(e.startMs)} تا ${fmt(e.endMs)} (بیشینه ${fmt(e.maxMs)}) به افق شما.\nوقت نماز آیات از آغاز گرفتگی تا پایان آن است.", "",

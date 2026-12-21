@@ -97,8 +97,14 @@ class Label(var text: String, var size: Float = 14f, var color: Int = Theme.TEXT
     }
     override fun draw(g: G2) {
         val s = Theme.ts(size); var cy = s * lh / 2
-        val ax = when (align) { 1 -> w; 0 -> w / 2; else -> 0f }
-        for (l in lines) { g.text(l, ax, cy, size, color, align, weight); cy += s * lh }
+        // review 1-H1 (ui.align): paragraphs (≥ 2 lines, default right-aligned) follow Settings › جهت متن — auto (Latin text left),
+        // right, centre or left; single-line labels keep their layout alignment
+        var al = align
+        if (al == 1 && lines.size >= 2) al = when (Ui.paraAlign) { 1 -> 1; 2 -> 0; 3 -> -1; else -> if (latinFirst(text)) -1 else 1 }
+        val ax = when (al) { 1 -> w; 0 -> w / 2; else -> 0f }
+        for (l in lines) { g.text(l, ax, cy, size, color, al, weight); cy += s * lh }
+    }
+    private fun latinFirst(t: String): Boolean { for (c in t) { if (c in 'A'..'Z' || c in 'a'..'z') return true; if (c in '\u0600'..'\u06FF' || c in '\uFB50'..'\uFEFF') return false }; return false
     }
 }
 

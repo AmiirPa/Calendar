@@ -31,7 +31,9 @@ object Holi {
         3 -> M3.hct(305.0, 44.0, if (dk) 75.0 else 45.0); 4 -> M3.c.sun; 5 -> M3.hct(195.0, 40.0, if (dk) 75.0 else 42.0); else -> M3.c.tertiary } }
     fun dot(t: Int): Int { val pick = kv()?.int("dot.k$t", 0) ?: 0; return if (pick == 0) defDot(t) else pick or 0xFF000000.toInt() }
     fun typeOf(o: Occasion): Int = when { o.holiday -> 0; o.kind == 0 -> 1; o.kind == 1 -> 2; o.kind == 2 -> 3; o.kind == 3 -> 4; o.kind == 4 -> 5; else -> 6 }
-    fun color(o: Occasion) = dot(typeOf(o))
+    /** review 1-H1 (kw.on / kw.list, Settings › رنگ واژه‌ها): a keyword colour («شهادت» red, «ولادت» green …) wins over the type colour. */
+    fun color(o: Occasion): Int = (if (o.kind != 3) try { kwColor?.invoke(o.title) } catch (_: Throwable) { null } else null)?.let { aa(it, M3.c.tile) } ?: dot(typeOf(o))
+    @JvmStatic @Volatile var kwColor: ((String) -> Int?)? = null
 }
 
 /**

@@ -101,7 +101,7 @@ object Tri {
     /** «تعطیل» when a holiday occasion falls on the day, «آخر هفته» for a plain weekend day. */
     fun offLabel(c: Int, jdn: Int): String = if (eventsFor(c, jdn).any { it.holiday }) "تعطیل" else "آخر هفته"
     fun fmt(s: Settings, c: Int, jdn: Int): String { val d = ymd(s, c, jdn); return "${Fa.d(d[2])} ${monthName(c, d[1])} ${Fa.d(d[0])}" }
-    fun kindColor(o: Occasion): Int = if (Theme.clean) Holi.color(o) else when { o.holiday -> Theme.RED; o.kind == 1 -> 0xFF0F8F8A.toInt(); o.kind == 2 -> 0xFF2F7DE1.toInt(); o.kind == 3 -> 0xFFB7791F.toInt(); o.kind == 4 -> 0xFF2F9E62.toInt(); else -> Theme.accent }
+    fun kindColor(o: Occasion): Int = if (Theme.clean) Holi.color(o) else (if (o.kind != 3) try { Holi.kwColor?.invoke(o.title) } catch (_: Throwable) { null } else null) ?: when { o.holiday -> Theme.RED; o.kind == 1 -> 0xFF0F8F8A.toInt(); o.kind == 2 -> 0xFF2F7DE1.toInt(); o.kind == 3 -> 0xFFB7791F.toInt(); o.kind == 4 -> 0xFF2F9E62.toInt(); else -> Theme.accent }
     val kindName = listOf("مناسبت شمسی", "مناسبت قمری", "مناسبت میلادی", "نجومی", "تکمیلی")
 }
 

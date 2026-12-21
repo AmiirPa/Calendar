@@ -7,7 +7,8 @@ import ir.nojum.calendar.gfx.ui.feat.*
 /**
  * v12.1 global settings (G120 G029 G140 G141 G214 G278 G279 G287 G288 G261–G274 #110 #122 #124 #126 #131 #132).
  * Keys are read by: V121 (trad.show, refr.*, sky.bortle), MainActivity (ui.nightRed, ui.hiContrast, ui.startPage),
- * app/AstroAlerts121 (astro.n.*), Theme/NText (kw.*), FInput (input.kbd). Each row names where it applies.
+ * app/AstroAlerts + Alerts (astro.n.*), Theme (ui.hiContrast, ui.density, ui.align), MonthGrid Holi (kw.*), FInput (input.system),
+ * Notif13A (notif.tmrw). review 1-H1: every row here is read by the app.
  */
 object Settings121 : P121() {
     val START = listOf("" to "پیش‌فرض (خانه)", "v121-today" to "امروز نجومی", "v121-events" to "تقویم رویدادهای نجومی", "planetarium" to "افلاک‌نما", "prayer" to "اوقات شرعی", "v121-occextra" to "مناسبت‌های تکمیلی")
@@ -25,7 +26,7 @@ object Settings121 : P121() {
         out += FW.card(FW.title("صفحه‌ی شروع", "هنگام باز کردن برنامه"), SelChips(START.map { it.second }, START.indexOfFirst { it.first == kv.str("ui.startPage", "") }.coerceAtLeast(0)) { kv.put("ui.startPage", START[it].first); refresh() })
         out += FW.card(FW.title("فشردگی (#۱۲۲)", "اندازه‌ی فاصله‌ها، گوشه‌ها و کارت‌ها"), SelChips(listOf("فشرده", "معمولی", "بزرگ"), kv.int("ui.density", 1)) { kv.put("ui.density", it); app.host.action("settingsChanged"); refresh() })
         out += FW.card(FW.title("حرکت و انیمیشن (#۱۲۴)", "در حالت صرفه‌جویی باتری و «حذف انیمیشن» سیستم همیشه کم/خاموش"), SelChips(listOf("کامل", "کم", "خاموش"), kv.int("ui.motion", 0)) { kv.put("ui.motion", it); kv.put("theme.anim", listOf(1f, .4f, 0f)[it]); app.host.action("settingsChanged"); refresh() })
-        out += FW.card(FW.title("کیبورد جست‌وجو (#۱۳۱)", ""), SelChips(listOf("کیبورد گوشی", "کیبورد داخلی برنامه"), kv.int("input.kbd", 0)) { kv.put("input.kbd", it); refresh() })
+        out += FW.card(FW.title("کیبورد جست‌وجو (#۱۳۱)", ""), SelChips(listOf("کیبورد گوشی", "کیبورد داخلی برنامه"), if (kv.bool("input.system", true)) 0 else 1) { kv.put("input.system", it == 0); refresh() })   // review 1-H1: the key FInput reads
         out += FW.title("محاسبه")
         out += FW.card(FW.title("شکست نور جو", "در ارتفاع‌ها، طلوع و غروب صفحه‌های ۱۲.۱"), SelChips(listOf("بدون شکست (هندسی)", "استاندارد ۱۰۱۰ hPa و ۱۰°C", "سفارشی"), kv.int("refr.model", 1)) { kv.put("refr.model", it); refresh() },
             *(if (kv.int("refr.model", 1) == 2) arrayOf<Node>(Slider(kv.float("refr.p", 1010f), 600f, 1050f, 5f, format = { Fa.d(it.toInt()) + " hPa" }) { kv.put("refr.p", it) },
@@ -34,10 +35,11 @@ object Settings121 : P121() {
         out += FW.card(FW.title("اعلان‌های نجومی", "هر دسته جدا؛ زمان پیش از رویداد"),
             *ALERTS.map { (k, t) -> ListItem(t, null, "bell", Theme.accent, trailing = Switch(kv.bool("astro.n.$k", k == "phase" || k == "eclipse" || k == "rare")) { kv.put("astro.n.$k", it); app.host.action("astroAlerts"); refresh() }) as Node }.toTypedArray(),
             SelChips(listOf("همان لحظه", "۱۰ دقیقه پیش", "۱ ساعت پیش", "۱ روز پیش"), listOf(0, 10, 60, 1440).indexOf(kv.int("astro.n.lead", 10)).coerceAtLeast(0)) { kv.put("astro.n.lead", listOf(0, 10, 60, 1440)[it]); app.host.action("astroAlerts"); refresh() },
-            FW.note("اعلان‌ها با AlarmManager برای ۳۰ روز آینده زمان‌بندی می‌شوند و پس از هر اعلان و راه‌اندازی دوباره‌ی گوشی تازه می‌شوند. روی گوشی واقعی آزموده نشده."))
+            FW.note("رویدادهای ۳۰ روز آینده برای افق شما محاسبه می‌شود و نزدیک‌ترینِ روشن، بدون بیدار کردن گوشی برای کارهای دیگر، اعلان می‌شود؛ پس از هر اعلان و راه‌اندازی دوباره‌ی گوشی برنامه‌ریزی تازه می‌شود.", 1))
         out += FW.title("اوقات شرعی")
-        out += sw("prayer.tomorrow", true, "نمایش اوقات فردا پس از نیمه‌شب شرعی (#۱۳۲)", "ردیف اوقات در اعلان با برچسب «فردا» و رنگ متمایز", "clock") { app.host.action("settingsChanged") }
-        out += FW.card(FW.title("زمان جابه‌جایی به فردا", ""), SelChips(listOf("نیمه‌شب شرعی", "پس از عشا", "پس از مغرب"), kv.int("prayer.tomorrowAt", 0)) { kv.put("prayer.tomorrowAt", it); app.host.action("settingsChanged"); refresh() })
+        // review 1-H1: these rows drive the real notification switch-over (notif.tmrw: 0 off · 1 shar'i midnight · 2 after Isha · 3 after Maghrib)
+        out += GlassCard(ListItem("نمایش اوقات فردا در اعلان (#۱۳۲)", "ردیف اوقات در اعلان با برچسب «اوقات شرعیِ فردا»", "clock", Theme.accent, trailing = Switch(kv.int("notif.tmrw", 1) != 0) { kv.put("notif.tmrw", if (it) 1 else 0); app.host.action("settingsChanged"); refresh() }), pad = 6f)
+        if (kv.int("notif.tmrw", 1) != 0) out += FW.card(FW.title("زمان جابه‌جایی به فردا", ""), SelChips(listOf("نیمه‌شب شرعی", "پس از عشا", "پس از مغرب"), when (kv.int("notif.tmrw", 1)) { 2 -> 1; 3 -> 2; else -> 0 }) { kv.put("notif.tmrw", listOf(1, 2, 3)[it]); app.host.action("settingsChanged"); refresh() })
         out += FW.title("رنگ واژه‌ها در مناسبت‌ها (#۱۱۰)")
         out += sw("kw.on", true, "رنگ‌گذاری واژه‌های کلیدی", "مثلاً «شهادت» و «وفات» قرمز، «ولادت» و «عید» سبز", "palette") { app.host.action("settingsChanged") }
         out += FW.card(FW.note("فهرست: " + KwColors.list(kv).joinToString("، ") { "${it.first} → ${if (it.second == 0) "قرمز" else if (it.second == 1) "سبز" else "آبی"}" }, 1),

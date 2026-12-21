@@ -62,6 +62,8 @@ class NjApp : Application() {
                 // review N9/N10 (v12.4): the extra-occasions hook is installed here, in EVERY process (receivers, widgets, the
                 // activity), instead of as a side effect of class-initialising the whole feat9 page index on a startup thread.
                 try { ir.nojum.calendar.gfx.data.ExtraOccasions.source = { ir.nojum.calendar.gfx.ui.feat9.ExtraOccMain.of(it) } } catch (t: Throwable) { Log.w(TAG, "extra occasions", t) }
+                // review 1-H1: keyword colours of occasion titles (Settings › رنگ واژه‌ها)
+                try { val kv0 = AndroidKV(ctx.applicationContext); ir.nojum.calendar.gfx.ui.Holi.kwColor = { t -> ir.nojum.calendar.gfx.ui.feat9.KwColors.colorFor(kv0, t) } } catch (t: Throwable) { Log.w(TAG, "kw", t) }
                 wired = true
             }
         }
