@@ -214,7 +214,7 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
             val hol = BooleanArray(n + 1); val ev = HashMap<Int, List<Occasion>>()
             for (d in 1..n) {
                 val os = Events.forJdn(j1 + d - 1, hijriMode, includeAstronomical = false, types = types())
-                if (os.isNotEmpty()) ev[d] = os.map { Occasion(it.title, it.holiday, when (it.def.calendar) { ir.nojum.calendar.cal.EventCalendar.SOLAR -> 0; ir.nojum.calendar.cal.EventCalendar.HIJRI -> 1; ir.nojum.calendar.cal.EventCalendar.GREGORIAN -> 2; else -> 3 }) }
+                if (os.isNotEmpty()) ev[d] = os.map { Occasion(it.title, it.holiday, when (it.def.calendar) { ir.nojum.calendar.cal.EventCalendar.SOLAR -> 0; ir.nojum.calendar.cal.EventCalendar.HIJRI -> 1; ir.nojum.calendar.cal.EventCalendar.GREGORIAN -> 2; else -> 3 }, it.def.id) }   // occasion tap fix: month rows carry the event id (was -1 → «توضیحی یافت نشد»)
                 hol[d] = CalMath.weekdaySat0(j1 + d - 1) == 6 || os.any { it.holiday }
             }
             val g = CalMath.jdnToGregorian(j1)

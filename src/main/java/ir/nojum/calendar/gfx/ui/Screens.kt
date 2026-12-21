@@ -288,7 +288,7 @@ object CalendarScreen {
         val diff = try { ir.nojum.calendar.cal.Jalali.toJdn(viewY, viewM, selDay) - (java.time.LocalDate.now().toEpochDay() + 2440588).toInt() } catch (_: Exception) { 0 }
         rows += ListItem(daysLabel(diff), daysDetail(diff), "clock", if (diff == 0) Theme.accent else if (diff > 0) Theme.GREEN else Theme.TEXT3)
         for (o in ev) rows += ListItem(o.title, (if (o.holiday) "تعطیل رسمی" else "مناسبت") + " · " + daysLabel(diff) + (if (o.kind != 3) " · توضیحات" else ""), "star", if (o.holiday) Theme.RED else Theme.accent2,
-            chevron = o.kind != 3, onTap = if (o.kind != 3) ({ OccDescReq.id = o.eventId; OccDescReq.title = o.title; openOr(app, "occdesc", "توضیحی در منابع یافت نشد") }) else null)
+            chevron = true, onTap = { ExtraOccList.open(app, o) })   // occasion tap fix: one path for every row (astro rows open the events page)
         val rz = ir.nojum.calendar.gfx.data.ExtraOccasions.of(mi.jdn1 + selDay - 1)   // v12.3 #135
         if (ev.isEmpty() && rz.isEmpty()) rows += ListItem("مناسبتی ثبت نشده", "داده‌های کامل از ماژول تقویم", "book", Theme.TEXT3)
         if (rz.isNotEmpty()) return Column(arrayListOf(ListCard(rows), GlassCard(ExtraOccList.of(app, rz, 25), pad = 14f)), gap = 12f)

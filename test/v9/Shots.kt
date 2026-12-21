@@ -59,6 +59,10 @@ object Shots {
                     println("perf tap ${a.getOrElse(3) { "$x,$y" }} ui=${"%.2f".format((System.nanoTime() - t0) / 1e6)}ms") }
                 "placekb" -> { ir.nojum.calendar.gfx.ui.feat.FPick.place(app) {}; frame(500) }   // v12.3 #136: in-app keyboard place dialog
                 "open" -> app.openFeature(a[1])
+                "occtap" -> {   // occasion tap test: the same handler as every occasion row (month/day sheet/home/events): day offset, row index
+                    val jd = DayCache.todayJdn(host.settings, clock) + a[1].toInt(); val evs = Tri.events(jd)
+                    println("occtap day=$jd rows=" + evs.joinToString(" | ") { "${it.title}#${it.eventId}/k${it.kind}" })
+                    evs.getOrNull(a.getOrElse(2) { "0" }.toInt())?.let { ExtraOccList.open(app, it); println("occtap opened → ${app.currentFeature}") } ?: println("occtap: no row") }
                 "day" -> Cal13.openDay(app, DayCache.todayJdn(host.settings, clock) + (a.getOrNull(1)?.toInt() ?: 0))   // v13 day page
                 "kv" -> { val v = a[2]; kv.put(a[1], v.toIntOrNull() ?: v.toFloatOrNull() ?: v.toBooleanStrictOrNull() ?: v); app.restyle() }
                 "dark" -> { kv.put("ui.mode", 2); app.restyle() }

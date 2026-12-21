@@ -40,6 +40,9 @@ object OccasionDesc {
     fun forShia(month: Int, day: Int, title: String): Entry? =
         entry("SELECT oid,title,status FROM occasion WHERE src='shia_occ.tsv' AND month=? AND day=? AND title=?", month.toString(), day.toString(), title)
 
+    /** Occasion tap fallback: an occasion row without an event id (or one the id table lacks) is matched on its exact title. */
+    fun forTitle(title: String): Entry? = entry("SELECT oid,title,status FROM occasion WHERE title=? ORDER BY (status='ok') DESC LIMIT 1", title.trim())
+
     fun forOid(oid: String): Entry? = entry("SELECT oid,title,status FROM occasion WHERE oid=?", oid)
 
     private fun entry(sql: String, vararg a: String): Entry? {

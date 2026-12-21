@@ -340,7 +340,9 @@ object Home13 {
         // v13.1: the occasion scene is the hero at the TOP of home; on an ordinary day it is a compact daily scene
         val O0 = ir.nojum.calendar.gfx.ui.occasion.OccasionFx
         val isOcc = try { O0.tick(app.nowMs(), SeasonFx.zoneOffMin, !Theme.isLight); O0.ctx.occ != ir.nojum.calendar.gfx.ui.occasion.Occ.DAILY } catch (_: Throwable) { false }
-        return Tile(if (isOcc) 200f else 128f) { g, w, h ->
+        // occasion tap fix: the hero opens today's first occasion (its description page), when the day has one
+        val todayOcc = try { Tri.events(DayCache.todayJdn(s, app.nowMs())).firstOrNull { it.kind != 3 } } catch (_: Throwable) { null }
+        return Tile(if (isOcc) 200f else 128f, onTap = todayOcc?.let { o -> { ExtraOccList.open(app, o) } }) { g, w, h ->
             val O = ir.nojum.calendar.gfx.ui.occasion.OccasionFx
             val nowE = app.nowMs(); O.tick(nowE, zoneNow.rules.getOffset(java.time.Instant.ofEpochMilli(nowE)).totalSeconds / 60, !Theme.isLight)
             if (Ui.lite) { val key = "occlite|${DayCache.todayJdn(s, nowE)}|${w.toInt()}x${h.toInt()}|${Theme.paletteKey}|${Theme.isLight}|${java.time.Instant.ofEpochMilli(nowE).atZone(zoneNow).hour}"

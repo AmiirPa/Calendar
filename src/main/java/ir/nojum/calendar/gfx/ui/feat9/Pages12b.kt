@@ -351,16 +351,31 @@ object OccDescPage : FPage() {
     private var eventId = -1; private var title = ""; private var art = 0
     private class Box<T>(val v: T)
     private val descA = Async<Box<ir.nojum.calendar.places.OccasionDesc.Entry?>>()
+    private val wikiA = Async<List<Array<Any?>>>()
     fun show(app: NojumApp, id: Int, t: String) { eventId = id; title = t; art = 0; Feat.openFeature(app, "occdesc") }
     override fun onOpen(app: NojumApp) { if (OccDescReq.id != eventId || OccDescReq.title != title) { eventId = OccDescReq.id; title = OccDescReq.title; art = 0 } }
     override fun content(app: NojumApp): List<Node> {
         val out = ArrayList<Node>()
         out += FW.hero("توضیحات", title, "book", Theme.accent)
-        val ev = eventId; descA.load(ev, root = { root }) { Box(try { if (ev >= 0 && ir.nojum.calendar.places.OccasionDesc.available()) ir.nojum.calendar.places.OccasionDesc.forEvent(ev) else null } catch (_: Throwable) { null }) }
+        val ev = eventId; val tt = title; descA.load("$ev|$tt", root = { root }) { Box(try { if (!ir.nojum.calendar.places.OccasionDesc.available()) null else {
+            // occasion tap fix: by event id first, then by the exact title (rows built without an id, renamed events)
+            val byId = if (ev >= 0) ir.nojum.calendar.places.OccasionDesc.forEvent(ev) else null
+            if (byId != null && byId.hasDescription) byId else ir.nojum.calendar.places.OccasionDesc.forTitle(tt)?.takeIf { it.hasDescription } ?: byId } } catch (_: Throwable) { null }) }
+        wikiA.load("$ev|$tt", root = { root }) { try { if (!Sql12.has(OccWikiPage.DB)) emptyList() else {
+            val id = (if (ev >= 0) OccWikiPage.forEvent(ev) else null) ?: (Sql12.q(OccWikiPage.DB, "SELECT id FROM article WHERE title=? LIMIT 1", tt.trim()).firstOrNull()?.get(0) as Number?)?.toInt()
+            if (id == null) emptyList() else Sql12.q(OccWikiPage.DB, "SELECT title,url,extract,history_url,retrieved FROM article WHERE id=?", id) } } catch (_: Throwable) { emptyList() } }
         val box = descA.data; if (box == null) { out += FW.loading("خواندن توضیحات…", 60f); return out }   // v12.4 (review N-M8): off the UI thread
         val e = box.v
         val arts = e?.articles?.filter { it.role != ir.nojum.calendar.places.OccasionDesc.Role.DAY }.orEmpty().ifEmpty { e?.articles.orEmpty() }
-        if (e == null || !e.hasDescription || arts.isEmpty()) { out += FW.card(FW.note("توضیحی در منابع یافت نشد", 0)); return out }
+        if (e == null || !e.hasDescription || arts.isEmpty()) {
+            // fallback: the offline occasion encyclopedia (occasions_wiki.sqlite) lead text, with its source line
+            val w = wikiA.data; if (w == null) { out += FW.loading("خواندن توضیحات…", 60f); return out }
+            val r = w.firstOrNull()
+            if (r == null || ((r[2] as String?) ?: "").isBlank()) { out += FW.card(FW.note("توضیحی در منابع یافت نشد", 0)); return out }
+            out += FW.card(FW.title(r[0] as String, "از ویکی‌پدیا، دانشنامهٔ آزاد"), Label(((r[2] as String?) ?: "").trim(), 14.5f, Theme.TEXT, 0, 1, 1.85f))
+            out += FW.attribution("از ویکی‌پدیا، دانشنامهٔ آزاد — «${r[0]}» (${r[1]})، با مجوز CC BY-SA 4.0. فهرست نویسندگان: ${r[3]}.")
+            out += FW.pills(listOf("مشاهده‌ی منبع: ویکی‌پدیا" to { app.host.action("url", r[1].toString()) }))
+            return out }
         if (arts.size > 1) out += SelChips(arts.map { it.title + " · " + it.siteNameFa }, art) { art = it; refresh() }
         val a = arts[art.coerceIn(0, arts.lastIndex)]
         val nodes = ArrayList<Node>()
