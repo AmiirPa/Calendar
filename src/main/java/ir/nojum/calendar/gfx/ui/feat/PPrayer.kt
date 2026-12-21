@@ -11,11 +11,18 @@ object PrayerPage : FPage() {
         PrayerMethod.EGYPT to "مصر", PrayerMethod.MAKKAH to "ام‌القری", PrayerMethod.KARACHI to "کراچی")
 
     private var methodIdx: Int get() = app?.s?.kv?.int("prayer.method", 0) ?: 0; set(v) { app?.s?.kv?.put("prayer.method", v) }
-    private var hanafi: Boolean get() = app?.s?.kv?.bool("prayer.hanafi", false) ?: false; set(v) { app?.s?.kv?.put("prayer.hanafi", v) }
+    // review 3-M5: one key for the Asr school (prayer.asr, 4 = Hanafi); prayer.hanafi is kept in step for older readers
+    private var hanafi: Boolean get() = kv()?.let { it.int("prayer.asr", if (it.bool("prayer.hanafi", false)) 4 else 0) == 4 } ?: false
+        set(v) { kv()?.let { it.put("prayer.asr", if (v) 4 else 0); it.put("prayer.hanafi", v) } }
+    private fun kv(): ir.nojum.calendar.gfx.ui.KV? = app?.s?.kv ?: Settings.last?.kv
 
-    fun settings() = PrayerSettings(PrayerMethod.values()[methodIdx.coerceIn(0, PrayerMethod.values().size - 1)], if (hanafi) AsrRule.HANAFI else AsrRule.STANDARD)
+    /** review 3-H3: the prayer page, the adhan page and «اوقات دو شهر» use exactly the settings of home, notification and alarms
+     *  (method, Asr school, Fajr/Isha angles, imsak, high-latitude rule, midnight rule, rounding) — one source, PrayerPrefs. */
+    fun settings(): PrayerSettings = kv()?.let { PrayerPrefs.settings(it) } ?: PrayerSettings(PrayerMethod.TEHRAN, AsrRule.STANDARD)
 
     override fun onOpen(app: NojumApp) { this.app = app; PlaceStore.init(app.s) }
+    /** review 3-H3: a change here reaches home, notification and the adhan alarms at once (shared engine + re-plan). */
+    private fun applyShared(app: NojumApp) { try { ir.nojum.calendar.gfx.data.Real.setPrayer(PrayerPrefs.settings(app.s.kv)) } catch (_: Throwable) {}; app.host.rescheduleAlerts(); refresh() }
 
     override fun content(app: NojumApp): List<Node> {
         this.app = app
@@ -42,8 +49,8 @@ object PrayerPage : FPage() {
         out += if (view == 0) timesCard(day, jdn) else timesList(day)
         }
         out += FW.card(FW.title("روش محاسبه", s.method.titleFa),
-            SelChips(PrayerMethod.values().map { SHORT[it] ?: it.titleFa }, methodIdx) { methodIdx = it; refresh() },
-            SelChips(listOf("عصر: شافعی، جعفری", "عصر: حنفی"), if (hanafi) 1 else 0, Theme.accent2) { hanafi = it == 1; refresh() },
+            SelChips(PrayerMethod.values().map { SHORT[it] ?: it.titleFa }, methodIdx) { methodIdx = it; applyShared(app) },
+            SelChips(listOf("عصر: شافعی، جعفری", "عصر: حنفی"), if (hanafi) 1 else 0, Theme.accent2) { hanafi = it == 1; applyShared(app) },
             FW.note("زاویه‌ها: صبح ${FT.num(s.method.fajrAngle, 1)}°" + (if (!s.method.ishaAngle.isNaN()) " · عشاء ${FT.num(s.method.ishaAngle, 1)}°" else "") +
                 (if (!s.method.maghribAngle.isNaN()) " · مغرب ${FT.num(s.method.maghribAngle, 1)}°" else " · مغرب = غروب"), 1))
         out += monthTable(jdn)
