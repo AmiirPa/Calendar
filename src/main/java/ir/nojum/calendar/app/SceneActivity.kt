@@ -45,7 +45,7 @@ class SceneActivity : Activity(), SensorEventListener {
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         else @Suppress("DEPRECATION") { window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION }
         if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // v13.1.1 battery: the screen is kept on only in sensor (AR) mode — see setSensor
         sceneId = intent?.getStringExtra(EXTRA_SCENE) ?: "solar"
         root = FrameLayout(this); root.setBackgroundColor(Color.BLACK)
         setContentView(root)
@@ -60,6 +60,8 @@ class SceneActivity : Activity(), SensorEventListener {
     private fun start3D() {
         val v = SceneView(this, sceneId)
         v.engine.quality = settings.quality3d.coerceIn(0, 3)
+        v.engine.screenMax = maxOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)   // review 5-H2
+        v.reduceMotion = ir.nojum.calendar.gfx.ui.Ui.reduceMotion
         val sc = v.scene
         when (sc) {
             is SkyScene -> { sc.lat = settings.lat.toDouble(); sc.lon = settings.lon.toDouble() }
@@ -81,7 +83,8 @@ class SceneActivity : Activity(), SensorEventListener {
             override fun close() { finish() }
         }
         val h = UiHostView(this, SceneHud(model) { resources.displayMetrics.density }, transparent = true)
-        h.alwaysAnimate = true
+        // v13.1.1 battery: the HUD (labels follow the planets) redraws once per GL frame — no display-rate loop of its own
+        v.onFrame = { h.postInvalidate() }
         hud = h
         root.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.addView(h, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -107,8 +110,10 @@ class SceneActivity : Activity(), SensorEventListener {
         val sc = gl?.scene as? SkyScene
         if (on && rotSensor != null && sc != null) {
             sensors?.registerListener(this, rotSensor, SensorManager.SENSOR_DELAY_GAME); sensorOn = true
+            gl?.keepAlive = true; gl?.poke(); window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {
             sensors?.unregisterListener(this); sensorOn = false; sc?.deviceRot = null; qf = null
+            gl?.keepAlive = false; window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
 
@@ -136,6 +141,7 @@ class SceneActivity : Activity(), SensorEventListener {
     private var qf: FloatArray? = null
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean { gl?.poke(); return super.dispatchTouchEvent(ev) }
     override fun onResume() { super.onResume(); try { gl?.onResume() } catch (_: Throwable) {}; if (sensorOn) setSensor(true) }
     override fun onPause() { super.onPause(); try { gl?.onPause() } catch (_: Throwable) {}; sensors?.unregisterListener(this) }
 

@@ -93,6 +93,7 @@ class UiHostView(ctx: Context, var surface: UiSurface, private val transparent: 
         Ui.needFrame = false
         Ui.needAmbient = false
         Ui.needSecond = false
+        Ui.needParticles = false
         val cur = g
         val gg = if (cur != null && cur.width == width / density && cur.height == height / density) cur.also { it.canvas = canvas } else AndroidG2(context, canvas, density, width / density, height / density)
         g = gg; Measure.g = gg
@@ -103,7 +104,9 @@ class UiHostView(ctx: Context, var surface: UiSurface, private val transparent: 
         if (now - psAt > 5000L) { psAt = now; powerSave = try { (context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode } catch (_: Throwable) { false } }
         if (!SeasonFx.external) SeasonFx.target = if (powerSave || Ui.reduceMotion || now - Ui.lastTouch > 20_000L) 0f else 1f
         onFrame?.invoke()
-        if (Ui.needFrame || alwaysAnimate) postInvalidateOnAnimation()
+        // v13.1.1 battery: an always-animating host (2D sky fallback, full-screen adhan) runs at ≤ 30 fps and stops 60 s after the last touch
+        if (Ui.needFrame) postInvalidateOnAnimation()
+        else if (alwaysAnimate && !Ui.reduceMotion && now - Ui.lastTouch < 60_000L) postInvalidateDelayed(33L)
         else if (Ui.needAmbient) {
             // background-only motion: 30 fps while the user is active, 1 fps when idle or in lite mode (clocks still tick)
             // v7 battery: ambient motion is capped (Settings › performance), slows to 1 fps after 25 s without touch and stops
@@ -113,8 +116,8 @@ class UiHostView(ctx: Context, var surface: UiSurface, private val transparent: 
             // v12.2 battery («no redraw when idle»): ambient motion runs only while the user is interacting; after 10 s without a touch
             // (immediately in battery saver / lite) the view stops redrawing entirely. Minute-level content is refreshed by the single
             // minute-boundary invalidate in MainActivity's ticker; a touch restarts the motion.
-            val stop = powerSave || Ui.saver || Ui.lite || Ui.reduceMotion || (Ui.idleStopMs > 0 && idleMs > Ui.idleStopMs)
-            if (!stop) postInvalidateDelayed(1000L / Ui.ambientFps.coerceIn(5, 60)) /* #83: ≤ 30 fps */
+            val stop = powerSave || Ui.saver || (Ui.lite && !Ui.needParticles) || Ui.reduceMotion || (Ui.idleStopMs > 0 && idleMs > Ui.idleStopMs)
+            if (!stop) postInvalidateDelayed(1000L / Ui.ambientFps.coerceIn(5, 30)) /* #83: ≤ 30 fps (hard cap) */
             else if (Ui.needSecond) postInvalidateDelayed(1005L - now % 1000L)
             lastFrame = 0L
         } else { if (Ui.needSecond) postInvalidateDelayed(1005L - now % 1000L); lastFrame = 0L }   // v12.4: clocks tick at 1 Hz, also in lite

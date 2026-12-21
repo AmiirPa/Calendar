@@ -11,7 +11,10 @@ import android.view.SurfaceHolder
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
-/** GLSurfaceView (OpenGL ES 3.0) running one [Scene] continuously at the display rate (120 Hz on the test phone), with orbit gestures. */
+/** GLSurfaceView (OpenGL ES 3.0) running one [Scene] with orbit gestures.
+ *  v13.1.1 battery: RENDERMODE_WHEN_DIRTY driven by a ≤ 30 fps pacer that runs only while the view is visible and the user interacted
+ *  in the last [IDLE_MS] (sensor mode counts as interaction); idle / paused / off-screen = no GL frames at all. Reduce-motion: frames only
+ *  while touching. review 5-H1: an EGL context loss drops every cached GL name (textures, post chain, meshes) before re-initialising. */
 class SceneView(ctx: Context, sceneId: String) : GLSurfaceView(ctx) {
     val engine = Engine(ctx.assets)
     val scene: Scene = Scene.create(sceneId, engine)
@@ -25,6 +28,8 @@ class SceneView(ctx: Context, sceneId: String) : GLSurfaceView(ctx) {
 
     private val renderer = object : Renderer {
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+            // review 5-H1: onSurfaceCreated on a NEW context — the old names are dead; forget them (no glDelete*) and rebuild
+            if (contexts++ > 0) try { engine.onContextLost(); scene.onContextLost() } catch (_: Throwable) {}
             try { engine.init(); scene.setup(); last = System.nanoTime(); if (GlStatus.failed) die("shader") } catch (t: Throwable) { die("init: $t") }
         }
         override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) { try { engine.resize(w, h) } catch (t: Throwable) { die("resize: $t") } }
@@ -32,22 +37,41 @@ class SceneView(ctx: Context, sceneId: String) : GLSurfaceView(ctx) {
             if (dead) { android.opengl.GLES30.glClearColor(0f, 0f, 0f, 1f); android.opengl.GLES30.glClear(android.opengl.GLES30.GL_COLOR_BUFFER_BIT); return }
             try {
                 val now = System.nanoTime(); val dt = ((now - last) / 1e9f).coerceIn(0f, 0.1f); last = now
-                engine.time += dt; scene.step(dt); scene.render(dt); onFrame?.invoke()
+                engine.time += dt; scene.step(dt); scene.render(dt); framesDrawn++; onFrame?.invoke()
             } catch (t: Throwable) { die("frame: $t") }
         }
     }
+
+    private var contexts = 0
+    companion object { const val IDLE_MS = 30_000L; const val FRAME_MS = 33L }
+    @Volatile var lastPoke = System.currentTimeMillis()
+    @Volatile var keepAlive = false            // e.g. sensor (AR) mode
+    @Volatile var reduceMotion = false
+    @Volatile var framesDrawn = 0L
+    private var resumedNow = false; private var pacing = false
+    private val pacer = object : Runnable { override fun run() {
+        val now = System.currentTimeMillis()
+        val active = resumedNow && isShown && (keepAlive || (!reduceMotion && now - lastPoke < IDLE_MS) || (reduceMotion && now - lastPoke < 600L))
+        if (!active) { pacing = false; return }
+        requestRender(); postDelayed(this, FRAME_MS)
+    } }
+    /** Any interaction: (re)starts the ≤ 30 fps pacer. */
+    fun poke() { lastPoke = System.currentTimeMillis(); if (!pacing && resumedNow) { pacing = true; post(pacer) } else requestRender() }
+    override fun onResume() { super.onResume(); resumedNow = true; poke() }
+    override fun onPause() { resumedNow = false; removeCallbacks(pacer); pacing = false; super.onPause() }
+    override fun onWindowVisibilityChanged(v: Int) { super.onWindowVisibilityChanged(v); if (v == VISIBLE) poke() else { removeCallbacks(pacer); pacing = false } }
 
     init {
         setEGLContextClientVersion(3)
         setEGLConfigChooser(8, 8, 8, 8, 24, 0)
         preserveEGLContextOnPause = true
         setRenderer(renderer)
-        renderMode = RENDERMODE_CONTINUOUSLY
+        renderMode = RENDERMODE_WHEN_DIRTY
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {
         super.surfaceCreated(holder)
-        if (Build.VERSION.SDK_INT >= 30) try { holder.surface.setFrameRate(120f, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT) } catch (_: Exception) {}
+        if (Build.VERSION.SDK_INT >= 30) try { holder.surface.setFrameRate(30f, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT) } catch (_: Exception) {}
     }
 
     private val scale = ScaleGestureDetector(ctx, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -64,5 +88,5 @@ class SceneView(ctx: Context, sceneId: String) : GLSurfaceView(ctx) {
         override fun onDoubleTap(e: MotionEvent): Boolean { queueEvent { scene.onDoubleTap() }; return true }
     })
 
-    override fun onTouchEvent(event: MotionEvent): Boolean { scale.onTouchEvent(event); gest.onTouchEvent(event); return true }
+    override fun onTouchEvent(event: MotionEvent): Boolean { poke(); scale.onTouchEvent(event); gest.onTouchEvent(event); return true }
 }

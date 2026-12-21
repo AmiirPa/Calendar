@@ -18,6 +18,8 @@ abstract class Scene(val e: Engine) {
     @Volatile var playing = true
     open val timeControls = true
     open fun setup() {}
+    /** review 5-H1: drop meshes / GL names of a lost context (setup() rebuilds them). */
+    open fun onContextLost() {}
     fun step(dt: Float) { if (playing) simMs += (dt * 1000.0 * rate).toLong() }
     abstract fun render(dt: Float)
     open fun onTap(x: Float, y: Float) {}
@@ -47,6 +49,7 @@ class SolarSystemScene(e: Engine) : Scene(e) {
     private val rotH = doubleArrayOf(1407.6, -5832.5, 23.934, 24.623, 9.925, 10.656, -17.24, 16.11)
     private val sunR = 1.5f
     private var orbits: Mesh? = null; private var orbitEpoch = Long.MIN_VALUE
+    override fun onContextLost() { orbits = null; orbitEpoch = Long.MIN_VALUE }
     private val pos = Array(8) { FloatArray(3) }
     var focus = -1
     var trueScale = false
@@ -199,6 +202,7 @@ class SkyScene(e: Engine) : Scene(e) {
     @Volatile var deviceRot: FloatArray? = null
     var az = 180f; var alt = 30f; var fov = 70f
     private var starMesh: Mesh? = null; private var lineMesh: Mesh? = null; private var horizon: Mesh? = null
+    override fun onContextLost() { starMesh = null; lineMesh = null; horizon = null }
     private var view = Mat.identity(); private var projM = Mat.identity()
     private var vAz = 0f; private var vAlt = 0f
 

@@ -129,6 +129,8 @@ class Textures(private val assets: AssetManager) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); t[0]
     }
     fun release() { if (cache.isNotEmpty()) glDeleteTextures(cache.size, cache.values.toIntArray(), 0); cache.clear() }
+    /** review 5-H1: context lost — the names belong to the dead context. */
+    fun forget() = cache.clear()
 }
 
 /**
@@ -195,6 +197,8 @@ class PostFx {
         glDrawArrays(GL_TRIANGLES, 0, 3); glBindVertexArray(0)
     }
 
+    /** review 5-H1: context lost — zero the names without deleting them. */
+    fun forget() { msFbo = 0; resFbo = 0; resTex = 0; msColor = 0; msDepth = 0; bFbo[0] = 0; bFbo[1] = 0; bTex[0] = 0; bTex[1] = 0; emptyVao = 0; w = 0; h = 0 }
     fun release() {
         if (msFbo != 0) { glDeleteFramebuffers(4, intArrayOf(msFbo, resFbo, bFbo[0], bFbo[1]), 0); glDeleteRenderbuffers(2, intArrayOf(msColor, msDepth), 0); glDeleteTextures(3, intArrayOf(resTex, bTex[0], bTex[1]), 0) }
         msFbo = 0

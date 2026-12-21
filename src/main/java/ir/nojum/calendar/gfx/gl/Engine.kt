@@ -16,8 +16,13 @@ class Engine(val assets: AssetManager) {
     /** 0 low, 1 medium, 2 high, 3 ultra — mesh density, texture size and MSAA (Settings.quality3d). */
     var quality = 2
 
+    /** review 5-H1: the context is gone — every GL name is dead; drop them without glDelete*. */
+    fun onContextLost() { tex.forget(); post.forget(); ringMeshV = null }
+    /** review 5-H2: textures are capped to what the screen can show — a planet filling a 1440 px screen shows half its equirectangular
+     *  map across ~π/2 × 1440 ≈ 2 260 px, so 2048 (quality ≥ 1) keeps visible detail; 4096 only on «ultra» with a large screen. */
+    var screenMax = 2048
     fun init() {
-        tex.maxSize = when (quality) { 0 -> 1024; 1 -> 2048; else -> 4096 }
+        tex.maxSize = when (quality) { 0 -> 1024; 1, 2 -> 2048; else -> if (screenMax >= 1600) 4096 else 2048 }
         post.samples = when (quality) { 0 -> 0; 1 -> 2; 2 -> 4; else -> 8 }
         planet = Program(Shaders.PLANET_VS, Shaders.PLANET_FS, "planet"); atmo = Program(Shaders.PLANET_VS, Shaders.ATMO_FS, "atmo")
         sun = Program(Shaders.PLANET_VS, Shaders.SUN_FS, "sun"); bill = Program(Shaders.BILLBOARD_VS, Shaders.BILLBOARD_FS, "billboard")
@@ -105,7 +110,8 @@ class Engine(val assets: AssetManager) {
         glEnable(GL_DEPTH_TEST); glDepthMask(false); glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
         ringMesh.draw(); glDepthMask(true); glDisable(GL_BLEND)
     }
-    val ringMesh by lazy { Mesh.ring(1.24f, 2.27f) }
+    private var ringMeshV: Mesh? = null
+    val ringMesh: Mesh get() = ringMeshV ?: Mesh.ring(1.24f, 2.27f).also { ringMeshV = it }
 
     fun drawLines(m: Mesh, mvp: FloatArray, alpha: Float, depth: Boolean = true) {
         val p = line; p.use(); p.m4("uMvp", mvp); p.f("uAlpha", alpha)
