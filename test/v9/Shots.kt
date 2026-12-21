@@ -13,7 +13,7 @@ object Shots {
     @JvmStatic fun main(args: Array<String>) {
         val out = File(args.getOrElse(0) { "$NJ/v9shots" }); out.mkdirs()
         Real.install(); Real.warmUp(); ir.nojum.calendar.places.Sql12.backend = ir.nojum.calendar.test.v12.SqlJvm()
-        val pxW = 1080; val pxH = 2340; val sc = pxW / 412f
+        val pxW = 1080; val pxH = 2340; val dpW = System.getProperty("dp")?.toFloat() ?: 412f; val sc = pxW / dpW
         val kv = MemKV(); kv.put("place.name", "تهران"); kv.put("place.lat", 35.6892f); kv.put("place.lon", 51.3890f); kv.put("place.tz", "Asia/Tehran"); kv.put("n8.wx", "تهران: ۶° قسمتی ابری")
         val host = Host(Settings(kv)); Ui.host = host
         val fixed = 1763506800000L + 2 * 3600_000L  // 2025-11-19 ~ local morning
@@ -30,7 +30,7 @@ object Shots {
             if (System.getProperty("check") != null) { val hits = Checker.analyse(pxW.toDouble(), pxH.toDouble(), 30.0 * sc, if (app.currentFeature == null) app.nav.y.toDouble() * sc else pxH.toDouble()); checkTotal += hits.size
                 checkLog.append("== $name: ${hits.size} issue(s)\n"); hits.forEach { checkLog.append("  ").append(it).append('\n') } }
             println("shot $name") }
-        run { val gg = g(); Measure.g = gg; app.layout(412f, pxH / sc, 30f, 18f); gg.g2.dispose() }
+        run { val gg = g(); Measure.g = gg; app.layout(dpW, pxH / sc, 30f, 18f); gg.g2.dispose() }
         val script = args.getOrElse(1) { "wait 400;shot home" }
         for (cmd in script.split(';').map { it.trim() }.filter { it.isNotEmpty() }) {
             val a = cmd.split(' ')
@@ -75,6 +75,8 @@ object Shots {
                     app.touch(TouchEvent(Ev.DOWN, x, y, Ui.now)); for (i in 1..12) { frame(16); y -= d / 12; app.touch(TouchEvent(Ev.MOVE, x, y, Ui.now)) }; Ui.now += 400; app.touch(TouchEvent(Ev.UP, x, y, Ui.now)); frame(1500) }
                 "tap" -> { val x = a[1].toFloat(); val y = a[2].toFloat(); app.touch(TouchEvent(Ev.DOWN, x, y, Ui.now)); frame(50); app.touch(TouchEvent(Ev.UP, x, y, Ui.now)); frame(200) }
                 "back" -> app.back()
+                "sysfont" -> { Simple.sysFont = a[1].toFloat(); app.rebuild() }   // v13.1.1 «حالت ساده» follows the phone font size
+                "simpleday" -> Simple.openDay(app, DayCache.todayJdn(host.settings, clock) + (a.getOrNull(1)?.toInt() ?: 0))
                 "home" -> { a.getOrNull(1)?.let { CleanHome.view = it.toInt() }; a.getOrNull(2)?.let { CleanHome.cal = it.toInt(); CleanHome.shownY = 0 }; app.rebuild() }
                 "simplew" -> {   // v13.1.1 «حالت ساده»: widgets 2×2 / 4×2 and the notification line, light + dark (+ launcher previews)
                     val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, 35.6892, 51.3890, "Asia/Tehran"); val k2 = 3f

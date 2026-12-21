@@ -114,7 +114,7 @@ object WeatherPage : FPage() {
         val f = wx.data
         if (f == null) {
             out += if (wx.loading) FW.loading("دریافت پیش‌بینی هوای ${c.name}…", 120f)
-                   else FW.errorCard("اتصال برقرار نشد", "برای آب‌وهوا به اینترنت نیاز است و هنوز داده‌ی ذخیره‌شده‌ای وجود ندارد.\n${wx.error ?: ""}".trim()) { force = true; wx.key = null; refresh() }
+                   else FW.errorCard("اتصال برقرار نشد", "برای آب‌وهوا به اینترنت نیاز است و هنوز داده‌ی ذخیره‌شده‌ای وجود ندارد.\n${shortErr(wx.error)}".trim()) { force = true; wx.key = null; refresh() }
             out += FW.attribution("Weather data by Open-Meteo.com (CC BY 4.0)")
             return out
         }
@@ -277,3 +277,8 @@ object WxScene {
         }, pad = 0f)
     }
 }
+
+/** v13.1.1: a fetch failure is shown as one short line (never the raw request URL, which overflowed the card at 360 dp). */
+internal fun shortErr(e: String?): String { if (e.isNullOrBlank()) return ""
+    val code = Regex("HTTP\\s*(\\d{3})").find(e)?.groupValues?.get(1)
+    return if (code != null) "کد خطا: HTTP $code" else if (e.contains("timeout", true) || e.contains("timed out", true)) "پاسخی نرسید (وقفه‌ی زمانی)." else "" }

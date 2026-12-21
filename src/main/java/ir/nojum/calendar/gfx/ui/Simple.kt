@@ -150,11 +150,13 @@ object Simple {
         out += SCard(arrayListOf(Custom(headH + rows * cellH) { g, w, h -> g.exact { e ->
             val cw = w / 7
             for (k in 0 until 7) e.text(names[k], w - (k + .5f) * cw, headH / 2, sp(20f), if (k == 6) RED else TX2, 0, 2)
+            // two-digit days fit their cell at any phone font size (1.3× overlapped neighbours at 360 dp)
+            val dsz = minOf(sp(26f), sp(26f) * cw * .80f / maxOf(1f, e.textWidth("۲۸", sp(26f), 2)))
             for (d in 1..mi.days) { val cell = mi.firstWeekday + d - 1; val r = cell / 7; val c = cell % 7
                 val x = w - (c + 1) * cw; val y = headH + r * cellH; val jd = mi.jdn1 + d - 1
                 val isT = jd == today; val red = mi.holidays[d] || c == 6
                 if (isT) e.rrect(x + 3f, y + 3f, cw - 6f, cellH - 6f, 14f, HI)
-                e.text(fa(d), x + cw / 2, y + cellH * .46f, sp(26f), if (isT) ON_HI else if (red) RED else TX, 0, 2)
+                e.text(fa(d), x + cw / 2, y + cellH * .46f, dsz, if (isT) ON_HI else if (red) RED else TX, 0, 2)
                 if (!mi.events[d].isNullOrEmpty() && mi.events[d]!!.any { it.kind != 3 }) e.circle(x + cw / 2, y + cellH * .82f, 4f, if (isT) ON_HI else if (red) RED else TX2) }
         } }.also { n -> n.onTapAt = { tx, ty ->
             val cw = n.w / 7; val c = ((n.w - tx) / cw).toInt(); val r = ((ty - headH) / cellH).toInt()
