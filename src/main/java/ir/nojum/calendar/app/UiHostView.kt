@@ -116,7 +116,9 @@ class UiHostView(ctx: Context, var surface: UiSurface, private val transparent: 
             // v12.2 battery («no redraw when idle»): ambient motion runs only while the user is interacting; after 10 s without a touch
             // (immediately in battery saver / lite) the view stops redrawing entirely. Minute-level content is refreshed by the single
             // minute-boundary invalidate in MainActivity's ticker; a touch restarts the motion.
-            val stop = powerSave || Ui.saver || (Ui.lite && !Ui.needParticles) || Ui.reduceMotion || (Ui.idleStopMs > 0 && idleMs > Ui.idleStopMs)
+            // v13.1.1: weather particles are exempt from the 10 s idle stop: they keep ≤ 30 fps until the 20 s fade-out above has finished
+            // (SeasonFx.draw stops asking for frames at fade 0), so rain never freezes mid-air
+            val stop = powerSave || Ui.saver || (Ui.lite && !Ui.needParticles) || Ui.reduceMotion || (Ui.idleStopMs > 0 && idleMs > Ui.idleStopMs && !Ui.needParticles)
             if (!stop) postInvalidateDelayed(1000L / Ui.ambientFps.coerceIn(5, 30)) /* #83: ≤ 30 fps (hard cap) */
             else if (Ui.needSecond) postInvalidateDelayed(1005L - now % 1000L)
             lastFrame = 0L

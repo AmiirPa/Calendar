@@ -40,7 +40,7 @@ class Host(override val settings: Settings) : UiHost
 fun main(args: Array<String>) {
     if (System.getProperty("nj.assets") == null) System.setProperty("nj.assets", "assets")
     val label = args.getOrElse(0) { "run" }
-    val kv = MemKV(); args.drop(1).forEach { a -> val (k, v) = a.split('='); if (v == "true" || v == "false") kv.put(k, v.toBoolean()) else kv.put(k, v) }
+    val kv = MemKV(); args.drop(1).forEach { a -> val (k, v) = a.split('='); if (v == "true" || v == "false") kv.put(k, v.toBoolean()) else kv.put(k, v.toIntOrNull() ?: v.toFloatOrNull() ?: v) }
     val t0 = System.nanoTime()
     val host = Host(Settings(kv)); Ui.host = host; Settings.primary = host.settings
     SeasonFx.external = false
@@ -59,18 +59,26 @@ fun main(args: Array<String>) {
     var lastAmb = 0L; var lastSec = 0L; Ui.lastTouch = 1_000L
     var t = 1_000L
     Ui.needFrame = true
-    while (t < 31_000L) {
+    val durMs = (System.getProperty("dur") ?: "30").toLong() * 1000L
+    // v13.1.1: weather particles keep a lite host's ambient loop (Ui.needParticles; read reflectively so older jars run too)
+    val np = try { Ui::class.java.getMethod("getNeedParticles") } catch (_: Throwable) { null }
+    fun particles() = try { np?.invoke(null) == true } catch (_: Throwable) { false }
+    val npSet = try { Ui::class.java.getMethod("setNeedParticles", Boolean::class.javaPrimitiveType) } catch (_: Throwable) { null }
+    val fadeHost = npSet != null   // v13.1.1 host: particles fade after 20 s idle and are exempt from the idle stop until faded
+    val fpsCap = (System.getProperty("fpscap") ?: "60").toInt()
+    while (t < 1_000L + durMs) {
         t += 16; Ui.now = t; Ui.dt = .016f
         val idle = t - Ui.lastTouch
-        val ambStop = Ui.lite || Ui.reduceMotion || (Ui.idleStopMs > 0 && idle > Ui.idleStopMs)
-        val doFrame = Ui.needFrame || (Ui.needAmbient && !ambStop && t - lastAmb >= 1000L / Ui.ambientFps.coerceAtLeast(1)) ||
+        val p = particles()
+        val ambStop = (Ui.lite && !p) || Ui.reduceMotion || (Ui.idleStopMs > 0 && idle > Ui.idleStopMs && !(fadeHost && p))
+        val doFrame = Ui.needFrame || (Ui.needAmbient && !ambStop && t - lastAmb >= 1000L / Ui.ambientFps.coerceIn(1, fpsCap)) ||
             (Ui.needSecond && t / 1000L != lastSec)
         if (!doFrame) continue
         if (Ui.needAmbient) lastAmb = t
         lastSec = t / 1000L
-        Ui.needFrame = false; Ui.needAmbient = false; Ui.needSecond = false
+        Ui.needFrame = false; Ui.needAmbient = false; Ui.needSecond = false; try { npSet?.invoke(null, false) } catch (_: Throwable) {}
         val g = CountG2(412f, 892f); Measure.g = g
-        val a = System.nanoTime(); app.draw(g); drawNs += System.nanoTime() - a
+        val a = System.nanoTime(); app.draw(g); if (fadeHost && !SeasonFx.external) SeasonFx.target = if (Ui.reduceMotion || t - Ui.lastTouch > 20_000L) 0f else 1f; drawNs += System.nanoTime() - a
         frames++; ops += g.ops; if (System.getProperty("seq") != null) print("${t}:${g.ops} "); for ((k, v) in g.c) tot[k] = (tot[k] ?: 0) + v
     }
     // scroll scenario: a 700 dp drag-fling on the home screen, then 3 s of settling
@@ -85,7 +93,7 @@ fun main(args: Array<String>) {
         println("   scroll+3s: frames=$sf ops=$sops avg=${if (sf > 0) sops / sf else 0} drawCPU=${"%.0f".format(sNs / 1e6)} ms ${st.toSortedMap()}")
     }
     println("== $label: cold(build+layout+1st draw) ${"%.0f".format(coldMs)} ms JVM | first-frame ops ${g1.ops} ${g1.c.toSortedMap()}")
-    println("   30 s idle: frames=$frames ops=$ops drawCPU=${"%.0f".format(drawNs / 1e6)} ms  per-frame avg ops=${if (frames > 0) ops / frames else 0}")
+    println("   ${durMs / 1000} s idle: frames=$frames ops=$ops drawCPU=${"%.0f".format(drawNs / 1e6)} ms  per-frame avg ops=${if (frames > 0) ops / frames else 0}")
     println("   totals ${tot.toSortedMap()}")
     if (callers.isNotEmpty()) println("   redraw requests: " + callers.entries.sortedByDescending { it.value }.take(12))
 }
