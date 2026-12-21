@@ -112,7 +112,7 @@ object PrayerCalc {
         val dip = if (s.useElevation && elevM > 0) 0.0347 * sqrt(elevM) else 0.0
         val riseAlt = -(0.8333 + dip)
 
-        val transit = transitJd(jdn, lon)
+        val transit = transitLocal(jd0, lon)   // review 4-H1: the root is kept inside THIS local civil day (UTC+13/+14, Chatham)
         val sunrise = eventJd(transit, lat, lon, riseAlt, morning = true)
         val sunset = eventJd(transit, lat, lon, riseAlt, morning = false)
         var fajr = eventJd(transit, lat, lon, -fajrA, true)
@@ -127,7 +127,7 @@ object PrayerCalc {
         val utRule = s.utWhiteNights && m == PrayerMethod.TEHRAN && s.fajrAngle.isNaN()
         var imsakUt = Double.NaN
         if (utRule && fajr.isNaN() && !sunrise.isNaN()) {
-            imsakUt = transitJd(jdn - 1, lon) + 0.5; fajr = imsakUt + 30.0 / 1440.0
+            imsakUt = transitLocal(jd0 - 1.0, lon) + 0.5; fajr = imsakUt + 30.0 / 1440.0
         }
         val adjusted = HashSet<PrayerTime>()
         // high-latitude adjustment for Fajr / Isha
@@ -143,7 +143,7 @@ object PrayerCalc {
             if (!ishaA.isNaN()) { val ip = portion(ishaA); if (isha.isNaN() || isha - sunset > ip) isha = sunset + ip }
         }
         // next day's Fajr for Jafari midnight
-        val nextTransit = transitJd(jdn + 1, lon)
+        val nextTransit = transitLocal(jd0 + 1.0, lon)
         var nextFajr = eventJd(nextTransit, lat, lon, -fajrA, true)
         val nextFajr0 = nextFajr
         val nextSunrise = eventJd(nextTransit, lat, lon, riseAlt, true)
@@ -212,6 +212,21 @@ object PrayerCalc {
     fun transitJd(jdn: Int, lon: Double): Double {
         var t = jdn - lon / 360.0 - SolarCalc.position(jdn - lon / 360.0).eqTimeMin / 1440.0
         repeat(3) { t -= SunPrecise.hourAngle(SunPrecise.position(t), lon) / 360.98564736629 }
+        return t
+    }
+
+    /**
+     * review 4-H1 (v13.1.1): transit inside the local civil day that starts at [jd0] (JD UT of local midnight). The seed is LOCAL
+     * noon, not «UT noon − lon/360», which for zones far from their solar time (Kiritimati UTC+14 at −157°, Samoa, Tonga,
+     * Chatham) landed a day late. Same hour-angle iteration as [transitJd]; the root is folded into [jd0, jd0 + 1).
+     */
+    fun transitLocal(jd0: Double, lon: Double): Double {
+        // mean solar noon at [lon]: a JD whose fraction is −lon/360 (JD .0 = 12:00 UT); take the one inside the civil day
+        var t = Math.floor(jd0) - lon / 360.0
+        while (t < jd0) t += 1.0; while (t >= jd0 + 1.0) t -= 1.0
+        t -= SolarCalc.position(t).eqTimeMin / 1440.0
+        repeat(3) { t -= SunPrecise.hourAngle(SunPrecise.position(t), lon) / 360.98564736629 }
+        while (t < jd0) t += 1.0; while (t >= jd0 + 1.0) t -= 1.0
         return t
     }
 
