@@ -110,8 +110,10 @@ class SolarSystemScene(e: Engine) : Scene(e) {
         proj(sun)?.let { lab += Label3D("خورشید", it[0], it[1] + 40f, 0xFFFFD27A.toInt(), 12f) }
         e.post.bloomStrength = 1.0f; e.post.end()
         labels = lab
-        val d = java.time.Instant.ofEpochMilli(simMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-        info = listOf("تاریخ شبیه‌سازی: " + d.toString(), if (focus >= 0) "کانون: " + Body.values()[focus].fa else "برای تمرکز روی سیاره بزنید")
+        // wrong-date fix (v13.1.1): the simulated date is shown in the APP's zone (the place), as a Jalali date — not an ISO date in the device zone
+        val d = java.time.Instant.ofEpochMilli(simMs).atZone(glZone).toLocalDate()
+        val jl = ir.nojum.calendar.cal.Jalali.fromJdn(ir.nojum.calendar.cal.CalMath.gregorianToJdn(d.year, d.monthValue, d.dayOfMonth))
+        info = listOf("تاریخ شبیه‌سازی: " + "${fa(jl.day)} ${JMONTHS[jl.month - 1]} ${fa(jl.year)}", if (focus >= 0) "کانون: " + Body.values()[focus].fa else "برای تمرکز روی سیاره بزنید")
     }
 
     override fun onTap(x: Float, y: Float) {
@@ -293,5 +295,8 @@ private fun ir.nojum.calendar.gfx.data.SkyBody.raDec() = raRad to decRad
 private const val FD = "۰۱۲۳۴۵۶۷۸۹"
 /** v12.0.12 (bug 21): false = English digits (Settings «ارقام»); set by Theme.load. */
 @Volatile @JvmField var glPersianDigits = true
+/** The app zone (place / manual override), set with [glPersianDigits] by Theme.load. */
+@Volatile @JvmField var glZone: java.time.ZoneId = java.time.ZoneId.of("Asia/Tehran")
+private val JMONTHS = listOf("فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند")
 fun fa(n: Int) = if (!glPersianDigits) n.toString() else n.toString().map { if (it in '0'..'9') FD[it - '0'] else it }.joinToString("")
 fun fa1(x: Double) = if (!glPersianDigits) String.format(java.util.Locale.US, "%.1f", x) else String.format(java.util.Locale.US, "%.1f", x).map { if (it in '0'..'9') FD[it - '0'] else if (it == '.') '٫' else it }.joinToString("")

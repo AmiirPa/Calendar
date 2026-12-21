@@ -240,6 +240,7 @@ object Theme {
         customNebula = s.nebulaCsv.split(',').mapNotNull { it.trim().toLongOrNull()?.toInt() }.takeIf { it.size >= 3 }?.toIntArray()
         starDensity = s.starDensity; animIntensity = s.animIntensity
         Fa.persian = s.persianDigits
+        try { ir.nojum.calendar.gfx.gl.glZone = WLegacy.zone(s) } catch (_: Throwable) {}
         ir.nojum.calendar.gfx.gl.glPersianDigits = s.persianDigits   // v12.0.12 (bug 21): 3D scene HUD/labels follow the digit setting
         Ui.lite = s.kv.bool("ui.lite", true)
         Ui.saver = when (s.kv.int("ui.saver", 0)) { 1 -> true; 2 -> false; else -> Ui.systemPowerSave }
