@@ -132,11 +132,18 @@ object OnlinePage : FPage() {
             }
             1 -> {
                 market.load("m", false, { root }) { FNet.market.latest(false) }
-                val sn = market.data?.data
+                val fm = market.data; val sn = fm?.data
+                // review 5-H4: data served from the cache (network failed) is never labelled «لحظه‌ای»; its age is shown, and the home
+                // ticker (n8.fx) is written only from fresh data (< 24 h)
+                val ageMs = if (fm != null) System.currentTimeMillis() - fm.fetchedAtMs else 0L
+                val stale = fm != null && (fm.stale || ageMs > 3 * 3_600_000L)
+                val liveLabel = if (stale) "داده‌ی ذخیره‌شده (${FNet.ago(fm!!.fetchedAtMs)})" else "قیمت لحظه‌ای بازار آزاد"
                 if (sn == null) out += if (market.loading) FW.loading("دریافت نرخ بازار آزاد…") else FW.errorCard("نرخ بازار در دسترس نیست", market.error ?: "") { market.load("m", true, { root }) { FNet.market.latest(true) }; refresh() }
                 else {
                     val unitT = kv?.int("fx.unit", 0) ?: 0   // 0 toman 1 rial
-                    try { val usd = sn.byCode("USD"); val coin = sn.byCode("SEKKEH") ?: sn.byCode("EMAMI")
+                    if (stale) out += FW.note("⚠ اتصال به منبع برقرار نشد؛ این نرخ‌ها ${FNet.ago(fm!!.fetchedAtMs)} ذخیره شده‌اند و ممکن است قدیمی باشند.", 1)
+                    if (stale && ageMs >= 24 * 3_600_000L) kv?.put("n8.fx", "")
+                    if (!stale || ageMs < 24 * 3_600_000L) try { val usd = sn.byCode("USD"); val coin = sn.byCode("COIN_EMAMI") ?: sn.byCode("COIN_BAHAR")   // review 5-M9: the real codes of market.json
                         kv?.put("n8.fx", listOfNotNull(usd?.let { "دلار ${FT.group(Math.round(it.toman))}" }, coin?.let { "سکه ${FT.group(Math.round(it.toman))}" }).joinToString(" · ") + " تومان") } catch (_: Throwable) {}
                     out += SelChips(listOf("مبدل", "فهرست نرخ‌ها", "کارت‌ها", "تابلوی بزرگ", "سکه و طلا"), mview, FW.AMBER, 12.5f) { mview = it; refresh() }
                     out += SelChips(listOf("به تومان", "به ریال"), unitT, Theme.accent2, 12f) { kv?.put("fx.unit", it); refresh() }
@@ -144,7 +151,7 @@ object OnlinePage : FPage() {
                     fun chg(q: IranMarket.Quote) = (if (q.direction == "low") "▼ " else if (q.direction == "high") "▲ " else "") + FT.num(q.changePercent, 2) + "٪"
                     fun cc(q: IranMarket.Quote) = if (q.direction == "low") Theme.RED else if (q.direction == "high") Theme.GREEN else Theme.TEXT2
                     when (mview) {
-                        1 -> out += FW.card(FW.title("ارزها", "قیمت لحظه‌ای بازار آزاد"), RowList(sn.currencies().map { q -> RowList.Row4(q.def.fa, "${q.def.code} · بیشترین ${FT.group(Math.round(if (unitT == 0) q.high / 10 / q.def.per else q.high / q.def.per))} · ساعت ${Fa.d(q.timeText)}", pr(q) + "  " + chg(q), cc(q), Theme.TEXT) }, 56f))
+                        1 -> out += FW.card(FW.title("ارزها", liveLabel), RowList(sn.currencies().map { q -> RowList.Row4(q.def.fa, "${q.def.code} · بیشترین ${FT.group(Math.round(if (unitT == 0) q.high / 10 / q.def.per else q.high / q.def.per))} · ساعت ${Fa.d(q.timeText)}", pr(q) + "  " + chg(q), cc(q), Theme.TEXT) }, 56f))
                         2 -> { val qs = sn.currencies().take(24)
                             for (i in qs.indices step 2) out += Row(listOfNotNull(tile(qs[i], ::pr, ::chg, ::cc), if (i + 1 < qs.size) tile(qs[i + 1], ::pr, ::chg, ::cc) else Spacer(96f)), gap = 10f) }
                         3 -> { val main = listOf("USD", "EUR", "GBP", "AED", "TRY").mapNotNull { sn.byCode(it) }
