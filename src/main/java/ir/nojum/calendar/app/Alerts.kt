@@ -85,6 +85,7 @@ object Alerts {
     /** Registers the wake-ups (strong, informational, quiet) for the current [plan]; persists the plan for the receiver. */
     private fun commit(ctx: Context) = synchronized(planLock) {
         val am = ctx.getSystemService(AlarmManager::class.java); val now = System.currentTimeMillis()
+        DirectBootAdhan.cancel(ctx)   // review 1-H2: the full plan is back (credential storage readable) → no locked-boot alarm
         val sp = ctx.getSharedPreferences("nojum", Context.MODE_PRIVATE)
         if (!sp.getBoolean("alarm.v122", false)) { for (rc in LEGACY_RC) try { am.cancel(pi(ctx, rc, "", 0)) } catch (_: Throwable) {}; sp.edit().putBoolean("alarm.v122", true).apply() }
         val fired = firedKeys(sp, now)
@@ -176,6 +177,14 @@ object Alerts {
                     best = Triple("prayer_pre", t - pre * 60_000L, p.ordinal * 10_000L + pre)
             }
             best?.let { setClock(ctx, RC_PRAYER, it.first, it.second, it.third) } ?: cancel(ctx, RC_PRAYER)
+            // review 1-H2: the next adhans (same title/text as [fire]) mirrored to device-protected storage for a locked reboot
+            if (NotifTypes.on(s.kv, "adhan")) {
+                val main = setOf(PrayerTime.FAJR, PrayerTime.DHUHR, PrayerTime.ASR, PrayerTime.MAGHRIB, PrayerTime.ISHA)
+                val l = PrayerPlan.times(s, now).filter { (p, t) -> t > now && PrayerPlan.enabled(s, p) }.map { (p, t) ->
+                    val title = if (p in main) "اذان ${p.titleFa.removePrefix("اذان ")} ${fmt(t)}" else "${p.titleFa} ${fmt(t)}"
+                    DirectBootAdhan.E(t, title, "${p.titleFa}: ${fmt(t)} به افق ${s.placeName}") }
+                DirectBootAdhan.mirror(ctx, l, s.kv.int("adhan.sound", 0), s.kv.int("adhan.display", 0), s.kv.int("adhan.volume", 100), s.kv.str("adhan.file", ""))
+            } else DirectBootAdhan.mirror(ctx, emptyList(), 0, 0, 100, "")
         } catch (t: Throwable) { Log.e(NjApp.TAG, "prayer", t) }
         else cancel(ctx, RC_PRAYER)
         // ---- personal reminders (birthdays / countdowns): checked at 09:00 local each day
@@ -389,6 +398,10 @@ private fun vibrate(ctx: Context) { try { val v = ctx.getSystemService(android.o
 
 class AlertReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
+        // review 1-H2: a mirrored adhan while the phone is still locked after a reboot (device-protected data only)
+        if (intent.getStringExtra("kind") == DirectBootAdhan.KIND) { val at = intent.getLongExtra("at", 0L); val pr = goAsync()
+            Thread { try { DirectBootAdhan.fire(ctx, at) } catch (t: Throwable) { Log.e(NjApp.TAG, "db fire", t) } finally { try { pr.finish() } catch (_: Throwable) {} } }.start(); return }
+        if (DirectBootAdhan.locked(ctx)) return   // credential storage is not readable before the first unlock
         if (intent.action == Alerts.ACTION_ACT) { val pr = goAsync(); Thread { try { Alerts.onAction(ctx, intent) } catch (t: Throwable) { Log.e(NjApp.TAG, "act", t) } finally { try { pr.finish() } catch (_: Throwable) {} } }.start(); return }
         val kind0 = intent.getStringExtra("kind") ?: return
         // v12.2: the single plan alarm carries every alert due now; a legacy per-kind alarm (pre-update) still works

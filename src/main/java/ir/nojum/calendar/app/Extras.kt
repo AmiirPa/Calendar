@@ -76,7 +76,7 @@ class AdhanService : Service() {
         val n = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CH) else @Suppress("DEPRECATION") Notification.Builder(this))
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setShowWhen(false).setWhen(0L).setContentTitle(intent?.getStringExtra("title") ?: "اذان").setContentText(intent?.getStringExtra("text") ?: "")
             .addAction(Notification.Action.Builder(null, "قطع اذان", stopPi).build()).setDeleteIntent(stopPi).setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC)
-            .also { b -> NFont.plain(this, b, intent?.getStringExtra("title") ?: "اذان", intent?.getStringExtra("text") ?: "", "adhan") }.build()
+            .also { b -> if (!DirectBootAdhan.locked(this)) try { NFont.plain(this, b, intent?.getStringExtra("title") ?: "اذان", intent?.getStringExtra("text") ?: "", "adhan") } catch (_: Throwable) {} }.build()
         try { if (Build.VERSION.SDK_INT >= 29) startForeground(55, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) else startForeground(55, n) } catch (t: Throwable) { Log.w(NjApp.TAG, "startForeground", t); stopSelf(); return START_NOT_STICKY }
         val title = intent?.getStringExtra("title") ?: "اذان"
         if (title == playingTitle && mp?.isPlaying == true) return START_NOT_STICKY   // duplicate start for the same alert
@@ -86,8 +86,12 @@ class AdhanService : Service() {
         return START_NOT_STICKY
     }
     private fun play() {
-        val s = Notifier.settings(this)
-        val vol = s.kv.int("adhan.volume", 100) / 100f
+        // review 1-H2: before the first unlock only device-protected data is readable — sound settings come from the mirror
+        val lockedBoot = DirectBootAdhan.locked(this)
+        val dp = DayChange.dp(this)
+        val s = if (lockedBoot) null else Notifier.settings(this)
+        val vol = (s?.kv?.int("adhan.volume", 100) ?: dp.getInt("db.volume", 100)) / 100f
+        val sound = s?.kv?.int("adhan.sound", 0) ?: dp.getInt("db.sound", 0)
         try {
             h.removeCallbacks(stopper)
             mp?.let { try { it.stop() } catch (_: Throwable) {}; it.release() }; mp = null
@@ -98,14 +102,14 @@ class AdhanService : Service() {
             if (focus == null && Build.VERSION.SDK_INT >= 26) try {
                 val fr = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(attrs).build()
                 getSystemService(android.media.AudioManager::class.java).requestAudioFocus(fr); focus = fr } catch (_: Throwable) {}
-            val f = s.kv.str("adhan.file", "")
+            val f = s?.kv?.str("adhan.file", "") ?: (dp.getString("db.file", "") ?: "")
             val pf = playFile
             if (pf != null && java.io.File(pf).exists()) { p.setDataSource(pf); p.setVolume(vol, vol); p.setOnCompletionListener { stopSelf() }; p.prepare(); p.start(); mp = p; return }
-            if (s.kv.int("adhan.sound", 0) == 2 && f.startsWith("asset:")) assets.openFd(f.removePrefix("asset:")).use { fd -> p.setDataSource(fd.fileDescriptor, fd.startOffset, fd.length) }   // v12 bundled adhans (stored uncompressed)
-            else if (s.kv.int("adhan.sound", 0) == 2 && f.isNotEmpty() && java.io.File(f).exists()) p.setDataSource(f)
+            if (sound == 2 && f.startsWith("asset:")) assets.openFd(f.removePrefix("asset:")).use { fd -> p.setDataSource(fd.fileDescriptor, fd.startOffset, fd.length) }   // v12 bundled adhans (stored uncompressed)
+            else if (sound == 2 && f.isNotEmpty() && java.io.File(f).exists()) p.setDataSource(f)
             else p.setDataSource(this, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
             p.setVolume(vol, vol); p.setOnCompletionListener { stopSelf() }; p.prepare(); p.start(); mp = p
-            if (s.kv.int("adhan.sound", 0) != 2) h.postDelayed(stopper, 20_000)
+            if (sound != 2) h.postDelayed(stopper, 20_000)
         } catch (t: Throwable) { Log.w(NjApp.TAG, "adhan play", t); stopSelf() }
     }
     override fun onDestroy() { h.removeCallbacks(stopper); try { mp?.stop(); mp?.release() } catch (_: Throwable) {}; mp = null; playingTitle = null

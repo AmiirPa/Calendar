@@ -552,7 +552,7 @@
                 <action android:name="ir.nojum.calendar.MIDNIGHT"/>
             </intent-filter>
         </receiver>
-        <receiver android:name=".app.AlertReceiver" android:exported="false"/>
+        <receiver android:name=".app.AlertReceiver" android:exported="false" android:directBootAware="true"/>
         <!-- v9: restart / clock receiver. Exported because OEM boot broadcasts (QUICKBOOT) are not always sent from the system uid;
              it only re-posts our own notification and alarms (idempotent), so external triggering is harmless. -->
         <receiver android:name=".app.RestartReceiver" android:exported="true" android:directBootAware="true">
@@ -666,7 +666,7 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Persistent calendar date indicator in the status bar, enabled by the user"/>
         </service>
         <service android:name=".app.NjJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
-        <service android:name=".app.AdhanService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
+        <service android:name=".app.AdhanService" android:exported="false" android:directBootAware="true" android:foregroundServiceType="mediaPlayback"/>
         <provider android:name=".app.ShareProvider" android:authorities="ir.nojum.calendar.share" android:exported="false" android:grantUriPermissions="true"/>
     </application>
 </manifest>

@@ -99,7 +99,8 @@ object DayChange {
 class RestartReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val a = intent.action ?: return
-        if (a == Intent.ACTION_LOCKED_BOOT_COMPLETED) { val pr = goAsync(); Thread { try { Notifier.directBoot(ctx) } catch (t: Throwable) { Log.w(NjApp.TAG, "direct boot", t) } finally { pr.finish() } }.start(); return }
+        if (a == Intent.ACTION_LOCKED_BOOT_COMPLETED) { val pr = goAsync(); Thread { try { DirectBootAdhan.scheduleNext(ctx) } catch (t: Throwable) { Log.w(NjApp.TAG, "direct boot adhan", t) }   // review 1-H2
+            try { Notifier.directBoot(ctx) } catch (t: Throwable) { Log.w(NjApp.TAG, "direct boot", t) } finally { pr.finish() } }.start(); return }
         // v12.0.11 (bug 6, Samsung): show the date at once — the foreground service posts a quick date line before the astronomy
         // engine is warm; the full card replaces it (forced re-post, never kept as «same content»)
         // #81: widgets must come back after a reboot without opening the app — a JobScheduler job is not bound by the receiver's time limit.

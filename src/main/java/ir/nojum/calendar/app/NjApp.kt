@@ -21,6 +21,8 @@ class NjApp : Application() {
             try { getSharedPreferences("nojum", Context.MODE_PRIVATE).edit().putString("last.crash", Log.getStackTraceString(e).take(4000)).commit() } catch (_: Throwable) {}
             prev?.uncaughtException(t, e)
         }
+        // review 1-H2: started for a locked-boot adhan (direct boot) → credential-encrypted prefs are unreadable; nothing else runs
+        if (DirectBootAdhan.locked(this)) return
         wire(this)
         try { migrateV8(this) } catch (t: Throwable) { Log.e(TAG, "migrate", t) }
         try { migrateV9(this) } catch (t: Throwable) { Log.e(TAG, "migrate9", t) }
