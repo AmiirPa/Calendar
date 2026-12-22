@@ -27,9 +27,12 @@ object Home13 {
 
     /** v13.1 home order, like a real calendar app (user-reorderable in Settings › «چیدمان صفحه‌ی امروز»):
      *  occasion hero → today header → month → today's occasions → prayer times → sun & Moon → weather & hour → zikr. */
-    val SECTIONS = listOf("scene" to "صحنه‌ی مناسبت", "today" to "تاریخ امروز", "month" to "تقویم ماه", "events" to "مناسبت‌های امروز",
+    val SECTIONS = listOf("scene" to "صحنه‌ی مناسبت", "today" to "تاریخ امروز", "astro" to "سعد و نحس · قمر در عقرب", "month" to "تقویم ماه", "events" to "مناسبت‌های امروز",
         "prayer" to "اوقات شرعی", "sunmoon" to "خورشید و ماه", "weather" to "آب‌وهوا و ساعت کوکب", "zikr" to "ذکر روز", "sky" to "زمین و ماه (تصویر)")
-    fun order(s: Settings): List<String> { val ids = SECTIONS.map { it.first }; val o = s.kv.str("home13.order", "").split(',').filter { it in ids }.distinct(); return o + ids.filter { it !in o } }
+    fun order(s: Settings): List<String> { val ids = SECTIONS.map { it.first }; val o = s.kv.str("home13.order", "").split(',').filter { it in ids }.distinct().toMutableList()
+        // v13.1.5 (restore): a saved order from before «astro» existed gets it right under the date, not at the bottom
+        if (o.isNotEmpty() && "astro" !in o) o.add((o.indexOf("today") + 1).coerceIn(0, o.size), "astro")
+        return o + ids.filter { it !in o } }
     fun hidden(s: Settings): Set<String> = s.kv.str("home13.hidden", "sky").split(',').filter { it.isNotEmpty() }.toSet()
 
     fun build(app: NojumApp): MutableList<Node> {
@@ -52,6 +55,7 @@ object Home13 {
             try { when (id) {
                 "scene" -> if (s.kv.bool("fx.occasion", true)) out += sceneTile(app)
                 "today" -> out += todayTile(app, today)
+                "astro" -> out += AstroDay.card(app, today, t) { if (s.kv.bool("trad.show", true)) openOr(app, "saad122", "سعد و نحس") else openOr(app, "scorpio", "قمر در عقرب") }
                 "month" -> out += monthTile(app, today)
                 "events" -> out += eventsCard(app, today)
                 "prayer" -> out += prayerRow(app, t)

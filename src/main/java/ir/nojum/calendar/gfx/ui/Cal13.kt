@@ -112,6 +112,8 @@ object Cal13 {
         }.also { n -> n.tapAt = { x, y -> if (y < 80f) { if (x > n.w - 60f) swapDay(app, jdn - 1) else if (x < 60f) swapDay(app, jdn + 1) } } }
         val noon = DayCache.noonMs(s, jdn)
         if (t != null) {
+            // v13.1.5 (restore): the day's سعد / نحس verdict (coloured) and «قمر در عقرب» with its start / end times, right under the date
+            try { out += AstroDay.card(app, jdn, t) { if (s.kv.bool("trad.show", true)) openOr(app, "saad122", "سعد و نحس") else openOr(app, "scorpio", "قمر در عقرب") } } catch (_: Throwable) {}
             val moonTile = Tile(196f, { 0xFF06080D.toInt() }, { openOr(app, "moonring", "ماه") }) { g, w, h ->
                 SkyArt.starfield(g, w, h, 5)
                 val r = minOf(w, h) * .40f; SkyArt.moon(g, w / 2, h / 2, r, noon, t.moonIllum, t.moonWaxing, glow = true) }

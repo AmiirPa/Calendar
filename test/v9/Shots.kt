@@ -344,13 +344,17 @@ object Shots {
                     val rep = StringBuilder(); var fails = 0; var worst = 0f
                     fun measure(label: String, start: () -> Unit) {
                         val pre = snap()   // what was on screen before the open: texts still drawn at exactly that place are the view underneath
+                        // v13.1.5: every place each text was drawn before the open (also texts drawn more than once, e.g. «۱» in two cards of the
+                        // outgoing section) — an outgoing copy sliding away must not be matched to the incoming view's copy
+                        val preAll = HashMap<String, MutableList<Float>>().also { m -> for (t in AwtG2.Check.texts) m.getOrPut(t.s) { ArrayList() } += (t.r.minY / sc).toFloat() }
                         start(); val fr = ArrayList<Map<String, P>>()
                         for (k in 0 until 45) { Ui.now += 16; Ui.dt = .016f; fr += snap() }
                         val t0 = System.currentTimeMillis(); while (System.currentTimeMillis() - t0 < 2500 && Thread.activeCount() > 3) Thread.sleep(40)
                         frame(900); val fin = snap()
                         var mx = 0f; var what = ""
                         for ((k, f) in fr.withIndex()) for ((key, p) in f) { val q = fin[key] ?: continue
-                            val o = pre[key]; if (o != null && kotlin.math.abs(o.y - p.y) < 1f) continue   // the view underneath (an outgoing section only slides sideways)
+                            val o = pre[key]; if (o != null && kotlin.math.abs(o.y - p.y) < 1f) continue
+                            if (preAll[key]?.any { kotlin.math.abs(it - p.y) < 1f } == true) continue   // the view underneath (an outgoing section only slides sideways)
                             val dy = kotlin.math.abs(p.y - q.y); val dx = if (k * 16 >= 400) kotlin.math.abs(p.x - q.x) else 0f; val d = maxOf(dy, dx)
                             if (d > mx) { mx = d; what = "frame ${k + 1} «${p.s.take(30)}» dy=${"%.1f".format(dy)} dx=${"%.1f".format(dx)}" } }
                         // pages whose content moves continuously BY DESIGN (not a layout shift): the compass preview dial rotates without a sensor
@@ -368,8 +372,10 @@ object Shots {
                     for (o in ir.nojum.calendar.gfx.ui.occasion.Occ.values()) for (v in 0..3) {
                         if (v > 0 && o != ir.nojum.calendar.gfx.ui.occasion.Occ.MAWLID) continue
                         val c = ir.nojum.calendar.gfx.ui.occasion.DayCtx(); c.occ = o; c.variant = v; c.dark = true; val sc0 = O.scene(o)
-                        val ts = LongArray(n); for (i in 0 until n + 20) { val gg = g(); val t0 = System.nanoTime(); O.drawScene(gg, sc0, c, 0f, 0f, 380f, 248f, i / 30f, 0f); val d = System.nanoTime() - t0; gg.g2.dispose(); if (i >= 20) ts[i - 20] = d }
-                        ts.sort(); sb.append("%-18s v%d mean %.2f ms  p95 %.2f ms\n".format(o.name, v, ts.average() / 1e6, ts[(n * 95) / 100] / 1e6)) }
+                        // v13.1.5: also the live layer alone (total minus the cached-background blit: at 380 dp the layer is drawn scaled ×1.056, which
+                        // Java2D does per pixel in software — on Android that blit is a hardware drawBitmap)
+                        val ts = LongArray(n); val lv = LongArray(n); for (i in 0 until n + 20) { val gg = g(); val b0 = ir.nojum.calendar.test.f.PERF_BLIT; val t0 = System.nanoTime(); O.drawScene(gg, sc0, c, 0f, 0f, 380f, 248f, i / 30f, 0f); val d = System.nanoTime() - t0; gg.g2.dispose(); if (i >= 20) { ts[i - 20] = d; lv[i - 20] = d - (ir.nojum.calendar.test.f.PERF_BLIT - b0) } }
+                        ts.sort(); lv.sort(); sb.append("%-18s v%d mean %.2f ms  p95 %.2f ms  live layer mean %.2f p95 %.2f ms\n".format(o.name, v, ts.average() / 1e6, ts[(n * 95) / 100] / 1e6, lv.average() / 1e6, lv[(n * 95) / 100] / 1e6)) }
                     File(out, "occbench.txt").writeText(sb.toString()); print(sb)
                 }
                 "w" -> { val wd = a[1].toFloat(); run { val gg = g(); Measure.g = gg; app.layout(wd, pxH / sc, 30f, 18f); gg.g2.dispose() } }

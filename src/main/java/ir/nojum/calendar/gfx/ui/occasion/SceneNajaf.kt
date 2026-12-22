@@ -72,8 +72,8 @@ class NajafScene : SceneBase("najaf") {
         // 3) minaret balconies and finials pulse
         for (u in floatArrayOf(467f, 908f)) { val k = .5f + .5f * sin(t * 2f + u)
             OA.glow(g, px(u), py(250f), 13f, 0xAAFFE28A.toInt(), .45f + .4f * k)
-            OA.glow(g, px(u), py(125f), 6f, 0xCCFFF0C0.toInt(), .5f + .5f * k) }
-        OA.glow(g, dcx, py(178f), 6f, 0xCCFFF0C0.toInt(), .6f + .4f * sin(t * 2.6f))
+            halo(g, px(u), py(125f), 5f, 0xFFFFF0C0.toInt(), .5f + .5f * k) }
+        halo(g, dcx, py(178f), 5f, 0xFFFFF0C0.toInt(), .6f + .4f * sin(t * 2.6f))
         // 4) festive bulb strings: top corners → minaret balconies (chasing twinkle)
         bulbs(g, t, 0f, py(300f), px(452f), py(240f), 0)
         bulbs(g, t, W, py(300f), px(924f), py(240f), 1)
@@ -88,10 +88,14 @@ class NajafScene : SceneBase("najaf") {
             g.save(); g.translate(x, y); g.rotate(t * (90f + i * 13f) + i * 40f); g.scale(1f, .35f + .65f * abs(sin(t * 3f + i)))
             g.rect(-1.6f, -2.4f, 3.2f, 4.8f, C.a(c, .9f * sin(p * 3.14f).coerceAtLeast(0f) + .1f)); g.restore() }
         for (i in 0 until n(12)) { val p = OA.wrap(OA.hash(i + 500) + t * .07f, 1f); val x = OA.hash(i + 501) * W + sin(t + i) * 6f
-            val y = H - p * (H * .55f); OA.glow(g, x, y, 4.5f, 0xCCFFE9A8.toInt(), sin(p * 3.14f) * .9f) }
+            val y = H - p * (H * .55f); halo(g, x, y, 4f, 0xFFFFE9A8.toInt(), sin(p * 3.14f) * .8f) }
         // 8) title
         title(g, t)
     }
+
+    /** v13.1.5 perf (occbench ≤ 8 ms): a soft point light from two translucent discs — no gradient shader. */
+    private fun halo(g: G2, x: Float, y: Float, r: Float, c: Int, a: Float) { if (a <= .01f) return
+        g.circle(x, y, r, C.a(c, .16f * a)); g.circle(x, y, r * .55f, C.a(c, .38f * a)); g.circle(x, y, r * .25f, C.a(c, .8f * a)) }
 
     private fun sparkle(g: G2, x: Float, y: Float, r: Float, c: Int) {
         g.line(x - r, y, x + r, y, .7f, c); g.line(x, y - r, x, y + r, .7f, c)
@@ -107,7 +111,7 @@ class NajafScene : SceneBase("najaf") {
             g.line(lx, ly, x, y, .5f, wire); lx = x; ly = y }
         for (i in 1 until n) { val u = i / n.toFloat(); val x = x0 + (x1 - x0) * u; val y = y0s + (y1 - y0s) * u + sag * 4f * u * (1f - u) + 2.2f
             val chase = .5f + .5f * sin(t * 4f - i * .9f + side * 2f); val c = bulbCols[(i + side) % 4]
-            if (dk && pk > .5f) OA.glow(g, x, y, 6f, c, .25f + .55f * chase)
+            if (dk && pk > .5f) halo(g, x, y, 5f, c, .25f + .55f * chase)   // v13.1.5 perf: two flat discs instead of a radial gradient per bulb
             g.circle(x, y, 1.5f, C.mix(C.a(c, 1f), 0xFFFFFFFF.toInt(), .35f * chase)) }
     }
 
@@ -142,7 +146,7 @@ class NajafScene : SceneBase("najaf") {
         g.fillPath(cap, body)
         g.fillPath(gl, C.a(glass, .9f)); g.strokePath(gl, .6f, body)
         g.line(0f, 2.5f, 0f, 15f, .5f, C.a(body, .8f))
-        OA.glow(g, 0f, 9.5f, 4f * fl, 0xFFFFF6D0.toInt(), 1f)
+        g.circle(0f, 9.5f, 2.2f * fl, 0xEEFFF6D0.toInt())
         g.rect(-3.5f, 15f, 7f, 1.6f, body); g.line(0f, 16.6f, 0f, 20f, .8f, body); g.circle(0f, 20.5f, 1f, body)
         g.restore()
     }
