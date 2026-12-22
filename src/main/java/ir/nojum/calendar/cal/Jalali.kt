@@ -95,6 +95,8 @@ object Jalali {
     /** day-of-year (1-based) of month start offset */
     fun monthOffset(m: Int) = if (m <= 7) (m - 1) * 31 else 186 + (m - 7) * 30
 
+    /** JDN of y/m/d. review 4-L6: the day is NOT range-checked — an overflowing day rolls into the next month (1405/12/30 in a
+     *  common year = 1406/01/01), kept for existing callers. Check user input with [isValid] first. */
     fun toJdn(y: Int, m: Int, d: Int): Int {
         require(m in 1..12) { "month $m" }
         return nowruzJdn(y) + monthOffset(m) + d - 1
