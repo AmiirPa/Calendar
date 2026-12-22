@@ -56,7 +56,11 @@ object WidgetsV9 {
     const val MIN_SP = 9f
     private fun tx(g: G2, p: Pal, s: String, x: Float, y: Float, size: Float, c: Int, a: Int, wt: Int, maxW: Float = 9999f) {
         var sz = maxOf(MIN_SP, size * tk()); while (sz > MIN_SP && g.textWidth(s, sz, wt) > maxW) sz -= .5f
-        if (p.transparent) g.glowText(s, x, y, sz, c, 0xB0000000.toInt(), 5f, a, wt) else g.text(s, x, y, sz, c, a, wt)
+        // review 2-M3: still too wide at the 9 sp floor → cut at a word boundary with «…» (never clipped mid-glyph by the bitmap edge)
+        var t = s
+        if (g.textWidth(t, sz, wt) > maxW) { while (t.length > 2 && g.textWidth("$t…", sz, wt) > maxW) { val i = t.trimEnd().lastIndexOf(' ')
+            t = if (i > 2) t.substring(0, i).trimEnd() else t.substring(0, t.length - 1) }; t = "$t…" }
+        if (p.transparent) g.glowText(t, x, y, sz, c, 0xB0000000.toInt(), 5f, a, wt) else g.text(t, x, y, sz, c, a, wt)
     }
     /** Fits at [size] (after the text-size setting, floored at 9 sp) within [maxW]? */
     private fun fits(g: G2, s: String, size: Float, wt: Int, maxW: Float) = g.textWidth(s, maxOf(MIN_SP, size * tk()), wt) <= maxW
