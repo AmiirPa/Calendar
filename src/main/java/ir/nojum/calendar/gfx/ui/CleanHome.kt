@@ -92,8 +92,9 @@ object Tri {
     }
     /** v12.3 (#135): extra occasions of [jdn] that belong to calendar [c] (weekly a'mal count for every calendar). */
     fun extraFor(c: Int, jdn: Int): List<Occasion> = extraDay(jdn)
-    /** extra-occasion rows of the day without the ones whose title already appears among the official occasions. */
-    fun extraDay(jdn: Int): List<Occasion> { val r = ExtraOccasions.of(jdn); if (r.isEmpty()) return r; val t = events(jdn).map { it.title.trim() }.toHashSet(); return r.filter { it.title.trim() !in t } }
+    /** extra-occasion rows of the day without the ones that already appear among the official occasions — v13.1.4: compared by
+     *  meaning (OccNorm.key: «تولد امام جواد (ع)» = «ولادت حضرت امام جواد(ع)», «عاشورای حسینی (تعطیل)» = «عاشورای حسینی»), not by exact title. */
+    fun extraDay(jdn: Int): List<Occasion> { val r = ExtraOccasions.of(jdn); if (r.isEmpty()) return r; val t = events(jdn).map { ir.nojum.calendar.cal.OccNorm.key(it.title) }.toHashSet(); return r.filter { ir.nojum.calendar.cal.OccNorm.key(it.title) !in t } }
     fun weekendCol(c: Int, wd: Int) = (wk[c.coerceIn(0, 2)] shr wd) and 1 == 1
     fun weekend(c: Int, jdn: Int): Boolean = weekendCol(c, CalMath.weekdaySat0(jdn))
     /** Day off in calendar [c]: its own weekend, or a holiday of that calendar's culture. */

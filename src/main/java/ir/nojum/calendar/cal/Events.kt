@@ -105,7 +105,8 @@ object Events {
         byGreg[g[1] * 32 + g[2]]?.forEach { out.add(Occasion(it, jdn)) }
         for (e in ruled) if (matchesRule(e, jdn, j, g, h, hijriMode)) out.add(Occasion(e, jdn))
         if (includeAstronomical) out.addAll(astronomical(jdn))
-        return out.filter { it.type in types }.sortedWith(compareBy({ !it.holiday }, { it.type.ordinal }))
+        // v13.1.4: one row per occasion — same-key titles (OccNorm) from the fixed table and the rules are listed once, holiday row first
+        return OccNorm.dedupe(out.filter { it.type in types }.sortedWith(compareBy({ !it.holiday }, { it.type.ordinal }))) { it.title }
     }
 
     /** Official public holiday (excludes ordinary Fridays). */
