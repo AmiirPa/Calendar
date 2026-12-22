@@ -24,7 +24,8 @@ class SceneView(ctx: Context, sceneId: String) : GLSurfaceView(ctx) {
     /** Called (on the GL thread) once when shaders fail or rendering throws; the host swaps in the 2D fallback. */
     var onFailure: ((String) -> Unit)? = null
     @Volatile private var dead = false
-    private fun die(m: String) { if (dead) return; dead = true; GlStatus.fail(m); onFailure?.invoke(GlStatus.reason.ifEmpty { m }) }
+    // review 5-M3: only a shader failure (Program → GlStatus.fail) disables 3D for the process; a runtime failure drops this view only
+    private fun die(m: String) { if (dead) return; dead = true; onFailure?.invoke(if (GlStatus.failed) GlStatus.reason.ifEmpty { m } else m) }
 
     private val renderer = object : Renderer {
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
