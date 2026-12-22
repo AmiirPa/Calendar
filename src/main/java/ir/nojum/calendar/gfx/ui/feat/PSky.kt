@@ -2,7 +2,6 @@ package ir.nojum.calendar.gfx.ui.feat
 
 import ir.nojum.calendar.astro.*
 import ir.nojum.calendar.cal.CalMath
-import ir.nojum.calendar.cal.SolarCalc
 import ir.nojum.calendar.gfx.ui.*
 import ir.nojum.calendar.gfx.ui.Fa
 import kotlin.math.*
@@ -72,7 +71,7 @@ object SkyPage : FPage() {
         }
         ecl.sortBy { it.ms }
         val sn = listOf("اعتدال بهاری (نوروز)", "انقلاب تابستانی", "اعتدال پاییزی", "انقلاب زمستانی (یلدا)")
-        val seasons = (y..y + 1).flatMap { yy -> (0..3).map { k -> val ms = CalMath.jdToMillis(SolarCalc.seasonJdUT(yy, k)); Ev(ms, sn[k], "آغاز ${listOf("بهار", "تابستان", "پاییز", "زمستان")[k]}", listOf(Theme.GREEN, FW.AMBER, 0xFFFF8A5C.toInt(), FW.BLUE)[k]) } }.filter { it.ms > now }.take(5)
+        val seasons = (y..y + 1).flatMap { yy -> (0..3).map { k -> val ms = Seasons.instant(yy, Season.values()[k]) /* review 4-M1: one equinox engine (VSOP87D), as PClock/PV3Time */; Ev(ms, sn[k], "آغاز ${listOf("بهار", "تابستان", "پاییز", "زمستان")[k]}", listOf(Theme.GREEN, FW.AMBER, 0xFFFF8A5C.toInt(), FW.BLUE)[k]) } }.filter { it.ms > now }.take(5)
         val phases = Lunar.phases(now, now + 60L * 86_400_000L).map { Ev(it.epochMs, it.type.fa, "فاصله ${FT.group(it.distanceKm.roundToLong())} کیلومتر" + if (it.isSupermoon) " · ابرماه" else if (it.isMicromoon) " · ریزماه" else "", if (it.type == PhaseType.FULL) 0xFFEDE6D2.toInt() else Theme.TEXT3) }
         val mans = Lunar.mansionIngresses(now, now + 4L * 86_400_000L).map { (t, m) -> Ev(t, "منزل ${Fa.d(m.index + 1)}: ${m.fa}", m.ar, FW.VIOLET) }
         return Events(retro.sortedBy { it.ms }, asp, ecl, seasons, phases, mans, Lunar.mansion(now))

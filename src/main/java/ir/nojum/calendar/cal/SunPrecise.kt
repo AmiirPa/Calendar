@@ -63,17 +63,29 @@ object SunPrecise {
         return doubleArrayOf(dp * 0.0001 / 3600.0, de * 0.0001 / 3600.0)
     }
 
-    /** Apparent geocentric right ascension / declination (degrees, true equator & equinox of date) at UT [jdUT]. */
-    fun position(jdUT: Double): Pos {
+    /** Apparent geocentric ecliptic longitude of the Sun (degrees 0–360, true equinox of date) at UT [jdUT]. */
+    fun apparentLongitude(jdUT: Double): Double = CalMath.norm360(ecl(jdUT)[0])
+
+    /**
+     * review 4-M1: equinox / solstice instant (JD UT) from the apparent longitude of this VSOP87D Sun reaching kind × 90°
+     * (kind 0 = March equinox … 3 = December solstice), the same definition as astro/Seasons (true apparent longitude).
+     * Seeded with the Meeus ch. 27 mean series; Meeus 27 correction step 58·sin(target − λ) days, to < 0.1 s.
+     */
+    fun seasonJdUT(year: Int, kind: Int): Double {
+        var t = SolarCalc.seasonJdUT(year, kind)
+        repeat(4) { val d = 58.0 * sin((kind * 90.0 - apparentLongitude(t)) * DEG); t += d; if (abs(d) < 1e-7) return t }
+        return t
+    }
+
+    /** [apparent λ, β, R, Δψ, ε (deg)]. */
+    private fun ecl(jdUT: Double): DoubleArray {
         val jde = jdUT + CalMath.deltaT(CalMath.yearFracOfJd(jdUT)) / 86400.0
         val tau = (jde - CalMath.J2000) / 365250.0
         val t = tau * 10
         val l = sum(L, tau); val b = sum(B, tau); val r = sum(R, tau)
-        // geocentric, FK5 (Meeus 32.3 / 25.9)
         var lon = l * RAD + 180.0; var lat = -b * RAD
         val lp = (lon - 1.397 * t - 0.00031 * t * t) * DEG
         lon += -0.09033 / 3600.0
-        // empirical VSOP87D→JPL DE441 alignment (same table as astro/AstroTables.EARTH_CORR, 5-yr bins 1900–2100, arcsec)
         run { val x = ((CalMath.yearFracOfJd(jde) - 1900.0) / 5.0).coerceIn(0.0, (DE_CORR.size - 1).toDouble())
             val i = minOf(x.toInt(), DE_CORR.size - 2); val f = x - i
             lon -= (DE_CORR[i] * (1 - f) + DE_CORR[i + 1] * f) / 3600.0 }
@@ -81,14 +93,20 @@ object SunPrecise {
         val nut = nutation(t)
         val u = t / 100.0
         val eps0 = (84381.448 + u * (-4680.93 + u * (-1.55 + u * (1999.25 + u * (-51.38 + u * (-249.67 + u * (-39.05 + u * (7.12 + u * (27.87 + u * (5.79 + u * 2.45)))))))))) / 3600.0
-        val eps = (eps0 + nut[1]) * DEG
         lon += nut[0] - 20.4898 / 3600.0 / r
+        return doubleArrayOf(lon, lat, r, nut[0], eps0 + nut[1])
+    }
+
+    /** Apparent geocentric right ascension / declination (degrees, true equator & equinox of date) at UT [jdUT]. */
+    fun position(jdUT: Double): Pos {
+        val e = ecl(jdUT); val lon = e[0]; val lat = e[1]; val r = e[2]
+        val eps = e[4] * DEG
         val lr = lon * DEG; val br = lat * DEG
         val ra = CalMath.norm360(atan2(sin(lr) * cos(eps) - tan(br) * sin(eps), cos(lr)) * RAD)
         val dec = asin(sin(br) * cos(eps) + cos(br) * sin(eps) * sin(lr)) * RAD
         val tu = (jdUT - CalMath.J2000) / 36525.0
         val gmst = 280.46061837 + 360.98564736629 * (jdUT - CalMath.J2000) + tu * tu * (0.000387933 - tu / 38710000.0)
-        val gast = CalMath.norm360(gmst + nut[0] * cos(eps))
+        val gast = CalMath.norm360(gmst + e[3] * cos(eps))
         return Pos(ra, dec, r, gast)
     }
 
