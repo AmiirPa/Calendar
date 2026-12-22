@@ -222,7 +222,7 @@ object Qibla9 : FPage() {
         for (k in 0 until 4) { val a = Math.toRadians(k * 90.0 - 90); val r = R - 34f
             g.save(); g.translate((cos(a) * r).toFloat(), (sin(a) * r).toFloat()); g.rotate(rot); g.text(names[k], 0f, 0f, 13f, if (k == 0) Theme.RED else Theme.TEXT2, 0, 2); g.restore() }
         // magnetic north marker (small) when declination is known
-        if (!declination.isNaN()) { val a = Math.toRadians(-declination.toDouble() - 90); val r = R - 4f
+        if (!declination.isNaN()) { val a = Math.toRadians(declination.toDouble() - 90)   /* review 3-L2: magnetic north lies at true azimuth +D (east positive) */; val r = R - 4f
             g.circle((cos(a) * r).toFloat(), (sin(a) * r).toFloat(), 4f, Theme.TEXT3) }
         // qibla arrow from the centre to the bearing
         g.save(); g.rotate(brg.toFloat())

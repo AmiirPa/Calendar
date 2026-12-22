@@ -275,7 +275,7 @@ object SunScenePage : FPage() {
             "پایان شفق مدنی" to hm(info.tw.civilDusk), "پایان شفق دریایی" to hm(info.tw.nauticalDusk), "تاریکی کامل (نجومی)" to hm(info.tw.astronomicalDusk)), rowH = 36f))
         // day length through the year
         val y0 = FT.todayJdn() - 182
-        year.load(y0 to PlaceStore.current.id, root = { root }) { (0..73).map { k -> val j = y0 + k * 5; val d = SunCalc.day(j); j to (if (d.rise != null && d.set != null) (d.set - d.rise) / 3_600_000.0 else 0.0) } }
+        year.load("$y0|${PlaceStore.current.lat}|${PlaceStore.current.lon}|${FT.zone().id}", root = { root }) { (0..73).map { k -> val j = y0 + k * 5; val d = SunCalc.day(j); j to (if (d.rise != null && d.set != null) (d.set - d.rise) / 3_600_000.0 else 0.0) } }
         val yd = year.data
         if (yd != null) out += FW.card(FW.title("طول روز در یک سال", "۶ ماه گذشته تا ۶ ماه آینده"), Custom(170f) { g, w, h ->
             val mn = yd.minOf { it.second }; val mx = yd.maxOf { it.second }; val ch = h - 34f

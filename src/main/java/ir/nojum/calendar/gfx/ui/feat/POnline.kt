@@ -217,20 +217,30 @@ object WorldMoney {
         "MY" to "میلادی · هجری قمری", "ID" to "میلادی · هجری قمری · جاوه‌ای", "AE" to "میلادی · هجری قمری", "QA" to "میلادی · هجری قمری", "KW" to "میلادی · هجری قمری", "BH" to "میلادی · هجری قمری",
         "OM" to "میلادی · هجری قمری", "YE" to "میلادی · هجری قمری", "JO" to "میلادی · هجری قمری", "LB" to "میلادی · هجری قمری", "LY" to "میلادی · هجری قمری", "DZ" to "میلادی · هجری قمری · بربری",
         "MA" to "میلادی · هجری قمری · بربری", "TN" to "میلادی · هجری قمری", "SD" to "میلادی · هجری قمری", "AZ" to "میلادی · نوروز", "UZ" to "میلادی", "KZ" to "میلادی · نوروز (نوریز)")
+    @Volatile private var savedAt = 0L
+    private const val CK = "er_api_usd"
+    /** Worker thread only. Network through [FNet.http]; on failure the last saved copy (its age shown); a fresh copy is used for 3 h. */
+    private fun fetch(force: Boolean): Map<String, Double> {
+        fun parse(t: String): Map<String, Double> { val n = ir.nojum.calendar.conv.Json.node(t)["rates"]
+            return list.map { it.code }.distinct().mapNotNull { c -> n[c].dblOrNull()?.let { c to it } }.toMap().also { if (it.isEmpty()) throw java.io.IOException("پاسخ بدون نرخ") } }
+        val cached = try { FNet.cache.read(CK) } catch (_: Throwable) { null }
+        if (!force && cached != null && System.currentTimeMillis() - cached.first < 3 * 3600_000L) try { return parse(cached.second).also { savedAt = cached.first } } catch (_: Throwable) {}
+        return try { val t = FNet.http.get("https://open.er-api.com/v6/latest/USD"); parse(t).also { try { FNet.cache.write(CK, t) } catch (_: Throwable) {}; savedAt = System.currentTimeMillis() } }
+        catch (e: Throwable) { if (cached != null) try { return parse(cached.second).also { savedAt = cached.first } } catch (_: Throwable) {}; throw e }
+    }
     fun content(app: NojumApp, page: FPage): List<Node> {
         val out = ArrayList<Node>()
-        rates.load("usd", root = { page.root }) {
-            val t = java.net.URL("https://open.er-api.com/v6/latest/USD").openConnection().apply { connectTimeout = 10000; readTimeout = 15000 }.getInputStream().bufferedReader().readText()
-            val n = ir.nojum.calendar.conv.Json.node(t)["rates"]; list.map { it.code }.distinct().mapNotNull { c -> n[c].dblOrNull()?.let { c to it } }.toMap()
-        }
+        // review 3-M6: shared client (proxy, retries, connection closed), file cache for offline use, and a retry on the error card
+        rates.load("usd", root = { page.root }) { fetch(false) }
         fun nm(code: String) = list.firstOrNull { it.code == code }?.curFa ?: code
         out += numField(app, "مقدار", amount) { amount = it; page.refresh() }
         out += FW.field("از", "${nm(from)} ($from)", "convert") { pickFor = 0; q = ""; page.refresh() }
         out += FW.field("به", "${nm(to)} ($to)", "convert", Theme.accent2) { pickFor = 1; q = ""; page.refresh() }
         val r = rates.data
-        if (r == null) out += if (rates.error != null) FW.errorCard("نرخ‌ها دریافت نشد", rates.error ?: "") else FW.loading("دریافت نرخ ۱۶۰ ارز…", 60f)
+        if (r == null) out += if (rates.error != null) FW.errorCard("نرخ‌ها دریافت نشد", shortErr(rates.error).ifEmpty { "اتصال برقرار نشد؛ دوباره تلاش کنید." }) { rates.load("usd", true, { page.root }) { fetch(true) }; page.refresh() } else FW.loading("دریافت نرخ ۱۶۰ ارز…", 60f)
         else { val a = FInput.parse(amount) ?: 0.0; val f = r[from]; val t = r[to]
-            if (f != null && t != null && f > 0) out += FW.hero("${FT.num(a / f * t, if (a / f * t < 10) 4 else 2)} ${nm(to)}", "${amount} ${nm(from)} · نرخ مرجع جهانی", "convert", Theme.accent)
+            val age = if (savedAt > 0 && System.currentTimeMillis() - savedAt > 3 * 3600_000L) " · داده‌ی ذخیره‌شده ${FNet.ago(savedAt)}" else ""
+            if (f != null && t != null && f > 0) out += FW.hero("${FT.num(a / f * t, if (a / f * t < 10) 4 else 2)} ${nm(to)}", "${amount} ${nm(from)} · نرخ مرجع جهانی$age", "convert", Theme.accent)
             if (from == "IRR" || to == "IRR") out += FW.note("نرخ ریال در این منبع نرخ رسمی است؛ برای بازار آزاد از زبانه‌ی «مبدل ارز بازار» استفاده کنید.") }
         out += FField("جست‌وجوی کشور یا ارز (برای «" + (if (pickFor == 0) "از" else "به") + "»)", q, FInput.FA, "globe", app) { q = it; page.refresh() }
         val shown = list.filter { q.isBlank() || it.fa.contains(q) || it.en.contains(q, true) || it.curFa.contains(q) || it.code.contains(q, true) }.take(if (q.isBlank()) 40 else 80)

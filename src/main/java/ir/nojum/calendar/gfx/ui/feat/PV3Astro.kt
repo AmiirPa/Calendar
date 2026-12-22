@@ -78,7 +78,6 @@ object ScorpioExtra {
 
 /** Space weather (auroras, NOAA Kp forecast), notable comets and meteor-shower peaks. */
 object AuroraPage : FPage() {
-    private val kp = Async<List<Pair<String, Double>>>()
     class Comet(val name: String, val period: String, val next: String, val note: String)
     val COMETS = listOf(Comet("هالی 1P/Halley", "۷۶ سال", "حضیض: ژوئیه‌ی ۲۰۶۱", "دیده‌شدنی با چشم غیرمسلح"), Comet("انکه 2P/Encke", "۳٫۳ سال", "حضیض: اکتبر ۲۰۲۶", "کوتاه‌ترین دوره‌ی شناخته‌شده"),
         Comet("تمپل-تاتل 55P", "۳۳ سال", "حضیض: ۲۰۳۱", "مادر بارش شهابی اسدی (لئونیدها)"), Comet("سویفت-تاتل 109P", "۱۳۳ سال", "حضیض: ۲۱۲۶", "مادر بارش برساوشی (پرسئیدها)"),
@@ -90,30 +89,7 @@ object AuroraPage : FPage() {
     override fun content(app: NojumApp): List<Node> {
         val out = ArrayList<Node>()
         out += FW.hero("شفق و دنباله‌دارها", "دنباله‌دارهای تناوبی و بارش‌های شهابی سالانه", "star", 0xFF7CE0C8.toInt())
-        if (false) kp.load("kp", root = { root }) {   // v8: offline rule — NOAA live Kp removed
-            val t = java.net.URL("https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json").openConnection().apply { connectTimeout = 10000; readTimeout = 15000 }.getInputStream().bufferedReader().readText()
-            val arr = ir.nojum.calendar.conv.Json.node(t).list()
-            arr.mapNotNull { r -> if (r.isObject) r["kp"].dblOrNull()?.let { r["time_tag"].str() to it } else { val l = r.list(); l.getOrNull(1)?.dblOrNull()?.let { l[0].str() to it } } }
-        }
-        val d = kp.data
-        when {
-            d != null -> {
-                val now = java.time.Instant.now().toString().take(13)
-                val fut = d.filter { it.first.replace(' ', 'T').take(13) >= now }.take(24)
-                val mx = fut.maxOfOrNull { it.second } ?: 0.0
-                out += GlassCard(Custom(150f) { g, w, h ->
-                    val bw = (w - 10f) / max(1, fut.size)
-                    for ((i, p) in fut.withIndex()) { val x = w - 5f - (i + 1) * bw; val bh = (h - 50f) * (p.second / 9.0).toFloat()
-                        val c = when { p.second >= 7 -> Theme.RED; p.second >= 5 -> 0xFFFFB74D.toInt(); else -> Theme.GREEN }
-                        g.rrect(x + 1.5f, h - 26f - bh, bw - 3f, bh.coerceAtLeast(2f), 3f, c) }
-                    g.text("شاخص Kp سه روز آینده (هر ۳ ساعت) · بیشینه ${FT.num(mx, 1)}", w - 6f, 12f, 12f, Theme.TEXT2, 1, 1)
-                    g.text(if (mx >= 7) "توفان شدید ژئومغناطیسی محتمل — شفق تا عرض‌های میانه" else if (mx >= 5) "توفان ژئومغناطیسی — شفق در عرض‌های بالا (بالای ۵۵°)" else "آرام — شفق فقط نزدیک قطب‌ها", w / 2, h - 10f, 11.5f, Theme.TEXT, 0, 1)
-                }, pad = 12f)
-                out += FW.note("از ایران (عرض ۲۵ تا ۴۰ درجه) شفق قطبی تنها در توفان‌های بسیار شدید (Kp ۹) و به‌صورت سرخی کم‌رنگ در افق شمال دیده می‌شود؛ آخرین نمونه مه ۲۰۲۴ بود.")
-            }
-            kp.error != null -> out += FW.errorCard("دریافت پیش‌بینی NOAA ناموفق بود", kp.error ?: "") { kp.load("kp2", force = true, root = { root }) { emptyList() } }
-            else -> {}
-        }
+        // review 3 (info): the dead NOAA Kp block (never loaded since v8, unclosed URLConnection stream) removed
         out += FW.card(FW.title("دنباله‌دارهای شناخته‌شده"), RowList(COMETS.map { RowList.Row4(it.name, "${it.note} · دوره ${it.period}", it.next, 0xFF7CE0C8.toInt(), Theme.TEXT2) }, 60f))
         out += FW.card(FW.title("اوج بارش‌های شهابی سالانه"), FW.kv(SHOWERS, rowH = 40f))
         out += FW.attribution("دوره و حضیض دنباله‌دارها از فهرست مدارهای منتشرشده (JPL/MPC)، گردشده به ماه یا سال؛ تاریخ بارش‌ها اوج میانگین سالانه (IMO).")
@@ -138,7 +114,7 @@ object SeaPage : FPage() {
     override fun content(app: NojumApp): List<Node> {
         val out = ArrayList<Node>(); val c = PlaceStore.current
         out += FW.hero("فاصله تا دریا", "نزدیک‌ترین ساحل دریا یا اقیانوس", "globe", 0xFF4FC3F7.toInt())
-        res.load(c.id to c.lat, root = { root }) {
+        res.load("${c.lat}|${c.lon}", root = { root }) {
             val (d, la, lo) = nearest(c.lat, c.lon)
             val seas = listOf("دریای خزر" to doubleArrayOf(36.4, 47.0, 47.0, 55.0), "خلیج فارس" to doubleArrayOf(24.0, 30.6, 47.8, 56.4), "دریای عمان" to doubleArrayOf(22.3, 26.6, 56.4, 62.0))
             listOf(Triple("نزدیک‌ترین ساحل", d, "${FT.num(la, 2)}°، ${FT.num(lo, 2)}°")) + seas.map { s ->

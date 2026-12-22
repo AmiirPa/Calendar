@@ -82,7 +82,7 @@ object PlacesPage : FPage() {
             if (gn.isNotEmpty()) out += FW.card(FW.title("نتیجه‌های بیشتر از GeoNames", "${Fa.d(gn.size)} مورد · نام‌های تاریخی و چندزبانه"),
                 RowList(gn.map { p -> RowList.Row4(p.display, listOf(p.subtitle, if (p.display != p.name) p.name else null).filterNotNull().filter { it.isNotBlank() }.joinToString(" · "),
                     if (p.pop > 0) popText(p.pop.toInt()) else null, if (p.cc == "IR") Theme.accent else FW.BLUE) }) { i -> val p = gn[i]
-                    PlaceStore.set(PlaceStore.Cur(p.id + 9_000_000_000L, p.display, p.subtitle, p.lat, p.lon, (p.elev ?: 0).toDouble(), p.tz ?: "UTC", p.cc))
+                    PlaceStore.set(PlaceStore.Cur(p.id + 9_000_000_000L, p.display, p.subtitle, p.lat, p.lon, (p.elev ?: 0).toDouble(), p.tz ?: PlaceDb.zoneFor(p.lat, p.lon) ?: java.time.ZoneId.systemDefault().id, p.cc))   // review 3-L8: never UTC for a place with no tz row
                     app.toast("مکان: ${p.display}"); query = ""; resKey = ""; gnKey = ""; results = emptyList(); refresh() }, gap = 6f)
         }
         val rec = PlaceStore.recent().filter { it.name != c.name }

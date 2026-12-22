@@ -119,7 +119,7 @@ object WorldClockPage : FPage() {
                     g.text(FT.jLong(FT.todayJdn()), w - 170f, 126f, 12f, Theme.TEXT3, 1, 0)
                     Ui.ambient()
                 }, pad = 12f, glow = Theme.accent)
-                for (i in list) out += cityCard(Cities.all[i], now, myZ) { list = list - i; refresh() }
+                for (i in list) out += cityCard(Cities.all[i], now, myZ) { Feat.showDialog(app, Dialog("حذف ${Cities.all[i].fa}؟", Label("این شهر از ساعت جهانی برداشته شود؟", 14f, Theme.TEXT2), listOf("حذف" to { list = list - i; refresh() }, "انصراف" to {}))) }   // review 3 (info): no removal on a single accidental tap
                 out += FW.pills(listOf("افزودن شهر" to { pick = 0; refresh() }))
                 if (pick == 0) out += cityPicker { idx -> list = (list + idx).distinct(); pick = -1; refresh() }
                 out += FW.card(FW.title("همه‌ی مناطق زمانی جهان", "اکنون"), RowList(ir.nojum.calendar.conv.TimeZones.zones(Instant.now(), majorOnly = true).take(40).map {
