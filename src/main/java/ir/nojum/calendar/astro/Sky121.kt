@@ -182,7 +182,7 @@ object ObsScore121 {
         val cl = listOfNotNull(cloudLow, cloudMid, cloudHigh).let { if (it.size == 3) (it[0] * 1.0 + it[1] * 0.8 + it[2] * 0.5).coerceAtMost(100.0) else cloudTotal }
         if (cl != null) f += Factor("ابر (پایین×۱، میانی×۰٫۸، بالا×۰٫۵)", "${cl.roundToInt()}٪", (1 - cl / 100).coerceIn(0.0, 1.0), 0.40)
         if (humidity != null) f += Factor("رطوبت نسبی", "${humidity.roundToInt()}٪", ((95 - humidity) / 45).coerceIn(0.0, 1.0), 0.07)
-        if (windKmh != null) f += Factor("باد", "${windKmh.roundToInt()} km/h", ((40 - windKmh) / 30).coerceIn(0.0, 1.0), 0.05)
+        if (windKmh != null) f += Factor("باد", "\u2066${windKmh.roundToInt()}\u00A0km/h\u2069", ((40 - windKmh) / 30).coerceIn(0.0, 1.0), 0.05)
         if (seeing != null) f += Factor("Seeing (7Timer، ۱ عالی … ۸ بد)", "$seeing", ((8 - seeing) / 7.0).coerceIn(0.0, 1.0), 0.08)
         if (transparency != null) f += Factor("شفافیت جو (7Timer، ۱ عالی … ۸ بد)", "$transparency", ((8 - transparency) / 7.0).coerceIn(0.0, 1.0), 0.08)
         f += Factor("تاریکی (ارتفاع خورشید)", "${"%.0f".format(java.util.Locale.US, sunAlt)}°", ((-sunAlt - 6) / 12).coerceIn(0.0, 1.0), 0.15)

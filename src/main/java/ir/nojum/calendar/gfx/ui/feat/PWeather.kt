@@ -157,21 +157,22 @@ object WeatherPage : FPage() {
 
     private fun hourly(r: OpenMeteo.WeatherReport): Node {
         val now = Feat.now / 1000
-        val hs = r.hourly.filter { it.time >= now - 3600 }.take(24).filterIndexed { i, _ -> i % 2 == 0 }
+        // v13.1.2: every 3 hours (8 columns) so each hour gets a big condition icon (≥ 34 dp, within its column)
+        val hs = r.hourly.filter { it.time >= now - 3600 }.take(24).filterIndexed { i, _ -> i % 3 == 0 }
         if (hs.isEmpty()) return Spacer(0f)
-        return FW.card(FW.title("۲۴ ساعت آینده"), Custom(150f) { g, w, h ->
-            val n = hs.size; val cw = w / n
+        return FW.card(FW.title("۲۴ ساعت آینده"), Custom(184f) { g, w, h ->
+            val n = hs.size; val cw = w / n; val isz = minOf(40f, cw - 6f)
             val tmin = hs.minOf { it.temperature }; val tmax = hs.maxOf { it.temperature }; val span = max(1.0, tmax - tmin)
             fun x(i: Int) = w - (i + .5f) * cw
-            fun y(v: Double) = (96f - 40f * ((v - tmin) / span)).toFloat()
+            fun y(v: Double) = (128f - 36f * ((v - tmin) / span)).toFloat()
             val p = Path2(); for (i in 0 until n) { if (i == 0) p.moveTo(x(i), y(hs[i].temperature)) else p.lineTo(x(i), y(hs[i].temperature)) }
             g.strokePath(p, 2.2f, Theme.accent)
             for ((i, hr) in hs.withIndex()) {
                 g.circle(x(i), y(hr.temperature), 3f, Theme.accent)
                 g.text(t(hr.temperature), x(i), y(hr.temperature) - 14f, 11f, Theme.TEXT, 0, 1)
-                WxIcon.draw(g, hr.icon, x(i), 18f, 26f)
-                if (!hr.precipProbability.isNaN() && hr.precipProbability >= 10) g.text("${Fa.d(hr.precipProbability.roundToInt())}٪", x(i), 116f, 9.5f, FW.BLUE, 0, 1)
-                g.text(FT.hm(hr.time * 1000, r.zone).take(2), x(i), 138f, 11f, Theme.TEXT3, 0, 0)
+                WxIcon.draw(g, hr.icon, x(i), 26f, isz)
+                if (!hr.precipProbability.isNaN() && hr.precipProbability >= 10) g.text("${Fa.d(hr.precipProbability.roundToInt())}٪", x(i), 148f, 10f, FW.BLUE, 0, 1)
+                g.text(FT.hm(hr.time * 1000, r.zone).take(2), x(i), 170f, 11.5f, Theme.TEXT3, 0, 0)
             }
         }, gap = 6f)
     }
@@ -246,7 +247,7 @@ object WxScene {
     fun card(r: OpenMeteo.WeatherReport): Node {
         val cur = r.current
         return GlassCard(Custom(210f) { g, w, h ->
-            val key = cur?.icon ?: "unknown"; val day = cur?.isDay != false; val t = Ui.sec()
+            val key = cur?.icon ?: "unknown"; val day = cur?.isDay != false; val t = if (Motion.on("weather")) Ui.sec() else 0f
             val cloud = ((cur?.cloudCover?.takeIf { !it.isNaN() } ?: 30.0) / 100.0).toFloat().coerceIn(0f, 1f); val wind = ((cur?.windSpeed?.takeIf { !it.isNaN() } ?: 5.0) / 40.0).toFloat().coerceIn(.05f, 1.5f)   // review 3-M1: NaN-safe
             val sky = if (day) intArrayOf(C.mix(0xFF2E7BD6.toInt(), 0xFF5B6475.toInt(), cloud), C.mix(0xFF8CC8FF.toInt(), 0xFF9AA3B0.toInt(), cloud)) else intArrayOf(0xFF04061A.toInt(), C.mix(0xFF1A2050.toInt(), 0xFF2A2D3A.toInt(), cloud))
             g.save(); g.clipRRect(0f, 0f, w, h, 18f); g.gradRRect(0f, 0f, w, h, 18f, 0f, 0f, 0f, h, sky)
@@ -269,11 +270,15 @@ object WxScene {
             if (key.contains("thunder")) { val ph = (t * .7f) % 4f; if (ph < .12f) { g.rect(0f, 0f, w, h, 0x55FFFFFF); val bx = w * .35f
                 g.strokePath(Path2().moveTo(bx, 40f).lineTo(bx - 16f, 90f).lineTo(bx + 6f, 92f).lineTo(bx - 12f, 150f), 3f, 0xFFFFF3B0.toInt()) } }
             if (key.contains("fog")) for (i in 0 until 5) { val y = 60f + i * 28f; val off = sin(t * .3f + i) * 30f; g.rrect(-40f + off, y, w + 80f, 16f, 8f, 0x33FFFFFF) }
+            // v13.1.2 sharp scene: two crisp hill silhouettes (far/near) on the horizon, tinted by day/night and cloud cover
+            run { val far = if (day) C.mix(0xFF5E8F6E.toInt(), 0xFF5F6670.toInt(), cloud) else 0xFF141A2E.toInt(); val near = if (day) C.mix(0xFF3F6E4E.toInt(), 0xFF474D57.toInt(), cloud) else 0xFF0B0F1E.toInt()
+                val p1 = Path2().moveTo(0f, h); p1.lineTo(0f, h - 52f); p1.cubicTo(w * .18f, h - 78f, w * .32f, h - 46f, w * .5f, h - 62f); p1.cubicTo(w * .68f, h - 80f, w * .84f, h - 50f, w, h - 66f); p1.lineTo(w, h); p1.close(); g.fillPath(p1, far)
+                val p2 = Path2().moveTo(0f, h); p2.lineTo(0f, h - 30f); p2.cubicTo(w * .25f, h - 50f, w * .45f, h - 22f, w * .7f, h - 38f); p2.cubicTo(w * .82f, h - 46f, w * .92f, h - 34f, w, h - 40f); p2.lineTo(w, h); p2.close(); g.fillPath(p2, near) }
             if (wind > .6f) for (i in 0 until 6) { val y = 40f + i * 26f; val x = ((t * 220f + i * 90f) % (w + 120f)) - 60f; g.line(x, y, x + 50f, y, 1.2f, 0x55FFFFFF) }
             g.gradRRect(0f, h - 34f, w, 34f, 0f, 0f, h - 34f, 0f, h, intArrayOf(0x00000000, 0x88000000.toInt()))
             g.text((cur?.info?.fa ?: "") + (if (cur != null) " · ابر ${if (cur.cloudCover.isNaN()) "—" else Fa.d((cloud * 100).roundToInt())}٪ · باد ${if (cur.windSpeed.isNaN()) "—" else Fa.d(cur.windSpeed.roundToInt())} کیلومتر بر ساعت" else ""), w - 12f, h - 14f, 12f, -1, 1, 1)
             g.restore()
-            if (!Ui.reduceMotion) Ui.ambient()   // v13.1.1: the weather scene animates (≤ 30 fps, stops when idle / off-screen) also in lite
+            Motion.tick("weather")   // v13.1.2: Motion «آب‌وهوا» (≤ 30 fps, only while drawn, 20 s idle stop, off with reduce-motion / saver)
         }, pad = 0f)
     }
 }

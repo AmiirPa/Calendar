@@ -224,7 +224,7 @@ object WArt3 {
             for ((i, d) in days.withIndex()) { val xx = w - 14f - (i + .5f) * cw
                 g.text(Fa.weekdays[(d.date.dayOfWeek.value + 1) % 7].take(3), xx, yy - 10f, 10f, Theme.TEXT3, 0, 0)
                 g.text("${Fa.d(d.tMax.roundToInt())}°/${Fa.d(d.tMin.roundToInt())}°", xx, yy + 10f, 11f, Theme.TEXT, 0, 1) } }
-        if (detail(s) >= 2) g.text("رطوبت ${Fa.d(c.humidity.roundToInt())}٪ · باد ${Fa.d(c.windSpeed.roundToInt())} km/h", 14f, 16f, 10.5f, Theme.TEXT3, -1, 0)
+        if (detail(s) >= 2) g.text("رطوبت ${Fa.d(c.humidity.roundToInt())}٪ · باد \u2066${Fa.d(c.windSpeed.roundToInt())}\u00A0km/h\u2069", 14f, 16f, 10.5f, Theme.TEXT3, -1, 0)
     }
     private fun icon(g: G2, key: String, day: Boolean, x: Float, y: Float, r: Float) {
         val sunny = key.startsWith("clear") || key.startsWith("mostly_clear"); val partly = key.startsWith("partly")
