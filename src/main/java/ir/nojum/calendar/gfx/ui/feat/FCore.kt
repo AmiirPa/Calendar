@@ -138,7 +138,8 @@ object FT {
         return if (parts.isEmpty()) "کمتر از یک دقیقه" else parts.joinToString(" و ")
     }
     fun group(n: Long): String = Fa.d(String.format(java.util.Locale.US, "%,d", n)).replace(",", "٬")
-    fun num(x: Double, dec: Int = 1): String { val r = Fa.d(String.format(java.util.Locale.US, "%.${dec}f", x)).replace('.', '٫'); return if (r.startsWith("-")) "\u200E−" + r.substring(1) else r }
+    fun num(x: Double, dec: Int = 1): String { if (!x.isFinite()) return "—"   // review 5-M6: a missing value was shown as «NaN»
+        val r = Fa.d(String.format(java.util.Locale.US, "%.${dec}f", x)).replace('.', '٫'); return if (r.startsWith("-")) "\u200E−" + r.substring(1) else r }
     fun deg(x: Double): String { val d = Math.floor(x).toInt(); val m = ((x - d) * 60).toInt(); return "${Fa.d(d)}°${Fa.two(m)}" }
 }
 

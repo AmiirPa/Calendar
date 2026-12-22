@@ -205,7 +205,7 @@ object WArt3 {
         bg(g, w, h, s); val ac = tint(s)
         val f = try { OpenMeteo({ _ -> throw java.io.IOException("v12.2: widgets never use the network") }, FileCache(java.io.File(ctx.cacheDir, "nojum_net")), Long.MAX_VALUE / 4).forecast(s.lat.toDouble(), s.lon.toDouble()) } catch (t: Throwable) { null }
         val nowMs = System.currentTimeMillis(); val age = if (f == null) Long.MAX_VALUE else nowMs - f.fetchedAtMs
-        val rep = if (f == null || age > 3 * 86_400_000L) null else f.data
+        val rep = if (f == null || age !in 0L..3 * 86_400_000L) null else f.data   // review 5-M7: a future file time (clock skew) is not fresh
         val c = rep?.current
         if (rep == null || c == null) { g.text("آب‌وهوا · ${s.placeName}", w / 2, h * .4f, 14f, Theme.TEXT, 0, 2); g.text("برای دریافت، برنامه را با اینترنت باز کنید", w / 2, h * .65f, 11f, Theme.TEXT3, 0, 0); return }
         val ic = c.info.icon; val cx = 44f; val cy = h * .42f
