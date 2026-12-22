@@ -37,25 +37,87 @@ object GeoMap {
         val p1 = Math.toRadians(lat1); val p2 = Math.toRadians(lat2); val dl = Math.toRadians(lon2 - lon1)
         return acos((sin(p1) * sin(p2) + cos(p1) * cos(p2) * cos(dl)).coerceIn(-1.0, 1.0))
     }
-    /** Draws land outlines in the azimuthal-equidistant view: centre (cx, cy), [scale] dp per radian, clipped to radius R. */
-    fun drawAeqd(g: G2, lat0: Double, lon0: Double, cx: Float, cy: Float, R: Float, scale: Float, land: Int, border: Int, labels: Boolean) {
+    /** A country-name candidate: projected centroid of its largest visible ring, that ring's projected area (dp²) and extent. */
+    class Cand(val name: String, val short: String, val x: Float, val y: Float, val area: Float, val ext: Float, val prio: Float)
+    /** A placed label box (centre x/y, half width/height) and the text actually drawn (full or short name). */
+    class Placed(val text: String, val x: Float, val y: Float, val hw: Float, val hh: Float, val size: Float, val city: Boolean = false)
+    /** Short Persian names for long official names (used when the full name does not fit or collides). */
+    private val SHORT = mapOf("AE" to "امارات", "SA" to "عربستان", "AZ" to "آذربایجان", "CN" to "چین", "US" to "آمریکا", "CD" to "کنگو", "CG" to "کنگو",
+        "CF" to "آفریقای مرکزی", "ZA" to "آفریقای جنوبی", "SS" to "سودان جنوبی", "PG" to "پاپوآ", "BA" to "بوسنی", "DO" to "دومینیکن", "MK" to "مقدونیه",
+        "TT" to "ترینیداد", "GQ" to "گینه", "GW" to "گینه بیسائو", "KM" to "قمر", "TF" to "", "IO" to "", "GS" to "", "HM" to "")
+    /** Importance boost (the user's region and the destination read first). */
+    private val BOOST = mapOf("IR" to 4f, "SA" to 3f, "IQ" to 1.6f, "TR" to 1.5f, "AF" to 1.4f, "PK" to 1.4f, "EG" to 1.3f, "RU" to 1.2f)
+    /** Draws land in the azimuthal-equidistant view (centre (cx, cy), [scale] dp per radian, clipped to radius R) with a soft relief
+     *  edge, and returns the label candidates (drawn separately by [layoutLabels] + [drawLabels] so they never collide). */
+    fun drawAeqd(g: G2, lat0: Double, lon0: Double, cx: Float, cy: Float, R: Float, scale: Float, land: Int, border: Int, labels: Boolean,
+                 shade: Int = 0, home: Int = 0, homeIso: String = ""): List<Cand> {
         val maxC = (R / scale * 1.25).coerceAtMost(2.9)
+        val out = ArrayList<Cand>()
         for (c in countries) {
-            var lx = 0.0; var ly = 0.0; var ln = 0
+            var best = 0f; var bx = 0f; var by = 0f; var bext = 0f
             for (r in c.rings) {
                 val p = Path2(); var started = false; var any = false
-                var i = 0
+                var i = 0; var a2 = 0.0; var sx = 0.0; var sy = 0.0; var px = 0f; var py = 0f; var fx = 0f; var fy = 0f
+                var minX = Float.MAX_VALUE; var maxX = -Float.MAX_VALUE; var minY = Float.MAX_VALUE; var maxY = -Float.MAX_VALUE
                 while (i < r.size) {
                     val q = aeqd(lat0, lon0, r[i + 1] / 100.0, r[i] / 100.0, maxC)
                     if (q != null) { val x = cx + (q[0] * scale).toFloat(); val y = cy + (q[1] * scale).toFloat()
-                        if (!started) { p.moveTo(x, y); started = true } else p.lineTo(x, y); any = true; lx += x; ly += y; ln++ }
+                        if (!started) { p.moveTo(x, y); started = true; fx = x; fy = y } else { val cr = (px * y - x * py).toDouble(); a2 += cr; sx += (px + x) * cr; sy += (py + y) * cr; p.lineTo(x, y) }
+                        px = x; py = y; any = true; minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y) }
                     i += 2
                 }
-                if (any) { p.close(); g.fillPath(p, land); g.strokePath(p, .6f, border) }
+                if (any) { val cr = (px * fy - fx * py).toDouble(); a2 += cr; sx += (px + fx) * cr; sy += (py + fy) * cr
+                    p.close()
+                    if (shade != 0) { g.save(); g.translate(.8f, 1.4f); g.fillPath(p, shade); g.restore() }
+                    g.fillPath(p, if (home != 0 && c.iso == homeIso) home else land); g.strokePath(p, .6f, border)
+                    val ar = abs(a2 / 2).toFloat()
+                    if (ar > best && abs(a2) > 1e-6) { best = ar; bx = (sx / (3 * a2)).toFloat(); by = (sy / (3 * a2)).toFloat(); bext = min(maxX - minX, maxY - minY) } }
             }
-            if (labels && ln > 40) { val x = (lx / ln).toFloat(); val y = (ly / ln).toFloat(); if (hypot(x - cx, y - cy) < R - 16f && c.fa.isNotEmpty()) g.text(c.fa, x, y, 9f, C.a(border, .9f), 0, 1) }
+            if (labels && best > 60f && c.fa.isNotEmpty()) { val sh = SHORT[c.iso] ?: c.fa; if (sh.isEmpty()) continue
+                out += Cand(c.fa, sh, bx, by, best, bext, best * (BOOST[c.iso] ?: 1f)) }
         }
+        return out
     }
+    /** Collision-free placement: candidates in priority order (area × importance), each tried at its centroid and four nudges, with the
+     *  full and then the short name; a label must lie fully inside the circle (inset 6 dp), off every placed label (3 dp gap), off the
+     *  keep-out discs (user dot, Kaaba, N marker: x, y, r triples) and off the route segment (cx,cy)→(kx,ky). Anything else is dropped.
+     *  The user's city label is placed first next to the dot. [tw] measures text width at a size (dp). */
+    fun layoutLabels(cands: List<Cand>, city: String, cx: Float, cy: Float, R: Float, keep: List<FloatArray>, kx: Float, ky: Float, size: Float, tw: (String, Float) -> Float): List<Placed> {
+        val placed = ArrayList<Placed>()
+        val hh = size * .72f
+        fun inside(x: Float, y: Float, hw: Float, h: Float): Boolean { val rr = R - 6f
+            for ((dx, dy) in listOf(-hw to -h, hw to -h, -hw to h, hw to h)) if (hypot(x + dx - cx, y + dy - cy) > rr) return false; return true }
+        fun segDist(x: Float, y: Float, hw: Float, h: Float): Float {   // distance from the route segment to the box
+            val n = 24; var m = Float.MAX_VALUE
+            for (i in 0..n) { val t = i / n.toFloat(); val px = cx + (kx - cx) * t; val py = cy + (ky - cy) * t
+                val dx = max(0f, abs(px - x) - hw); val dy = max(0f, abs(py - y) - h); m = min(m, hypot(dx, dy)) }
+            return m }
+        fun free(x: Float, y: Float, hw: Float, h: Float, route: Boolean = true): Boolean {
+            if (!inside(x, y, hw, h)) return false
+            for (p in placed) if (abs(p.x - x) < p.hw + hw + 3f && abs(p.y - y) < p.hh + h + 3f) return false
+            for (k in keep) { val dx = max(0f, abs(k[0] - x) - hw); val dy = max(0f, abs(k[1] - y) - h); if (hypot(dx, dy) < k[2]) return false }
+            if (route && segDist(x, y, hw, h) < 4f) return false
+            return true }
+        if (city.isNotEmpty()) { val cs = size * 1.15f; val hw = tw(city, cs) / 2 + 3f; val h = cs * .72f
+            for ((dx, dy) in listOf(0f to 26f, 0f to -26f, hw + 16f to 0f, -hw - 16f to 0f, 0f to 40f, 0f to -40f)) {
+                val x = cx + dx; val y = cy + dy; if (free(x, y, hw, h, route = true)) { placed += Placed(city, x, y, hw, h, cs, true); break } } }
+        for (c in cands.sortedByDescending { it.prio }) {
+            var done = false
+            for (txt in listOf(c.name, c.short).distinct()) {
+                val hw = tw(txt, size) / 2 + 2f
+                if (hw * 2 > max(c.ext * 1.6f, 40f) && txt != c.short) continue   // a long name over a small country → try the short one
+                for ((dx, dy) in listOf(0f to 0f, 0f to -hh * 2.2f, 0f to hh * 2.2f, -hw * .6f to 0f, hw * .6f to 0f)) {
+                    if (free(c.x + dx, c.y + dy, hw, hh)) { placed += Placed(txt, c.x + dx, c.y + dy, hw, hh, size); done = true; break } }
+                if (done) break
+            }
+        }
+        return placed
+    }
+    /** Labels with a halo (8 offset copies in [halo], then the fill), RTL text centred on its box. */
+    fun drawLabels(g: G2, l: List<Placed>, fg: Int, halo: Int, cityFg: Int) { for (p in l) { val c = if (p.city) cityFg else fg
+        for (i in 0 until 8) { val a = i * PI.toFloat() / 4f; g.text(p.text, p.x + cos(a) * 1.3f, p.y + sin(a) * 1.3f, p.size, halo, 0, if (p.city) 2 else 1) }
+        g.text(p.text, p.x, p.y, p.size, c, 0, if (p.city) 2 else 1) } }
+
 }
 
 /**
@@ -64,6 +126,8 @@ object GeoMap {
  * figure-8 calibration sheet, and an offline great-circle map.
  */
 object Qibla9 : FPage() {
+    /** Last placed map labels (JVM label-overlap gate reads them). */
+    @JvmStatic var lastLabels: List<GeoMap.Placed> = emptyList()
     /** Magnetic heading (deg, from the rotation-vector sensor), WMM declination (deg, east +), sensor accuracy 0..3, field strength µT. */
     @JvmStatic @Volatile var magHeading: Float? = null
     @JvmStatic @Volatile var declination = Float.NaN
@@ -205,25 +269,33 @@ object Qibla9 : FPage() {
         val map = Custom(420f) { g, w, h ->
             val cx = w / 2; val cy = h / 2; val R = min(w, h) / 2 - 6f
             val scale = (R * .78f / max(cAng, 0.05)).toFloat()
-            g.cached("qmap|$lat|$lon|${w.toInt()}|${Theme.paletteKey}", 0f, 0f, w, h) { c ->
+            // review 3-H2: the projection is defined up to π (antipode); no «!!» inside a painter
+            val q = GeoMap.aeqd(lat, lon, kLat, kLon, maxC = PI) ?: doubleArrayOf(0.0, 0.0)
+            val kx = cx + (q[0] * scale).toFloat(); val ky = cy + (q[1] * scale).toFloat()
+            val L = Theme.isLight
+            val fs = Theme.ts(10.5f) / 10.5f
+            g.cached("qmap2|$lat|$lon|${w.toInt()}|${Theme.paletteKey}|$L|$fs", 0f, 0f, w, h) { c ->
                 c.save(); c.clipRRect(cx - R, cy - R, 2 * R, 2 * R, R)
-                c.rect(cx - R, cy - R, 2 * R, 2 * R, if (Theme.isLight) 0xFFDDE7F7.toInt() else 0xFF14233A.toInt())
-                // graticule every 10° (projected lines)
-                for (la in -80..80 step 10) { val p = Path2(); var st = false; for (lo in -180..180 step 3) { val q = GeoMap.aeqd(lat, lon, la.toDouble(), lo.toDouble(), R / scale * 1.3) ; if (q == null) { st = false; continue }; val x = cx + (q[0] * scale).toFloat(); val y = cy + (q[1] * scale).toFloat(); if (!st) { p.moveTo(x, y); st = true } else p.lineTo(x, y) }; c.strokePath(p, .5f, C.a(Theme.accent, .15f)) }
-                for (lo in -180..170 step 10) { val p = Path2(); var st = false; for (la in -88..88 step 2) { val q = GeoMap.aeqd(lat, lon, la.toDouble(), lo.toDouble(), R / scale * 1.3); if (q == null) { st = false; continue }; val x = cx + (q[0] * scale).toFloat(); val y = cy + (q[1] * scale).toFloat(); if (!st) { p.moveTo(x, y); st = true } else p.lineTo(x, y) }; c.strokePath(p, .5f, C.a(Theme.accent, .15f)) }
-                GeoMap.drawAeqd(c, lat, lon, cx, cy, R, scale, if (Theme.isLight) 0xFFF8F7FD.toInt() else 0xFF262A40.toInt(), if (Theme.isLight) 0xFF8A8FB5.toInt() else 0xFF6B7299.toInt(), true)
+                // soft sea: lighter at the centre, deeper toward the rim
+                c.radial(cx, cy, R * 1.05f, if (L) intArrayOf(0xFFE7F1FB.toInt(), 0xFFC9DDF2.toInt()) else intArrayOf(0xFF1A2C48.toInt(), 0xFF0C1626.toInt()))
+                for (la in -80..80 step 10) { val p = Path2(); var st = false; for (lo in -180..180 step 3) { val qq = GeoMap.aeqd(lat, lon, la.toDouble(), lo.toDouble(), R / scale * 1.3) ; if (qq == null) { st = false; continue }; val x = cx + (qq[0] * scale).toFloat(); val y = cy + (qq[1] * scale).toFloat(); if (!st) { p.moveTo(x, y); st = true } else p.lineTo(x, y) }; c.strokePath(p, .5f, C.a(Theme.accent, .12f)) }
+                for (lo in -180..170 step 10) { val p = Path2(); var st = false; for (la in -88..88 step 2) { val qq = GeoMap.aeqd(lat, lon, la.toDouble(), lo.toDouble(), R / scale * 1.3); if (qq == null) { st = false; continue }; val x = cx + (qq[0] * scale).toFloat(); val y = cy + (qq[1] * scale).toFloat(); if (!st) { p.moveTo(x, y); st = true } else p.lineTo(x, y) }; c.strokePath(p, .5f, C.a(Theme.accent, .12f)) }
+                val cands = GeoMap.drawAeqd(c, lat, lon, cx, cy, R, scale, if (L) 0xFFF4F1E6.toInt() else 0xFF2C3446.toInt(), if (L) 0xFFA7A58F.toInt() else 0xFF56607A.toInt(), true,
+                    shade = if (L) 0x33506070 else 0x66000000, home = if (L) C.mix(0xFFF4F1E6.toInt(), Theme.accent, .16f) else C.mix(0xFF2C3446.toInt(), Theme.accent, .22f), homeIso = app.s.kv.str("place.cc", "IR"))
+                // rim vignette + inner glow for a globe-like finish
+                c.radial(cx, cy, R, intArrayOf(0x00000000, 0x00000000, if (L) 0x22304060 else 0x55000000), floatArrayOf(0f, .82f, 1f))
                 c.restore()
+                val keep = listOf(floatArrayOf(cx, cy, 12f), floatArrayOf(kx, ky, 20f), floatArrayOf(cx, cy - R + 14f, 12f))
+                val lab = GeoMap.layoutLabels(cands, name, cx, cy, R, keep, kx, ky, 10.5f) { t, sz -> c.textWidth(t, sz, 1) }
+                c.exact { e -> GeoMap.drawLabels(e, lab, if (L) 0xFF2E3448.toInt() else 0xFFE6E9F2.toInt(), if (L) 0xEEF8F6EE.toInt() else 0xDD0E1524.toInt(), if (L) 0xFF101420.toInt() else -1) }
+                lastLabels = lab
             }
             g.strokeCircle(cx, cy, R, 2f, Theme.accent)
             // in this projection every great circle through the centre is a straight line: the qibla path is exact
-            // review 3-H2: the projection is defined up to π (antipode); no «!!» inside a painter (Papeete, Pitcairn, Rarotonga crashed)
-            val q = GeoMap.aeqd(lat, lon, kLat, kLon, maxC = PI) ?: doubleArrayOf(0.0, 0.0)
-            val kx = cx + (q[0] * scale).toFloat(); val ky = cy + (q[1] * scale).toFloat()
             g.line(cx, cy, kx, ky, 3f, Theme.accent2)
             g.circle(cx, cy, 6f, Theme.accent); g.strokeCircle(cx, cy, 10f, 2f, C.a(Theme.accent, .5f))
             g.circle(kx, ky, 15f, Theme.CARD); g.strokeCircle(kx, ky, 15f, 2.5f, Theme.accent2); g.exact { e -> Icons.draw(e, "kaaba", kx, ky, 18f, 0xFF1A1A1A.toInt(), 2f) }
-            g.text("ش", cx, cy - R + 14f, 12f, Theme.RED, 0, 2)
-            g.text(name, cx, cy + 22f, 11.5f, Theme.TEXT, 0, 2)
+            g.circle(cx, cy - R + 14f, 10f, C.a(Theme.CARD, .9f)); g.text("ش", cx, cy - R + 14f, 12f, Theme.RED, 0, 2)
         }
         return listOf(GlassCard(map, pad = 8f),
             FW.tiles(listOf(Triple("زاویه از شمال حقیقی", FT.num(brg, 1) + "°", Theme.accent), Triple("فاصله‌ی دایره‌ی عظیمه", "${FT.group(dist.roundToLong())} کیلومتر", Theme.accent2),
