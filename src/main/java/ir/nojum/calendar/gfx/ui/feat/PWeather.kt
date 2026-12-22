@@ -271,7 +271,7 @@ object WxScene {
             if (key.contains("fog")) for (i in 0 until 5) { val y = 60f + i * 28f; val off = sin(t * .3f + i) * 30f; g.rrect(-40f + off, y, w + 80f, 16f, 8f, 0x33FFFFFF) }
             if (wind > .6f) for (i in 0 until 6) { val y = 40f + i * 26f; val x = ((t * 220f + i * 90f) % (w + 120f)) - 60f; g.line(x, y, x + 50f, y, 1.2f, 0x55FFFFFF) }
             g.gradRRect(0f, h - 34f, w, 34f, 0f, 0f, h - 34f, 0f, h, intArrayOf(0x00000000, 0x88000000.toInt()))
-            g.text((cur?.info?.fa ?: "") + (if (cur != null) " · ابر ${if (cur.cloudCover.isNaN()) "—" else Fa.d((cloud * 100).roundToInt())}٪ · باد ${if (cur.windSpeed.isNaN()) "—" else Fa.d(cur.windSpeed.roundToInt())} km/h" else ""), w - 12f, h - 14f, 12f, -1, 1, 1)
+            g.text((cur?.info?.fa ?: "") + (if (cur != null) " · ابر ${if (cur.cloudCover.isNaN()) "—" else Fa.d((cloud * 100).roundToInt())}٪ · باد ${if (cur.windSpeed.isNaN()) "—" else Fa.d(cur.windSpeed.roundToInt())} کیلومتر بر ساعت" else ""), w - 12f, h - 14f, 12f, -1, 1, 1)
             g.restore()
             if (!Ui.reduceMotion) Ui.ambient()   // v13.1.1: the weather scene animates (≤ 30 fps, stops when idle / off-screen) also in lite
         }, pad = 0f)

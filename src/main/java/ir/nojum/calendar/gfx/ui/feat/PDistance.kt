@@ -35,9 +35,9 @@ object DistancePage : FPage() {
                         "به مایل" to "${FT.group((d / 1.609344).roundToLong())} مایل",
                         "مایل دریایی" to "${FT.group((d / 1.852).roundToLong())} nmi",
                         "جهت از مبدأ" to "${FT.num(br, 0)}° · ${Geo.dir(br)}",
-                        "پرواز (۸۵۰ km/h)" to FT.dur((d / 850 * 3600_000).toLong()),
-                        "خودرو (تقریبی، ۱٫۳ برابر مسیر مستقیم با ۹۰ km/h)" to FT.dur((d * 1.3 / 90 * 3600_000).toLong()),
-                        "پیاده (۵ km/h)" to FT.dur((d / 5 * 3600_000).toLong()),
+                        "پرواز (۸۵۰ کیلومتر بر ساعت)" to FT.dur((d / 850 * 3600_000).toLong()),
+                        "خودرو (تقریبی، ۱٫۳ برابر مسیر مستقیم با ۹۰ کیلومتر بر ساعت)" to FT.dur((d * 1.3 / 90 * 3600_000).toLong()),
+                        "پیاده (۵ کیلومتر بر ساعت)" to FT.dur((d / 5 * 3600_000).toLong()),
                         "نور" to "${FT.num(d / C_KMS * 1000, 2)} میلی‌ثانیه",
                         "اختلاف ارتفاع" to "${FT.group((pb.elev - pa.elev).roundToLong())} متر",
                         "اختلاف طول جغرافیایی (زمان خورشیدی)" to "${FT.num(abs(pb.lon - pa.lon) * 4, 0)} دقیقه")))

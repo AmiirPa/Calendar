@@ -198,7 +198,7 @@ object PlanetCompare : FPage() {
         out += FW.card(FW.title("سرعت میانگین مداری", "از دوره‌ی تناوب و قانون سوم کپلر: a = P^(2/3)، v = 2πa/P"),
             Custom(v.size * 26f) { g, w, h -> for ((i, pv) in v.withIndex()) { val y = i * 26f + 13f; val bw = (w - 160f) * pv.second.toFloat() / vmax
                 g.textFit(pv.first.fa, w - 4f, y, 64f, 12.5f, Theme.TEXT, 1, 1); g.rrect(w - 72f - bw, y - 6f, bw, 12f, 6f, C.a(Theme.accent, .7f))
-                g.textFit(FT.num(pv.second, 1) + " km/s", w - 80f - bw, y, 80f, 11f, Theme.TEXT2, 1, 0) } },
+                g.textFit(FT.num(pv.second, 1) + " کیلومتر بر ثانیه", w - 80f - bw, y, 80f, 11f, Theme.TEXT2, 1, 0) } },
             FW.note("شعاع میانگین و دوره‌ی تناوب نجومی: جدول سیارات خود برنامه (gfx/data)؛ سرعت از آن‌ها محاسبه شده و جرم سیاره و خروج از مرکز مدار در آن لحاظ نشده است."))
         out += FW.card(FW.title("حلقه‌ی حرکت رجعی", "مسیر ظاهری روی دایرةالبروج پیرامون رجعت بعدی (طول دایرةالبروجی افقی، عرض عمودی)"),
             SelChips(PL.map { it.fa }, sel) { sel = it; loop.data = null; loop.key = null; refresh() })

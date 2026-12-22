@@ -16,7 +16,7 @@ object Settings121 : P121() {
         "season" to "اعتدال و انقلاب", "meteor" to "اوج بارش‌های شهابی", "eclipse" to "گرفت‌ها", "sun" to "طلوع و غروب خورشید", "elong" to "بیشترین کشیدگی عطارد و زهره", "rare" to "رویدادهای نادر (رصدبان)")
     override fun content(app: NojumApp): List<Node> {
         val out = ArrayList<Node>(); val kv = V121.s()
-        fun sw(key: String, def: Boolean, t: String, sub: String, icon: String = "sensor", after: () -> Unit = {}) = GlassCard(ListItem(t, sub, icon, Theme.accent, trailing = Switch(kv.bool(key, def)) { kv.put(key, it); after(); refresh() }), pad = 6f)
+        fun sw(key: String, def: Boolean, t: String, sub: String, icon: String = "sensor", after: () -> Unit = {}) = GlassCard(ListItem(t, sub, icon, Theme.accent, trailing = Switch(kv.bool(key, def)) { kv.put(key, it); after(); app.liveApply(); refresh() }), pad = 6f)   // v13.1.2: every switch applies at once (theme tokens, all screens)
         out += FW.hero("تنظیمات ۱۲.۱", "احکام سنتی، نمایش، محاسبه، اعلان‌های نجومی", "sensor", Theme.accent)
         out += FW.title("محتوا")
         out += sw("trad.show", true, "نمایش احکام سنتی", "خاموش: سعد و نحس، احکام منازل، قمر در عقرب سنتی و برچسب‌های اختیارات در صفحه‌های ۱۲.۱، تقویم رویدادها و فیلتر تقویم پنهان می‌شوند", "star") { app.host.action("settingsChanged") }
@@ -28,8 +28,8 @@ object Settings121 : P121() {
         out += FW.card(FW.title("حرکت و انیمیشن (#۱۲۴)", "در حالت صرفه‌جویی باتری و «حذف انیمیشن» سیستم همیشه کم/خاموش"), SelChips(listOf("کامل", "کم", "خاموش"), kv.int("ui.motion", 0)) { kv.put("ui.motion", it); kv.put("theme.anim", listOf(1f, .4f, 0f)[it]); app.host.action("settingsChanged"); refresh() })
         out += FW.card(FW.title("کیبورد جست‌وجو (#۱۳۱)", ""), SelChips(listOf("کیبورد گوشی", "کیبورد داخلی برنامه"), if (kv.bool("input.system", true)) 0 else 1) { kv.put("input.system", it == 0); refresh() })   // review 1-H1: the key FInput reads
         out += FW.title("محاسبه")
-        out += FW.card(FW.title("شکست نور جو", "در ارتفاع‌ها، طلوع و غروب صفحه‌های ۱۲.۱"), SelChips(listOf("بدون شکست (هندسی)", "استاندارد ۱۰۱۰ hPa و ۱۰°C", "سفارشی"), kv.int("refr.model", 1)) { kv.put("refr.model", it); refresh() },
-            *(if (kv.int("refr.model", 1) == 2) arrayOf<Node>(Slider(kv.float("refr.p", 1010f), 600f, 1050f, 5f, format = { Fa.d(it.toInt()) + " hPa" }) { kv.put("refr.p", it) },
+        out += FW.card(FW.title("شکست نور جو", "در ارتفاع‌ها، طلوع و غروب صفحه‌های ۱۲.۱"), SelChips(listOf("بدون شکست (هندسی)", "استاندارد ۱۰۱۰ هکتوپاسکال و ۱۰ درجه", "سفارشی"), kv.int("refr.model", 1)) { kv.put("refr.model", it); refresh() },
+            *(if (kv.int("refr.model", 1) == 2) arrayOf<Node>(Slider(kv.float("refr.p", 1010f), 600f, 1050f, 5f, format = { Fa.d(it.toInt()) + " هکتوپاسکال" }) { kv.put("refr.p", it) },
                 Slider(kv.float("refr.t", 10f), -30f, 45f, 1f, format = { Fa.d(it.toInt()) + "°C" }) { kv.put("refr.t", it) }) else emptyArray()),
             V121.tag(V121.Kind.COMPUTED, "Saemundsson/Bennett با ضریب (P/1010)(283/(273+T))", "Meeus فصل ۱۶"))
         out += FW.card(FW.title("اعلان‌های نجومی", "هر دسته جدا؛ زمان پیش از رویداد"),
