@@ -37,7 +37,7 @@ class SceneView(ctx: Context, sceneId: String) : GLSurfaceView(ctx) {
             if (dead) { android.opengl.GLES30.glClearColor(0f, 0f, 0f, 1f); android.opengl.GLES30.glClear(android.opengl.GLES30.GL_COLOR_BUFFER_BIT); return }
             try {
                 val now = System.nanoTime(); val dt = ((now - last) / 1e9f).coerceIn(0f, 0.1f); last = now
-                engine.time += dt; scene.step(dt); scene.render(dt); framesDrawn++; onFrame?.invoke()
+                engine.tex.frameStart(); engine.time += dt; scene.step(dt); scene.render(dt); framesDrawn++; onFrame?.invoke()
             } catch (t: Throwable) { die("frame: $t") }
         }
     }
@@ -51,7 +51,7 @@ class SceneView(ctx: Context, sceneId: String) : GLSurfaceView(ctx) {
     private var resumedNow = false; private var pacing = false
     private val pacer = object : Runnable { override fun run() {
         val now = System.currentTimeMillis()
-        val active = resumedNow && isShown && (keepAlive || (!reduceMotion && now - lastPoke < IDLE_MS) || (reduceMotion && now - lastPoke < 600L))
+        val active = resumedNow && isShown && (keepAlive || engine.tex.busy || (!reduceMotion && now - lastPoke < IDLE_MS) || (reduceMotion && now - lastPoke < 600L))
         if (!active) { pacing = false; return }
         requestRender(); postDelayed(this, FRAME_MS)
     } }
@@ -62,6 +62,8 @@ class SceneView(ctx: Context, sceneId: String) : GLSurfaceView(ctx) {
     override fun onWindowVisibilityChanged(v: Int) { super.onWindowVisibilityChanged(v); if (v == VISIBLE) poke() else { removeCallbacks(pacer); pacing = false } }
 
     init {
+        // v13.1.2: a texture finished decoding off the GL thread → draw a frame to upload and show it
+        engine.tex.onReady = { post { poke() } }
         setEGLContextClientVersion(3)
         setEGLConfigChooser(8, 8, 8, 8, 24, 0)
         preserveEGLContextOnPause = true

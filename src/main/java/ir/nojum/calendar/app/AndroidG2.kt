@@ -111,7 +111,13 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
         private val planets = object : LinkedHashMap<String, Bitmap>(32, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Bitmap>?) = size > 40 }
         private val texPix = HashMap<String, Triple<IntArray, Int, Int>>()
         /** v13: off-thread pixel buffers (G2.async): finished bitmaps (LRU, never recycled while possibly in a frame) + last per prefix. */
-        private val asyncDone = object : LinkedHashMap<String, Bitmap>(16, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Bitmap>?) = size > 14 }
+        // v13.1.2 (sky-tab freeze): bounded by BYTES (48 MB) instead of 14 entries — the sky tab alone keeps ~9 globe/moon slots alive and
+        // with the home tab's slots a 14-entry LRU evicted bitmaps that were still on screen, so they were re-rendered, each finish bumped
+        // Ui.cacheGen (re-raster of every cached tile) and evicted the next one: an endless render loop that froze the tab.
+        private var asyncBytes = 0L
+        private val asyncDone = object : LinkedHashMap<String, Bitmap>(32, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Bitmap>?): Boolean {
+            if ((asyncBytes > ASYNC_BUDGET || size > 64) && e != null) { asyncBytes -= e.value.byteCount.toLong(); return true }; return false } }
+        private const val ASYNC_BUDGET = 48L shl 20
         private val asyncLast = HashMap<String, Bitmap>()
         private val asyncBusy = HashSet<String>()
         /** v13.1: ONE low-priority worker (THREAD_PRIORITY_BACKGROUND) for every off-thread render (globes, planets); a queued job whose
@@ -385,7 +391,7 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
             var b: Bitmap? = null
             val fresh = synchronized(asyncDone) { android.os.SystemClock.uptimeMillis() - (lastReq[key] ?: 0L) < 1500L }
             if (fresh) try { val px = produce(); if (px != null && px.size >= pw * ph) b = Bitmap.createBitmap(px, pw, ph, Bitmap.Config.ARGB_8888).also { it.prepareToDraw() } } catch (_: Throwable) {}
-            synchronized(asyncDone) { asyncBusy.remove(key); if (b != null) { asyncDone[key] = b; asyncLast[pre] = b }; if (lastReq.size > 200) lastReq.clear() }
+            synchronized(asyncDone) { asyncBusy.remove(key); if (b != null) { asyncBytes += b.byteCount.toLong(); asyncDone.put(key, b)?.let { o -> asyncBytes -= o.byteCount.toLong() }; asyncLast[pre] = b }; if (lastReq.size > 200) lastReq.clear() }
             if (b != null) { bump()
                 val dir = diskDir; if (dir != null) try { dir.mkdirs(); val f = java.io.File(dir, "$pre.tmp")
                     f.outputStream().use { o -> @Suppress("DEPRECATION") b.compress(Bitmap.CompressFormat.WEBP, 88, o) }; f.renameTo(java.io.File(dir, "$pre.webp")) } catch (_: Throwable) {} }

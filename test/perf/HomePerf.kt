@@ -47,6 +47,7 @@ fun main(args: Array<String>) {
     val app = NojumApp(host)
     val g0 = CountG2(412f, 892f); Measure.g = g0
     app.layout(412f, 892f, 30f, 18f)
+    System.getProperty("tab")?.toIntOrNull()?.let { tb -> app.select(tb); Ui.now = 500L; val gt = CountG2(412f, 892f); Measure.g = gt; app.draw(gt) }
     val g1 = CountG2(412f, 892f); Measure.g = g1; Ui.now = 1_000L; app.draw(g1)
     val coldMs = (System.nanoTime() - t0) / 1e6
     // steady state: simulate 30 s of an idle home screen with the host's frame policy (vsync 60 Hz for frame(), ambient capped
@@ -55,6 +56,7 @@ fun main(args: Array<String>) {
     if (System.getProperty("trace") != null) Ui.trace = { f -> val st = Throwable().stackTrace
         val e = st.firstOrNull { !it.className.startsWith("ir.nojum.calendar.gfx.ui.Ui") && !it.className.startsWith("njperf") && it.methodName != "invoke" }
         val k = (if (f) "F " else "A ") + (e?.let { it.className.substringAfterLast('.') + ":" + it.lineNumber } ?: "?"); callers[k] = (callers[k] ?: 0) + 1 }
+    var maxFrameNs = 0L; var slowFrames = 0
     var frames = 0; var ops = 0L; val tot = HashMap<String, Int>(); var drawNs = 0L
     var lastAmb = 0L; var lastSec = 0L; Ui.lastTouch = 1_000L
     var t = 1_000L
@@ -78,7 +80,7 @@ fun main(args: Array<String>) {
         lastSec = t / 1000L
         Ui.needFrame = false; Ui.needAmbient = false; Ui.needSecond = false; try { npSet?.invoke(null, false) } catch (_: Throwable) {}
         val g = CountG2(412f, 892f); Measure.g = g
-        val a = System.nanoTime(); app.draw(g); if (fadeHost && !SeasonFx.external) SeasonFx.target = if (Ui.reduceMotion || t - Ui.lastTouch > 20_000L) 0f else 1f; drawNs += System.nanoTime() - a
+        val a = System.nanoTime(); app.draw(g); val fns = System.nanoTime() - a; if (fns > maxFrameNs) maxFrameNs = fns; if (fns > 16_000_000L) slowFrames++; if (fadeHost && !SeasonFx.external) SeasonFx.target = if (Ui.reduceMotion || t - Ui.lastTouch > 20_000L) 0f else 1f; drawNs += System.nanoTime() - a
         frames++; ops += g.ops; if (System.getProperty("seq") != null) print("${t}:${g.ops} "); for ((k, v) in g.c) tot[k] = (tot[k] ?: 0) + v
     }
     // scroll scenario: a 700 dp drag-fling on the home screen, then 3 s of settling
@@ -95,5 +97,6 @@ fun main(args: Array<String>) {
     println("== $label: cold(build+layout+1st draw) ${"%.0f".format(coldMs)} ms JVM | first-frame ops ${g1.ops} ${g1.c.toSortedMap()}")
     println("   ${durMs / 1000} s idle: frames=$frames ops=$ops drawCPU=${"%.0f".format(drawNs / 1e6)} ms  per-frame avg ops=${if (frames > 0) ops / frames else 0}")
     println("   totals ${tot.toSortedMap()}")
+    println("   max frame ${"%.1f".format(maxFrameNs / 1e6)} ms, frames >16 ms: $slowFrames")
     if (callers.isNotEmpty()) println("   redraw requests: " + callers.entries.sortedByDescending { it.value }.take(12))
 }

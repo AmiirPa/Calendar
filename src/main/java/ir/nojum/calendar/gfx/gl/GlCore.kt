@@ -103,34 +103,74 @@ class Mesh(verts: FloatArray, val posSize: Int, val attrSize: Int, idx: IntArray
     }
 }
 
-/** Texture loader with LRU-ish cache keyed by asset path. Uploads with mipmaps + trilinear + anisotropic filtering. */
+/** Texture loader with a cache keyed by asset path. Uploads with mipmaps + trilinear + anisotropic filtering.
+ *  v13.1.2 (3D freeze): bitmaps are DECODED on a background thread (was: every texture of a scene — up to 11 maps of 2048–4096 px —
+ *  was decoded synchronously inside the first onDrawFrame, freezing the GL thread for seconds, and GLSurfaceView.onPause() on the
+ *  main thread waits for that frame → ANR risk). Until a map is ready [get] answers a 1×1 neutral texture; at most [uploadsPerFrame]
+ *  finished bitmaps are uploaded per frame so no single frame takes the whole upload cost. [onReady] asks the view for a frame. */
 class Textures(private val assets: AssetManager) {
     private val cache = HashMap<String, Int>()
     var maxSize = 4096
-    fun get(path: String, repeatS: Boolean = true): Int = cache.getOrPut(path) { load(path, repeatS) }
-    private fun load(path: String, repeatS: Boolean): Int {
+    @Volatile var onReady: (() -> Unit)? = null
+    var uploadsPerFrame = 1
+    private var uploadsThisFrame = 0
+    private val pending = java.util.concurrent.ConcurrentHashMap<String, Bitmap>()
+    private val loading = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+    companion object {
+        private val pool = java.util.concurrent.Executors.newFixedThreadPool(2) { r -> Thread(r, "nj-tex").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
+        /** Decoded texture bitmaps survive the activity (process cache, bounded), so reopening a scene does not decode again. */
+        private val decoded = object : LinkedHashMap<String, Bitmap>(16, .75f, true) {
+            override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Bitmap>?): Boolean { var tot = 0L; for (b in values) tot += b.byteCount; return tot > (64L shl 20) } }
+    }
+    /** Call once at the start of each frame (GL thread). */
+    fun frameStart() { uploadsThisFrame = 0 }
+    /** true while any requested map is still decoding or waiting for upload. */
+    val busy: Boolean get() = loading.isNotEmpty() || pending.isNotEmpty()
+    fun get(path: String, repeatS: Boolean = true): Int {
+        cache[path]?.let { return it }
+        val bmp = pending[path]
+        if (bmp != null && uploadsThisFrame < uploadsPerFrame) { pending.remove(path); uploadsThisFrame++; val id = upload(bmp, repeatS); cache[path] = id; return id }
+        if (bmp == null && loading.add(path)) { val cap = maxSize
+            val hit = synchronized(decoded) { decoded["$path@$cap"] }
+            if (hit != null && !hit.isRecycled) { pending[path] = hit; loading.remove(path); onReady?.invoke() }
+            else pool.execute { try { decode(path, cap)?.let { b -> synchronized(decoded) { decoded["$path@$cap"] = b }; pending[path] = b } } catch (t: Throwable) { Log.w(TAG, "tex $path", t) }
+                loading.remove(path); onReady?.invoke() } }
+        return placeholder()
+    }
+    /** Blocking load (decode + upload now) — only for tiny maps needed in the very first frame. */
+    fun getNow(path: String, repeatS: Boolean = true): Int = cache.getOrPut(path) { decode(path, maxSize)?.let { upload(it, repeatS) } ?: white() }
+    private fun decode(path: String, cap: Int): Bitmap? {
         val o = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888; inScaled = false }
         val probe = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         assets.open(path).use { BitmapFactory.decodeStream(it, null, probe) }
-        var s = 1; while (probe.outWidth / s > maxSize) s *= 2; o.inSampleSize = s
-        val bmp = assets.open(path).use { BitmapFactory.decodeStream(it, null, o) } ?: return white()
+        var s = 1; while (probe.outWidth / s > cap) s *= 2; o.inSampleSize = s
+        return assets.open(path).use { BitmapFactory.decodeStream(it, null, o) }
+    }
+    private fun upload(bmp: Bitmap, repeatS: Boolean): Int {
         val t = IntArray(1); glGenTextures(1, t, 0); glBindTexture(GL_TEXTURE_2D, t[0])
-        GLUtils.texImage2D(GL_TEXTURE_2D, 0, bmp, 0); bmp.recycle()
+        GLUtils.texImage2D(GL_TEXTURE_2D, 0, bmp, 0)
         glGenerateMipmap(GL_TEXTURE_2D)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, if (repeatS) GL_REPEAT else GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
-        val ext = glGetString(GL_EXTENSIONS) ?: ""
-        if (ext.contains("GL_EXT_texture_filter_anisotropic")) glTexParameterf(GL_TEXTURE_2D, 0x84FE /*MAX_ANISOTROPY*/, 8f)
+        if (aniso == null) aniso = (glGetString(GL_EXTENSIONS) ?: "").contains("GL_EXT_texture_filter_anisotropic")
+        if (aniso == true) glTexParameterf(GL_TEXTURE_2D, 0x84FE /*MAX_ANISOTROPY*/, 8f)
         return t[0]
+    }
+    private var aniso: Boolean? = null
+    /** Dark neutral 1×1 stand-in while a map decodes (a planet shows as a lit grey sphere for a moment, never white). */
+    fun placeholder(): Int = cache.getOrPut("#ph") {
+        val t = IntArray(1); glGenTextures(1, t, 0); glBindTexture(GL_TEXTURE_2D, t[0])
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, ByteBuffer.allocateDirect(4).put(byteArrayOf(0x60, 0x5C, 0x58, -1)).position(0))
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); t[0]
     }
     fun white(): Int = cache.getOrPut("#white") {
         val t = IntArray(1); glGenTextures(1, t, 0); glBindTexture(GL_TEXTURE_2D, t[0])
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, ByteBuffer.allocateDirect(4).put(byteArrayOf(-1, -1, -1, -1)).position(0))
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); t[0]
     }
-    fun release() { if (cache.isNotEmpty()) glDeleteTextures(cache.size, cache.values.toIntArray(), 0); cache.clear() }
+    fun release() { if (cache.isNotEmpty()) glDeleteTextures(cache.size, cache.values.toIntArray(), 0); cache.clear(); pending.clear() }
     /** review 5-H1: context lost — the names belong to the dead context. */
-    fun forget() = cache.clear()
+    fun forget() { cache.clear(); pending.clear(); loading.clear() }
 }
 
 /**

@@ -329,24 +329,30 @@ uniform mat4 uMvp;
 uniform float uPointScale;
 uniform float uTime;
 out vec4 vColor;
+out float vSize;
 void main() {
     vec4 p = uMvp * vec4(aPos, 1.0);
     gl_Position = p.xyww;
-    float tw = 0.85 + 0.15 * sin(uTime * 3.0 + aPos.x * 91.0 + aPos.y * 57.0);
-    gl_PointSize = aColor.a * uPointScale * tw;
+    float tw = 0.9 + 0.1 * sin(uTime * 3.0 + aPos.x * 91.0 + aPos.y * 57.0);
+    vSize = max(aColor.a * uPointScale, 2.0);
+    gl_PointSize = vSize;
     vColor = vec4(aColor.rgb, tw);
 }
 """
     val STAR_FS = H + """
 in vec4 vColor;
+in float vSize;
 uniform float uFade;
 out vec4 frag;
+// v13.1.2: a crisp anti-aliased ~1.4 px core for every star (sharp points) plus a soft glow whose radius follows the point size,
+// i.e. the star's flux (magnitude-scaled); the twinkle only modulates brightness, never the size (no shimmering edges)
 void main() {
     vec2 c = gl_PointCoord * 2.0 - 1.0;
-    float d = dot(c, c);
-    if (d > 1.0) discard;
-    float a = exp(-d * 9.0) + 0.25 * exp(-d * 2.5);
-    a *= uFade * vColor.a;
+    float r = length(c) * vSize * 0.5;
+    if (r > vSize * 0.5) discard;
+    float core = clamp(1.4 - r, 0.0, 1.0);
+    float g = exp(-pow(r / max(vSize * 0.2, 0.8), 2.0)) * 0.6;
+    float a = max(core, g) * uFade * vColor.a;
     frag = vec4(vColor.rgb * a, a);
 }
 """

@@ -101,19 +101,26 @@ object SkyArt {
     }
 }
 
-/** Off-thread sky data for the sky tab (planet rise/set, Moon rise/set, the month's phases, upcoming events). */
+/** Off-thread sky data for the sky tab (planet rise/set, Moon rise/set, the month's phases, upcoming events).
+ *  v13.1.2 (sky freeze): staged — the fast part (planets, Moon, phases with their illumination) is published first and the slow
+ *  75-day event scan follows; a failed run is not retried in a loop (one attempt per key per minute); nothing is computed in draw. */
 object SkyData {
     class Planet(val name: String, val tex: String, val rise: Long?, val set: Long?, val up: Boolean, val saturn: Boolean)
-    class Data(val day: Int, val planets: List<Planet>, val moonRise: Long?, val moonSet: Long?, val phases: List<Pair<Long, String>>, val events: List<Pair<Long, String>>)
+    /** One phase of the strip: time, name, illuminated fraction, waxing. */
+    class Phase(val ms: Long, val name: String, val illum: Double, val waxing: Boolean)
+    class Data(val day: Int, val planets: List<Planet>, val moonRise: Long?, val moonSet: Long?, val phases: List<Pair<Long, String>>, val events: List<Pair<Long, String>>?,
+               val phaseInfo: List<Phase> = emptyList())
     @Volatile var data: Data? = null
     @Volatile private var busy = -1
+    @Volatile private var triedKey = -1; @Volatile private var triedAt = 0L
     private val PL = listOf(ABody.MERCURY to "tex/mercury.webp", ABody.VENUS to "tex/venus.webp", ABody.MARS to "tex/mars.webp", ABody.JUPITER to "tex/jupiter.webp", ABody.SATURN to "tex/saturn.webp")
     /** Current data for [jdn] or null; starts the background computation once per day/place. */
     fun get(app: NojumApp, jdn: Int): Data? {
         val d = data; val key = jdn * 31 + (app.s.lat * 10).toInt() * 7 + (app.s.lon * 10).toInt()
-        if (d != null && d.day == key) return d
-        if (busy == key) return d
-        busy = key
+        if (d != null && d.day == key && d.events != null) return d
+        if (busy == key) return d?.takeIf { it.day == key }
+        if (triedKey == key && System.currentTimeMillis() - triedAt < 60_000L) return d?.takeIf { it.day == key }
+        busy = key; triedKey = key; triedAt = System.currentTimeMillis()
         val lat = app.s.lat.toDouble(); val lon = app.s.lon.toDouble(); val elev = app.s.kv.float("place.elev", 0f).toDouble(); val zone = DayCache.zone(app.s); val now = app.nowMs()
         Thread({
             try {
@@ -127,14 +134,18 @@ object SkyData {
                     Planet(b.fa, t, rs?.rise, rs?.set, up, b == ABody.SATURN) }
                 val mrs = try { RiseSet.of(ABody.MOON, date, zone, obs) } catch (_: Throwable) { null }
                 val ph = try { ir.nojum.calendar.astro.Lunar.phases(start - 2 * 86_400_000L, start + 34 * 86_400_000L).map { it.epochMs to it.type.fa } } catch (_: Throwable) { emptyList() }
+                val pi = ph.map { p -> val inf = try { ir.nojum.calendar.astro.Lunar.info(p.first) } catch (_: Throwable) { null }
+                    Phase(p.first, p.second, inf?.illumination ?: .5, (inf?.elongationLonDeg ?: 90.0) < 180.0) }
+                data = Data(key, pl, mrs?.rise, mrs?.set, ph, null, pi)
+                Ui.cacheGen++; Ui.frame(); Ui.poke?.invoke()
                 val ev = try { ir.nojum.calendar.astro.Events121.generate(start, start + 75 * 86_400_000L, obs,
                     setOf(ir.nojum.calendar.astro.EvCat.SOLAR, ir.nojum.calendar.astro.EvCat.ECLIPSE, ir.nojum.calendar.astro.EvCat.METEOR, ir.nojum.calendar.astro.EvCat.LUNAR))
                     .filter { it.importance >= 2 }.sortedBy { it.peakMs }.take(8).map { it.peakMs to it.title } } catch (_: Throwable) { emptyList() }
-                data = Data(key, pl, mrs?.rise, mrs?.set, ph, ev)
+                data = Data(key, pl, mrs?.rise, mrs?.set, ph, ev, pi)
             } catch (_: Throwable) {} finally { busy = -1 }
             Ui.cacheGen++; Ui.frame(); Ui.poke?.invoke()
         }, "nj-sky").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
-        return d
+        return d?.takeIf { it.day == key }
     }
 }
 
@@ -204,18 +215,17 @@ object Sky13 {
     private fun phaseStrip(app: NojumApp, today: Int): Node = cachedTile("skyph", 168f, onTap = { openOr(app, "moonring", "ماه") }, key = { if (SkyData.get(app, today) == null) null else "$today" }) { g, w, h ->
         val m = M3.c; val d = SkyData.get(app, today); val z = DayCache.zone(app.s)
         g.exact { e -> e.textFit("تقویم فاز ماه", w - 18f, 30f, w - 36f, M3.T.TITLE_M, m.onSurface, 1, 2) }
-        val ph = d?.phases?.filter { it.first > app.nowMs() - 3 * 86_400_000L }?.take(4) ?: emptyList()
+        val ph = d?.phaseInfo?.filter { it.ms > app.nowMs() - 3 * 86_400_000L }?.take(4) ?: emptyList()
         if (ph.isEmpty()) { val cw0 = (w - 20f) / 4; for (i in 0 until 4) Paint13.shimmer(g, w - 10f - (i + .5f) * cw0 - 24f, 54f, 48f, 48f, 24f); Paint13.shimmer(g, 20f, 116f, w - 40f, 14f, 7f); return@cachedTile }
         val cw = (w - 20f) / ph.size
         for ((i, p) in ph.withIndex()) {
             val cx = w - 10f - (i + .5f) * cw
-            val info = try { ir.nojum.calendar.astro.Lunar.info(p.first) } catch (_: Throwable) { null }
-            val il = info?.illumination ?: .5; val wax = (info?.elongationLonDeg ?: 90.0) < 180.0
-            SkyArt.moon(g, cx, 78f, 24f, p.first, il, wax, limbDeg = if (wax) 0.0 else 180.0, slot = "p$i")
-            val zd = java.time.Instant.ofEpochMilli(p.first).atZone(z); val jd = CalMath.jdnOfMillis(p.first, zd.offset.totalSeconds / 60)
+            val il = p.illum; val wax = p.waxing   // v13.1.2: computed off the UI thread in SkyData (was a per-phase lunar computation in draw)
+            SkyArt.moon(g, cx, 78f, 24f, p.ms, il, wax, limbDeg = if (wax) 0.0 else 180.0, slot = "p$i")
+            val zd = java.time.Instant.ofEpochMilli(p.ms).atZone(z); val jd = CalMath.jdnOfMillis(p.ms, zd.offset.totalSeconds / 60)
             val dd = Tri.ymd(app.s, 0, jd)
             g.exact { e -> e.textFit("${Fa.d(dd[2])} ${Fa.months[dd[1] - 1]}", cx, 122f, cw - 6f, M3.T.LABEL_M, m.onSurface, 0, 1)
-                e.textFit(p.second.substringBefore(" ("), cx, 144f, cw - 6f, M3.T.LABEL_S, m.onSurfaceVariant, 0, 0) }
+                e.textFit(p.name.substringBefore(" ("), cx, 144f, cw - 6f, M3.T.LABEL_S, m.onSurfaceVariant, 0, 0) }
         }
     }
 

@@ -202,27 +202,48 @@ class SkyScene(e: Engine) : Scene(e) {
     @Volatile var deviceRot: FloatArray? = null
     var az = 180f; var alt = 30f; var fov = 70f
     private var starMesh: Mesh? = null; private var lineMesh: Mesh? = null; private var horizon: Mesh? = null
-    override fun onContextLost() { starMesh = null; lineMesh = null; horizon = null }
+    override fun onContextLost() { starMesh = null; lineMesh = null; horizon = null; uploadedReal = null }
     private var view = Mat.identity(); private var projM = Mat.identity()
     private var vAz = 0f; private var vAlt = 0f
 
-    override fun setup() {
-        val st = Providers.sky.stars; val d = ArrayList<Float>()
-        for (i in 0 until st.size / 4) {
+    /** v13.1.2 (sky freeze + quality): the star / line / horizon vertex arrays are built OFF the GL thread (5 000 stars boxed into
+     *  ArrayList<Float> on the first frame) and rebuilt once the full Hipparcos pack is ready — the view opened before the app's warm-up
+     *  finished used to keep the ~300-star placeholder for its whole life. The GL thread only uploads finished arrays. */
+    private class Prep(val stars: FloatArray, val lines: FloatArray, val horizon: FloatArray, val real: Boolean)
+    @Volatile private var prep: Prep? = null; @Volatile private var prepRunning = false; private var uploadedReal: Boolean? = null
+    override fun setup() { startPrep() }
+    private fun startPrep() {
+        if (prepRunning) return; prepRunning = true
+        Thread({ try {
+            var real = Providers.sky.stars !== ir.nojum.calendar.gfx.data.Placeholder.stars
+            prep = build(real)
+            var waited = 0
+            while (!real && waited < 30_000) { Thread.sleep(400); waited += 400
+                if (Providers.sky.stars !== ir.nojum.calendar.gfx.data.Placeholder.stars) { real = true; prep = build(true) } }
+        } catch (_: Throwable) {} finally { prepRunning = false } }, "nj-sky3d").apply { isDaemon = true }.start()
+    }
+    private fun build(real: Boolean): Prep {
+        val st = Providers.sky.stars; val n = st.size / 4; val d = FloatArray(n * 7)
+        for (i in 0 until n) {
             val v = Frames.eqVec(st[i * 4].toDouble(), st[i * 4 + 1].toDouble()); val c = Frames.bvColor(st[i * 4 + 3])
-            val size = (2.2f * (6.5f - st[i * 4 + 2])).coerceIn(1.5f, 18f)
-            d += v[0].toFloat(); d += v[1].toFloat(); d += v[2].toFloat(); d += c[0]; d += c[1]; d += c[2]; d += size
+            // point size by magnitude (Pogson): flux ∝ 10^(−0.4 m); the core stays a crisp point, the glow grows with flux
+            val size = (1.6f + 3.4f * Math.pow(10.0, -0.2 * (st[i * 4 + 2] - 1.0)).toFloat()).coerceIn(1.6f, 16f)
+            val o = i * 7; d[o] = v[0].toFloat(); d[o + 1] = v[1].toFloat(); d[o + 2] = v[2].toFloat(); d[o + 3] = c[0]; d[o + 4] = c[1]; d[o + 5] = c[2]; d[o + 6] = size
         }
-        starMesh = Mesh.colored(d.toFloatArray(), GL_POINTS)
-        val ln = Providers.sky.lines; val l = ArrayList<Float>()
-        for (k in ln.indices) { val i = ln[k]; val v = Frames.eqVec(st[i * 4].toDouble(), st[i * 4 + 1].toDouble())
-            l += v[0].toFloat() * .999f; l += v[1].toFloat() * .999f; l += v[2].toFloat() * .999f; l += .45f; l += .7f; l += 1f; l += .55f }
-        lineMesh = Mesh.colored(l.toFloatArray(), GL_LINES)
+        val ln = Providers.sky.lines; val l = FloatArray(ln.size * 7)
+        for (k in ln.indices) { val i = ln[k]; val v = Frames.eqVec(st[i * 4].toDouble(), st[i * 4 + 1].toDouble()); val o = k * 7
+            l[o] = v[0].toFloat() * .999f; l[o + 1] = v[1].toFloat() * .999f; l[o + 2] = v[2].toFloat() * .999f; l[o + 3] = .45f; l[o + 4] = .7f; l[o + 5] = 1f; l[o + 6] = .55f }
         val h = ArrayList<Float>()
         for (i in 0 until 180) for (j in 0..1) { val a = (i + j) * 2 * PI / 180; h += sin(a).toFloat(); h += cos(a).toFloat(); h += 0f; h += 1f; h += .8f; h += .45f; h += .6f }
         for (altDeg in intArrayOf(30, 60)) for (i in 0 until 180) for (j in 0..1) { val a = (i + j) * 2 * PI / 180; val ca = cos(altDeg * PI / 180)
             h += (sin(a) * ca).toFloat(); h += (cos(a) * ca).toFloat(); h += sin(altDeg * PI / 180).toFloat(); h += .5f; h += .6f; h += .9f; h += .14f }
-        horizon = Mesh.colored(h.toFloatArray(), GL_LINES)
+        return Prep(d, l, h.toFloatArray(), real)
+    }
+    private fun uploadPrep() {
+        val p = prep ?: return
+        if (uploadedReal == p.real && starMesh != null) return
+        starMesh?.release(); lineMesh?.release(); horizon?.release()
+        starMesh = Mesh.colored(p.stars, GL_POINTS); lineMesh = Mesh.colored(p.lines, GL_LINES); horizon = Mesh.colored(p.horizon, GL_LINES); uploadedReal = p.real
     }
 
     private fun enu(az: Float, alt: Float): FloatArray { val a = az * PI.toFloat() / 180; val h = alt * PI.toFloat() / 180
@@ -233,7 +254,8 @@ class SkyScene(e: Engine) : Scene(e) {
     override fun onPinch(s: Float) { fov = (fov / s).coerceIn(15f, 110f) }
 
     override fun render(dt: Float) {
-        if (starMesh == null) setup()
+        if (prep == null && !prepRunning) startPrep()
+        uploadPrep()
         if (abs(vAz) > .1f || abs(vAlt) > .1f) { az += vAz * dt; alt = (alt + vAlt * dt).coerceIn(-10f, 89f); val k = exp(-3f * dt); vAz *= k; vAlt *= k }
         val R = deviceRot
         view = if (R != null) {
@@ -260,9 +282,9 @@ class SkyScene(e: Engine) : Scene(e) {
             e.drawSkyAdditive(view, projM, Frames.gl3(skyRot), 6f * night)
         }
         val vpm = Mat.mul(vp, m4)
-        e.drawLines(lineMesh!!, vpm, 0.8f * night.coerceAtLeast(.25f), false)
-        e.drawStars(starMesh!!, vpm, e.height / 900f * 70f / fov, (0.15f + 0.85f * night))
-        e.drawLines(horizon!!, vp, 0.9f, false)
+        lineMesh?.let { e.drawLines(it, vpm, 0.8f * night.coerceAtLeast(.25f), false) }
+        starMesh?.let { e.drawStars(it, vpm, e.height / 900f * 70f / fov, (0.15f + 0.85f * night)) }
+        horizon?.let { e.drawLines(it, vp, 0.9f, false) }
         val lab = ArrayList<Label3D>()
         for (b in bodies) {
             val v = Frames.apply(eq2enu, Frames.eqVec(b.raDec().first, b.raDec().second)).map { it.toFloat() * 50f }.toFloatArray()

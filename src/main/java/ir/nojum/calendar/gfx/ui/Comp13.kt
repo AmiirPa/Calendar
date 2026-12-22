@@ -129,7 +129,9 @@ object Paint13 {
         g.exact { e -> e.rrect(x, y, w, h, r, m.surfaceContainerHigh)
             val sx = x + w * (1.3f * (1f - ph) - .15f)
             e.save(); e.clipRRect(x, y, w, h, r); e.gradRRect(sx - 40f, y, 80f, h, 0f, sx - 40f, 0f, sx + 40f, 0f, intArrayOf(C.a(m.onSurface, 0f), C.a(m.onSurface, .07f), C.a(m.onSurface, 0f))); e.restore() }
-        Ui.frame()
+        // v13.1.2: the shimmer is ambient motion (≤ 30 fps, stops when idle / reduce-motion) — was Ui.frame() = display rate for as long
+        // as the data took (seconds on the sky tab), competing with the background job that produces the data
+        if (!Ui.reduceMotion) Ui.ambient()
     }
     /** Small leading badge: icon on a tonal shape (cookie / clover / circle) — used as tile headers. */
     fun badge(g: G2, cx: Float, cy: Float, r: Float, icon: String, shape: Int, bg: Int, fg: Int) {
