@@ -27,7 +27,7 @@ object Shots {
         fun shot(name: String) { val gg = g(); Measure.g = gg; AwtG2.Check.reset(); AwtG2.Check.on = System.getProperty("check") != null
             app.draw(gg); gg.g2.dispose(); AwtG2.Check.on = false
             if (!name.startsWith("f_")) ImageIO.write(img, "png", File(out, "$name.png")) else { val sm = BufferedImage(540, 1170, BufferedImage.TYPE_INT_RGB); val sg = sm.createGraphics(); sg.drawImage(img, 0, 0, 540, 1170, null); sg.dispose(); ImageIO.write(sm, "jpg", File(out, "$name.jpg")) }
-            if (System.getProperty("check") != null) { val hits = Checker.analyse(pxW.toDouble(), pxH.toDouble(), 30.0 * sc, if (app.currentFeature == null) app.nav.y.toDouble() * sc else pxH.toDouble()); checkTotal += hits.size
+            if (System.getProperty("check") != null) { val hits = Checker.analyse(pxW.toDouble(), pxH.toDouble(), 30.0 * sc, if (app.currentFeature == null) app.nav.y.toDouble() * sc else pxH.toDouble(), appW = app.w.toDouble() * sc); checkTotal += hits.size
                 checkLog.append("== $name: ${hits.size} issue(s)\n"); hits.forEach { checkLog.append("  ").append(it).append('\n') } }
             println("shot $name") }
         run { val gg = g(); Measure.g = gg; app.layout(dpW, pxH / sc, 30f, 18f); gg.g2.dispose() }
@@ -167,7 +167,7 @@ object Shots {
                     for (q in 0 until 60) { Ui.now += 16; Ui.dt = .016f; val gg = g(); Measure.g = gg; ui.draw(gg); gg.g2.dispose() }
                     val gg = g(); Measure.g = gg; AwtG2.Check.reset(); AwtG2.Check.on = System.getProperty("check") != null; ui.draw(gg); gg.g2.dispose(); AwtG2.Check.on = false
                     val nm = "wcfg_${kind}_${(sy).toInt()}"
-                    if (System.getProperty("check") != null) { val hits = Checker.analyse(pxW.toDouble(), pxH.toDouble(), 30.0 * sc, pxH.toDouble()); checkTotal += hits.size; checkLog.append("== $nm: ${hits.size} issue(s)\n"); hits.forEach { checkLog.append("  ").append(it).append('\n') } }
+                    if (System.getProperty("check") != null) { val hits = Checker.analyse(pxW.toDouble(), pxH.toDouble(), 30.0 * sc, pxH.toDouble(), appW = app.w.toDouble() * sc); checkTotal += hits.size; checkLog.append("== $nm: ${hits.size} issue(s)\n"); hits.forEach { checkLog.append("  ").append(it).append('\n') } }
                     ImageIO.write(img, "png", File(out, "$nm.png")); println("shot $nm")
                 }
                 "clockstyles" -> {   // v12.0.6 item 9: the 8 clock/date widget styles × light/dark × seconds off/on (previews draw the time), + overlap check
@@ -385,7 +385,7 @@ object Shots {
 /** Overlap / clip / ellipsis analysis over the records AwtG2 collected for one frame (device pixels). */
 object Checker {
     /** Texts outside [top, bottom) (under the status bar / floating nav, i.e. scrolled content passing beneath an overlay) are skipped. */
-    fun analyse(W: Double, H: Double, top: Double = 0.0, bottom: Double = H): List<String> {
+    fun analyse(W: Double, H: Double, top: Double = 0.0, bottom: Double = H, appW: Double = W): List<String> {
         val out = ArrayList<String>(); val ts = AwtG2.Check.texts; val gs = AwtG2.Check.gfx.filter { it.area < W * H * .5 }
         fun shrink(r: java.awt.geom.Rectangle2D, k: Double) = java.awt.geom.Rectangle2D.Double(r.x + k, r.y + k, (r.width - 2 * k).coerceAtLeast(1.0), (r.height - 2 * k).coerceAtLeast(1.0))
         // v10: a text fully covered by a LATER opaque fill (a page/dialog over the section beneath) is hidden, not overlapping
@@ -413,7 +413,8 @@ object Checker {
                 if (!g.stroke && g.shape.contains(box)) continue      // background / container, or an opaque overlay that fully hides it
                 if (!g.stroke && gb.width < 6.0 && gb.height < 6.0) continue   // v12: a sub-2 dp speck (faint star) behind a name does not impair it
                 // v13.1: an opaque full-width bar drawn AFTER the text (sticky page header / bottom bar) only clips text scrolled beneath it
-                if (!g.stroke && g.alpha >= .9f && g.seq > t.seq && gb.width >= W * .9 && gb.height < H * .2) continue
+                // v13.1.5: "full width" is the APP width — at 320/360 dp the app is narrower than the 1080 px canvas (dp scale is fixed at 412)
+                if (!g.stroke && g.alpha >= .9f && g.seq > t.seq && gb.width >= minOf(W, appW) * .9 && gb.height < H * .2) continue
                 // v12: a line drawn BEFORE an opaque label backing that covers the whole label (and is itself drawn before the label) is masked
                 if (opaque.any { it.seq > g.seq && it.seq < t.seq && it.shape.contains(box) }) continue
                 if (g.shape.intersects(box)) out += "TEXT×${if (g.stroke) "LINE" else "SHAPE"} «$label» @(${gb.x.toInt()},${gb.y.toInt()},${gb.width.toInt()}x${gb.height.toInt()})"
