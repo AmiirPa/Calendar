@@ -67,6 +67,7 @@ object WeatherText {
     }
     /** Moon phase 0..1 (Open-Meteo daily moon_phase) → Persian name. */
     fun moonPhaseName(p: Double): String {
+        if (!p.isFinite()) return "نامشخص"   // review 5-L1: NaN was «ماه نو»
         val names = arrayOf("ماه نو", "هلال افزاینده", "تربیع اول", "احدب افزاینده", "ماه کامل (بدر)", "احدب کاهنده", "تربیع دوم", "هلال کاهنده")
         return names[((((p % 1) + 1) % 1) * 8 + 0.5).toInt() % 8]
     }
@@ -141,7 +142,7 @@ class OpenMeteo(
         if (n["error"].bool()) throw IllegalStateException("Open-Meteo: " + n["reason"].str())
         val c = n["current"]
         val cur = if (c.isNull) null else Current(c["time"].long(), c["temperature_2m"].dbl(), c["apparent_temperature"].dbl(), c["relative_humidity_2m"].dbl(),
-            c["is_day"].int(1) == 1, c["precipitation"].dbl(), c["rain"].dbl(), c["snowfall"].dbl(), c["weather_code"].int(), c["cloud_cover"].dbl(),
+            c["is_day"].int(1) == 1, c["precipitation"].dbl(), c["rain"].dbl(), c["snowfall"].dbl(), c["weather_code"].int(-1), c["cloud_cover"].dbl(),
             c["pressure_msl"].dbl(), c["surface_pressure"].dbl(), c["wind_speed_10m"].dbl(), c["wind_direction_10m"].dbl(), c["wind_gusts_10m"].dbl(),
             c["uv_index"].dbl(), c["dew_point_2m"].dbl(), c["visibility"].dbl())
         val h = n["hourly"]; val ht = h["time"].longs()

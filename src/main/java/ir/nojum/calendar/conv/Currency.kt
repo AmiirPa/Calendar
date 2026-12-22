@@ -60,9 +60,16 @@ class IranMarket(
         /** Price of ONE unit (JPY is quoted per 100). For kind "global" the value is USD. */
         val unitPrice get() = price / def.per
         val toman get() = unitPrice / 10.0
+        /** review 5-H4 / 5-L8: the quote's own time (tgju «ts», Tehran local "yyyy-MM-dd HH:mm:ss") in epoch ms, or null. */
+        val timestampMs: Long? get() = try {
+            java.time.LocalDateTime.parse(timestamp.trim().replace(' ', 'T')).atZone(java.time.ZoneId.of("Asia/Tehran")).toInstant().toEpochMilli()
+        } catch (_: Exception) { null }
     }
     data class Snapshot(val quotes: Map<String, Quote>) {
         fun byCode(code: String): Quote? = quotes.values.firstOrNull { it.def.code == code }
+        /** review 5-H4: time of the dollar quote, i.e. when the source last updated the market (tgju keeps serving old quotes when
+         *  its own feed stalls, so the fetch time alone does not prove the prices are current). */
+        val marketTimeMs: Long? get() = byCode("USD")?.timestampMs
         fun currencies() = quotes.values.filter { it.def.kind == "currency" }
         fun coins() = quotes.values.filter { it.def.kind == "coin" }
         fun gold() = quotes.values.filter { it.def.kind == "gold" || it.def.kind == "global" }
@@ -79,6 +86,8 @@ class IranMarket(
         }
     }
     fun parse(json: String): Snapshot {
+        // review 5-L8: a WAF / CDN challenge or captive-portal page arrives as HTML with HTTP 200
+        if (json.trimStart().startsWith("<")) throw IllegalStateException("منبع tgju مسدود است یا شبکه نیاز به ورود دارد (پاسخ HTML به جای JSON)")
         val cur = Json.node(json)["current"]
         require(cur.isObject) { "Unexpected tgju payload" }
         val out = LinkedHashMap<String, Quote>()

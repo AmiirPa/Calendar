@@ -47,11 +47,11 @@ object Natal {
     private val EXALT = mapOf(Body.SUN to 0, Body.MOON to 1, Body.MERCURY to 5, Body.VENUS to 11, Body.MARS to 9, Body.JUPITER to 3, Body.SATURN to 6)
 
     /** Essential dignity in Persian or null: خانه، شرف، وبال، هبوط (Tetrabiblos I.17 p.78, I.19 p.88). */
-    fun dignity(b: Body, sign: Int): String? = when {
-        DOMICILE[b]?.contains(sign) == true -> "در خانهٔ خود"
-        EXALT[b] == sign -> "در شرف"
-        DOMICILE[b]?.any { (it + 6) % 12 == sign } == true -> "در وبال"
-        EXALT[b]?.let { (it + 6) % 12 == sign } == true -> "در هبوط"
-        else -> null
-    }
+    fun dignity(b: Body, sign: Int): String? = listOfNotNull(
+        // review 5-L11: every applicable label (Mercury in Virgo is domicile AND exaltation, in Pisces detriment AND fall)
+        if (DOMICILE[b]?.contains(sign) == true) "در خانهٔ خود" else null,
+        if (EXALT[b] == sign) "در شرف" else null,
+        if (DOMICILE[b]?.any { (it + 6) % 12 == sign } == true) "در وبال" else null,
+        if (EXALT[b]?.let { (it + 6) % 12 == sign } == true) "در هبوط" else null,
+    ).takeIf { it.isNotEmpty() }?.joinToString(" و ")
 }

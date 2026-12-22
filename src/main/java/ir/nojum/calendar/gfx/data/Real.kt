@@ -95,8 +95,9 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
         val t0 = System.currentTimeMillis()
         try { Ephemeris.preload() } catch (t: Throwable) { log("ephemeris preload", t) }
         try { Events.all() } catch (t: Throwable) { log("events", t) }
-        ready = true
+        // review 5-M5: the star pack is built BEFORE ready flips, so the GL / sky threads never block on its lazy init
         try { starsReal } catch (t: Throwable) { log("stars", t) }
+        ready = true
         log("warm-up ${System.currentTimeMillis() - t0} ms", null)
     }
 
@@ -225,19 +226,32 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
     }
 
     // ------------------------------------------------------------------ Moon (3D scene). Quantised to 1 simulated minute.
-    @Volatile private var moonKey = Long.MIN_VALUE; @Volatile private var moonVal: MoonState? = null
+    /** review 5-L3: key and value in ONE volatile (two fields could pair a value with another minute's key); placeholder answers
+     *  (before warm-up / after an error) are not cached. */
+    @Volatile private var moonCache: Pair<Long, MoonState>? = null
     override fun moon(utcMillis: Long): MoonState {
         val k = utcMillis / 60000
-        moonVal?.let { if (k == moonKey) return it }
+        moonCache?.let { if (it.first == k) return it.second }
+        var real = false
         val r = guard("moon", { Placeholder.moon(utcMillis) }) {
             val m = Ephemeris.position(ABody.MOON, utcMillis, false); val s = Ephemeris.position(ABody.SUN, utcMillis, false)
             fun vec(lonD: Double, latD: Double, dKm: Double): V3 { val l = Math.toRadians(lonD); val b = Math.toRadians(latD); return V3(cos(b) * cos(l) * dKm, cos(b) * sin(l) * dKm, sin(b) * dKm) }
             val el = ((m.lonDeg - s.lonDeg) % 360 + 360) % 360
             val (ll, lb) = Lunar.libration(m.jde, m.lonDeg, m.latDeg)
             val illum = (1 - cos(Math.toRadians(el))) / 2
-            MoonState(vec(m.lonDeg, m.latDeg, m.distanceKm), vec(s.lonDeg, s.latDeg, s.distanceAU * 149597870.7), ll, lb, 0.0, illum, el / 360.0 * 29.530588, el)
+            val moonGeo = vec(m.lonDeg, m.latDeg, m.distanceKm)
+            // review 5-L3: position angle of the Moon's rotation axis as seen from Earth, measured in the Moon scene's own frame (from
+            // projected ecliptic north towards screen +X). Cassini: the lunar equator is inclined I = 1.54242° to the ecliptic with its
+            // ascending node on the orbit's mean descending node (Ω + 180°), so its north pole lies at ecliptic (Ω + 90°, 90° − I).
+            val om = 125.0445479 - 1934.1362891 * AstroTime.centuries(m.jde)
+            val pole = vec(om + 90.0, 90.0 - 1.54242, 1.0)
+            val z = (moonGeo * -1.0).norm(); val n = V3(0.0, 0.0, 1.0); val y = (n - z * n.dot(z)).norm()
+            val x = V3(y.y * z.z - y.z * z.y, y.z * z.x - y.x * z.z, y.x * z.y - y.y * z.x)
+            val pa = Math.toDegrees(atan2(pole.dot(x), pole.dot(y)))
+            real = true
+            MoonState(moonGeo, vec(s.lonDeg, s.latDeg, s.distanceAU * 149597870.7), ll, lb, pa, illum, el / 360.0 * 29.530588, el)
         }
-        moonVal = r; moonKey = k
+        if (real) moonCache = k to r
         return r
     }
 
@@ -271,10 +285,11 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
     override val lines: IntArray get() = pack()?.lines ?: Placeholder.lines
     override val labels: List<Triple<String, Float, Float>> get() = pack()?.labels ?: Placeholder.labels
 
-    @Volatile private var bodiesKey = Long.MIN_VALUE; @Volatile private var bodiesVal: List<SkyBody>? = null
+    @Volatile private var bodiesCache: Pair<Long, List<SkyBody>>? = null   // review 5-L3: one volatile pair, placeholders not cached
     override fun bodies(utcMillis: Long): List<SkyBody> {
         val k = utcMillis / 60000
-        bodiesVal?.let { if (k == bodiesKey) return it }
+        bodiesCache?.let { if (it.first == k) return it.second }
+        var real = false
         val r = guard("bodies", { Placeholder.bodies(utcMillis) }) {
             val list = ArrayList<SkyBody>()
             val defs = listOf(Triple(ABody.SUN, "خورشید", 0), Triple(ABody.MOON, "ماه", 1), Triple(ABody.MERCURY, "عطارد", 2), Triple(ABody.VENUS, "زهره", 2),
@@ -286,9 +301,10 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
                 val mag = when (b) { ABody.SUN -> -26.7; ABody.MOON -> -12.0; else -> try { Ephemeris.magnitude(p) } catch (_: Throwable) { 1.0 } }
                 list += SkyBody(fa, Math.toRadians(p.raDeg), Math.toRadians(p.decDeg), if (mag.isNaN()) 1.0 else mag, kind, tex[b])
             }
+            real = true
             list
         }
-        bodiesVal = r; bodiesKey = k
+        if (real) bodiesCache = k to r
         return r
     }
     override fun lst(utcMillis: Long, lonDeg: Double): Double = guard("lst", { Placeholder.lst(utcMillis, lonDeg) }) {
