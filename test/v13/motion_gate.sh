@@ -22,6 +22,10 @@ chk=[('home live layers use Motion.tick / countUp', len(lives)>=5 and all(('Moti
      ('reduce-motion and battery saver turn motion off', 'Ui.reduceMotion || Ui.saver' in m),
      ('host keeps the 20 s limit for motion loops', 'Ui.needMotion && idleMs < 20_000L' in hv),
      ('host ambient capped at 30 fps', 'coerceIn(5, 30)' in hv),
+     # v13.1.5: the occasion hero on an occasion day loops continuously (user request) — at <= 30 fps, off in battery saver /
+     # reduce motion / when the «صحنه‌ی مناسبت‌ها» area is off, only while drawn, and stopped 5 min after the last touch
+     ('occasion hero loop: 33 ms, saver/reduce-motion/idle stop', 'Ui.needScene && !powerSave && !Ui.saver && !Ui.reduceMotion && now - Ui.lastTouch < Ui.sceneIdleMs) { postInvalidateDelayed(33L)' in hv and 'sceneIdleMs = 300_000L' in open(S+'gfx/ui/Node.kt').read()),
+     ('occasion hero asks only when the area is on', 'O.animating && Motion.on("occasion")' in h),
      ('settings card: master, level, every area', 'sw("پویانمایی"' in sc and 'listOf("خاموش", "ملایم", "کامل")' in sc and 'Motion.AREAS.map' in sc)]
 for n,ok in chk: print(('ok   ' if ok else 'FAIL ')+n)
 sys.exit(0 if all(ok for _,ok in chk) else 1)
