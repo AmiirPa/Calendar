@@ -104,6 +104,15 @@ events+=astro
 order={'solar':0,'hijri':1,'gregorian':2,'astronomical':3}
 events.sort(key=lambda e:(order[e['calendar']],e.get('month',0),e.get('day',0),e['title']))
 for i,e in enumerate(events): e['id']=i+1
+# fixups after the ids are assigned (a changed title must not reorder the ids)
+# review 4-M2: Black Friday is the day after the 4th Thursday of November (not the last Friday: wrong when Nov 1 is a Thursday)
+for e in events:
+    if e['calendar']=='gregorian' and e['rule']=='last_weekday' and e.get('month')==11 and e.get('weekday')==6 and 'بلک فرایدی' in e['title']:
+        e.update(rule='nth_weekday',nth=4,weekday=5,offset=1,title='جمعهٔ سیاه یا بلک فرایدی (روز پس از چهارمین پنجشنبهٔ نوامبر)')
+# review 4-M5: one holiday row per lunar date — the descriptive duplicates of 17 Rabi' I and 15 Sha'ban stay listed, not as holidays
+for (m,d,keep) in ((3,17,'میلاد رسول اکرم و امام جعفر صادق (ع)'),(8,15,'ولادت حضرت قائم (عج) (۲۵۵ ه\u200d.ق) و روز جهانی مستضعفان')):
+    for e in events:
+        if e['calendar']=='hijri' and e['rule']=='fixed' and e.get('month')==m and e.get('day')==d and e['holiday'] and e['title']!=keep: e['holiday']=False
 # key order
 keys=['id','calendar','rule','month','day','nth','weekday','offset','year','kind','title','holiday','type','tags','note','wiki','src']
 events=[{k:e[k] for k in keys if k in e} for e in events]

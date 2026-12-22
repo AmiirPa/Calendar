@@ -116,7 +116,7 @@ object CalendarData {
 
     /** JDN of today in [zone]. */
     fun todayJdn(zone: java.time.ZoneId = java.time.ZoneId.of("Asia/Tehran"), nowMillis: Long = System.currentTimeMillis()): Int {
-        val off = zone.rules.getOffset(java.time.Instant.ofEpochMilli(nowMillis)).totalSeconds / 60
+        val off = PrayerCalc.utcOffsetSec(zone, java.time.Instant.ofEpochMilli(nowMillis)) / 60   // review 4-M4: Iran no-DST pin
         return CalMath.jdnOfMillis(nowMillis, off)
     }
 }

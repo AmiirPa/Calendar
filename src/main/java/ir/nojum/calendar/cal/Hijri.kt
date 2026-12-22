@@ -36,9 +36,9 @@ data class HijriDate(val year: Int, val month: Int, val day: Int, val mode: Hijr
  * the app inject an announced start (e.g. from a news push) which then anchors following predictions.
  */
 object Hijri {
-    @JvmStatic var userAdjustDays: Int = 0
+    @Volatile @JvmStatic var userAdjustDays: Int = 0   // applied on top of the cached starts (no cache depends on it)
     /** reference places (lat, lon) for crescent prediction; visibility at any one of them counts. */
-    @JvmStatic var refPlaces: List<DoubleArray> = listOf(
+    @Volatile @JvmStatic var refPlaces: List<DoubleArray> = listOf(
         doubleArrayOf(35.6892, 51.3890),  // Tehran
         doubleArrayOf(30.3400, 48.3000),  // Abadan
         doubleArrayOf(28.9700, 50.8400),  // Bushehr
@@ -46,8 +46,10 @@ object Hijri {
         doubleArrayOf(25.2900, 60.6400),  // Chabahar
         doubleArrayOf(29.4960, 60.8620),  // Zahedan
     )
+        set(v) { field = v; clearCaches() }   // review 4-L2: predictions depend on the reference sites
     /** Odeh V threshold: 5.65 naked-eye certain (A), 2.0 naked-eye possible (B), −0.96 optical aid (C). Calibrated 1.0. */
-    @JvmStatic var ruleMinOdehV = 1.0
+    @Volatile @JvmStatic var ruleMinOdehV = 1.0
+        set(v) { field = v; clearCaches() }   // review 4-L2: predictions depend on it
 
     const val CIVIL_EPOCH = 1948440
     const val ASTRO_EPOCH = 1948439
@@ -77,6 +79,13 @@ object Hijri {
     }
     val UQ_LAST_YEAR get() = UQ_FIRST_YEAR + UQ_FLAGS.size - 1
 
+    /** review 4-L5: outside 1318–1500 Umm al-Qura falls back to the tabular calendar, shifted by whole days so the month at
+     *  each table edge keeps 29/30 days (was 28 for 1317/12). */
+    private fun uqEdgeShift(y: Int): Int {
+        fun fit(len: Int) = if (len < 29) len - 29 else if (len > 30) len - 30 else 0
+        return if (y < UQ_FIRST_YEAR) fit(UQ_FIRST_JDN - tabularToJdn(UQ_FIRST_YEAR - 1, 12, 1))
+        else -fit(tabularToJdn(UQ_LAST_YEAR + 1, 1, 1) - uqMonthStart(UQ_LAST_YEAR, 12))
+    }
     private fun uqMonthStart(y: Int, m: Int): Int {
         var j = uqYearStart[y - UQ_FIRST_YEAR]; val f = UQ_FLAGS[y - UQ_FIRST_YEAR]
         for (k in 0 until m - 1) j += 29 + ((f shr k) and 1)
@@ -167,7 +176,7 @@ object Hijri {
     }
 
     /** True when (y,m) in IRAN mode comes from the published official table or an injected override. */
-    fun isIranMonthOfficial(y: Int, m: Int): Boolean {
+    @Synchronized fun isIranMonthOfficial(y: Int, m: Int): Boolean {   // review 4-L2: [overrides] is read under the lock
         val idx = monthIndex(y, m)
         return overrides.containsKey(idx) || idx in IR_FIRST_IDX..IRAN_TABLE_LAST_INDEX   // review 4-L1: the last table month is official too
     }
@@ -176,7 +185,7 @@ object Hijri {
     fun monthStart(y: Int, m: Int, mode: HijriMode): Int = when (mode) {
         HijriMode.TABULAR -> tabularToJdn(y, m, 1, CIVIL_EPOCH)
         HijriMode.TABULAR_ASTRONOMICAL -> tabularToJdn(y, m, 1, ASTRO_EPOCH)
-        HijriMode.UMM_AL_QURA -> if (y in UQ_FIRST_YEAR..UQ_LAST_YEAR) uqMonthStart(y, m) else tabularToJdn(y, m, 1)
+        HijriMode.UMM_AL_QURA -> if (y in UQ_FIRST_YEAR..UQ_LAST_YEAR) uqMonthStart(y, m) else tabularToJdn(y, m, 1) + uqEdgeShift(y)
         HijriMode.IRAN -> iranMonthStartRaw(monthIndex(y, m)) + userAdjustDays
         HijriMode.ASTRONOMICAL -> astronomicalMonthStart(y, m) + userAdjustDays
     }

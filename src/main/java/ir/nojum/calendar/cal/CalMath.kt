@@ -10,7 +10,7 @@ object CalMath {
     const val DEG = PI / 180.0
     const val RAD = 180.0 / PI
     const val J2000 = 2451545.0
-    /** JD of Unix epoch 1970-01-01T00:00Z */
+    /** JD of the Unix epoch, 1970-01-01 00:00 UTC (review 4-L8: the old comment said 3:30 AM, UTC+03:30) */
     const val JD_UNIX = 2440587.5
 
     fun floorDiv(a: Long, b: Long): Long = Math.floorDiv(a, b)
@@ -67,30 +67,33 @@ object CalMath {
         (jdn - 2440588L) * 86400000L - offsetMinutes * 60000L
 
     /**
-     * ΔT = TT − UT in seconds. Espenak & Meeus (NASA, 2006) polynomial expressions; adequate (few s) 1600–2150.
+     * ΔT = TT − UT in seconds: before 1657 Espenak & Meeus / Morrison–Stephenson expressions (unchanged, the Jalali rule
+     * outside the official table depends on them); 1657 onwards the observed tables of [DeltaTData] (same as astro/AstroTime).
      */
     fun deltaT(yearFrac: Double): Double {
         val y = yearFrac
         return when {
             y < 1600 -> { val u = (y - 1820) / 100; -20 + 32 * u * u }
-            y < 1700 -> { val t = y - 1600; 120 - 0.9808 * t - 0.01532 * t * t + t * t * t / 7129 }
-            y < 1800 -> { val t = y - 1700; 8.83 + 0.1603 * t - 0.0059285 * t * t + 0.00013336 * t * t * t - t.pow(4) / 1174000 }
-            y < 1860 -> { val t = y - 1800
-                13.72 - 0.332447 * t + 0.0068612 * t * t + 0.0041116 * t.pow(3) - 0.00037436 * t.pow(4) +
-                    0.0000121272 * t.pow(5) - 0.0000001699 * t.pow(6) + 0.000000000875 * t.pow(7) }
-            y < 1900 -> { val t = y - 1860
-                7.62 + 0.5737 * t - 0.251754 * t * t + 0.01680668 * t.pow(3) - 0.0004473624 * t.pow(4) + t.pow(5) / 233174 }
-            y < 1920 -> { val t = y - 1900; -2.79 + 1.494119 * t - 0.0598939 * t * t + 0.0061966 * t.pow(3) - 0.000197 * t.pow(4) }
-            y < 1941 -> { val t = y - 1920; 21.20 + 0.84493 * t - 0.076100 * t * t + 0.0020936 * t.pow(3) }
-            y < 1961 -> { val t = y - 1950; 29.07 + 0.407 * t - t * t / 233 + t.pow(3) / 2547 }
-            y < 1986 -> { val t = y - 1975; 45.45 + 1.067 * t - t * t / 260 - t.pow(3) / 718 }
-            y < 2005 -> { val t = y - 2000
-                63.86 + 0.3345 * t - 0.060374 * t * t + 0.0017275 * t.pow(3) + 0.000651814 * t.pow(4) + 0.00002373599 * t.pow(5) }
-            // 2005–2050: NASA polynomial over-predicts by ~4 s in the 2020s; blended with observed ~69.2 s (2024)
-            y < 2050 -> { val t = y - 2000; 62.92 + 0.32217 * t + 0.005589 * t * t - 3.5 * (1 - abs(t - 25) / 25).coerceAtLeast(0.0) }
-            y < 2150 -> { val u = (y - 1820) / 100; -20 + 32 * u * u - 0.5628 * (2150 - y) }
+            y < DeltaTData.HIST_FIRST -> { val t = y - 1600; 120 - 0.9808 * t - 0.01532 * t * t + t * t * t / 7129 }
+            // review 4-L3: 1657 onwards from the observed tables shared with astro/AstroTime (was: NASA polynomials, ~2.6 s high in 2026)
+            y < DeltaTData.MONTH_FIRST -> dtInterp(DeltaTData.HIST, DeltaTData.HIST_FIRST, DeltaTData.HIST_STEP, y)
+            y <= DT_MONTH_LAST -> dtInterp(DeltaTData.MONTH, DeltaTData.MONTH_FIRST, 1.0 / 12.0, y)
+            y < 2150 -> {
+                // after the last observation: +0.1 s/yr (IERS trend) blended quadratically into −20 + 32u² at 2150 (as astro/AstroTime)
+                val mt = DeltaTData.MONTH; val d0 = mt[mt.size - 1]; val dy = y - DT_MONTH_LAST; val span = 2150.0 - DT_MONTH_LAST
+                val target = -20 + 32 * ((2150.0 - 1820) / 100).let { it * it }
+                val k = (target - d0 - 0.1 * span) / (span * span)
+                d0 + 0.1 * dy + k * dy * dy
+            }
             else -> { val u = (y - 1820) / 100; -20 + 32 * u * u }
         }
+    }
+
+    private val DT_MONTH_LAST get() = DeltaTData.MONTH_FIRST + (DeltaTData.MONTH.size - 1) / 12.0
+    private fun dtInterp(t: DoubleArray, first: Double, step: Double, y: Double): Double {
+        val x = (y - first) / step
+        val i = Math.floor(x).toInt().coerceIn(0, t.size - 2)
+        return t[i] + (t[i + 1] - t[i]) * (x - i)
     }
 
     fun yearFracOfJd(jd: Double): Double = 2000.0 + (jd - J2000) / 365.25
