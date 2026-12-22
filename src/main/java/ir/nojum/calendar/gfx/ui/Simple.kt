@@ -245,7 +245,7 @@ object Simple {
                     SeasonFx.zoneOffMin = off; O.tick(now, off, !Theme.isLight)
                     val drawn = try { if (Ui.lite || Ui.reduceMotion || Ui.saver) { val key = "simpleocc|$jdn|${w.toInt()}x${h.toInt()}|${Theme.paletteKey}|${Theme.isLight}|${java.time.Instant.ofEpochMilli(now).atZone(zone).hour}"
                             var ok = false; e.cached(key, 0f, 0f, w, h) { c -> ok = O.draw(c, 0f, 0f, w, h, 12f, 28f) }; ok || O.current() != null }
-                        else O.draw(e, 0f, 0f, w, h, HomeClock.sec(), 28f).also { if (it && O.animating) Ui.ambient() } } catch (_: Throwable) { false }
+                        else O.draw(e, 0f, 0f, w, h, if (Motion.on("occasion")) HomeClock.sec() else 12f, 28f).also { if (it && O.animating && Motion.on("occasion")) Ui.ambient() } } catch (_: Throwable) { false }
                     if (!drawn) { val c = sky(phase); e.gradRRect(0f, 0f, w, h, 28f, w, 0f, 0f, h, intArrayOf(c[0], c[1]))
                         e.save(); e.clipRRect(0f, 0f, w, h, 28f); if (phase == 2) SkyArt.starfield(e, w, h, 13, .9f); weatherFx(e, w, h, s.kv.int("n8.wxcode", -1), c[2]); e.restore() }
                     e.strokeRRect(.75f, .75f, w - 1.5f, h - 1.5f, 28f, 1.2f, C.a(0xFFFFFFFF.toInt(), .35f)) }
@@ -311,9 +311,12 @@ object Simple {
                 e.gradRRect(icx - ir, h / 2 - ir, 2 * ir, 2 * ir, ir, icx + ir, h / 2 - ir, icx - ir, h / 2 + ir, intArrayOf(C.mix(PTINT[i], 0xFFFFFFFF.toInt(), .25f), PTINT[i]))
                 Icons.draw(e, PICON[i], icx, h / 2, ir * 1.2f, 0xFFFFFFFF.toInt(), fill = true) }
             val lab = r.first.removePrefix("اذان "); val tx = icx - ir - 14f
-            if (hi) { e.text(lab, tx, h * .30f, sp(26f), fg, 1, 2); e.text(if (r.second < 0) "—" else time(r.second), 18f, h * .30f, sp(30f), fg, -1, 2)
-                e.textFit(left(r.second - nm), tx, h * .74f, tx - 18f, sp(20f), fg, 1, 1, .8f) }
-            else { e.text(lab, tx, h / 2, sp(26f), fg, 1, 2); e.text(if (r.second < 0) "—" else time(r.second), 18f, h / 2, sp(30f), fg, -1, 2) } } }
+            // the time (left) and the name (right) share the row: the time shrinks to ≤ 55 % of the room, the name takes the rest
+            // (no overlap at 320 dp × font 1.3 — the lite redesign left this pending)
+            val ts = if (r.second < 0) "—" else time(r.second); val tsz = e.fitSize(ts, (tx - 18f) * .55f, sp(30f), 2, .7f)
+            val labW = tx - 18f - e.textWidth(ts, tsz, 2) - 12f; val ly = if (hi) h * .30f else h / 2
+            e.textFit(lab, tx, ly, labW, sp(26f), fg, 1, 2, .7f); e.text(ts, 18f, ly, tsz, fg, -1, 2)
+            if (hi) e.textFit(left(r.second - nm), tx, h * .74f, tx - 18f, sp(20f), fg, 1, 1, .8f) } }
         if (live) { val nm = nowMin(app); if (nextIdx(rows, nm) < 0) l += SText("اذان صبحِ فردا در صفحه‌ی ماه، روز فردا", sp(20f), { TX2 }) }
         return SCard(l)
     }
