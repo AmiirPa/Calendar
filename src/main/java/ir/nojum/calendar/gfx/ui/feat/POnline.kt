@@ -133,18 +133,25 @@ object OnlinePage : FPage() {
             1 -> {
                 market.load("m", false, { root }) { FNet.market.latest(false) }
                 val fm = market.data; val sn = fm?.data
-                // review 5-H4: data served from the cache (network failed) is never labelled «لحظه‌ای»; its age is shown, and the home
-                // ticker (n8.fx) is written only from fresh data (< 24 h)
+                // review 5-H4: data served from the cache (network failed) is never labelled «لحظه‌ای»; its age is shown; a quote
+                // the source itself has not updated for > 3 h is shown with its own time (gldata fix pass)
                 val ageMs = if (fm != null) System.currentTimeMillis() - fm.fetchedAtMs else 0L
-                val stale = fm != null && (fm.stale || ageMs > 3 * 3_600_000L)
-                val liveLabel = if (stale) "داده‌ی ذخیره‌شده (${FNet.ago(fm!!.fetchedAtMs)})" else "قیمت لحظه‌ای بازار آزاد"
+                val stale = fm != null && (fm.stale || ageMs !in 0..3 * 3_600_000L)
+                // the source's own quote time: tgju keeps serving frozen quotes when its feed stalls (and overnight / on holidays)
+                val mkAt = sn?.marketTimeMs; val mkOld = mkAt != null && System.currentTimeMillis() - mkAt > 3 * 3_600_000L
+                fun at(ms: Long) = (if (FT.jdnOf(ms) == FT.todayJdn()) "" else FT.jNoYear(FT.jdnOf(ms)) + " ") + "ساعت " + FT.hm(ms)
+                val liveLabel = if (stale) "داده‌ی ذخیره‌شده (${FNet.ago(fm!!.fetchedAtMs)})" else if (mkOld) "آخرین نرخ منبع (${at(mkAt!!)})" else "قیمت لحظه‌ای بازار آزاد"
                 if (sn == null) out += if (market.loading) FW.loading("دریافت نرخ بازار آزاد…") else FW.errorCard("نرخ بازار در دسترس نیست", market.error ?: "") { market.load("m", true, { root }) { FNet.market.latest(true) }; refresh() }
                 else {
                     val unitT = kv?.int("fx.unit", 0) ?: 0   // 0 toman 1 rial
                     if (stale) out += FW.note("⚠ اتصال به منبع برقرار نشد؛ این نرخ‌ها ${FNet.ago(fm!!.fetchedAtMs)} ذخیره شده‌اند و ممکن است قدیمی باشند.", 1)
+                    else if (mkOld) out += FW.note("منبع از ${at(mkAt!!)} نرخ تازه‌ای منتشر نکرده است (بازار بسته یا منبع متوقف)؛ نرخ‌ها مربوط به همان زمان‌اند.", 1)
+                    // home ticker / notification (n8.fx): written only from a fresh fetch and always tagged with the quote's own time, so a
+                    // value shown later never passes for a current price; cached data older than 24 h removes it
                     if (stale && ageMs >= 24 * 3_600_000L) kv?.put("n8.fx", "")
-                    if (!stale || ageMs < 24 * 3_600_000L) try { val usd = sn.byCode("USD"); val coin = sn.byCode("COIN_EMAMI") ?: sn.byCode("COIN_BAHAR")   // review 5-M9: the real codes of market.json
-                        kv?.put("n8.fx", listOfNotNull(usd?.let { "دلار ${FT.group(Math.round(it.toman))}" }, coin?.let { "سکه ${FT.group(Math.round(it.toman))}" }).joinToString(" · ") + " تومان") } catch (_: Throwable) {}
+                    if (!stale) try { val usd = sn.byCode("USD"); val coin = sn.byCode("COIN_EMAMI") ?: sn.byCode("COIN_BAHAR")   // review 5-M9: the real codes of market.json
+                        val tag = (mkAt ?: fm!!.fetchedAtMs).let { " (${at(it)})" }
+                        kv?.put("n8.fx", listOfNotNull(usd?.let { "دلار ${FT.group(Math.round(it.toman))}" }, coin?.let { "سکه ${FT.group(Math.round(it.toman))}" }).joinToString(" · ") + " تومان" + tag) } catch (_: Throwable) {}
                     out += SelChips(listOf("مبدل", "فهرست نرخ‌ها", "کارت‌ها", "تابلوی بزرگ", "سکه و طلا"), mview, FW.AMBER, 12.5f) { mview = it; refresh() }
                     out += SelChips(listOf("به تومان", "به ریال"), unitT, Theme.accent2, 12f) { kv?.put("fx.unit", it); refresh() }
                     fun pr(q: IranMarket.Quote) = if (q.def.kind == "global") "${FT.num(q.unitPrice, 2)} دلار" else if (unitT == 0) "${FT.group(Math.round(q.toman))} تومان" else "${FT.group(Math.round(q.unitPrice))} ریال"
