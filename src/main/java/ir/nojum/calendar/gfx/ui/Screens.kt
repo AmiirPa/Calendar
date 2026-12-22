@@ -495,9 +495,11 @@ object SettingsScreen {
         out += GlassCard(Column(arrayListOf(ListItem("حالت ساده (درشت و آسان)", "تاریخ، مناسبت و اوقات اذان با نوشته‌ی خیلی درشت؛ برای سالمندان و کم‌سوها", "eye", Theme.accent,
             trailing = Switch(Simple.on) { Simple.setOn(app, it) }),
             Button("روشن کردن حالت ساده", "eye", filled = true) { Simple.setOn(app, true) }), gap = 10f), pad = 14f)
+        LaunchPolicy.placeCard(app)?.let { out += it }   // v13.1.2: quiet place confirmation (was a launch dialog)
         // v9: clean / classic style and light / dark / follow the phone
         out += card("ظاهر برنامه", "سبک متریال ۳ اکسپرسیو (پیش‌فرض) یا سبک نجومی کلاسیک · روشن، تیره یا مطابق گوشی؛ همه‌ی بخش‌ها در هر دو سبک در دسترس‌اند", listOf(
             Seg(listOf("متریال ۳ (پیش‌فرض)", "نجومی کلاسیک"), s.kv.int("ui.style", 0)) { s.kv.put("ui.style", it); app.restyle(); h.refreshNotification() },
+            *(if (s.kv.int("ui.style", 0) == 1) arrayOf<Node>(Seg(listOf("پارسی کلاسیک (تازه)", "کلاسیک قدیمی"), s.kv.int("astral.palette", 0)) { s.kv.put("astral.palette", it); app.restyle(); h.refreshNotification() }) else emptyArray()),
             *(if (s.kv.int("ui.style", 0) == 1) arrayOf<Node>(ListItem("تزئینات نجومی", "کاغذ کهنه (روشن) یا بافت آسمان شب (تیره)، حلقه‌ی اسطرلاب و منطقةالبروج، قاب‌های طلایی", "sun",
                 trailing = Switch(s.kv.bool("astral.ornate", true)) { s.kv.put("astral.ornate", it); app.restyle() })) else emptyArray()),
             Seg(listOf("مطابق گوشی", "روشن", "تیره"), s.kv.int("ui.mode", 0)) { s.kv.put("ui.mode", it); app.restyle(); h.refreshNotification() },

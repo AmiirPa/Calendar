@@ -152,6 +152,12 @@ object Theme {
     @JvmStatic var clean = true
     /** v12.0.6 item 10: classic astral ornaments (parchment / night texture, astrolabe ring, gold card borders); setting «astral.ornate», default on. */
     @JvmStatic var ornate = true
+    /** v13.1.2: classic style palette — false/0 = new classic Persian (night-blue/indigo, antique gold, ivory, lapis & turquoise,
+     *  terracotta holidays; parchment + lapis/gold in light), 1 = «کلاسیک قدیمی» (the earlier deep-space presets). Setting «astral.palette». */
+    @JvmStatic var oldClassic = false
+    val persian: Boolean get() = !clean && !oldClassic
+    const val P_BG_D = 0xFF0F1A33.toInt()
+    const val P_BG_L = 0xFFF4ECD8.toInt()
     val kvOrnate: Boolean get() = !clean && ornate
     /** Resolved light/dark for the clean style (ui.mode 0 auto/1 light/2 dark; auto follows [systemDark]). */
     @JvmStatic var light: Boolean get() = lightTl.get() ?: lightBase; set(v) { lightBase = v }
@@ -169,29 +175,29 @@ object Theme {
     // v13 (Material 3 Expressive): in the clean style every legacy token is an M3 colour role (M3.kt) — light/dark tonal schemes,
     // dynamic colour from the wallpaper (Android 12+) or the fallback seed. The classic astral style keeps its own palette.
     private val m get() = M3.c
-    val BG: Int get() = if (clean) m.background else if (light) 0xFFF4F3FB.toInt() else 0xFF000000.toInt()
-    val TEXT: Int get() = if (clean) m.onSurface else if (isLight) 0xFF1A1D3D.toInt() else 0xFFF1F0FA.toInt()
+    val BG: Int get() = if (clean) m.background else if (persian) (if (light) P_BG_L else P_BG_D) else if (light) 0xFFF4F3FB.toInt() else 0xFF000000.toInt()
+    val TEXT: Int get() = if (clean) m.onSurface else if (persian) (if (isLight) 0xFF1E2440.toInt() else 0xFFF3EAD3.toInt()) else if (isLight) 0xFF1A1D3D.toInt() else 0xFFF1F0FA.toInt()
     /** review 1-H1 (ui.hiContrast): secondary text takes the primary text colour, captions the secondary one. */
     @JvmStatic @Volatile var hiContrast = false
-    val TEXT2: Int get() = if (hiContrast) TEXT0 else if (clean) m.onSurfaceVariant else if (isLight) 0xFF4B4F72.toInt() else 0xB8E6E3F5.toInt()
+    val TEXT2: Int get() = if (hiContrast) TEXT0 else if (clean) m.onSurfaceVariant else if (persian) (if (isLight) 0xFF3E4566.toInt() else 0xFFD9CFB4.toInt()) else if (isLight) 0xFF4B4F72.toInt() else 0xB8E6E3F5.toInt()
     /** Captions / hints: neutral-variant tone 45 (light) / 70 (dark) — AA (≥ 4.5:1) on tiles and on the backdrop. */
-    private val TEXT0: Int get() = if (clean) m.onSurface else if (isLight) 0xFF1A1D3D.toInt() else 0xFFF1F0FA.toInt()
-    val TEXT3: Int get() = if (hiContrast) (if (clean) m.onSurfaceVariant else if (isLight) 0xFF33364F.toInt() else 0xFFE6E3F5.toInt()) else if (clean) m.nv.t(if (isLight) 42 else 72) else if (isLight) 0xFF7E82A3.toInt() else 0x73D9D2EE
+    private val TEXT0: Int get() = if (clean) m.onSurface else if (persian) (if (isLight) 0xFF1E2440.toInt() else 0xFFF3EAD3.toInt()) else if (isLight) 0xFF1A1D3D.toInt() else 0xFFF1F0FA.toInt()
+    val TEXT3: Int get() = if (hiContrast) (if (clean) m.onSurfaceVariant else if (isLight) 0xFF33364F.toInt() else 0xFFE6E3F5.toInt()) else if (clean) m.nv.t(if (isLight) 42 else 72) else if (persian) (if (isLight) 0xFF555A78.toInt() else 0xFFB8AF96.toInt()) else if (isLight) 0xFF7E82A3.toInt() else 0x73D9D2EE
     val GLASS_TOP: Int get() = if (isLight) 0x0F3A3F8F else 0x1FFFFFFF
     val GLASS_BOTTOM: Int get() = if (isLight) 0x063A3F8F else 0x0AFFFFFF
-    val HAIRLINE: Int get() = if (clean) m.outlineVariant else if (isLight) 0x1C2A2F7A else 0x24FFFFFF
-    val RED: Int get() = if (clean) m.holiday else if (isLight) 0xFFE0323F.toInt() else 0xFFFF5C6E.toInt()
-    val GREEN: Int get() = if (clean) m.success else if (isLight) 0xFF1E9E5A.toInt() else 0xFF5CF29A.toInt()
+    val HAIRLINE: Int get() = if (clean) m.outlineVariant else if (persian) (if (isLight) 0x337A5A1A else 0x33C9A45C) else if (isLight) 0x1C2A2F7A else 0x24FFFFFF
+    val RED: Int get() = if (clean) m.holiday else if (persian) (if (isLight) 0xFFA8452F.toInt() else 0xFFE08A6E.toInt()) else if (isLight) 0xFFE0323F.toInt() else 0xFFFF5C6E.toInt()
+    val GREEN: Int get() = if (clean) m.success else if (persian) (if (isLight) 0xFF2E7D5B.toInt() else 0xFF7FC8A0.toInt()) else if (isLight) 0xFF1E9E5A.toInt() else 0xFF5CF29A.toInt()
     /** Text/icon colour on an accent-filled surface (M3 onPrimary in the clean style). */
     val ON_ACCENT: Int get() = if (clean) m.onPrimary else if (C.lum(accent) > 0.42) 0xFF0E0F1A.toInt() else if (light) ON_WHITE else 0xFFFFFFFF.toInt()
     /** White that the light-theme colour adapter must not darken (text on accent fills). */
     const val ON_WHITE = 0xFFFFFFFE.toInt()
     /** Card (bento tile) and tinted chip fill. */
-    val CARD: Int get() = if (clean) m.tile else if (isLight) 0xFFFFFFFF.toInt() else 0xFF1A1C2D.toInt()
-    val CHIP: Int get() = if (clean) (if (isLight) m.surfaceContainerHigh else m.tileHigh) else if (isLight) 0xFFF1F0FA.toInt() else 0xFF24273B.toInt()
+    val CARD: Int get() = if (clean) m.tile else if (persian) (if (isLight) 0xFFFBF6EA.toInt() else 0xFF1B2A4A.toInt()) else if (isLight) 0xFFFFFFFF.toInt() else 0xFF1A1C2D.toInt()
+    val CHIP: Int get() = if (clean) (if (isLight) m.surfaceContainerHigh else m.tileHigh) else if (persian) (if (isLight) 0xFFEFE4C9.toInt() else 0xFF243659.toInt()) else if (isLight) 0xFFF1F0FA.toInt() else 0xFF24273B.toInt()
     /** #97/#93: نحس / بدیمن → red, ممتزج → amber, سعد / خوش‌یمن → green (checked in that order: «نحس (بدیمن)» never turns green). */
     fun saadColor(@Suppress("UNUSED_PARAMETER") s: String): Int = TEXT2   // v12.2: no sa'd/nahs colours (no sourced colour scale)
-    val SHADOW: Int get() = if (isLight) 0x14202840 else 0x66000000
+    val SHADOW: Int get() = if (persian) (if (isLight) 0x1E5A4320 else 0x80050A18.toInt()) else if (isLight) 0x14202840 else 0x66000000
     const val CLEAN_INDIGO = 0xFF3446B4.toInt()
     const val CLEAN_INDIGO_DARK = 0xFF8E9CFF.toInt()
 
@@ -208,15 +214,15 @@ object Theme {
     var animIntensity = 1f
     private val dyn get() = if (useDynamic) dynamicPalette else null
     val preset get() = presets[presetIdx.coerceIn(0, presets.size - 1)]
-    val accent: Int get() = if (clean) M3.c.primary else if (customAccent != 0) customAccent else dyn?.let { d -> if (light && d.size > 8) d[7] else d[0] } ?: if (clean) (if (seasonClean) seasonCleanAccent() else if (light) CLEAN_INDIGO else CLEAN_INDIGO_DARK) else preset.accent
+    val accent: Int get() = if (clean) M3.c.primary else if (persian && customAccent == 0 && dyn == null) (if (light) 0xFF7A5A1A.toInt() else 0xFFC9A45C.toInt()) else if (customAccent != 0) customAccent else dyn?.let { d -> if (light && d.size > 8) d[7] else d[0] } ?: if (clean) (if (seasonClean) seasonCleanAccent() else if (light) CLEAN_INDIGO else CLEAN_INDIGO_DARK) else preset.accent
     /** v12.0.11 (bug 25): «پوسته‌ی فصلی خودکار» also in the Minimal style — the season's accent (deepened on light backgrounds for
      *  contrast) plus a faint seasonal tint of the background wash (Starfield); the seasonal particles already run in Minimal. */
     @JvmStatic var seasonClean = false
     private fun seasonCleanAccent(): Int = if (light) C.mix(preset.accent, 0xFF1A1D3D.toInt(), .38f) else preset.accent
-    val accent2: Int get() = if (clean) M3.c.tertiary else if (customAccent2 != 0) customAccent2 else dyn?.let { d -> if (light && d.size > 8) d[8] else d[1] } ?: if (clean) (if (light) 0xFF0F8F8A.toInt() else 0xFF4FD1C5.toInt()) else preset.accent2
-    val nebula: IntArray get() = customNebula ?: dyn?.let { intArrayOf(it[2], it[3], it[4]) } ?: preset.nebula
+    val accent2: Int get() = if (clean) M3.c.tertiary else if (persian && customAccent2 == 0 && dyn == null) (if (light) 0xFF1F4E9A.toInt() else 0xFF45C2B8.toInt()) else if (customAccent2 != 0) customAccent2 else dyn?.let { d -> if (light && d.size > 8) d[8] else d[1] } ?: if (clean) (if (light) 0xFF0F8F8A.toInt() else 0xFF4FD1C5.toInt()) else preset.accent2
+    val nebula: IntArray get() = customNebula ?: dyn?.let { intArrayOf(it[2], it[3], it[4]) } ?: if (persian) intArrayOf(0xFF1F3A78.toInt(), 0xFF0E5A66.toInt(), 0xFF3A2A5A.toInt()) else preset.nebula
     /** Key that changes whenever the palette changes (cache keys for pre-rendered layers). */
-    val paletteKey get() = "$presetIdx-${accent}-${nebula.contentHashCode()}-$bg-$useDynamic-$clean$light$ornate-${M3.userSeed}-${M3.wallpaper?.contentHashCode()}"
+    val paletteKey get() = "$presetIdx-${accent}-${nebula.contentHashCode()}-$bg-$useDynamic-$clean$light$ornate$persian$hiContrast-${M3.userSeed}-${M3.wallpaper?.contentHashCode()}"
 
     /** Typography scale (dp before user font scale). */
     var fontScale = 1f
@@ -238,6 +244,7 @@ object Theme {
         if (!s.kv.bool("mig.v9", false)) { s.kv.put("mig.v9", true); if (s.kv.int("ui.style", 0) == 0) { s.accent = 0; s.accent2 = 0; s.nebulaCsv = ""; s.bgColor = 0 } }
         clean = s.kv.int("ui.style", 0) == 0
         ornate = s.kv.bool("astral.ornate", true)
+        oldClassic = s.kv.int("astral.palette", 0) == 1
         light = when (s.kv.int("ui.mode", 0)) { 1 -> true; 2 -> false; else -> !systemDark }
         customAccent2 = s.accent2; useDynamic = s.dynamicColor; bg = if (clean || light) BG else if (s.bgColor != 0) s.bgColor else dynamicPalette?.takeIf { useDynamic && it.size > 5 }?.let { C.mix(BG, it[5], .55f) } ?: BG
         customNebula = s.nebulaCsv.split(',').mapNotNull { it.trim().toLongOrNull()?.toInt() }.takeIf { it.size >= 3 }?.toIntArray()
@@ -250,8 +257,8 @@ object Theme {
         try { ir.nojum.calendar.gfx.ui.occasion.OccasionFx.powerSave = Ui.saver } catch (_: Throwable) {}
         val motion = s.kv.int("ui.motion", 0)   // review 1-H1 (#124): 0 full · 1 low (15 fps ambient) · 2 off
         Ui.ambientFps = if (motion == 1) 15 else 30
-        Simple.on = s.kv.bool("ui.simple", false)   // v13.1.1 «حالت ساده»: no animation at all
-        Ui.reduceMotion = s.kv.bool("ui.reduceMotion", false) || Ui.systemReduceMotion || motion == 2 || Simple.on
+        Simple.on = s.kv.bool("ui.simple", false)   // v13.1.2 «حالت ساده»: gentle fades allowed (owner), reduce-motion still honoured
+        Ui.reduceMotion = s.kv.bool("ui.reduceMotion", false) || Ui.systemReduceMotion || motion == 2
         ir.nojum.calendar.gfx.data.Terms.on = s.kv.bool("ui.plainTerms", true)
         val kv = s.kv
         radiusK = kv.float("gfx.radius", 1f); gapK = kv.float("gfx.gap", 1f) * floatArrayOf(.78f, 1f, 1.28f)[kv.int("ui.density", 1).coerceIn(0, 2)]   /* review 1-H1: ui.density */; hiContrast = kv.bool("ui.hiContrast", false); Ui.paraAlign = kv.int("ui.align", 0); cardFill = kv.float("gfx.cardFill", 0f); meteorRate = kv.float("gfx.meteors", 1f)
