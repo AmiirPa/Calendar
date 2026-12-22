@@ -9,7 +9,8 @@ fun check(name: String, ok: Boolean, info: String = "") {
 }
 fun g(y: Int, m: Int, d: Int) = CalMath.gregorianToJdn(y, m, d)
 fun gs(jdn: Int) = GregorianDate.fromJdn(jdn).toString()
-val T = "/workspace/work/nj/tools/cal"
+val NJ_R = System.getenv("NJ_ROOT") ?: "/workspace/work/nj"
+val T = "$NJ_R/tools/cal"
 
 fun main() {
     val t0 = System.currentTimeMillis()
@@ -147,7 +148,7 @@ fun main() {
     val city = mapOf("Tehran" to doubleArrayOf(35.6961, 51.4231), "Mashhad" to doubleArrayOf(36.2972, 59.6067), "Tabriz" to doubleArrayOf(38.0800, 46.2919),
         "Zahedan" to doubleArrayOf(29.4963, 60.8629), "BandarAbbas" to doubleArrayOf(27.1832, 56.2666), "Sari" to doubleArrayOf(36.5633, 53.0601))
     val keys = listOf(PrayerTime.FAJR, PrayerTime.SUNRISE, PrayerTime.DHUHR, PrayerTime.SUNSET, PrayerTime.MAGHRIB, PrayerTime.MIDNIGHT)
-    val rows = File("/workspace/work/nj/test/cal/official_prayer_1405.txt").readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+    val rows = File("$NJ_R/test/cal/official_prayer_1405.txt").readLines().filter { it.isNotBlank() && !it.startsWith("#") }
     val hist = IntArray(3); var cells = 0; val outliers = ArrayList<String>()
     val table = StringBuilder("| city | date | Fajr | Sunrise | Dhuhr | Sunset | Maghrib | Midnight |\n|---|---|---|---|---|---|---|---|\n")
     for (l in rows) {
@@ -166,7 +167,7 @@ fun main() {
     }
     println(table)
     println("  cells=$cells exact=${hist[0]} ±1=${hist[1]} >1=${hist[2]}  outliers: $outliers")
-    File("/workspace/work/nj/test/cal/prayer_verification.md").writeText(table.toString() + "\ncells=$cells exact=${hist[0]} ±1min=${hist[1]} >1min=${hist[2]}\noutliers: $outliers\n")
+    File("$NJ_R/test/cal/prayer_verification.md").writeText(table.toString() + "\ncells=$cells exact=${hist[0]} ±1min=${hist[1]} >1min=${hist[2]}\noutliers: $outliers\n")
     check("prayer ≤1 min except transcription outliers", hist[2] <= 2)
     // today in Tehran per time.ir homepage (fetched 1405/08/22): 05:10 06:38 11:49 16:59 17:17 23:05
     val today = PrayerCalc.compute(g(2026, 11, 13), 35.6961, 51.4231)
