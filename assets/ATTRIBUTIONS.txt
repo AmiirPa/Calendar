@@ -120,3 +120,5 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
+
+occ/najaf_night.jpg, occ/najaf_day.jpg — illustration of the Imam Ali shrine (Najaf) for the 13 Rajab occasion scene; AI-assisted image made for Nojum v13.1.5, no third-party artwork.

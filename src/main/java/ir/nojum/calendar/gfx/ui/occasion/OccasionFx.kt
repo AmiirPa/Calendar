@@ -30,7 +30,8 @@ object OccasionFx {
     /** particle multiplier used by every scene. */
     val particleK get() = when (tier) { 0 -> .35f; 1 -> .65f; else -> 1f }
     /** target frame interval for the host loop (ms); 0 = do not animate (draw one still frame). */
-    val frameIntervalMs get() = if (!on || !visible || powerSave || tier == 0 || Ui.lite) 0L else if (tier == 1) 33L else 16L
+    /** v13.1.5: an occasion day animates in lite mode too (lite still keeps ordinary days as a still frame). */
+    val frameIntervalMs get() = if (!on || !visible || powerSave || Ui.saver || Ui.reduceMotion || tier == 0 || (Ui.lite && ctx.occ == Occ.DAILY)) 0L else if (tier == 1) 33L else 16L
     val animating get() = frameIntervalMs > 0L && current() != null
 
     fun configure(kv: KV) { on = kv.bool(KEY_ON, true); daily = kv.bool(KEY_DAILY, true); qualityPref = kv.int(KEY_QUALITY, -1) }
@@ -59,7 +60,7 @@ object OccasionFx {
         Occ.MUHARRAM, Occ.TASUA, Occ.ASHURA, Occ.MOURNING, Occ.NATIONAL_MOURNING -> MuharramScene()
         Occ.SAFAR, Occ.ARBAEEN -> ArbaeenScene(); Occ.FATEMIYEH -> FatemiyehScene()
         Occ.RAMADAN -> RamadanScene(); Occ.QADR -> QadrScene(); Occ.EID_FITR -> FitrScene(); Occ.ARAFA_ADHA -> AdhaScene()
-        Occ.GHADIR -> GhadirScene(); Occ.MABATH -> MabathScene(); Occ.NIMEH_SHABAN -> ShabanScene(); Occ.MAWLID -> MawlidScene()
+        Occ.GHADIR -> GhadirScene(); Occ.MABATH -> MabathScene(); Occ.NIMEH_SHABAN -> ShabanScene(); Occ.MAWLID -> MawlidHub()
         Occ.BAHMAN22, Occ.OIL -> NationalScene(); Occ.DAILY -> DailyScene()
     }
     /** the scene for today, or null when switched off (or an ordinary day with [daily] off). */

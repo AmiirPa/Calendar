@@ -351,12 +351,12 @@ object Home13 {
         val isOcc = try { O0.tick(app.nowMs(), SeasonFx.zoneOffMin, !Theme.isLight); O0.ctx.occ != ir.nojum.calendar.gfx.ui.occasion.Occ.DAILY } catch (_: Throwable) { false }
         // occasion tap fix: the hero opens today's first occasion (its description page), when the day has one
         val todayOcc = try { Tri.events(DayCache.todayJdn(s, app.nowMs())).firstOrNull { it.kind != 3 } } catch (_: Throwable) { null }
-        return Tile(if (isOcc) 200f else 128f, onTap = todayOcc?.let { o -> { ExtraOccList.open(app, o) } }) { g, w, h ->
+        return Tile(if (isOcc) 248f else 128f, onTap = todayOcc?.let { o -> { ExtraOccList.open(app, o) } }) { g, w, h ->
             val O = ir.nojum.calendar.gfx.ui.occasion.OccasionFx
             val nowE = app.nowMs(); O.tick(nowE, zoneNow.rules.getOffset(java.time.Instant.ofEpochMilli(nowE)).totalSeconds / 60, !Theme.isLight)
-            if (Ui.lite) { val key = "occlite|${DayCache.todayJdn(s, nowE)}|${w.toInt()}x${h.toInt()}|${Theme.paletteKey}|${Theme.isLight}|${java.time.Instant.ofEpochMilli(nowE).atZone(zoneNow).hour}"
+            if (Ui.lite && !isOcc) { val key = "occlite|${DayCache.todayJdn(s, nowE)}|${w.toInt()}x${h.toInt()}|${Theme.paletteKey}|${Theme.isLight}|${java.time.Instant.ofEpochMilli(nowE).atZone(zoneNow).hour}"
                 g.exact { e -> e.cached(key, 0f, 0f, w, h) { c -> O.draw(c, 0f, 0f, w, h, 12f, 0f) } } }
-            else g.exact { e -> if (O.draw(e, 0f, 0f, w, h, HomeClock.sec(), 0f)) { if (O.animating) Ui.ambient() } }
+            else g.exact { e -> if (O.draw(e, 0f, 0f, w, h, HomeClock.sec(), 0f)) { if (O.animating && Motion.on("occasion")) { if (isOcc) Ui.scene() else Ui.ambient() } } }
         }
     }
 }

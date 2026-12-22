@@ -94,6 +94,7 @@ class UiHostView(ctx: Context, var surface: UiSurface, private val transparent: 
         Ui.needAmbient = false
         Ui.needSecond = false
         Ui.needParticles = false; Ui.needMotion = false
+        Ui.needScene = false
         val cur = g
         val gg = if (cur != null && cur.width == width / density && cur.height == height / density) cur.also { it.canvas = canvas } else AndroidG2(context, canvas, density, width / density, height / density)
         g = gg; Measure.g = gg
@@ -107,6 +108,7 @@ class UiHostView(ctx: Context, var surface: UiSurface, private val transparent: 
         // v13.1.1 battery: an always-animating host (2D sky fallback, full-screen adhan) runs at ≤ 30 fps and stops 60 s after the last touch
         if (Ui.needFrame) postInvalidateOnAnimation()
         else if (alwaysAnimate && !Ui.reduceMotion && now - Ui.lastTouch < 60_000L) postInvalidateDelayed(33L)
+        else if (Ui.needScene && !powerSave && !Ui.saver && !Ui.reduceMotion && now - Ui.lastTouch < Ui.sceneIdleMs) { postInvalidateDelayed(33L); lastFrame = 0L }   // v13.1.5 occasion hero ≤ 30 fps
         else if (Ui.needAmbient) {
             // background-only motion: 30 fps while the user is active, 1 fps when idle or in lite mode (clocks still tick)
             // v7 battery: ambient motion is capped (Settings › performance), slows to 1 fps after 25 s without touch and stops

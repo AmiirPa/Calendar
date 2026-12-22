@@ -63,6 +63,12 @@ object Ui {
     @JvmStatic var fxInset = 0f
     fun frame() { needFrame = true; reqCount++; trace?.invoke(true) }
     fun ambient() { needAmbient = true; reqCount++; trace?.invoke(false) }
+    /** v13.1.5: the occasion hero on an occasion day wants continuous motion (≤ 30 fps) while it is drawn. Honoured in lite mode;
+     *  the host drops it in battery saver / reduce motion, when the window is hidden and after [sceneIdleMs] without a touch.
+     *  Nothing requests it when the hero is scrolled off-screen or covered (it is not drawn then). */
+    @JvmStatic var needScene = false
+    @JvmStatic var sceneIdleMs = 300_000L
+    fun scene() { needScene = true; reqCount++; trace?.invoke(false) }
     /** v12.4: 1 Hz redraw for second hands / live clocks — cheaper than a vsync loop and kept in lite mode. */
     fun second() { needSecond = true; trace?.invoke(false) }
     /** Debug/perf hook (JVM perf harness): called on every redraw request. Null in the app. */
