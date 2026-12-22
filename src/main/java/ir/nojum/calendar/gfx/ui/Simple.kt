@@ -194,7 +194,8 @@ object Simple {
     private fun skyPills(app: NojumApp, t: TodayInfo?, jdn: Int, phase: Int, solid: Boolean = false, weather: Boolean = true): Node {
         val c0 = sky(phase); val c = if (solid) intArrayOf(c0[0], c0[1], TX, TX2) else c0
         val wx = if (weather) wxText(app.s) else ""; val code = app.s.kv.int("n8.wxcode", -1)
-        val moonTxt = if (t != null) "ماه: ${plain(t.moonPhaseName)}" else ""
+        // v13.1.2 (moon pill overflow): the phase name without its parenthetical gloss, plus the lit percentage — 1–2 lines at font 1.3
+        val moonTxt = if (t != null) "ماه: ${plain(t.moonPhaseName).substringBefore(" (").trim()} · ${Fa.d(Math.round(t.moonIllum * 100).toInt().coerceIn(0, 100))}٪ روشن" else ""
         val items = listOfNotNull(if (moonTxt.isNotEmpty()) moonTxt to true else null, if (wx.isNotEmpty()) wx to false else null)
         val sz = sp(20f); val ph = maxOf(64f, Theme.ts(sz) * 2.3f); val lh = Theme.ts(sz) * 1.35f
         return object : Node() {
@@ -276,8 +277,8 @@ object Simple {
         val jdn = todayJdn(app); val t = app.today
         val out = ArrayList<Node>()
         out += Spacer(4f)
+        out += softDate(jdn, t)          // v13.1.2: the date comes first (what an older reader opens the app for), the scene after it
         out += heroScene(app, t, jdn)
-        out += softDate(jdn, t)
         out += dayOccasion(jdn)
         out += prayerCard(app, jdn, t, live = true)
         if (ttsOk) out += button("بلند بخوان", "play", filled = true) { app.host.action("speak", speech(app, jdn, t)) }
