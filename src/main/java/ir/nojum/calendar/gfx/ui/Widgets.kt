@@ -111,7 +111,14 @@ class Label(var text: String, var size: Float = 14f, var color: Int = Theme.TEXT
 }
 
 /** A G2 used for text measurement during layout (set by the host before measuring). */
-object Measure { var g: G2? = null }
+/** Text measuring context for layout. review 2-M6: an off-screen renderer (notification art, widgets) measures with its own G2
+ *  through [using] — a thread-local override — instead of replacing the app's shared one and leaving it swapped. */
+object Measure {
+    private val local = ThreadLocal<G2?>()
+    @Volatile private var shared: G2? = null
+    var g: G2? get() = local.get() ?: shared; set(v) { shared = v }
+    fun <T> using(g: G2, f: () -> T): T { val o = local.get(); local.set(g); try { return f() } finally { local.set(o) } }
+}
 
 // ---------------------------------------------------------------- scroll
 

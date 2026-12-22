@@ -431,7 +431,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
                 if (r >= android.speech.tts.TextToSpeech.LANG_AVAILABLE) { tts?.language = loc; true } else false } catch (_: Throwable) { false }
             ir.nojum.calendar.gfx.ui.Simple.ttsOk = ok
             runOnUiThread { if (ok && ir.nojum.calendar.gfx.ui.Simple.on) app?.rebuild() } } } catch (t: Throwable) { Log.w(NjApp.TAG, "tts", t) } }
-    override fun onDestroy() { try { tts?.shutdown() } catch (_: Throwable) {}; tts = null; super.onDestroy() }
+    override fun onDestroy() { try { tts?.shutdown() } catch (_: Throwable) {}; tts = null; Ui.detach(this); super.onDestroy() }   // review 2-M6
     private fun hasLocation() = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
     /** Asked only when a feature needs the position (place picker «مکان من», automatic place). */
     private fun askLocation() { try { requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION), REQ_PERMS) } catch (_: Throwable) {} }
