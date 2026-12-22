@@ -43,7 +43,7 @@ class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
     /** v9 overlap/clip checker: device-space records of text boxes and graphic primitives (filled shapes, strokes, lines). */
     object Check {
         @JvmField var on = false
-        class T(val r: Rectangle2D, val s: String, val clip: Rectangle2D?, val seq: Int)
+        class T(val r: Rectangle2D, val s: String, val clip: Rectangle2D?, val seq: Int, val a: Float = 1f)
         class Gx(val shape: Shape, val stroke: Boolean, val area: Double, val alpha: Float, val seq: Int)
         val texts = ArrayList<T>(); val gfx = ArrayList<Gx>(); var seq = 0; val fit = ArrayList<String>()
         fun reset() { texts.clear(); gfx.clear(); fit.clear(); seq = 0 }
@@ -59,7 +59,7 @@ class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
         if (!Check.on || s.isBlank()) return
         val r = g2.transform.createTransformedShape(Rectangle2D.Float(bx, top, wd, hh)).bounds2D
         val c = g2.clip?.let { g2.transform.createTransformedShape(it).bounds2D }
-        Check.texts += Check.T(r, s, c, Check.seq++)
+        Check.texts += Check.T(r, s, c, Check.seq++, alpha)
     }
     companion object {
         /** One autosize step: text may shrink to 80 % of its size, never more, and is never ellipsized (same as AndroidG2). */

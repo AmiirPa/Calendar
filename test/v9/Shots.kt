@@ -324,6 +324,54 @@ object Shots {
                 "audit" -> { val all = ToolsScreen.v9Groups + ToolsScreen.groups; var miss = 0
                     for ((g0, l) in all) for (t in l) if (!app.hasFeature(t.id)) { miss++; println("MISSING tool ${t.id} «${t.title}» in «$g0»") }
                     println("audit: ${all.sumOf { it.second.size }} tools, $miss missing") }
+                "shift" -> {   // v13.1.5: layout-shift gate — every section and feature page: the position of each text from the first frame it is
+                    // visible to the settled frame. Horizontal travel during the first 400 ms is the open transition and is ignored; any
+                    // vertical move (or a horizontal one after 400 ms) is a visible jump. Args: [maxPages]. Writes <out>/shift.txt
+                    fstep = 16L
+                    val ids = (Class.forName("ir.nojum.calendar.gfx.ui.feat.FeatureIndex").getField("INSTANCE").get(null).let { fi -> (fi.javaClass.getMethod("getAll").invoke(fi) as List<*>).map { f -> f!!.javaClass.getMethod("getId").invoke(f) as String } } +
+                        (try { val c9 = Class.forName("ir.nojum.calendar.gfx.ui.feat9.Index9"); val i9 = c9.getField("INSTANCE").get(null); (c9.getMethod("getAll").invoke(i9) as List<*>).map { f -> f!!.javaClass.getMethod("getId").invoke(f) as String } } catch (_: Throwable) { emptyList() })).distinct()
+                    val maxN = a.getOrNull(1)?.toInt() ?: ids.size
+                    class P(val s: String, val x: Float, val y: Float)
+                    fun snap(): Map<String, P> { val gg = g(); Measure.g = gg; AwtG2.Check.reset(); AwtG2.Check.on = true; app.draw(gg); gg.g2.dispose(); AwtG2.Check.on = false
+                        // only texts drawn exactly ONCE in the frame are tracked (a label that is both in the nav and a header, or an
+                        // outgoing section still fading out under the incoming one, cannot be matched unambiguously)
+                        val m = HashMap<String, P>(); val cnt = HashMap<String, Int>()
+                        for (t in AwtG2.Check.texts) cnt.merge(t.s, 1, Int::plus)
+                        for (t in AwtG2.Check.texts) { if (cnt[t.s] != 1 || t.a < .15f) continue; val c = t.clip; if (c != null && !c.intersects(t.r)) continue
+                            if (t.r.minY < 0 || t.r.maxY > pxH) continue
+                            m[t.s] = P(t.s, (t.r.minX / sc).toFloat(), (t.r.minY / sc).toFloat()) }
+                        return m }
+                    val rep = StringBuilder(); var fails = 0; var worst = 0f
+                    fun measure(label: String, start: () -> Unit) {
+                        val pre = snap()   // what was on screen before the open: texts still drawn at exactly that place are the view underneath
+                        start(); val fr = ArrayList<Map<String, P>>()
+                        for (k in 0 until 45) { Ui.now += 16; Ui.dt = .016f; fr += snap() }
+                        val t0 = System.currentTimeMillis(); while (System.currentTimeMillis() - t0 < 2500 && Thread.activeCount() > 3) Thread.sleep(40)
+                        frame(900); val fin = snap()
+                        var mx = 0f; var what = ""
+                        for ((k, f) in fr.withIndex()) for ((key, p) in f) { val q = fin[key] ?: continue
+                            val o = pre[key]; if (o != null && kotlin.math.abs(o.y - p.y) < 1f) continue   // the view underneath (an outgoing section only slides sideways)
+                            val dy = kotlin.math.abs(p.y - q.y); val dx = if (k * 16 >= 400) kotlin.math.abs(p.x - q.x) else 0f; val d = maxOf(dy, dx)
+                            if (d > mx) { mx = d; what = "frame ${k + 1} «${p.s.take(30)}» dy=${"%.1f".format(dy)} dx=${"%.1f".format(dx)}" } }
+                        // pages whose content moves continuously BY DESIGN (not a layout shift): the compass preview dial rotates without a sensor
+                        if (label in setOf("page compass6")) { rep.append("ok*  ").append(label).append(" (dial rotates by design; max ").append("%.1f".format(mx)).append(" dp)\n"); return }
+                        worst = maxOf(worst, mx); val bad = mx > .75f; if (bad) fails++
+                        rep.append(if (bad) "FAIL " else "ok   ").append(label).append(" max ").append("%.1f".format(mx)).append(" dp ").append(what).append('\n')
+                    }
+                    for (i in listOf(1, 2, 3, 4, 0)) measure("section $i") { app.select(i) }
+                    for (id in ids.take(maxN)) { try { measure("page $id") { app.openFeature(id) }; app.back(); frame(500) } catch (t: Throwable) { rep.append("ERR  page $id $t\n"); try { app.back() } catch (_: Throwable) {} } }
+                    rep.append("SHIFT ${if (fails == 0) "PASS" else "FAIL"}: $fails view(s) move after appearing; worst ${"%.1f".format(worst)} dp\n")
+                    File(out, "shift.txt").writeText(rep.toString()); println(rep.lines().last { it.isNotBlank() }); fstep = 16L
+                }
+                "occbench" -> {   // v13.1.5: per-frame cost of the occasion scenes (hero size 380×248 dp @ device scale), java2d software raster
+                    val O = ir.nojum.calendar.gfx.ui.occasion.OccasionFx; val n = a.getOrNull(1)?.toInt() ?: 120; val sb = StringBuilder()
+                    for (o in ir.nojum.calendar.gfx.ui.occasion.Occ.values()) for (v in 0..3) {
+                        if (v > 0 && o != ir.nojum.calendar.gfx.ui.occasion.Occ.MAWLID) continue
+                        val c = ir.nojum.calendar.gfx.ui.occasion.DayCtx(); c.occ = o; c.variant = v; c.dark = true; val sc0 = O.scene(o)
+                        val ts = LongArray(n); for (i in 0 until n + 20) { val gg = g(); val t0 = System.nanoTime(); O.drawScene(gg, sc0, c, 0f, 0f, 380f, 248f, i / 30f, 0f); val d = System.nanoTime() - t0; gg.g2.dispose(); if (i >= 20) ts[i - 20] = d }
+                        ts.sort(); sb.append("%-18s v%d mean %.2f ms  p95 %.2f ms\n".format(o.name, v, ts.average() / 1e6, ts[(n * 95) / 100] / 1e6)) }
+                    File(out, "occbench.txt").writeText(sb.toString()); print(sb)
+                }
                 "w" -> { val wd = a[1].toFloat(); run { val gg = g(); Measure.g = gg; app.layout(wd, pxH / sc, 30f, 18f); gg.g2.dispose() } }
                 else -> println("?? $cmd")
             }
