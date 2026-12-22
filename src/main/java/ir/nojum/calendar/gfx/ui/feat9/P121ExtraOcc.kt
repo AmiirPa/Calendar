@@ -24,12 +24,20 @@ object ExtraOccData {
             val i0 = p[0].toIntOrNull() ?: return@forEachLine; val i1 = p[1].toIntOrNull() ?: return@forEachLine; val i2 = p[2].toIntOrNull() ?: return@forEachLine
             val i3 = p[3].toIntOrNull() ?: return@forEachLine; val i4 = p[4].toIntOrNull() ?: return@forEachLine
             l += E(i0, i1, i2, i3, i4, p[5].toIntOrNull() ?: 1, p[6].toIntOrNull() ?: -1, p[7].split('¦'), p[8].replace("\\n", "\n"), p[9].replace("\\n", "\n"), p[10], p[11]) }
+        // v13.1.2: researched «تکمیلی» rows (assets/v121/occ_research.tsv, tools/occ/research/build_research.py), same 12 columns, ids 900001+
+        try { Res.text("v121/occ_research.tsv").lineSequence().filter { it.isNotBlank() && !it.startsWith("#") }.forEach { s -> val p = s.split('\t'); if (p.size < 12) return@forEach
+            val i0 = p[0].toIntOrNull() ?: return@forEach; val i1 = p[1].toIntOrNull() ?: return@forEach; val i3 = p[3].toIntOrNull() ?: return@forEach; val i4 = p[4].toIntOrNull() ?: return@forEach
+            l += E(i0, i1, 0, i3, i4, 1, -1, p[7].split('¦'), p[8], p[9], p[10], p[11]) } } catch (_: Throwable) { }
         val t = HashMap<String, Int>()
         for (e in l) { val seen = HashSet<String>(); for (pa in e.paths) { val parts = pa.split('>'); for (i in 1..parts.size) seen += parts.take(i).joinToString(">") }; for (s in seen) t[s] = (t[s] ?: 0) + 1 }
         tree = t; l.also { all = it } } }
+    /** v13.1.2: dynasties/caliphate rows of the researched set — their own switch («occextra.dyn»), off unless the user turns it on. */
+    const val DYN = "دودمان‌ها و خلافت (تکمیلی)"
+    fun dynOn(kv: KV = V121.s()) = kv.bool("occextra.dyn", false)
     /** Disabled category prefixes (exact paths). */
-    fun off(): Set<String> = V121.s().str("occextra.off", "کازرون").split('\n').filter { it.isNotEmpty() }.toSet()
-    fun setOff(p: String, disabled: Boolean) { val s = off().toMutableSet(); if (disabled) s += p else s -= p; V121.s().put("occextra.off", s.joinToString("\n")) }
+    fun off(): Set<String> = V121.s().str("occextra.off", "کازرون").split('\n').filter { it.isNotEmpty() && it != DYN }.toSet().let { if (dynOn()) it else it + DYN }
+    fun setOff(p: String, disabled: Boolean) { if (p == DYN) { V121.s().put("occextra.dyn", !disabled); return }
+        val s = off().toMutableSet(); s -= DYN; if (disabled) s += p else s -= p; V121.s().put("occextra.off", s.joinToString("\n")) }
     fun visible(e: E, off: Set<String>): Boolean = e.paths.any { pa -> off.none { o -> pa == o || pa.startsWith("$o>") } }
     /** Entries that fall on civil day [jdn]. */
     fun on(jdn: Int, list: List<E> = load()): List<E> {
@@ -50,7 +58,7 @@ object ExtraOcc121 : P121() {
     private val data = Async<Boolean>()
     override fun content(app: NojumApp): List<Node> {
         val out = ArrayList<Node>()
-        out += FW.hero("مناسبت‌های تکمیلی", "۲۲٬۳۰۶ مناسبت با شرح و منبع", "calendar", 0xFF2FBF71.toInt())
+        out += FW.hero("مناسبت‌های تکمیلی", "بیش از ۲۲ هزار مناسبت با شرح و منبع", "calendar", 0xFF2FBF71.toInt())
         data.load("x", root = { root }) { ExtraOccData.load(); true }
         if (data.data == null) { out += FW.note(if (data.error != null) "بارگذاری نشد." else "در حال بارگذاری ۲۲ هزار مناسبت…", 1); return out }
         out += SelChips(listOf("این روز", "روزی در تاریخ", "اعمال", "دسته‌ها", "جست‌وجو"), tab) { tab = it; refresh() }
@@ -107,8 +115,9 @@ object ExtraOccMain {
     val DEF_OFF = listOf("کازرون", "کازرون-شخصیت‌ها", "اعمال", "فاقد نمایه", "مردم نهاد")
     private fun kv(): KV = Settings.last?.kv ?: V121.s()
     fun enabled() = kv().bool("occextra.main", true)
-    fun off(): Set<String> = kv().str("occextra.main.off", DEF_OFF.joinToString("\n")).split('\n').filter { it.isNotEmpty() }.toSet()
-    fun setOff(c: String, disabled: Boolean) { val s = off().toMutableSet(); if (disabled) s += c else s -= c; kv().put("occextra.main.off", s.joinToString("\n")); clear() }
+    fun off(): Set<String> = kv().str("occextra.main.off", DEF_OFF.joinToString("\n")).split('\n').filter { it.isNotEmpty() && it != ExtraOccData.DYN }.toSet().let { if (ExtraOccData.dynOn(kv())) it else it + ExtraOccData.DYN }
+    fun setOff(c: String, disabled: Boolean) { if (c == ExtraOccData.DYN) { kv().put("occextra.dyn", !disabled); clear(); return }
+        val s = off().toMutableSet(); s -= ExtraOccData.DYN; if (disabled) s += c else s -= c; kv().put("occextra.main.off", s.joinToString("\n")); clear() }
     fun setEnabled(on: Boolean) { kv().put("occextra.main", on); clear() }
     @Volatile private var idx: HashMap<Int, List<ExtraOccData.E>>? = null
     @Volatile private var loading = false
@@ -151,10 +160,10 @@ object ExtraOccFilter121 : P121() {
         data.load("x", root = { root }) { ExtraOccData.load(); true }
         if (data.data == null) { out += FW.note("در حال بارگذاری دسته‌ها…", 1); return out }
         val off = ExtraOccMain.off()
-        out += FW.note("هر دسته را جدا روشن یا خاموش کنید. «کازرون» (محلی) و «اعمال» (هر روز تکرار می‌شوند) به‌طور پیش‌فرض خاموش‌اند.", 1)
+        out += FW.note("هر دسته را جدا روشن یا خاموش کنید. «کازرون» (محلی) و «اعمال» (هر روز تکرار می‌شوند) به‌طور پیش‌فرض خاموش‌اند. «دودمان‌ها و خلافت (تکمیلی)» کلید جدای خود را دارد و تا روشنش نکنید خاموش است.", 1)
         for ((c, n) in ExtraOccMain.cats()) out += GlassCard(ListItem(c, "${Fa.d(n)} مناسبت", "calendar", if (c in off) Theme.TEXT3 else 0xFF2F9E62.toInt(),
             trailing = Switch(c !in off) { ExtraOccMain.setOff(c, !it); refresh() }), pad = 6f)
-        out += FW.attribution("داده: مجموعه‌ی مناسبت‌های تکمیلی؛ اصلاحات املایی در docs/occ_extra_text_fixes.tsv. هیچ مناسبتی افزوده یا ساخته نشده است.")
+        out += FW.attribution("داده: مجموعه‌ی مناسبت‌های تکمیلی؛ اصلاحات املایی در docs/occ_extra_text_fixes.tsv. دسته‌ی «پژوهشی» مناسبت‌های تکمیلیِ پژوهش‌شده است و منبع هر ردیف زیر آن آمده؛ «روایت دیگر» یعنی منابع در تاریخ اختلاف دارند. هیچ مناسبتی ساخته نشده است.")
         return out
     }
 }
