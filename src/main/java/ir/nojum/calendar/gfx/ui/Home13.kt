@@ -48,10 +48,14 @@ object Home13 {
         if (CleanHome.selJdn == 0) CleanHome.selJdn = today
         DayCache.get(s, today + 1)
         val out = ArrayList<Node>()
-        out += TopTitle("تقویم نجوم", s.placeName, "pin") { openOr(app, "places", "مکان") }
         val hid = hidden(s)
+        // v13.1.6 «چیدمان صفحه‌ی اصلی»: a layout replaces the top of home; every section it does not show itself stays below in the
+        // user's order, so no home feature is ever dropped (test/v13/LayoutFeatures.kt checks every tap route per layout)
+        val lay = layout(s); val used = HashSet<String>()
+        if (lay == "classic") out += TopTitle("تقویم نجوم", s.placeName, "pin") { openOr(app, "places", "مکان") }
+        else try { out += layoutHead(app, lay, today, t, hid, used) } catch (_: Throwable) { out += TopTitle("تقویم نجوم", s.placeName, "pin") { openOr(app, "places", "مکان") } }
         for (id in order(s)) {
-            if (id in hid) continue
+            if (id in hid || id in used) continue
             try { when (id) {
                 "scene" -> if (s.kv.bool("fx.occasion", true)) out += sceneTile(app)
                 "today" -> out += todayTile(app, today)
@@ -68,6 +72,109 @@ object Home13 {
         val extra = s.kv.str("home.v9extra", "").split(',').filter { it.isNotEmpty() }
         for (id in extra) HomeHooks.extra[id]?.let { f -> try { out += f(app) } catch (_: Throwable) {} }
         if ("livesky" in extra) HomeHooks.liveSky?.let { out += it(app) }
+        return out
+    }
+
+    // ------------------------------------------------------------------ v13.1.6 home layouts («چیدمان صفحه‌ی اصلی»)
+    /** id → name. «classic» is the home as it was before 13.1.6 (kept for everyone; upgraders stay on it). */
+    val LAYOUTS = listOf("synthesis" to "ترکیبی", "sunarc" to "کمان خورشید", "focus" to "کارت تمرکز", "classic" to "کلاسیک (صفحه‌ی پیشین)")
+    const val KEY_LAYOUT = "home.layout"
+    fun layout(s: Settings): String = s.kv.str(KEY_LAYOUT, "synthesis").let { v -> if (LAYOUTS.any { it.first == v }) v else "synthesis" }
+    /** next prayer: (index in cells7, minutes until it, its time in minutes) — the same rule as the prayer card */
+    private fun nextPrayer(app: NojumApp, t: TodayInfo): IntArray {
+        val nowMin = CleanHome.nowMinutes(app); val c = CleanHome.cells7(t)
+        for (i in 0 until 7) { val m0 = c[i]; if (m0 < 0 || i == 1 || i == 3) continue; val mm = if (i == 6 && m0 < 720) m0 + 1440 else m0; if (mm > nowMin) return intArrayOf(i, mm - nowMin, m0) }
+        return intArrayOf(0, (c[0] + 1440 - nowMin).coerceAtLeast(0), c[0])
+    }
+    private fun dur(m: Int) = (if (m >= 60) "${Fa.d(m / 60)} ساعت و " else "") + "${Fa.d(m % 60)} دقیقه"
+    private fun firstOcc(jdn: Int) = try { Tri.events(jdn).firstOrNull { it.kind != 3 } } catch (_: Throwable) { null }
+    /** a small sun arc: sunrise → sunset, the Sun at now (live layer glides it) */
+    private fun arc(e: G2, x0: Float, y0: Float, aw: Float, ah: Float, t: TodayInfo, nowMin: Int, col: Int, base: Int, big: Boolean) {
+        val n = 28; var px = 0f; var py = 0f
+        for (i in 0..n) { val u = i / n.toFloat(); val x = x0 + aw - u * aw; val y = y0 + ah - kotlin.math.sin(u * Math.PI).toFloat() * ah
+            if (i > 0) e.line(px, py, x, y, if (big) 2.6f else 2f, col); px = x; py = y }
+        e.line(x0 - 4f, y0 + ah, x0 + aw + 4f, y0 + ah, 1f, base)
+    }
+    private fun sunU(t: TodayInfo, nowMin: Int) = ((nowMin - t.sunrise).toFloat() / (t.sunset - t.sunrise).coerceAtLeast(1)).coerceIn(-.04f, 1.04f)
+
+    private fun layoutHead(app: NojumApp, lay: String, today: Int, t: TodayInfo, hid: Set<String>, used: MutableSet<String>): List<Node> {
+        val s = app.s; val out = ArrayList<Node>(); val c = s.calPrimary.coerceIn(0, 2); val d = Tri.ymd(s, c, today)
+        val wd = Fa.weekdays[CalMath.weekdaySat0(today)]; val hol = Tri.holidayIn(0, today); val occ = firstOcc(today)
+        val dayTap = { Cal13.openDay(app, today) }
+        val occTap: () -> Unit = occ?.let { o -> { ExtraOccList.open(app, o) } } ?: dayTap
+        val o1 = (c + 1) % 3; val o2 = (c + 2) % 3
+        fun scorpioTile() = tile(92f, onTap = { openOr(app, "scorpio", "قمر در عقرب") }) { g, w, h -> val m = M3.c; val sc = AstroDay.scorpio(s, today)
+            g.exact { e -> e.textFit("قمر در عقرب", w - 16f, 26f, w - 32f, M3.T.LABEL_L, m.onSurfaceVariant, 1, 1, .7f)
+                if (sc.isEmpty()) { e.textFit("نیست", w - 16f, 56f, w - 32f, M3.T.TITLE_L, m.onSurface, 1, 2, .7f); e.textFit("ماه در ${t.moonSignFa}", w - 16f, 78f, w - 32f, M3.T.LABEL_M, m.onSurfaceVariant, 1, 0, .7f) }
+                else { e.textFit("⚠ هست", w - 16f, 56f, w - 32f, M3.T.TITLE_L, m.holiday, 1, 2, .7f); e.textFit(AstroDay.scorpioLine(s, today, sc[0]), w - 16f, 78f, w - 32f, M3.T.LABEL_M, m.onSurfaceVariant, 1, 0, .7f) } } }
+        fun saadTile() = tile(92f, onTap = { openOr(app, "saad122", "سعد و نحس") }) { g, w, h -> val m = M3.c; val v = AstroDay.verdict(t)
+            g.exact { e -> e.textFit("سعد و نحس", w - 16f, 26f, w - 32f, M3.T.LABEL_L, m.onSurfaceVariant, 1, 1, .7f)
+                e.textFit(v.label, w - 16f, 56f, w - 32f, M3.T.TITLE_L, v.color, 1, 2, .7f); e.textFit("مکارم: «${v.keyword}»", w - 16f, 78f, w - 32f, M3.T.LABEL_M, m.onSurfaceVariant, 1, 0, .7f) } }
+        fun prayerCard(withArc: Boolean) = tile(118f, onTap = { openOr(app, "prayer", "اوقات شرعی") }) { g, w, h -> val m = M3.c; val np = nextPrayer(app, t)
+            g.exact { e -> e.textFit("اذان بعدی", w - 16f, 24f, w * .5f, M3.T.LABEL_L, m.onSurfaceVariant, 1, 1, .7f)
+                e.textFit("${CleanHome.shortPrayer7[np[0]]} ${minToFa(np[2])}", w - 16f, 58f, w * .55f, M3.T.HEADLINE_S, m.onSurface, 1, 2, .7f)
+                e.textFit(dur(np[1]) + " دیگر", w - 16f, 92f, w * .55f, M3.T.LABEL_L, m.primary, 1, 3, .7f)
+                if (withArc) { val aw = w * .36f; arc(e, 16f, 30f, aw, 46f, t, CleanHome.nowMinutes(app), m.primary, C.a(m.onSurfaceVariant, .35f), false)
+                    e.textFit("طلوع ${minToFa(t.sunrise)}", 16f + aw, 96f, aw * .5f, M3.T.LABEL_S, m.onSurfaceVariant, 1, 0, .7f)
+                    e.textFit("غروب ${minToFa(t.sunset)}", 16f, 96f, aw * .5f, M3.T.LABEL_S, m.onSurfaceVariant, -1, 0, .7f) } }
+        }.also { tl -> if (withArc) tl.live = { g, w, h -> val m = M3.c; val aw = w * .36f; val nowMin = CleanHome.nowMinutes(app)
+            val u = Motion.glide("sunarc-s", sunU(t, nowMin)); val x = 16f + aw - u * aw; val y = 30f + 46f - kotlin.math.sin(u.coerceIn(0f, 1f) * Math.PI).toFloat() * 46f
+            g.exact { e -> e.circle(x, y, 6f, C.a(m.primary, .25f)); e.circle(x, y, 4f, m.primary) } } }
+        when (lay) {
+            "synthesis" -> {   // #20: date block, occasion hero, next adhan with sun arc, سعد و نحس | قمر در عقرب
+                out += TopTitle(Tri.fmt(s, 2, today), s.placeName, "pin") { openOr(app, "places", "مکان") }
+                out += tile(132f, onTap = dayTap) { g, w, h -> val m = M3.c
+                    g.exact { e -> e.textFit(wd, w - 16f, 22f, w - 32f, M3.T.TITLE_S, m.onSurfaceVariant, 1, 1, .7f)
+                        e.textFit("${Fa.d(d[2])} ${Tri.monthName(c, d[1])} ${Fa.d(d[0])}", w - 16f, 66f, w - 32f, M3.T.DISPLAY_S, if (hol) m.holiday else m.onSurface, 1, 2, .6f)
+                        e.textFit(Tri.fmt(s, o1, today), w - 16f, 108f, w * .62f, M3.T.BODY_M, m.onSurfaceVariant, 1, 0, .7f)
+                        if (hol) { val lb = Tri.offLabel(0, today); val pw = e.textWidth(lb, M3.T.LABEL_M, 3) + 20f; e.rrect(16f, 96f, pw, 24f, 12f, m.errorContainer); e.text(lb, 16f + pw / 2, 108f, M3.T.LABEL_M, m.onErrorContainer, 0, 3) } } }
+                used += "today"
+                if ("scene" !in hid && s.kv.bool("fx.occasion", true)) { out += sceneTile(app); used += "scene" }
+                else if (occ != null) out += tile(104f, fill = { M3.c.primaryContainer }, onTap = occTap) { g, w, h -> val m = M3.c
+                    g.exact { e -> e.textFit("مناسبت امروز", w - 18f, 26f, w - 36f, M3.T.LABEL_L, m.onPrimaryContainer, 1, 1, .7f); e.textFit(occ.title, w - 18f, 62f, w - 36f, M3.T.TITLE_L, m.onPrimaryContainer, 1, 2, .6f) } }
+                out += prayerCard(true)
+                if ("astro" !in hid) { out += TileRow(listOf(saadTile(), scorpioTile()), gap = 12f); used += "astro" }
+            }
+            "sunarc" -> {   // #06: big date, the day's sun arc (sunrise · noon · sunset · day length), next adhan, today's occasion line
+                out += TopTitle(Tri.fmt(s, 1, today), s.placeName, "pin") { openOr(app, "places", "مکان") }
+                out += tile(112f, onTap = dayTap) { g, w, h -> val m = M3.c
+                    g.exact { e -> e.textFit("$wd ${Fa.d(d[2])} ${Tri.monthName(c, d[1])}", w - 16f, 44f, w - 32f, M3.T.DISPLAY_S, if (hol) m.holiday else m.onSurface, 1, 2, .6f)
+                        e.textFit(Tri.fmt(s, o2, today) + " · " + Fa.d(d[0]), w - 16f, 86f, w - 32f, M3.T.BODY_M, m.onSurfaceVariant, 1, 0, .7f) } }
+                used += "today"
+                out += tile(196f, onTap = { openOr(app, "sunscene", "طلوع و غروب") }) { g, w, h -> val m = M3.c; val sun = m.sun
+                    g.exact { e -> val aw = w - 64f; arc(e, 32f, 40f, aw, 104f, t, CleanHome.nowMinutes(app), sun, C.a(m.onSurfaceVariant, .35f), true)
+                        e.textFit("ظهر ${minToFa(t.noon)}", w / 2, 24f, w * .4f, M3.T.LABEL_L, m.onSurface, 0, 2, .7f)
+                        val dl = t.sunset - t.sunrise
+                        e.textFit("طلوع", w - 32f, 162f, 80f, M3.T.LABEL_S, m.onSurfaceVariant, 0, 0, .7f); e.textFit(minToFa(t.sunrise), w - 32f, 182f, 80f, M3.T.TITLE_S, m.onSurface, 0, 2, .7f)
+                        e.textFit("طول روز", w / 2, 162f, 90f, M3.T.LABEL_S, m.onSurfaceVariant, 0, 0, .7f); e.textFit(Fa.time(dl / 60, dl % 60), w / 2, 182f, 90f, M3.T.TITLE_S, m.onSurface, 0, 2, .7f)
+                        e.textFit("غروب", 32f, 162f, 80f, M3.T.LABEL_S, m.onSurfaceVariant, 0, 0, .7f); e.textFit(minToFa(t.sunset), 32f, 182f, 80f, M3.T.TITLE_S, m.onSurface, 0, 2, .7f) }
+                }.also { tl -> tl.live = { g, w, h -> val m = M3.c; val aw = w - 64f; val u = Motion.glide("sunarc-b", sunU(t, CleanHome.nowMinutes(app)))
+                    val x = 32f + aw - u * aw; val y = 40f + 104f - kotlin.math.sin(u.coerceIn(0f, 1f) * Math.PI).toFloat() * 104f
+                    g.exact { e -> e.circle(x, y, 11f, C.a(m.sun, .22f)); e.circle(x, y, 6.5f, m.sun); e.textFit("اکنون", x, y + 22f, 60f, M3.T.LABEL_S, m.sun, 0, 2, .7f) } } }
+                out += prayerCard(false)
+                if (occ != null) out += tile(70f, onTap = occTap) { g, w, h -> val m = M3.c
+                    g.exact { e -> e.textFit(occ.title, w - 16f, 26f, w - 32f, M3.T.TITLE_S, m.onSurface, 1, 2, .7f)
+                        e.textFit(t.saadNahsFa.ifEmpty { AstroDay.verdict(t).label }, w - 16f, 50f, w * .6f, M3.T.LABEL_M, m.onSurfaceVariant, 1, 0, .7f)
+                        if (occ.holiday) { val lb = "تعطیل"; val pw = e.textWidth(lb, M3.T.LABEL_M, 3) + 20f; e.rrect(16f, 23f, pw, 24f, 12f, m.errorContainer); e.text(lb, 16f + pw / 2, 35f, M3.T.LABEL_M, m.onErrorContainer, 0, 3) } } }
+            }
+            else -> {   // "focus" #03: «امروز», one focus card (today's occasion or the date), then a quiet list of the day's key facts
+                out += TopTitle("امروز", s.placeName, "pin") { openOr(app, "places", "مکان") }
+                out += tile(150f, fill = { M3.c.primaryContainer }, onTap = occTap) { g, w, h -> val m = M3.c
+                    g.exact { e -> if (hol) { val lb = "تعطیل رسمی"; val pw = e.textWidth(lb, M3.T.LABEL_M, 3) + 20f; e.rrect(w - 18f - pw, 16f, pw, 24f, 12f, C.a(m.onPrimaryContainer, .14f)); e.text(lb, w - 18f - pw / 2, 28f, M3.T.LABEL_M, m.onPrimaryContainer, 0, 3) }
+                        e.textFit(occ?.title ?: "$wd ${Fa.d(d[2])} ${Tri.monthName(c, d[1])}", w - 18f, 76f, w - 36f, M3.T.HEADLINE_M, m.onPrimaryContainer, 1, 2, .55f)
+                        e.textFit("$wd ${Fa.d(d[2])} ${Tri.monthName(c, d[1])} ${Fa.d(d[0])} · " + Tri.fmt(s, o1, today), w - 18f, 128f, w - 36f, M3.T.LABEL_M, C.a(m.onPrimaryContainer, .8f), 1, 0, .7f) } }
+                used += "today"
+                val np = nextPrayer(app, t); val sc = AstroDay.scorpio(s, today)
+                var nx: ir.nojum.calendar.gfx.data.Occasion? = null; var nxd = 0
+                for (k in 1..60) { val o = firstOcc(today + k); if (o != null) { nx = o; nxd = k; break } }
+                val rows = arrayListOf<Node>(ListItem("اذان ${CleanHome.shortPrayer7[np[0]]}  ${minToFa(np[2])}", dur(np[1]) + " دیگر", "clock", chevron = true) { openOr(app, "prayer", "اوقات شرعی") })
+                if ("astro" !in hid) { rows += ListItem("سعد و نحس: " + AstroDay.verdict(t).label, "مکارم: «${AstroDay.verdict(t).keyword}»", "star", chevron = true) { openOr(app, "saad122", "سعد و نحس") }
+                    rows += ListItem("قمر در عقرب: " + (if (sc.isEmpty()) "نیست" else "هست"), if (sc.isEmpty()) "ماه در ${t.moonSignFa}" else AstroDay.scorpioLine(s, today, sc[0]), "moon", chevron = true) { openOr(app, "scorpio", "قمر در عقرب") }
+                    used += "astro" }
+                nx?.let { o -> rows += ListItem("مناسبت بعدی: " + o.title, "${Fa.d(nxd)} روز دیگر", "calendar", chevron = true) { ExtraOccList.open(app, o) } }
+                out += ListCard(rows)
+            }
+        }
         return out
     }
 

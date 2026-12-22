@@ -110,16 +110,18 @@ object M3 {
     }
 
     /** Every M3 colour role of one scheme. White is written as [Theme.ON_WHITE] so the light colour adapter never re-inks it. */
-    class Scheme(val dark: Boolean, val p: Tonal, val s: Tonal, val t: Tonal, val n: Tonal, val nv: Tonal, val e: Tonal, val hc: Boolean = false) {
+    class Scheme(val dark: Boolean, val p: Tonal, val s: Tonal, val t: Tonal, val n: Tonal, val nv: Tonal, val e: Tonal, val hc: Boolean = false, val black: Boolean = false) {
         private fun w(c: Int) = if (c == -1) Theme.ON_WHITE else c
         private fun tone(pl: Tonal, light: Int, dk: Int) = w(pl.t(if (dark) dk else light))
         val primary = tone(p, 40, 80); val onPrimary = tone(p, 100, 20); val primaryContainer = tone(p, 90, 30); val onPrimaryContainer = tone(p, 10, 90)
         val secondary = tone(s, 40, 80); val onSecondary = tone(s, 100, 20); val secondaryContainer = tone(s, 90, 30); val onSecondaryContainer = tone(s, 10, 90)
         val tertiary = tone(t, 40, 80); val onTertiary = tone(t, 100, 20); val tertiaryContainer = tone(t, 90, 30); val onTertiaryContainer = tone(t, 10, 90)
         val error = tone(e, 40, 80); val onError = tone(e, 100, 20); val errorContainer = tone(e, 90, 30); val onErrorContainer = tone(e, 10, 90)
-        val surface = tone(n, 98, 6); val surfaceDim = tone(n, 87, 6); val surfaceBright = tone(n, 98, 24)
-        val surfaceContainerLowest = tone(n, 100, 4); val surfaceContainerLow = tone(n, 96, 10); val surfaceContainer = tone(n, 94, 12)
-        val surfaceContainerHigh = tone(n, 92, 17); val surfaceContainerHighest = tone(n, 90, 22)
+        // v13.1.6 AMOLED ([black], dark only): true-black surfaces, containers a few tones lower
+        private val b get() = black && dark
+        val surface = tone(n, 98, if (b) 0 else 6); val surfaceDim = tone(n, 87, if (b) 0 else 6); val surfaceBright = tone(n, 98, if (b) 18 else 24)
+        val surfaceContainerLowest = tone(n, 100, if (b) 0 else 4); val surfaceContainerLow = tone(n, 96, if (b) 5 else 10); val surfaceContainer = tone(n, 94, if (b) 8 else 12)
+        val surfaceContainerHigh = tone(n, 92, if (b) 12 else 17); val surfaceContainerHighest = tone(n, 90, if (b) 17 else 22)
         // v13.1.2 «کنتراست بالا» (ui.hiContrast): secondary text = primary text (≥ 7:1), outlines and hairlines one step stronger
         val onSurface = tone(n, if (hc) 0 else 10, if (hc) 100 else 90); val onSurfaceVariant = if (hc) onSurface else tone(nv, 30, 80)
         val outline = if (hc) tone(nv, 30, 80) else tone(nv, 50, 60); val outlineVariant = if (hc) tone(nv, 50, 60) else tone(nv, 80, 30)
@@ -132,9 +134,9 @@ object M3 {
         val primaryFixed = w(p.t(90)); val primaryFixedDim = p.t(80); val onPrimaryFixed = p.t(10)
         val tertiaryFixed = w(t.t(90)); val tertiaryFixedDim = t.t(80); val onTertiaryFixed = t.t(10)
         /** App backdrop (bento: tiles on a slightly darker field) and tile colour. */
-        val background = if (dark) n.t(6) else w(n.t(94))
-        val tile = if (dark) n.t(17) else w(n.t(100))
-        val tileHigh = if (dark) n.t(22) else w(n.t(96))
+        val background = if (dark) (if (black) 0xFF000000.toInt() else n.t(6)) else w(n.t(94))
+        val tile = if (dark) n.t(if (black) 9 else 17) else w(n.t(100))
+        val tileHigh = if (dark) n.t(if (black) 14 else 22) else w(n.t(96))
         /** Holiday / Friday red that stays AA on [tile] and [surface] (error palette). */
         val holiday = tone(e, 40, 80)
         /** Extended roles (custom colours harmonised as M3 does: own HCT hue, tone 40 / 80 like primary). */
@@ -164,11 +166,11 @@ object M3 {
         val t = if (wp != null && userSeed == 0) hueChroma(wp[2]).let { Tonal(it[0], max(it[1], 26.0).coerceAtMost(48.0)) } else hueChroma(SEED_TERTIARY).let { Tonal(it[0], 44.0) }
         val n = Tonal(h, if (wp != null) 6.0 else 4.0); val nv = Tonal(h, if (wp != null) 10.0 else 8.0)
         val e = Tonal(25.0, 84.0)
-        return Scheme(dark, p, s, t, n, nv, e, Theme.hiContrast)
+        return Scheme(dark, p, s, t, n, nv, e, Theme.hiContrast, Theme.amoled)
     }
     /** The active scheme (follows Theme.light and the dynamic-colour switch). */
     val c: Scheme get() {
-        val key = "${Theme.useDynamic}|${wallpaper?.contentHashCode()}|$userSeed|${Theme.hiContrast}"
+        val key = "${Theme.useDynamic}|${wallpaper?.contentHashCode()}|$userSeed|${Theme.hiContrast}|${Theme.amoled}"
         if (key != cacheKey) { synchronized(this) { cacheLight = build(false); cacheDark = build(true); cacheKey = key } }
         return if (Theme.light) cacheLight!! else cacheDark!!
     }

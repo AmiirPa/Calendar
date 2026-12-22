@@ -169,13 +169,15 @@ object Theme {
     @JvmStatic var systemDark = false
     /** v12: light mode works in BOTH styles (it was ignored in the classic astral style). */
     val isLight get() = light
+    /** v13.1.6 ui.mode 3: pure-black dark theme for OLED screens (both styles). */
+    @JvmStatic @Volatile var amoled = false
     // v12.0.12 (bug 19): with Material You on, surfaces take the system neutral/accent tones too, so accent, background,
     // cards and chips read as one palette (before only the accent changed → pastel accent on unrelated lavender/indigo surfaces).
     private val dynS: IntArray? get() = if (useDynamic) dynamicPalette?.takeIf { it.size > 6 } else null
     // v13 (Material 3 Expressive): in the clean style every legacy token is an M3 colour role (M3.kt) — light/dark tonal schemes,
     // dynamic colour from the wallpaper (Android 12+) or the fallback seed. The classic astral style keeps its own palette.
     private val m get() = M3.c
-    val BG: Int get() = if (clean) m.background else if (persian) (if (light) P_BG_L else P_BG_D) else if (light) 0xFFF4F3FB.toInt() else 0xFF000000.toInt()
+    val BG: Int get() = if (clean) m.background else if (amoled && !light) 0xFF000000.toInt() else if (persian) (if (light) P_BG_L else P_BG_D) else if (light) 0xFFF4F3FB.toInt() else 0xFF000000.toInt()
     val TEXT: Int get() = if (clean) m.onSurface else if (persian) (if (isLight) 0xFF1E2440.toInt() else 0xFFF3EAD3.toInt()) else if (isLight) 0xFF1A1D3D.toInt() else 0xFFF1F0FA.toInt()
     /** review 1-H1 (ui.hiContrast): secondary text takes the primary text colour, captions the secondary one. */
     @JvmStatic @Volatile var hiContrast = false
@@ -193,7 +195,7 @@ object Theme {
     /** White that the light-theme colour adapter must not darken (text on accent fills). */
     const val ON_WHITE = 0xFFFFFFFE.toInt()
     /** Card (bento tile) and tinted chip fill. */
-    val CARD: Int get() = if (clean) m.tile else if (persian) (if (isLight) 0xFFFBF6EA.toInt() else 0xFF1B2A4A.toInt()) else if (isLight) 0xFFFFFFFF.toInt() else 0xFF1A1C2D.toInt()
+    val CARD: Int get() = if (clean) m.tile else if (amoled && !light) 0xFF0E0E12.toInt() else if (persian) (if (isLight) 0xFFFBF6EA.toInt() else 0xFF1B2A4A.toInt()) else if (isLight) 0xFFFFFFFF.toInt() else 0xFF1A1C2D.toInt()
     val CHIP: Int get() = if (clean) (if (isLight) m.surfaceContainerHigh else m.tileHigh) else if (persian) (if (isLight) 0xFFEFE4C9.toInt() else 0xFF243659.toInt()) else if (isLight) 0xFFF1F0FA.toInt() else 0xFF24273B.toInt()
     /** #97/#93: نحس / بدیمن → red, ممتزج → amber, سعد / خوش‌یمن → green (checked in that order: «نحس (بدیمن)» never turns green). */
     fun saadColor(@Suppress("UNUSED_PARAMETER") s: String): Int = TEXT2   // v12.2: no sa'd/nahs colours (no sourced colour scale)
@@ -222,7 +224,7 @@ object Theme {
     val accent2: Int get() = if (clean) M3.c.tertiary else if (persian && customAccent2 == 0 && dyn == null) (if (light) 0xFF1F4E9A.toInt() else 0xFF45C2B8.toInt()) else if (customAccent2 != 0) customAccent2 else dyn?.let { d -> if (light && d.size > 8) d[8] else d[1] } ?: if (clean) (if (light) 0xFF0F8F8A.toInt() else 0xFF4FD1C5.toInt()) else preset.accent2
     val nebula: IntArray get() = customNebula ?: dyn?.let { intArrayOf(it[2], it[3], it[4]) } ?: if (persian) intArrayOf(0xFF1F3A78.toInt(), 0xFF0E5A66.toInt(), 0xFF3A2A5A.toInt()) else preset.nebula
     /** Key that changes whenever the palette changes (cache keys for pre-rendered layers). */
-    val paletteKey get() = "$presetIdx-${accent}-${nebula.contentHashCode()}-$bg-$useDynamic-$clean$light$ornate$persian$hiContrast-${M3.userSeed}-${M3.wallpaper?.contentHashCode()}"
+    val paletteKey get() = "$presetIdx-${accent}-${nebula.contentHashCode()}-$bg-$useDynamic-$clean$light$amoled$ornate$persian$hiContrast-${M3.userSeed}-${M3.wallpaper?.contentHashCode()}"
 
     /** Typography scale (dp before user font scale). */
     var fontScale = 1f
@@ -240,12 +242,16 @@ object Theme {
     }
     fun load(s: Settings) {
         presetIdx = s.themePreset; customAccent = s.accent; fontScale = s.fontScale; weightShift = s.fontWeightShift
+        // v13.1.6: home layout — new installs start on «ترکیبی», an existing install keeps the home it had («کلاسیک»)
+        if (s.kv.str(Home13.KEY_LAYOUT, "").isEmpty()) s.kv.put(Home13.KEY_LAYOUT, if (s.kv.int("mig.v", 0) > 0) "classic" else "synthesis")
         migrate1203(s.kv)
         if (!s.kv.bool("mig.v9", false)) { s.kv.put("mig.v9", true); if (s.kv.int("ui.style", 0) == 0) { s.accent = 0; s.accent2 = 0; s.nebulaCsv = ""; s.bgColor = 0 } }
         clean = s.kv.int("ui.style", 0) == 0
         ornate = s.kv.bool("astral.ornate", true)
         oldClassic = s.kv.int("astral.palette", 0) == 1
-        light = when (s.kv.int("ui.mode", 0)) { 1 -> true; 2 -> false; else -> !systemDark }
+        val md = s.kv.int("ui.mode", 0)
+        light = when (md) { 1 -> true; 2, 3 -> false; else -> !systemDark }
+        amoled = md == 3   // v13.1.6: «سیاه AMOLED» — dark with true-black backgrounds and near-black tiles
         customAccent2 = s.accent2; useDynamic = s.dynamicColor; bg = if (clean || light) BG else if (s.bgColor != 0) s.bgColor else dynamicPalette?.takeIf { useDynamic && it.size > 5 }?.let { C.mix(BG, it[5], .55f) } ?: BG
         customNebula = s.nebulaCsv.split(',').mapNotNull { it.trim().toLongOrNull()?.toInt() }.takeIf { it.size >= 3 }?.toIntArray()
         starDensity = s.starDensity; animIntensity = s.animIntensity
