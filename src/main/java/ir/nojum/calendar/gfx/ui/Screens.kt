@@ -538,6 +538,7 @@ object SettingsScreen {
             ListItem("عیب‌یابی هشدارها", "مجوزها و آزمایش اذان", "battery", chevron = true) { openOr(app, "diagnostics", "عیب‌یابی") },
             ListItem("تنظیمات نجوم علمی", "احکام سنتی، شب قرمز، کنتراست، شکست نور", "planet", chevron = true) { openOr(app, "v121-settings", "تنظیمات") },
             ListItem("منابع داده و مجوزها", "داده‌های آفلاین و مجوزها", "info", chevron = true) { openOr(app, "credits", "منابع") }), "اعلان، اذان و نجوم")
+        out += ListCard(listOf(ListItem("متن عربی و ترجمه", "قلم (امیری قرآن، شهرزاد، وزیرمتن)، اندازه، رنگ و «رنگی کردن اعراب» با پیش‌نمایش", "book", chevron = true) { openOr(app, "arabic-text", "متن عربی و ترجمه") }), "قرآن و دعا")   // v13.1.2
         // v13.1: source / attribution lines — one global switch + per area (display only; the data stays)
         out += ListCard(listOf(sw("نمایش منبع‌ها", "خط منبع و «تفسیر سنتی» زیر متن‌ها", "book", s.kv.bool("src.show", true)) { s.kv.put("src.show", it); app.liveApply(); h.refreshNotification() }) +
             Sources.AREAS.map { (k, n) -> sw(n, null, "info", s.kv.bool("src.$k", Sources.def(k))) { s.kv.put("src.$k", it); app.liveApply(); h.refreshNotification() } }, "منبع‌ها")

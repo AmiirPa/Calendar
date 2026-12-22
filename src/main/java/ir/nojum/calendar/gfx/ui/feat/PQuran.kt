@@ -2,6 +2,7 @@ package ir.nojum.calendar.gfx.ui.feat
 
 import ir.nojum.calendar.core.Res
 import ir.nojum.calendar.gfx.ui.*
+import kotlin.math.*
 
 /** Quran text (Tanzil "simple" with full tashkeel, CC-BY) + four Persian translations (Tanzil, non-commercial use). */
 object QuranData {
@@ -46,11 +47,27 @@ class TashkeelLabel(val text: String, val size: Float, val color: Int, val harak
     override fun draw(g: G2) { g.textBlock(text, 0f, 0f, w, size, color, harakat, font, lh, 1, true) }
 }
 
+/** v13.1.2 framed Arabic card: double rule (accent, soft) with an 8-point star at each corner; the text sits 20 dp inside. */
+class ArabicFrame(val child: Node, val pad: Float = 20f) : Node() {
+    override val kids: List<Node> get() = listOf(child)
+    override fun measure(width: Float): Float { w = width; child.x = pad; child.y = pad; h = child.measure(width - pad * 2) + pad * 2; return h }
+    override fun draw(g: G2) {
+        val m = M3.c; val ac = C.ensureContrast(m.primary, Theme.CARD, 3.0)
+        g.exact { e -> e.rrect(0f, 0f, w, h, 20f, Theme.CARD); e.strokeRRect(5f, 5f, w - 10f, h - 10f, 16f, 1.6f, C.a(ac, .75f)); e.strokeRRect(10f, 10f, w - 20f, h - 20f, 12f, 1f, C.a(ac, .35f))
+            for ((cx, cy) in listOf(10f to 10f, w - 10f to 10f, 10f to h - 10f, w - 10f to h - 10f)) { val p = Path2()
+                for (i in 0 until 16) { val a = (i * PI / 8).toFloat(); val r = if (i % 2 == 0) 7f else 3.2f; val px = cx + r * cos(a); val py = cy + r * sin(a); if (i == 0) p.moveTo(px, py) else p.lineTo(px, py) }
+                p.close(); e.circle(cx, cy, 8f, Theme.CARD); e.fillPath(p, ac) } }
+        g.save(); g.translate(child.x, child.y); child.draw(g); g.restore()
+    }
+}
+
 object QuranPage : FPage() {
     private var app: NojumApp? = null
     private var sura = 0            // 0 = index
     private var page = 0
     private var tab = 0             // 0 suras, 1 juz, 2 search, 3 settings
+    /** v13.1.2 Settings › «متن عربی و ترجمه»: the Quran page on its settings tab (font, sizes, colours, «رنگی کردن اعراب», preview). */
+    fun settingsPage(app: NojumApp): MutableList<Node> { sura = 0; tab = 3; return page(app) }
     private var query = ""
     private const val PER = 15
     private val kv get() = app?.s?.kv
@@ -110,14 +127,15 @@ object QuranPage : FPage() {
     }
 
     private fun settingsCard(): Node = FW.card(
+        FW.title("متن عربی و ترجمه", "برای قرآن؛ پیش‌نمایش پایین همین کارت"),
         FW.title("ترجمه"), SelChips(QuranData.TRANS.map { it.first }, trIdx) { trIdx = it; refresh() },
         FW.title("قلم عربی"), SelChips(listOf("امیری قرآن", "شهرزاد", "وزیرمتن"), when (font) { 10 -> 0; 11 -> 1; else -> 2 }) { font = 10 + it; refresh() },
         FW.title("اندازه‌ی متن عربی"), Slider(size, 16f, 44f, 1f, format = { Fa.d(it.toInt()) }) { size = it; Ui.frame() },
         FW.title("اندازه‌ی ترجمه"), Slider(trSize, 11f, 24f, 1f, format = { Fa.d(it.toInt()) }) { trSize = it; Ui.frame() },
-        ListItem("رنگ جداگانه‌ی اعراب", "حرکات، تنوین، تشدید و سکون رنگی شوند", "palette", trailing = Switch(harakatOn) { harakatOn = it; refresh() }),
+        ListItem("رنگی کردن اعراب", "حرکات، تنوین، تشدید و سکون با رنگ جداگانه", "palette", trailing = Switch(harakatOn) { harakatOn = it; refresh() }),
         FW.title("رنگ اعراب"), SelChips(HNAMES, harakatHue, HCOL[harakatHue]) { harakatHue = it; refresh() },
         FW.title("رنگ متن"), SelChips(TNAMES, textHue) { textHue = it; refresh() },
-        TashkeelLabel(QuranData.aya(1, 1), size, TCOL[textHue], if (harakatOn) HCOL[harakatHue] else TCOL[textHue], font))
+        FW.title("پیش‌نمایش"), ArabicFrame(TashkeelLabel(QuranData.withMarker(QuranData.aya(1, 1), 1), size, TCOL[textHue], if (harakatOn) HCOL[harakatHue] else TCOL[textHue], font)))
 
     private fun reader(app: NojumApp): List<Node> {
         val s = QuranData.suras[sura - 1]; val pages = (s.ayas + PER - 1) / PER; page = page.coerceIn(0, pages - 1)
@@ -126,7 +144,7 @@ object QuranPage : FPage() {
         out += FW.pills(listOf("فهرست" to { sura = 0; refresh() }, "بخش قبل" to { if (page > 0) { page--; refresh() } }, "بخش بعد" to { if (page < pages - 1) { page++; refresh() } }))
         val tc = TCOL[textHue]; val hc = if (harakatOn) HCOL[harakatHue] else tc
         val tk = QuranData.TRANS[trIdx.coerceIn(0, QuranData.TRANS.lastIndex)].second; val tr = QuranData.trans(tk)
-        if (page == 0 && sura != 1 && sura != 9) out += GlassCard(TashkeelLabel(QuranData.BISMILLAH, size, tc, hc, font), pad = 14f)
+        if (page == 0 && sura != 1 && sura != 9) out += ArabicFrame(TashkeelLabel(QuranData.BISMILLAH, size, tc, hc, font))   // v13.1.2 framed
         val from = page * PER + 1; val to = minOf(s.ayas, from + PER - 1)
         for (a in from..to) {
             val i = s.start + a - 1

@@ -44,6 +44,7 @@ object FeatureIndex {
         Feature("world-events", "تعطیلات جهان", "تعطیلات رسمی همه‌ی کشورها", "globe") { WorldEventsPage.page(it) },
         Feature("sky", "آسمان شب", "سیارات، رجعت، گرفتگی و بارش شهابی", "eye") { SkyPage.page(it) },
         Feature("quran", "قرآن کریم", "متن کامل با اعراب رنگی و ۳ ترجمه", "book") { QuranPage.page(it) },
+        Feature("arabic-text", "متن عربی و ترجمه", "قلم، اندازه، رنگ و رنگی کردن اعراب", "book") { QuranPage.settingsPage(it) },
         Feature("tasbih", "ذکر شمار", "تسبیح گرافیکی با اذکار و تسبیحات حضرت زهرا", "star") { TasbihPro.page(it) },
         Feature("shia", "تقویم شیعه", "ولادت‌ها، شهادت‌ها، اعیاد و اعمال", "moon") { ShiaCalPage.page(it) },
         Feature("adhan", "اذان‌گو", "اذان و هشدار پیش از اذان", "bell") { AdhanPage.page(it) },
