@@ -41,6 +41,14 @@ object ShrinePage : FPage() {
     private var filter = 0; private var sel = 0; private var query = ""
     class Hit(val x: ir.nojum.calendar.places.ShrineX, val km: Double, val brg: Double) { val s get() = x.s }
     private val res = Async<List<Hit>>()
+    /** Display label → exact names in the bundled shrine dataset (assets/v12/shrines.bin). */
+    val FAMOUS = listOf("کعبه (مسجدالحرام)" to listOf("کعبه", "مسجد الحرام"), "مسجدالنبی (مدینه)" to listOf("مسجدالنبی"),
+        "حرم امام رضا (ع)، مشهد" to listOf("حرم امام رضا"), "حرم امام حسین (ع)، کربلا" to listOf("حرم حسین بن علی"),
+        "حرم حضرت عباس (ع)، کربلا" to listOf("حرم عباس بن علی"), "حرم امام علی (ع)، نجف" to listOf("حرم علی بن ابی طالب"),
+        "حرم کاظمین (ع)، بغداد" to listOf("حرم کاظمین"), "حرم عسکریین (ع)، سامرا" to listOf("حرم عسکریین"),
+        "حرم حضرت معصومه (س)، قم" to listOf("حرم فاطمه معصومه"), "حرم شاهچراغ (ع)، شیراز" to listOf("حرم شاهچراغ"),
+        "حرم شاه عبدالعظیم حسنی (ع)، ری" to listOf("حرم شاه عبدالعظیم حسنی"), "مسجدالاقصی، قدس" to listOf("مسجد الاقصی", "مسجدالاقصی", "المسجد الأقصى"),
+        "حرم حضرت زینب (س)، دمشق" to listOf("حرم زینب کبری"), "مسجد جمکران، قم" to listOf("مسجد جمکران"), "قبرستان بقیع، مدینه" to listOf("بقیع"))
     fun nameOf(s: Shrine) = s.nameFa.ifBlank { s.nameEn.ifBlank { s.nameAr } }
     private fun sub(x: ir.nojum.calendar.places.ShrineX) = listOf(x.near, x.county.takeIf { it.isNotBlank() }?.let { "شهرستان $it" }, x.province.takeIf { it.isNotBlank() }?.let { "استان $it" })
         .filter { !it.isNullOrBlank() }.joinToString("، ").ifBlank { x.s.cc }
@@ -49,6 +57,17 @@ object ShrinePage : FPage() {
         val c = PlaceStore.current; val out = ArrayList<Node>()
         val all = Data12.shrinesX
         out += FW.hero("حرم‌ها و زیارتگاه‌ها", "فاصله و جهت از ${c.name} · ${Fa.d(all.size)} زیارتگاه", "compass", 0xFF5CF29A.toInt())
+        // v13.1.2: the famous shrines first, with the coordinates of the bundled dataset (OSM/Wikidata); one not in the data is flagged,
+        // never given made-up coordinates
+        if (query.isBlank()) {
+            val fam = FAMOUS.map { (label, names) -> label to all.firstOrNull { x -> names.any { n -> x.s.nameFa == n } } }
+            val found = fam.filter { it.second != null }; val missing = fam.filter { it.second == null }.map { it.first }
+            out += FW.card(FW.title("زیارتگاه‌های مشهور", "جهت و فاصله از ${c.name} · برای دیدن روی قطب‌نما بزنید"),
+                RowList(found.map { (label, x) -> val inv = ir.nojum.calendar.places.ShrineGeo.inverse(c.lat, c.lon, x!!.s.lat, x.s.lon); val brg = (inv.azi1 % 360 + 360) % 360
+                    RowList.Row4(label, sub(x), "${Pages12b.km(inv.meters / 1000.0)} · ${Pages12b.deg(brg)}", Theme.accent) }, oneLine = false) { i ->
+                    val nm = found[i].second!!.s.nameFa; query = nm; sel = 0; refresh() },
+                *(if (missing.isEmpty()) emptyArray() else arrayOf<Node>(FW.note("در داده‌ی همراه برنامه نیست (مختصات ساختگی نمی‌گذاریم): " + missing.joinToString("، "), 0))), gap = 6f)
+        }
         out += Seg(listOf("همه", "حرم‌های بزرگ", "امامزاده‌ها"), filter) { filter = it; sel = 0; refresh() }
         out += FField("جست‌وجو: نام، شهر، شهرستان یا استان", query, FInput.FA, "search", app) { query = it; sel = 0; refresh() }
         res.load("${c.lat},${c.lon},$filter,$query", root = { root }) {
