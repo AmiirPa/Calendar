@@ -62,6 +62,21 @@ object Motion {
         return (from + (target - from) * e).roundToInt()
     }
 
+    // ---------------------------------------------------------------- v13.1.6 glide (critically damped spring, ~320 ms, interruptible)
+    private val glides = HashMap<String, FloatArray>()   // key → [value, velocity, lastFrameMs]
+    /** The value of [key] gliding toward [target] (first show glides in from 0); [target] at once when «enter» motion is off.
+     *  A new target mid-flight continues from the current value and velocity (interruptible). Asks for frames only while moving. */
+    fun glide(key: String, target: Float, from: Float = 0f): Float {
+        if (!on("enter")) return target
+        val st = glides.getOrPut(key) { floatArrayOf(from, 0f, Ui.now.toFloat()) }
+        val dt = ((Ui.now - st[2]) / 1000f).coerceIn(0f, .05f); st[2] = Ui.now.toFloat()
+        val w0 = 18f   // ω for ~320 ms settle
+        val x = st[0] - target; val a = -w0 * w0 * x - 2f * w0 * st[1]
+        st[1] += a * dt; st[0] += st[1] * dt
+        if (kotlin.math.abs(st[0] - target) < .001f && kotlin.math.abs(st[1]) < .01f) { st[0] = target; st[1] = 0f } else Ui.frame()
+        return st[0]
+    }
+
     // ---------------------------------------------------------------- twinkling stars (deterministic positions, alpha per phase)
     /** [n] stars placed by [seed] inside (x, y, w, h); each twinkles on its own period. [phase] 0 = rest (steady alpha). */
     fun twinkle(g: G2, x: Float, y: Float, w: Float, h: Float, n: Int, seed: Int, phase: Float, color: Int) {

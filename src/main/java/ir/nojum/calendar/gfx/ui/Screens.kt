@@ -487,89 +487,161 @@ object SettingsScreen {
     private fun sw(title: String, sub: String?, icon: String, on: Boolean, f: (Boolean) -> Unit) = ListItem(title, sub, icon, trailing = Switch(on, f))
     private fun card(title: String, sub: String?, items: List<Node>) = GlassCard(Column(ArrayList<Node>().also { it += SectionTitle(title, sub); it.addAll(items) }, gap = 10f), pad = 14f)
 
+    /** v13.1.6 settings redesign: a short top level (search, quick personalisation, ten groups with an icon and one line each);
+     *  every earlier setting moved into a group page (none removed). Groups open as pages with the usual back header. */
+    class Group(val id: String, val title: String, val sub: String, val icon: String, val build: (NojumApp) -> MutableList<Node>)
+    val groups: List<Group> by lazy { listOf(
+        Group("look", "ظاهر و رنگ", "روشن، تیره، سیاه AMOLED · رنگ تأکید · پوسته · رنگ تعطیلات", "palette") { gLook(it) },
+        Group("text", "قلم، اندازه و اعداد", "قلم دلخواه · اندازه و ضخامت نوشته · ارقام فارسی یا لاتین · قالب تاریخ", "font") { gText(it) },
+        Group("home", "صفحه‌ی امروز", "چیدمان و نمایش کارت‌ها · صحنه‌ی مناسبت و شدت پویانمایی آن", "home") { gHome(it) },
+        Group("widgets", "ویجت، آیکون و ساعت", "سبک و شفافیت ویجت · آیکون برنامه · ساعت‌ها و همیشه‌روشن", "grid") { gWidgets(it) },
+        Group("calendar", "تقویم و مناسبت‌ها", "تقویم‌های نمایش‌داده‌شده · شروع و آخر هفته · تقویم قمری · مناسبت‌ها", "calendar") { gCal(it) },
+        Group("prayer", "اوقات شرعی و اذان", "روش محاسبه · صدای اذان و پیش‌اذان · عیب‌یابی هشدارها", "alarm") { gPrayer(it) },
+        Group("notif", "اعلان‌ها و نوار وضعیت", "اعلان تاریخ، صدا و هشدارها · نوار وضعیت · باتری و صفحه‌ی قفل", "bell") { gNotif(it) },
+        Group("motion", "پویانمایی و باتری", "سطح پویانمایی · صرفه‌جویی باتری · حالت سبک · پس‌زمینه‌ی کیهانی", "wave") { gMotion(it) },
+        Group("place", "مکان و نمایش", "شهر شما · ۱۲۰ هرتز · تمام‌صفحه · لرزش · صفحه‌کلید", "pin") { gPlace(it) },
+        Group("advanced", "پیشرفته", "منبع‌ها · قمر در عقرب · نجوم علمی · سه‌بعدی · پشتیبان · گزارش کندی · درباره", "settings") { gAdv(it) }) }
+    fun group(id: String) = groups.firstOrNull { it.id == id }
+    /** Opens a group page («تنظیمات › …»). */
+    fun openGroup(app: NojumApp, id: String) { val gr = group(id) ?: return; app.openPage("settings:$id", gr.title, gr.sub) { gr.build(it) } }
+
+    /** Search text (kept while the app runs); results are built from the text of every group page. */
+    @JvmStatic var query = ""
+    private var index: List<Array<String>>? = null   // [text, detail, group id]
+    private fun norm(t: String) = t.lowercase().replace('\u200c', ' ').replace('ي', 'ی').replace('ك', 'ک').replace('ة', 'ه').replace(Regex("\\s+"), " ").trim()
+    private fun buildIndex(app: NojumApp): List<Array<String>> {
+        val out = ArrayList<Array<String>>(); val seen = HashSet<String>()
+        fun add(t: String?, d: String?, gid: String) { if (t.isNullOrBlank()) return; if (seen.add(gid + "|" + t)) out += arrayOf(t, d ?: "", gid) }
+        fun walk(n: Node, gid: String) { when (n) { is ListItem -> add(n.title, n.subtitle, gid); is SectionTitle -> add(n.t, n.sub, gid)
+            is Seg -> add(n.tabs.joinToString(" · "), null, gid); is TabBar -> add(n.tabs.joinToString(" · "), null, gid); else -> {} }
+            for (k in n.kids) walk(k, gid) }
+        for (gr in groups) { add(gr.title, gr.sub, gr.id); try { for (n in gr.build(app)) walk(n, gr.id) } catch (_: Throwable) {} }
+        return out
+    }
+    fun search(app: NojumApp, q: String): List<Array<String>> {
+        val words = norm(q).split(' ').filter { it.isNotEmpty() }; if (words.isEmpty()) return emptyList()
+        val idx = index ?: buildIndex(app).also { index = it }
+        return idx.filter { e -> val hay = norm(e[0] + " " + e[1] + " " + (group(e[2])?.title ?: "")); words.all { hay.contains(it) } }
+    }
+    /** Text entry through the feature module's keyboard (phone IME or the in-app one), reached by reflection like the pages. */
+    private fun editText(app: NojumApp, title: String, initial: String, cb: (String) -> Unit) {
+        try { val c = Class.forName("ir.nojum.calendar.gfx.ui.feat.FInput"); val i = c.getField("INSTANCE").get(null)
+            c.getMethod("edit", NojumApp::class.java, String::class.java, String::class.java, Int::class.javaPrimitiveType, Function1::class.java).invoke(i, app, title, initial, 0, cb)
+        } catch (t: Throwable) { app.toast("جست‌وجو در دسترس نیست") }
+    }
+    private fun searchBox(app: NojumApp) = Custom(54f, { editText(app, "جست‌وجو در تنظیمات", query) { q -> query = q; app.rebuild() } }) { g, w, hh ->
+        val m = M3.c; g.rrect(0f, 0f, w, hh, hh / 2, if (Theme.clean) m.surfaceContainerHigh else Theme.CHIP)
+        Icons.draw(g, "search", w - 28f, hh / 2, 20f, Theme.TEXT2, 1.8f)
+        val empty = query.isEmpty()
+        g.textFit(if (empty) "جست‌وجو در تنظیمات… (مثلاً «قلم»، «اذان»، «ویجت»)" else query, w - 50f, hh / 2, w - 76f, 14.5f, if (empty) Theme.TEXT3 else Theme.TEXT, 1, if (empty) 0 else 1)
+    }
+    private var lastWidgetPush = 0L
+    private fun pushWidgets(app: NojumApp) { val n = System.currentTimeMillis(); if (n - lastWidgetPush > 350) { lastWidgetPush = n; app.host.action("widgets") } }
+    /** a one-of-many choice as chips (✓ on the current one) — for options too long for a segmented row */
+    private fun pick(items: List<String>, sel: Int, on: (Int) -> Unit): Node = Chips(items.mapIndexed { i, t -> (if (i == sel) "✓ " else "") + t to (if (i == sel) Theme.accent else Theme.TEXT3) }) { i -> on(i) }
+
+    /** v13.1.6: the home layout picker — a live miniature of each layout in the current colours; tap to switch (home rebuilds at once). */
+    fun layoutPicker(app: NojumApp): Node {
+        val L = Home13.LAYOUTS
+        val n = Custom(150f, null) { g, w, _ -> val m = M3.c; val cur = Home13.layout(app.s); val cw = (w - (L.size - 1) * 8f) / L.size
+            g.exact { e -> for ((i, p) in L.withIndex()) { val x = w - (i + 1) * cw - i * 8f; val sel = p.first == cur
+                val ph = 112f; val k = Motion.glide("lp-" + p.first, if (sel) 1f else 0f, if (sel) 1f else 0f)
+                e.rrect(x, 0f, cw, ph, 14f, m.background); e.strokeRRect(x + .5f, .5f, cw - 1f, ph - 1f, 14f, 1f + 1.5f * k, C.mix(m.outlineVariant, m.primary, k))
+                val ix = x + 8f; val iw = cw - 16f
+                fun bar(y: Float, hh: Float, c: Int, r: Float = 4f, ww: Float = iw, rx: Boolean = true) = e.rrect(if (rx) ix + iw - ww else ix, y, ww, hh, r, c)
+                when (p.first) {
+                    "synthesis" -> { bar(10f, 6f, m.onSurfaceVariant, 3f, iw * .5f); bar(20f, 10f, m.onSurface, 3f, iw * .7f); bar(36f, 26f, m.primary, 6f); bar(66f, 18f, m.tile, 5f)
+                        e.rrect(ix, 88f, iw * .48f, 16f, 5f, m.tile); e.rrect(ix + iw * .52f, 88f, iw * .48f, 16f, 5f, m.tile) }
+                    "sunarc" -> { bar(10f, 10f, m.onSurface, 3f, iw * .75f); var px = 0f; var py = 0f
+                        for (j in 0..14) { val u = j / 14f; val xx = ix + iw - u * iw; val yy = 66f - kotlin.math.sin(u * Math.PI).toFloat() * 34f; if (j > 0) e.line(px, py, xx, yy, 1.6f, m.sun); px = xx; py = yy }
+                        e.circle(ix + iw * .75f, 66f - kotlin.math.sin(.25f * Math.PI).toFloat() * 34f, 3f, m.sun); bar(74f, 18f, m.tile, 5f); bar(96f, 8f, m.onSurfaceVariant, 3f, iw * .6f) }
+                    "focus" -> { bar(10f, 9f, m.onSurface, 3f, iw * .45f); bar(24f, 40f, m.primaryContainer, 7f); bar(68f, 38f, m.tile, 6f) }
+                    else -> { bar(10f, 8f, m.onSurface, 3f, iw * .5f); bar(22f, 22f, m.tile, 5f); bar(48f, 30f, m.tile, 5f); bar(82f, 22f, m.tile, 5f) }
+                }
+                e.textFit(p.second, x + cw / 2, ph + 20f, cw - 2f, M3.T.LABEL_M, if (sel) m.primary else m.onSurfaceVariant, 0, if (sel) 3 else 1, .6f) } }
+        }
+        n.onTapAt = { x, _ -> val cw = n.w / L.size; val i = ((n.w - x) / cw).toInt().coerceIn(0, L.size - 1)
+            Ui.haptic(); app.s.kv.put(Home13.KEY_LAYOUT, L[i].first); Ui.cacheGen++; app.rebuild() }
+        return n
+    }
+
     fun build(app: NojumApp): MutableList<Node> {
         val s = app.s; val h = app.host
         val out = ArrayList<Node>()
-        out += Header("تنظیمات", "ظاهر، قلم، تقویم، اعلان‌ها و مکان")
+        out += Header("تنظیمات", "شخصی‌سازی ساده · همه‌چیز با جست‌وجو پیدا می‌شود")
         if (Theme.clean) out += Custom(76f) { g, w, h -> VecArt.draw(g, "art_settings", w / 2 - 60f, 2f, 120f, 72f) }   // v13.1.2 vector art
+        out += searchBox(app)
+        if (query.isNotBlank()) {
+            val res = search(app, query)
+            if (res.isEmpty()) out += GlassCard(Label("چیزی پیدا نشد. واژه‌ی دیگری را امتحان کنید یا از گروه‌های زیر بگردید.", 13.5f, Theme.TEXT2, 0, 1), pad = 16f)
+            else out += ListCard(res.take(40).map { e -> val gr = group(e[2])!!; ListItem(e[0], gr.title + (if (e[1].isNotBlank() && e[1] != gr.sub) " · " + e[1] else ""), gr.icon, chevron = true) { openGroup(app, gr.id) } as Node }, "نتیجه‌ها (${Fa.d(res.size)})")
+            out += Button("پاک کردن جست‌وجو", "refresh", filled = false) { query = ""; index = null; app.rebuild() }
+        }
+
         // v13.1.1 «حالت ساده»: first row of Settings
         out += GlassCard(Column(arrayListOf(ListItem("حالت ساده (درشت و آسان)", "تاریخ، مناسبت و اوقات اذان با نوشته‌ی خیلی درشت؛ برای سالمندان و کم‌سوها", "eye", Theme.accent,
             trailing = Switch(Simple.on) { Simple.setOn(app, it) }),
             Button("روشن کردن حالت ساده", "eye", filled = true) { Simple.setOn(app, true) }), gap = 10f), pad = 14f)
         LaunchPolicy.placeCard(app)?.let { out += it }   // v13.1.2: quiet place confirmation (was a launch dialog)
-        // v9: clean / classic style and light / dark / follow the phone
+        // quick personalisation: the four things people change most, right here
+        out += card("شخصی‌سازی سریع", null, listOf(
+            SectionTitle("چیدمان صفحه‌ی اصلی"), layoutPicker(app),
+            SectionTitle("حالت نمایش"),
+            Seg(listOf("مطابق گوشی", "روشن", "تیره", "سیاه AMOLED"), s.kv.int("ui.mode", 0)) { s.kv.put("ui.mode", it); app.restyle(); h.refreshNotification() },
+            SectionTitle("رنگ تأکید"), AccentPicker(if (s.accent != 0) s.accent else Theme.accent) { s.accent = it; Theme.load(s); Ui.cacheGen++; Ui.frame() },
+            SectionTitle("اندازه‌ی نوشته"),
+            Slider(s.fontScale, 0.8f, 1.5f, 0.05f, format = { Fa.d((it * 100).roundToInt()) + "٪" }) { s.fontScale = it; Theme.fontScale = it },
+            sw("صحنه‌ی متحرک بالای صفحه‌ی اول", "نوروز، یلدا، اعیاد، سوگواری‌ها و منظره‌ی روزهای عادی", "star", s.kv.bool("fx.occasion", true)) { s.kv.put("fx.occasion", it); ir.nojum.calendar.gfx.ui.occasion.OccasionFx.configure(s.kv); app.rebuild() },
+            Button("اعمال در کل برنامه", "check", filled = false) { app.restyle(); h.refreshNotification() }))
+        fun rows(ids: List<String>) = ids.mapNotNull { id -> group(id)?.let { gr -> ListItem(gr.title, gr.sub, gr.icon, chevron = true) { openGroup(app, gr.id) } as Node } }
+        out += ListCard(rows(listOf("look", "text", "home", "widgets")), "شخصی‌سازی")
+        out += ListCard(rows(listOf("calendar", "prayer", "notif")), "تقویم، اذان و اعلان")
+        out += ListCard(rows(listOf("motion", "place", "advanced")), "سیستم")
+        return out
+    }
+
+
+    private fun gLook(app: NojumApp): MutableList<Node> {
+        val s = app.s; val h = app.host
+        val out = ArrayList<Node>()
         out += card("ظاهر برنامه", "سبک متریال ۳ اکسپرسیو (پیش‌فرض) یا سبک نجومی کلاسیک · روشن، تیره یا مطابق گوشی؛ همه‌ی بخش‌ها در هر دو سبک در دسترس‌اند", listOf(
             Seg(listOf("متریال ۳ (پیش‌فرض)", "نجومی کلاسیک"), s.kv.int("ui.style", 0)) { s.kv.put("ui.style", it); app.restyle(); h.refreshNotification() },
             *(if (s.kv.int("ui.style", 0) == 1) arrayOf<Node>(Seg(listOf("پارسی کلاسیک (تازه)", "کلاسیک قدیمی"), s.kv.int("astral.palette", 0)) { s.kv.put("astral.palette", it); app.restyle(); h.refreshNotification() }) else emptyArray()),
             *(if (s.kv.int("ui.style", 0) == 1) arrayOf<Node>(ListItem("تزئینات نجومی", "کاغذ کهنه (روشن) یا بافت آسمان شب (تیره)، حلقه‌ی اسطرلاب و منطقةالبروج، قاب‌های طلایی", "sun",
                 trailing = Switch(s.kv.bool("astral.ornate", true)) { s.kv.put("astral.ornate", it); app.restyle() })) else emptyArray()),
-            Seg(listOf("مطابق گوشی", "روشن", "تیره"), s.kv.int("ui.mode", 0)) { s.kv.put("ui.mode", it); app.restyle(); h.refreshNotification() },
-            Label("جلوه‌های فصلی (برف، باران، برگ)", 13f, Theme.TEXT2, 1, 1),
-            Seg(listOf("روشن", "کاهش‌یافته", "خاموش"), s.kv.int("fx.mode", 0)) { s.kv.put("fx.mode", it); SeasonFx.configure(s.kv); Ui.frame() },
-            // #64/#66: occasion & daily scenes (home banner)
-            ListItem("پویانمایی صفحه‌ی اول", "صحنه‌ی متحرک یلدا، نوروز و مناسبت‌های دیگر بالای صفحه‌ی اول", "star",
-                trailing = Switch(s.kv.bool("fx.occasion", true)) { s.kv.put("fx.occasion", it); ir.nojum.calendar.gfx.ui.occasion.OccasionFx.configure(s.kv); app.rebuild() }),
-            ListItem("صحنه برای روزهای عادی هم", "منظره‌ی روز با آسمان و ماه واقعی", "sun",
-                trailing = Switch(s.kv.bool("fx.occasion.daily", true)) { s.kv.put("fx.occasion.daily", it); ir.nojum.calendar.gfx.ui.occasion.OccasionFx.configure(s.kv); app.rebuild() })))
-        // #105: on-device jank/freeze recorder (main-thread blocks > 100 ms with stack samples, per-screen frame stats); share as text
-        out += ListCard(listOf(ListItem("گزارش کندی", "۲۰ رویداد آخرِ کندی و یخ‌زدگی · ارسال به‌صورت متن (بدون اینترنت)", "clock", chevron = true) { h.action("perfReport") }))
-        // ---- v6: every settings area in its own category
-        out += ListCard(listOf(
-            ListItem("اعلان‌ها", "هر نوع اعلان جدا: نمایش، قلم، اندازه، چینش، زمان، صدا · نوار وضعیت", "bell", chevron = true) { openOr(app, "notifs", "اعلان‌ها") },
-            ListItem("گرافیک و پویانمایی فصل‌ها", "گردی، فاصله، کدری، ستاره، شهاب، ابر، شکوفه و برف", "palette", chevron = true) { openOr(app, "graphics", "گرافیک") },
-            ListItem("قالب تاریخ و ساعت", "۱۴۰۵/۰۸/۲۵ یا ۲۵ آبان · ۱۲/۲۴ ساعته · جولای یا ژوئیه", "font", chevron = true) { openOr(app, "calfmt", "قالب تاریخ") },
-            ListItem("اوقات شرعی", "روش، عصر جعفری/حنفی، شفق عشاء، مختصات دستی", "clock", chevron = true) { openOr(app, "prayerset", "اوقات شرعی") },
-            ListItem("تقویم‌های مناسبت", "۲۳ دسته، تقویم شخصی، تقویم گوشی", "star", chevron = true) { openOr(app, "occasions6", "مناسبت‌ها") },
-            ListItem("مناسبت‌های تکمیلی در تقویم", "نمایش در جدول ماه و جزئیات روز · هر دسته جدا روشن/خاموش", "calendar", chevron = true) { openOr(app, "occextra-filter", "مناسبت‌های تکمیلی") },
-            ListItem("صفحه‌کلید جست‌وجو", if (s.kv.bool("input.system", true)) "کیبورد گوشی (پیش‌فرض)" else "کیبورد داخلی برنامه", "font",
-                trailing = Switch(s.kv.bool("input.system", true)) { s.kv.put("input.system", it); app.rebuild() }),
-            ListItem("ساعت‌ها و همیشه‌روشن", "۲۴ مدل ساعت و AOD غنی", "clock", chevron = true) { openOr(app, "clocks6", "ساعت‌ها") },
-            ListItem("ظاهر، ویجت و آیکون پویا", "عدد روز روی آیکون برنامه", "palette", chevron = true) { openOr(app, "appearance", "ظاهر") },
-            ListItem("استودیوی رنگ و پوسته‌ها", "رنگ تم، پوسته‌های آماده", "palette", chevron = true) { openOr(app, "theme", "استودیوی رنگ") },
-            ListItem("نوار وضعیت", "عدد روز شمسی، قمری، میلادی و روز هفته", "bell", chevron = true) { openOr(app, "statusbar", "نوار وضعیت") },
-            ListItem("باتری و صفحه‌ی قفل", "اجرای مطمئن اذان و اعلان", "sensor", chevron = true) { openOr(app, "battery", "باتری") },
-            ListItem("پشتیبان، بازیابی، بازنشانی و چیدمان", "فایل JSON · ترتیب کارت‌های صفحه‌ی اول", "convert", chevron = true) { openOr(app, "backup", "پشتیبان") }), "دسته‌های تنظیمات")
-        // v13.1 IA: settings-type pages that used to sit in Tools (each now lives only here)
-        out += ListCard(listOf(
-            ListItem("قالب اعلان، نوار وضعیت و ویجت", "تاریخ و ساعت در اعلان و ویجت‌ها با پیش‌نمایش", "font", chevron = true) { openOr(app, "datetpl", "قالب تاریخ") },
-            ListItem("نمایش ثانیه", "برنامه، اعلان، ویجت", "clock", chevron = true) { openOr(app, "seconds", "نمایش ثانیه") },
-            ListItem("اذان‌گو", "اذان و پیش از اذان، صدا و زمان", "alarm", chevron = true) { openOr(app, "adhan", "اذان‌گو") },
-            ListItem("همیشه‌روشن (AOD)", "ساعت و تاریخ روی صفحه‌ی قفل", "eye", chevron = true) { openOr(app, "aod", "همیشه‌روشن") },
-            ListItem("عیب‌یابی هشدارها", "مجوزها و آزمایش اذان", "battery", chevron = true) { openOr(app, "diagnostics", "عیب‌یابی") },
-            ListItem("تنظیمات نجوم علمی", "احکام سنتی، شب قرمز، کنتراست، شکست نور", "planet", chevron = true) { openOr(app, "v121-settings", "تنظیمات") },
-            ListItem("منابع داده و مجوزها", "داده‌های آفلاین و مجوزها", "info", chevron = true) { openOr(app, "credits", "منابع") }), "اعلان، اذان و نجوم")
-        out += ListCard(listOf(ListItem("متن عربی و ترجمه", "قلم (امیری قرآن، شهرزاد، وزیرمتن)، اندازه، رنگ و «رنگی کردن اعراب» با پیش‌نمایش", "book", chevron = true) { openOr(app, "arabic-text", "متن عربی و ترجمه") }), "قرآن و دعا")   // v13.1.2
-        // v13.1: source / attribution lines — one global switch + per area (display only; the data stays)
-        out += ListCard(listOf(sw("نمایش منبع‌ها", "خط منبع و «تفسیر سنتی» زیر متن‌ها", "book", s.kv.bool("src.show", true)) { s.kv.put("src.show", it); app.liveApply(); h.refreshNotification() }) +
-            Sources.AREAS.map { (k, n) -> sw(n, null, "info", s.kv.bool("src.$k", Sources.def(k))) { s.kv.put("src.$k", it); app.liveApply(); h.refreshNotification() } }, "منبع‌ها")
-        // v13.1.2 «پویانمایی»: master switch + level (خاموش / ملایم / کامل) + one switch per area (see Motion)
-        run { val st = if (Ui.systemReduceMotion) "«حذف انیمیشن» گوشی روشن است: همه‌ی پویانمایی‌ها خاموش" else if (Ui.saver) "صرفه‌جویی باتری فعال است: پویانمایی‌ها متوقف" else "حرکت‌ها حداکثر ۳۰ فریم، فقط وقتی دیده می‌شوند، و ۲۰ ثانیه پس از آخرین لمس می‌ایستند"
-            val lv = Motion.level
-            out += ListCard(listOf<Node>(sw("پویانمایی", st, "wave", s.kv.bool("motion.master", true)) { s.kv.put("motion.master", it); Theme.load(s); app.restyle() },
-                Seg(listOf("خاموش", "ملایم", "کامل"), when (lv) { Motion.OFF -> 0; Motion.SOFT -> 1; else -> 2 }) { s.kv.put("ui.motion", when (it) { 0 -> Motion.OFF; 1 -> Motion.SOFT; else -> Motion.FULL }); Theme.load(s); app.liveApply() }) +
-                Motion.AREAS.map { (id, n, sub) -> sw(n, sub, "eye", s.kv.bool(Motion.areaKey(id), true)) { s.kv.put(Motion.areaKey(id), it); Theme.load(s); app.liveApply() } as Node }, "پویانمایی") }
-        // v13.1 battery: static scenes / no animations — automatic (follows the phone's battery saver), always, or never
-        out += ListCard(listOf<Node>(SectionTitle("حالت صرفه‌جویی باتری", "صحنه‌ها ثابت، بدون پویانمایی"),
-            Seg(listOf("خودکار (کم‌مصرف)", "همیشه", "هرگز"), s.kv.int("ui.saver", 0)) { s.kv.put("ui.saver", it); Theme.load(s); app.liveApply() }))
-        // ---- performance / lite + digits (v3)
-        out += card("حالت سبک و اعداد", "برای سرعت بیشتر و مصرف باتری کمتر", listOf(
-            sw("کاهش حرکت", if (Ui.systemReduceMotion) "روشن (حذف انیمیشن در تنظیمات گوشی)" else "بدون انیمیشن ورود، فنر و حرکت پس‌زمینه", "eye", s.kv.bool("ui.reduceMotion", false) || Ui.systemReduceMotion) { s.kv.put("ui.reduceMotion", it); Theme.load(s); app.restyle() },
-            sw("حالت سبک (Lite)", if (Ui.lite) "فعال: بدون درخشش، سایه و پویانمایی پس‌زمینه" else "غیرفعال: گرافیک کامل", "sensor", Ui.lite) { s.kv.put("ui.lite", it); Theme.load(s); app.restyle(); h.applyFont() },
-            SectionTitle("شکل اعداد در کل برنامه"),
-            TabBar(listOf("فارسی ۱۲۳", "English \u2060123"), if (s.persianDigits) 0 else 1) { s.persianDigits = it == 0; Theme.load(s); app.restyle(); h.refreshNotification() }))   // v12.0.11: duplicate «نوار وضعیت» row removed (it is in the notifications card)
-        // ---- theme
+            Seg(listOf("مطابق گوشی", "روشن", "تیره", "سیاه AMOLED"), s.kv.int("ui.mode", 0)) { s.kv.put("ui.mode", it); app.restyle(); h.refreshNotification() }))
         out += card("پوسته", "رنگ‌بندی فضای عمیق برای نمایشگر AMOLED", listOf(presetStrip(app),
             sw("رنگ پویا (Material You)", if (Theme.dynamicAvailable) "رنگ‌ها از کاغذدیواری گوشی" else "نیازمند اندروید ۱۲ یا بالاتر", "eye", s.dynamicColor && Theme.dynamicAvailable) {
                 if (!Theme.dynamicAvailable) { app.toast("این گوشی رنگ پویا ندارد"); return@sw }; Theme.setDynamic(s, it); app.restyle(); h.refreshNotification() },
-            SectionTitle("رنگ تأکید"), AccentPicker(if (s.accent != 0) s.accent else Theme.accent) { s.accent = it; Theme.customAccent = it; Ui.frame() },
+            SectionTitle("رنگ تأکید", "روی دکمه‌ها، عنوان‌ها و نشانه‌ها؛ همان لحظه اعمال می‌شود"), AccentPicker(if (s.accent != 0) s.accent else Theme.accent) { s.accent = it; Theme.load(s); Ui.cacheGen++; Ui.frame() },   // v13.1.6: live in both styles (the M3 seed follows the accent)
             Row(listOf(Button("استودیوی رنگ", "plus") { openOr(app, "theme", "استودیوی رنگ") },
                 Button("رنگ‌های پیش‌فرض", filled = false) { Theme.resetCustomColors(s); app.restyle(); h.refreshNotification() }), gap = 10f),
             Button("اعمال رنگ در کل برنامه", "check", filled = false) { app.restyle(); h.refreshNotification() }))
-        // ---- background
-        out += card("پس‌زمینه‌ی کیهانی", null, listOf(
-            sw("ستاره‌ها و شهاب‌های متحرک", null, "star", s.particles) { s.particles = it; app.applyPrefs(); Ui.frame() },
-            SectionTitle("تراکم ستاره‌ها"), Slider(s.starDensity, 0f, 2f, 0.1f, format = { Fa.d((it * 100).roundToInt()) + "٪" }) { s.starDensity = it; Theme.starDensity = it; Ui.frame() },
-            SectionTitle("شدت پویانمایی"), Slider(s.animIntensity, 0f, 1f, 0.05f) { s.animIntensity = it; app.applyPrefs(); Ui.frame() }))
+        // ---- v13.1 holiday / weekend / dot colours (live)
+        run {
+            val pal = Holi.PALETTE; fun nm(c: Int) = Holi.PALETTE_NAMES[pal.indexOf(c).coerceAtLeast(0)]
+            val curH = s.kv.int("hol.color", 0); val curW = s.kv.int("hol.wkColor", 0)
+            val DOTS = intArrayOf(0, 0xFFD32F2F.toInt(), 0xFF1565C0.toInt(), 0xFF2E7D32.toInt(), 0xFF6A1B9A.toInt(), 0xFFEF6C00.toInt(), 0xFF00838F.toInt(), 0xFFAD1457.toInt())
+            out += ListCard(listOf<Node>(
+                SectionTitle("رنگ تعطیلات", "عدد روزهای تعطیل رسمی در تقویم"),
+                Chips(pal.mapIndexed { i, c -> (if (c == curH) "✓ " else "") + Holi.PALETTE_NAMES[i] to (if (c == 0) M3.c.holiday else c) }) { i -> s.kv.put("hol.color", pal[i]); app.liveApply() },
+                SectionTitle("رنگ آخر هفته", "جمعه (یا آخر هفته‌ی هر تقویم)"),
+                Chips(listOf((if (curW == 0) "✓ " else "") + "مثل تعطیلات" to Holi.holiday()) + pal.drop(1).map { c -> (if (c == curW) "✓ " else "") + nm(c) to c }) { i -> s.kv.put("hol.wkColor", if (i == 0) 0 else pal[i]); app.liveApply() },
+                sw("زمینه‌ی رنگی خانه‌ی تعطیل", "دایره‌ی کم‌رنگ پشت عدد روز تعطیل (خاموش = فقط رنگ عدد)", "palette", s.kv.bool("hol.tint", true)) { s.kv.put("hol.tint", it); app.liveApply() },
+                SectionTitle("رنگ نقطه‌ی مناسبت‌ها", "برای تغییر رنگ هر نوع، روی آن بزنید"),
+                Chips(Holi.TYPES.mapIndexed { t, n -> n to Holi.dot(t) }) { t -> val cur = s.kv.int("dot.k$t", 0); val i = DOTS.indexOf(cur).coerceAtLeast(0); s.kv.put("dot.k$t", DOTS[(i + 1) % DOTS.size]); app.liveApply() },
+                Button("رنگ‌های پیش‌فرض تقویم", "refresh", filled = false) { for (k in listOf("hol.color", "hol.wkColor", "hol.tint") + (0..6).map { "dot.k$it" }) s.kv.put(k, null); app.liveApply() }), "تعطیلات و نقطه‌ها")
+        }
+        out += ListCard(listOf<Node>(
+            ListItem("استودیوی رنگ و پوسته‌ها", "رنگ تم، پوسته‌های آماده", "palette", chevron = true) { openOr(app, "theme", "استودیوی رنگ") },
+            ListItem("گرافیک و پویانمایی فصل‌ها", "گردی، فاصله، کدری، ستاره، شهاب، ابر، شکوفه و برف", "palette", chevron = true) { openOr(app, "graphics", "گرافیک") },
+            ), "بیشتر")
+        return out
+    }
+
+    private fun gText(app: NojumApp): MutableList<Node> {
+        val s = app.s; val h = app.host
+        val out = ArrayList<Node>()
         // ---- fonts
         val fonts = h.listFonts()
         val fontName = if (s.customFont.isNotEmpty()) s.customFontName.ifEmpty { "قلم دلخواه" } else "وزیرمتن (پیش‌فرض)"
@@ -588,6 +660,70 @@ object SettingsScreen {
             Custom(70f) { g, w, _ -> g.rrect(0f, 0f, w, 70f, 16f, 0x10FFFFFF); g.text("آسمان شب، پر از ستاره‌های درخشان است", w / 2, 24f, 15f, Theme.TEXT, 0, 0)
                 g.text(Fa.d("1234567890") + " · نمونه‌ی متن", w / 2, 50f, 13f, Theme.accent, 0, 1) },
             Button("اعمال در کل برنامه", "check", filled = false) { app.restyle(); h.refreshNotification() }))
+        out += card("شکل اعداد", "در کل برنامه، اعلان و ویجت", listOf(
+            TabBar(listOf("فارسی ۱۲۳", "English \u2060123"), if (s.persianDigits) 0 else 1) { s.persianDigits = it == 0; Theme.load(s); app.restyle(); h.refreshNotification() }))
+        out += ListCard(listOf<Node>(
+            ListItem("قالب تاریخ و ساعت", "۱۴۰۵/۰۸/۲۵ یا ۲۵ آبان · ۱۲/۲۴ ساعته · جولای یا ژوئیه", "font", chevron = true) { openOr(app, "calfmt", "قالب تاریخ") },
+            ListItem("قالب اعلان، نوار وضعیت و ویجت", "تاریخ و ساعت در اعلان و ویجت‌ها با پیش‌نمایش", "font", chevron = true) { openOr(app, "datetpl", "قالب تاریخ") },
+            ListItem("نمایش ثانیه", "برنامه، اعلان، ویجت", "clock", chevron = true) { openOr(app, "seconds", "نمایش ثانیه") },
+            ListItem("متن عربی و ترجمه", "قلم (امیری قرآن، شهرزاد، وزیرمتن)، اندازه، رنگ و «رنگی کردن اعراب» با پیش‌نمایش", "book", chevron = true) { openOr(app, "arabic-text", "متن عربی و ترجمه") },
+            ), "قالب تاریخ و متن")
+        return out
+    }
+
+    private fun gHome(app: NojumApp): MutableList<Node> {
+        val s = app.s; val h = app.host
+        val out = ArrayList<Node>()
+        out += card("چیدمان صفحه‌ی اصلی", "همه‌ی کارت‌ها در هر چیدمان هستند؛ آنچه بالای صفحه نیست، پایین‌تر می‌آید", listOf(layoutPicker(app)))
+        // v13.1.6: the hero scene (occasion / daily landscape) — on/off, ordinary days, and how lively it is
+        out += card("صحنه‌ی بالای صفحه", "صحنه‌ی متحرک مناسبت‌ها (نوروز، یلدا، اعیاد، سوگواری‌ها…) و منظره‌ی روزهای عادی", listOf(
+            SectionTitle("شدت پویانمایی صحنه", "ثابت: یک تصویر بی‌حرکت · آرام: حرکت کندتر و ذره‌های کمتر · کامل: همه‌ی جلوه‌ها"),
+            Seg(listOf("ثابت", "آرام", "کامل"), s.kv.int(ir.nojum.calendar.gfx.ui.occasion.OccasionFx.KEY_INTENSITY, 2).coerceIn(0, 2)) { s.kv.put(ir.nojum.calendar.gfx.ui.occasion.OccasionFx.KEY_INTENSITY, it); ir.nojum.calendar.gfx.ui.occasion.OccasionFx.configure(s.kv); Ui.cacheGen++; Ui.frame() },
+            Label("جلوه‌های فصلی (برف، باران، برگ)", 13f, Theme.TEXT2, 1, 1),
+            Seg(listOf("روشن", "کاهش‌یافته", "خاموش"), s.kv.int("fx.mode", 0)) { s.kv.put("fx.mode", it); SeasonFx.configure(s.kv); Ui.frame() },
+            // #64/#66: occasion & daily scenes (home banner)
+            ListItem("پویانمایی صفحه‌ی اول", "صحنه‌ی متحرک یلدا، نوروز و مناسبت‌های دیگر بالای صفحه‌ی اول", "star",
+                trailing = Switch(s.kv.bool("fx.occasion", true)) { s.kv.put("fx.occasion", it); ir.nojum.calendar.gfx.ui.occasion.OccasionFx.configure(s.kv); app.rebuild() }),
+            ListItem("صحنه برای روزهای عادی هم", "منظره‌ی روز با آسمان و ماه واقعی", "sun",
+                trailing = Switch(s.kv.bool("fx.occasion.daily", true)) { s.kv.put("fx.occasion.daily", it); ir.nojum.calendar.gfx.ui.occasion.OccasionFx.configure(s.kv); app.rebuild() })))
+        // ---- v13.1 home order (the M3 home's sections, reorderable)
+        if (Theme.clean) { val order = Home13.order(s); val hidden = Home13.hidden(s); val names = Home13.SECTIONS.toMap()
+            out += ListCard(order.mapIndexed { i, id -> ListItem(names[id] ?: id, if (i == 0) "اول صفحه" else "برای بالا بردن بزنید", "list",
+                trailing = Switch(id !in hidden) { on -> s.kv.put("home13.hidden", (if (on) hidden - id else hidden + id).joinToString(",")); app.liveApply() }) {
+                if (i > 0) { val l = order.toMutableList(); l.removeAt(i); l.add(i - 1, id); s.kv.put("home13.order", l.joinToString(",")); app.liveApply() } } }, "چیدمان صفحه‌ی امروز") }
+        // ---- home sections
+        val order = TodayCards.order(s); val hidden = TodayCards.hidden(s)
+        out += ListCard(order.mapIndexed { i, id -> ListItem(TodayCards.names[id] ?: id, if (i == 0) "اولین کارت" else "برای بالا بردن بزنید", "chevron",
+            trailing = Switch(id !in hidden) { on -> s.homeHidden = (if (on) hidden - id else hidden + id).joinToString(","); app.restyle() }) {
+            if (i > 0) { val l = order.toMutableList(); l.removeAt(i); l.add(i - 1, id); s.homeOrder = l.joinToString(","); app.restyle() } }
+        }, "کارت‌های صفحه‌ی امروز")
+        return out
+    }
+
+    private fun gWidgets(app: NojumApp): MutableList<Node> {
+        val s = app.s; val h = app.host
+        val out = ArrayList<Node>()
+        // v13.1.6: widget style + background transparency here (also in «ظاهر و ویجت‌ها» and each widget's own settings)
+        out += card("ویجت‌ها", "روی همه‌ی ویجت‌ها اعمال می‌شود", seg("سبک ابزارک صفحه‌ی اصلی", listOf("ماه و تاریخ", "فشرده", "شفاف"), s.widgetStyle) { s.widgetStyle = it; h.refreshNotification(); h.action("widgets") } + listOf<Node>(
+            SectionTitle("شفافیت پس‌زمینه‌ی ویجت", "۰٪ یعنی بدون پس‌زمینه"),
+            Slider(WStyle.alpha(s) * 100f, 0f, 100f, 5f, format = { Fa.d(it.toInt()) + "٪" }) { v -> s.kv.put("widget.alpha", v.toInt()); for (k in s.kv.keys()) if (k.startsWith("wcfg.") && k.endsWith(".alpha")) s.kv.put(k, null); pushWidgets(app) }))
+        // v13.1.6: app icon variants (same keys as «ظاهر و ویجت‌ها › آیکون برنامه»)
+        out += card("آیکون برنامه", "نسخه‌ی آیکون روی صفحه‌ی گوشی", listOf<Node>(
+            pick(listOf("هماهنگ با روشن/تیره‌ی گوشی", "پویا: روز و شب", "همیشه روشن", "عدد روز امروز"), s.kv.int("icon.mode", 0)) { s.kv.put("icon.mode", it); h.action("iconMode"); h.rescheduleAlerts(); app.rebuildFeature() },
+            SectionTitle("عدد روی آیکون پویا"),
+            pick(listOf("روز شمسی", "روز قمری", "روز میلادی"), s.kv.int("icon.dayCal", 0)) { s.kv.put("icon.dayCal", it); h.action("iconMode"); app.rebuildFeature() },
+            pick(listOf("کلاسیک", "اسطرلاب شب، ارقام فارسی", "اسطرلاب روز، ارقام فارسی", "اسطرلاب شب، ارقام لاتین"), s.kv.int("icon.dayStyle", 0)) { s.kv.put("icon.dayStyle", it); h.action("iconMode"); app.rebuildFeature() }))
+        out += ListCard(listOf<Node>(
+            ListItem("ظاهر، ویجت و آیکون پویا", "عدد روز روی آیکون برنامه", "palette", chevron = true) { openOr(app, "appearance", "ظاهر") },
+            ListItem("ساعت‌ها و همیشه‌روشن", "۲۴ مدل ساعت و AOD غنی", "clock", chevron = true) { openOr(app, "clocks6", "ساعت‌ها") },
+            ListItem("همیشه‌روشن (AOD)", "ساعت و تاریخ روی صفحه‌ی قفل", "eye", chevron = true) { openOr(app, "aod", "همیشه‌روشن") },
+            ), "بیشتر")
+        return out
+    }
+
+    private fun gCal(app: NojumApp): MutableList<Node> {
+        val s = app.s; val h = app.host
+        val out = ArrayList<Node>()
         // ---- calendar
         out += card("تقویم", null, seg("تقویم اصلی", listOf("شمسی", "قمری", "میلادی"), s.calPrimary) { s.calPrimary = it; app.restyle(); h.refreshNotification() } + listOf(
             sw("نمایش تاریخ شمسی", null, "calendar", s.showJalali) { s.showJalali = it; app.restyle() },
@@ -605,32 +741,31 @@ object SettingsScreen {
             sw("روزهای جهانی", "مناسبت‌های بین‌المللی", "globe", s.showIntlDays) { s.showIntlDays = it; app.restyle() },
             sw("رویدادهای نجومی", "اعتدال‌ها، انقلاب‌ها، فازهای ماه", "star", s.showAstroEvents) { s.showAstroEvents = it; app.restyle() },
             ListItem("روش اوقات شرعی", prayerMethods.getOrElse(s.prayerMethod) { prayerMethods[0] }, "clock", chevron = true) { prayerPicker(app) }))
-        // ---- v13.1 holiday / weekend / dot colours (live)
-        run {
-            val pal = Holi.PALETTE; fun nm(c: Int) = Holi.PALETTE_NAMES[pal.indexOf(c).coerceAtLeast(0)]
-            val curH = s.kv.int("hol.color", 0); val curW = s.kv.int("hol.wkColor", 0)
-            val DOTS = intArrayOf(0, 0xFFD32F2F.toInt(), 0xFF1565C0.toInt(), 0xFF2E7D32.toInt(), 0xFF6A1B9A.toInt(), 0xFFEF6C00.toInt(), 0xFF00838F.toInt(), 0xFFAD1457.toInt())
-            out += ListCard(listOf<Node>(
-                SectionTitle("رنگ تعطیلات", "عدد روزهای تعطیل رسمی در تقویم"),
-                Chips(pal.mapIndexed { i, c -> (if (c == curH) "✓ " else "") + Holi.PALETTE_NAMES[i] to (if (c == 0) M3.c.holiday else c) }) { i -> s.kv.put("hol.color", pal[i]); app.liveApply() },
-                SectionTitle("رنگ آخر هفته", "جمعه (یا آخر هفته‌ی هر تقویم)"),
-                Chips(listOf((if (curW == 0) "✓ " else "") + "مثل تعطیلات" to Holi.holiday()) + pal.drop(1).map { c -> (if (c == curW) "✓ " else "") + nm(c) to c }) { i -> s.kv.put("hol.wkColor", if (i == 0) 0 else pal[i]); app.liveApply() },
-                sw("زمینه‌ی رنگی خانه‌ی تعطیل", "دایره‌ی کم‌رنگ پشت عدد روز تعطیل (خاموش = فقط رنگ عدد)", "palette", s.kv.bool("hol.tint", true)) { s.kv.put("hol.tint", it); app.liveApply() },
-                SectionTitle("رنگ نقطه‌ی مناسبت‌ها", "برای تغییر رنگ هر نوع، روی آن بزنید"),
-                Chips(Holi.TYPES.mapIndexed { t, n -> n to Holi.dot(t) }) { t -> val cur = s.kv.int("dot.k$t", 0); val i = DOTS.indexOf(cur).coerceAtLeast(0); s.kv.put("dot.k$t", DOTS[(i + 1) % DOTS.size]); app.liveApply() },
-                Button("رنگ‌های پیش‌فرض تقویم", "refresh", filled = false) { for (k in listOf("hol.color", "hol.wkColor", "hol.tint") + (0..6).map { "dot.k$it" }) s.kv.put(k, null); app.liveApply() }), "تعطیلات و نقطه‌ها")
-        }
-        // ---- v13.1 home order (the M3 home's sections, reorderable)
-        if (Theme.clean) { val order = Home13.order(s); val hidden = Home13.hidden(s); val names = Home13.SECTIONS.toMap()
-            out += ListCard(order.mapIndexed { i, id -> ListItem(names[id] ?: id, if (i == 0) "اول صفحه" else "برای بالا بردن بزنید", "list",
-                trailing = Switch(id !in hidden) { on -> s.kv.put("home13.hidden", (if (on) hidden - id else hidden + id).joinToString(",")); app.liveApply() }) {
-                if (i > 0) { val l = order.toMutableList(); l.removeAt(i); l.add(i - 1, id); s.kv.put("home13.order", l.joinToString(",")); app.liveApply() } } }, "چیدمان صفحه‌ی امروز") }
-        // ---- moon in scorpio
-        out += card("قمر در عقرب", "زمان‌ها از موتور نجومی برنامه (ELP/MPP02) تا دقیقه", seg("مبنای محاسبه", listOf("برج عقرب (منطقة‌البروج)", "صورت فلکی عقرب"), s.scorpioMode) { s.scorpioMode = it; app.restyle(); h.rescheduleAlerts() } + listOf(
-            sw("هشدار شروع", "پیش از ورود ماه به عقرب", "bell", s.qamarAlerts) { s.qamarAlerts = it; h.requestNotificationPermission(); h.rescheduleAlerts() },
-            SectionTitle("زمان هشدار پیش از شروع"),
-            Slider(s.scorpioLeadMin.toFloat(), 0f, 720f, 15f, format = { v -> val m = v.roundToInt(); if (m == 0) "هم‌زمان" else if (m % 60 == 0) "${Fa.d(m / 60)} ساعت" else "${Fa.d(m / 60)}:${Fa.two(m % 60)}" }) { s.scorpioLeadMin = it.roundToInt(); h.rescheduleAlerts() },
-            sw("هشدار پایان", "هنگام خروج ماه از عقرب", "moon", s.scorpioEndAlert) { s.scorpioEndAlert = it; h.rescheduleAlerts() }))
+        out += ListCard(listOf<Node>(
+            ListItem("تقویم‌های مناسبت", "۲۳ دسته، تقویم شخصی، تقویم گوشی", "star", chevron = true) { openOr(app, "occasions6", "مناسبت‌ها") },
+            ListItem("مناسبت‌های تکمیلی در تقویم", "نمایش در جدول ماه و جزئیات روز · هر دسته جدا روشن/خاموش", "calendar", chevron = true) { openOr(app, "occextra-filter", "مناسبت‌های تکمیلی") },
+            ), "مناسبت‌ها")
+        return out
+    }
+
+    private fun gPrayer(app: NojumApp): MutableList<Node> {
+        val s = app.s; val h = app.host
+        val out = ArrayList<Node>()
+        out += ListCard(listOf<Node>(
+            ListItem("روش محاسبه‌ی اوقات شرعی", prayerMethods.getOrElse(s.prayerMethod) { prayerMethods[0] }, "clock", chevron = true) { prayerPicker(app) },
+            sw("یادآور اذان", "اعلان در اوقات شرعی", "clock", s.prayerAlerts) { s.prayerAlerts = it; h.requestNotificationPermission(); h.rescheduleAlerts() },
+            ), "اوقات شرعی")
+        out += ListCard(listOf<Node>(
+            ListItem("اوقات شرعی", "روش، عصر جعفری/حنفی، شفق عشاء، مختصات دستی", "clock", chevron = true) { openOr(app, "prayerset", "اوقات شرعی") },
+            ListItem("اذان‌گو", "صدای اذان (مؤذن)، پیش‌اذان، زمان و بلندی صدا", "alarm", chevron = true) { openOr(app, "adhan", "اذان‌گو") },
+            ListItem("عیب‌یابی هشدارها", "مجوزها و آزمایش اذان", "battery", chevron = true) { openOr(app, "diagnostics", "عیب‌یابی") },
+            ), "اذان")
+        return out
+    }
+
+    private fun gNotif(app: NojumApp): MutableList<Node> {
+        val s = app.s; val h = app.host
+        val out = ArrayList<Node>()
         // ---- notifications
         out += ListCard(listOf(
             sw("اعلان دائمی تاریخ", "تاریخ امروز با عدد روز در نوار وضعیت", "bell", s.ongoingNotification) { s.ongoingNotification = it; h.requestNotificationPermission(); h.refreshNotification() },
@@ -642,18 +777,44 @@ object SettingsScreen {
             sw("آغاز ساعات ممتزج", "خورشید، عطارد، ماه", "sun", s.hourAlertMixed) { s.hourAlertMixed = it; h.requestNotificationPermission(); h.rescheduleAlerts() },
             sw("یادآور اذان", "اعلان در اوقات شرعی", "clock", s.prayerAlerts) { s.prayerAlerts = it; h.requestNotificationPermission(); h.rescheduleAlerts() },
             ListItem("هشدارهای دقیق", if (h.exactAlarmAllowed()) "مجاز است" else "نیاز به اجازه — بزنید", "check", if (h.exactAlarmAllowed()) Theme.GREEN else Theme.RED, chevron = true) { h.requestExactAlarm() }), "اعلان‌ها")
-        // ---- widget + 3D
-        out += card("ابزارک و سه‌بعدی", null, seg("سبک ابزارک صفحه‌ی اصلی", listOf("ماه و تاریخ", "فشرده", "شفاف"), s.widgetStyle) { s.widgetStyle = it; h.refreshNotification() } +
-            seg("کیفیت نمای سه‌بعدی", listOf("کم", "متوسط", "زیاد", "فوق‌العاده"), s.quality3d) { s.quality3d = it })
+        out += ListCard(listOf<Node>(
+            ListItem("اعلان‌ها", "هر نوع اعلان جدا: نمایش، قلم، اندازه، چینش، زمان، صدا · نوار وضعیت", "bell", chevron = true) { openOr(app, "notifs", "اعلان‌ها") },
+            ListItem("نوار وضعیت", "عدد روز شمسی، قمری، میلادی و روز هفته", "bell", chevron = true) { openOr(app, "statusbar", "نوار وضعیت") },
+            ListItem("باتری و صفحه‌ی قفل", "اجرای مطمئن اذان و اعلان", "sensor", chevron = true) { openOr(app, "battery", "باتری") },
+            ), "بیشتر")
+        return out
+    }
+
+    private fun gMotion(app: NojumApp): MutableList<Node> {
+        val s = app.s; val h = app.host
+        val out = ArrayList<Node>()
+        // v13.1.2 «پویانمایی»: master switch + level (خاموش / ملایم / کامل) + one switch per area (see Motion)
+        run { val st = if (Ui.systemReduceMotion) "«حذف انیمیشن» گوشی روشن است: همه‌ی پویانمایی‌ها خاموش" else if (Ui.saver) "صرفه‌جویی باتری فعال است: پویانمایی‌ها متوقف" else "حرکت‌ها حداکثر ۳۰ فریم، فقط وقتی دیده می‌شوند، و ۲۰ ثانیه پس از آخرین لمس می‌ایستند"
+            val lv = Motion.level
+            out += ListCard(listOf<Node>(sw("پویانمایی", st, "wave", s.kv.bool("motion.master", true)) { s.kv.put("motion.master", it); Theme.load(s); app.restyle() },
+                Seg(listOf("خاموش", "ملایم", "کامل"), when (lv) { Motion.OFF -> 0; Motion.SOFT -> 1; else -> 2 }) { s.kv.put("ui.motion", when (it) { 0 -> Motion.OFF; 1 -> Motion.SOFT; else -> Motion.FULL }); Theme.load(s); app.liveApply() }) +
+                Motion.AREAS.map { (id, n, sub) -> sw(n, sub, "eye", s.kv.bool(Motion.areaKey(id), true)) { s.kv.put(Motion.areaKey(id), it); Theme.load(s); app.liveApply() } as Node }, "پویانمایی") }
+        // v13.1 battery: static scenes / no animations — automatic (follows the phone's battery saver), always, or never
+        out += ListCard(listOf<Node>(SectionTitle("حالت صرفه‌جویی باتری", "صحنه‌ها ثابت، بدون پویانمایی"),
+            Seg(listOf("خودکار (کم‌مصرف)", "همیشه", "هرگز"), s.kv.int("ui.saver", 0)) { s.kv.put("ui.saver", it); Theme.load(s); app.liveApply() }))
+        // ---- performance / lite + digits (v3)
+        out += card("حالت سبک", "برای سرعت بیشتر و مصرف باتری کمتر (شکل اعداد: «قلم، اندازه و اعداد»)", listOf(
+            sw("کاهش حرکت", if (Ui.systemReduceMotion) "روشن (حذف انیمیشن در تنظیمات گوشی)" else "بدون انیمیشن ورود، فنر و حرکت پس‌زمینه", "eye", s.kv.bool("ui.reduceMotion", false) || Ui.systemReduceMotion) { s.kv.put("ui.reduceMotion", it); Theme.load(s); app.restyle() },
+            sw("حالت سبک (Lite)", if (Ui.lite) "فعال: بدون درخشش، سایه و پویانمایی پس‌زمینه" else "غیرفعال: گرافیک کامل", "sensor", Ui.lite) { s.kv.put("ui.lite", it); Theme.load(s); app.restyle(); h.applyFont() }))
         // v12.0.11 (item 40b): scroll animation style (same key as Settings › ظاهر)
         out += card("انیمیشن پیمایش", "«بدون» برای گوشی ضعیف و باتری", listOf<Node>(Chips(listOf("استاندارد", "کشسان", "فنری", "محوشدن", "پارالاکس", "بدون").mapIndexed { i, t ->
             (if (i == Ui.scrollFx) "✓ $t" else t) to (if (i == Ui.scrollFx) Theme.accent else Theme.TEXT3) }) { i -> s.kv.put("ui.scrollFx", i); Ui.scrollFx = i; app.restyle() }))
-        // ---- home sections
-        val order = TodayCards.order(s); val hidden = TodayCards.hidden(s)
-        out += ListCard(order.mapIndexed { i, id -> ListItem(TodayCards.names[id] ?: id, if (i == 0) "اولین کارت" else "برای بالا بردن بزنید", "chevron",
-            trailing = Switch(id !in hidden) { on -> s.homeHidden = (if (on) hidden - id else hidden + id).joinToString(","); app.restyle() }) {
-            if (i > 0) { val l = order.toMutableList(); l.removeAt(i); l.add(i - 1, id); s.homeOrder = l.joinToString(","); app.restyle() } }
-        }, "کارت‌های صفحه‌ی امروز")
+        // ---- background
+        out += card("پس‌زمینه‌ی کیهانی", null, listOf(
+            sw("ستاره‌ها و شهاب‌های متحرک", null, "star", s.particles) { s.particles = it; app.applyPrefs(); Ui.frame() },
+            SectionTitle("تراکم ستاره‌ها"), Slider(s.starDensity, 0f, 2f, 0.1f, format = { Fa.d((it * 100).roundToInt()) + "٪" }) { s.starDensity = it; Theme.starDensity = it; Ui.frame() },
+            SectionTitle("شدت پویانمایی"), Slider(s.animIntensity, 0f, 1f, 0.05f) { s.animIntensity = it; app.applyPrefs(); Ui.frame() }))
+        return out
+    }
+
+    private fun gPlace(app: NojumApp): MutableList<Node> {
+        val s = app.s; val h = app.host
+        val out = ArrayList<Node>()
         // ---- display & place
         out += ListCard(listOf(
             sw("نرخ تازه‌سازی ۱۲۰ هرتز", "روان‌تر، ولی مصرف باتری بیشتر", "eye", s.highRefresh) { s.highRefresh = it; h.applyFont() },
@@ -661,6 +822,33 @@ object SettingsScreen {
             sw("ارقام فارسی", "۱۲۳ به‌جای 123", "abjad", s.persianDigits) { s.persianDigits = it; Theme.load(s); app.restyle(); h.refreshNotification() },
             sw("لرزش لمسی", null, "sensor", s.haptics) { s.haptics = it },
             ListItem("مکان", s.placeName + " · " + Fa.d(String.format("%.2f", s.lat)) + "، " + Fa.d(String.format("%.2f", s.lon)), "pin", chevron = true) { openOr(app, "places", "انتخاب مکان") }), "نمایش و مکان")
+        out += ListCard(listOf<Node>(
+            ListItem("صفحه‌کلید جست‌وجو", if (s.kv.bool("input.system", true)) "کیبورد گوشی (پیش‌فرض)" else "کیبورد داخلی برنامه", "font",
+                trailing = Switch(s.kv.bool("input.system", true)) { s.kv.put("input.system", it); app.rebuild() }),
+            ), "ورود متن")
+        return out
+    }
+
+    private fun gAdv(app: NojumApp): MutableList<Node> {
+        val s = app.s; val h = app.host
+        val out = ArrayList<Node>()
+        // #105: on-device jank/freeze recorder (main-thread blocks > 100 ms with stack samples, per-screen frame stats); share as text
+        out += ListCard(listOf(ListItem("گزارش کندی", "۲۰ رویداد آخرِ کندی و یخ‌زدگی · ارسال به‌صورت متن (بدون اینترنت)", "clock", chevron = true) { h.action("perfReport") }))
+        // v13.1: source / attribution lines — one global switch + per area (display only; the data stays)
+        out += ListCard(listOf(sw("نمایش منبع‌ها", "خط منبع و «تفسیر سنتی» زیر متن‌ها", "book", s.kv.bool("src.show", true)) { s.kv.put("src.show", it); app.liveApply(); h.refreshNotification() }) +
+            Sources.AREAS.map { (k, n) -> sw(n, null, "info", s.kv.bool("src.$k", Sources.def(k))) { s.kv.put("src.$k", it); app.liveApply(); h.refreshNotification() } }, "منبع‌ها")
+        // ---- moon in scorpio
+        out += card("قمر در عقرب", "زمان‌ها از موتور نجومی برنامه (ELP/MPP02) تا دقیقه", seg("مبنای محاسبه", listOf("برج عقرب (منطقة‌البروج)", "صورت فلکی عقرب"), s.scorpioMode) { s.scorpioMode = it; app.restyle(); h.rescheduleAlerts() } + listOf(
+            sw("هشدار شروع", "پیش از ورود ماه به عقرب", "bell", s.qamarAlerts) { s.qamarAlerts = it; h.requestNotificationPermission(); h.rescheduleAlerts() },
+            SectionTitle("زمان هشدار پیش از شروع"),
+            Slider(s.scorpioLeadMin.toFloat(), 0f, 720f, 15f, format = { v -> val m = v.roundToInt(); if (m == 0) "هم‌زمان" else if (m % 60 == 0) "${Fa.d(m / 60)} ساعت" else "${Fa.d(m / 60)}:${Fa.two(m % 60)}" }) { s.scorpioLeadMin = it.roundToInt(); h.rescheduleAlerts() },
+            sw("هشدار پایان", "هنگام خروج ماه از عقرب", "moon", s.scorpioEndAlert) { s.scorpioEndAlert = it; h.rescheduleAlerts() }))
+        out += card("نمای سه‌بعدی", null, seg("کیفیت نمای سه‌بعدی", listOf("کم", "متوسط", "زیاد", "فوق‌العاده"), s.quality3d) { s.quality3d = it })
+        out += ListCard(listOf<Node>(
+            ListItem("تنظیمات نجوم علمی", "احکام سنتی، شب قرمز، کنتراست، شکست نور", "planet", chevron = true) { openOr(app, "v121-settings", "تنظیمات") },
+            ListItem("پشتیبان، بازیابی، بازنشانی و چیدمان", "فایل JSON · ترتیب کارت‌های صفحه‌ی اول", "convert", chevron = true) { openOr(app, "backup", "پشتیبان") },
+            ListItem("منابع داده و مجوزها", "داده‌های آفلاین و مجوزها", "info", chevron = true) { openOr(app, "credits", "منابع") },
+            ), "نجوم، داده و پشتیبان")
         out += ListCard(listOf(ListItem("تقویم نجومی", "نسخه‌ی ۱٫۰ · کاملاً آفلاین به‌جز آب‌وهوا و نرخ ارز", "star"),
             ListItem("بافت‌های سیارات", "Solar System Scope · CC BY 4.0", "planet"), ListItem("قلم وزیرمتن", "صابر راستی‌کردار · OFL", "font"),
             ListItem("تفسیرها", "تفسیر سنتی — نه ادعای علمی", "book")), "درباره")
