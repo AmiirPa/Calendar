@@ -91,8 +91,13 @@ object FW {
     fun hero(title: String, sub: String, icon: String, color: Int, hgt: Float = 112f, extra: ((G2, Float, Float) -> Unit)? = null) = GlassCard(Custom(hgt) { g, w, h ->
         if (Theme.clean) {   // v13 M3E page hero: icon on a tonal cookie shape, headline title, supporting text
             val m = M3.c; Paint13.badge(g, w - 32f, 34f, 28f, icon, 1, m.primaryContainer, m.onPrimaryContainer)
-            g.exact { e -> e.textFit(title, w - 74f, 26f, w - 80f, M3.T.TITLE_L, m.onSurface, 1, 2) }
-            val lines = g.wrap(sub, w - 80f, 12.5f)
+            // v13.1.2 vector art at the end side, only when the title and the subtitle still fit beside it (no overlap, ≤ 3 lines)
+            val art = if (extra == null) VecArt.forIcon(icon) else null
+            val withArt = art != null && w >= 300f && g.wrap(sub, w - 80f - 92f, 12.5f).size <= 3 && g.textWidth(title, M3.T.TITLE_L, 2) <= w - 80f - 92f
+            if (withArt) VecArt.draw(g, art!!, 10f, (h - 56f) / 2 + 4f, 84f, 56f)
+            val tw = if (withArt) w - 80f - 92f else w - 80f
+            g.exact { e -> e.textFit(title, w - 74f, 26f, tw, M3.T.TITLE_L, m.onSurface, 1, 2) }
+            val lines = g.wrap(sub, tw, 12.5f)
             var y = 56f; for (l in lines.take(3)) { g.text(l, w - 74f, y, 12.5f, Theme.TEXT2, 1, 0); y += 20f }
             extra?.invoke(g, w, h); return@Custom
         }

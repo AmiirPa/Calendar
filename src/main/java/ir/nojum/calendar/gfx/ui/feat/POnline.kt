@@ -105,7 +105,7 @@ object OnlinePage : FPage() {
                 out += SelChips(cats, cat, FW.BLUE, 12.5f) { cat = it; feed = -1; news.key = null; refresh() }
                 val custom = (kv?.str("rss.custom", "") ?: "").split('\n').filter { it.contains('\t') }.map { it.substringBefore('\t') to it.substringAfter('\t') }
                 val fs = if (cat < Rss.CATS.size) Rss.CATS[cat].second else custom
-                if (fs.isEmpty()) { out += FW.card(FW.note("هنوز خبرخوانی اضافه نکرده‌اید؛ از زبانه‌ی «افزودن خبرخوان» اضافه کنید.", 1)); return out }
+                if (fs.isEmpty()) { out += FW.card(EmptyArt("art_notes", "هنوز خبرخوانی اضافه نکرده‌اید؛ از زبانه‌ی «افزودن خبرخوان» اضافه کنید.")); return out }
                 feed = feed.coerceIn(-1, fs.size - 1)
                 out += SelChips(listOf("همه (جدیدترین)") + fs.map { it.first }, feed + 1) { feed = it - 1; news.key = null; refresh() }
                 val key = "$cat/$feed"

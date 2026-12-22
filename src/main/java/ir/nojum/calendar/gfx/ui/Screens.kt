@@ -239,7 +239,7 @@ object CalendarScreen {
             }
             m++; if (m > 12) { m = 1; y++ }
         }
-        if (rows.isEmpty()) rows += ListItem("مناسبتی یافت نشد", null, "book", Theme.TEXT3)
+        if (rows.isEmpty()) rows += EmptyArt("art_search", "مناسبتی یافت نشد")
         return ListCard(rows, "مناسبت‌های پیش‌رو")
     }
 
@@ -491,6 +491,7 @@ object SettingsScreen {
         val s = app.s; val h = app.host
         val out = ArrayList<Node>()
         out += Header("تنظیمات", "ظاهر، قلم، تقویم، اعلان‌ها و مکان")
+        if (Theme.clean) out += Custom(76f) { g, w, h -> VecArt.draw(g, "art_settings", w / 2 - 60f, 2f, 120f, 72f) }   // v13.1.2 vector art
         // v13.1.1 «حالت ساده»: first row of Settings
         out += GlassCard(Column(arrayListOf(ListItem("حالت ساده (درشت و آسان)", "تاریخ، مناسبت و اوقات اذان با نوشته‌ی خیلی درشت؛ برای سالمندان و کم‌سوها", "eye", Theme.accent,
             trailing = Switch(Simple.on) { Simple.setOn(app, it) }),

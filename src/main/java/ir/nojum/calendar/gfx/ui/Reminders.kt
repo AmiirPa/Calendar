@@ -12,7 +12,7 @@ object RemindersScreen {
         // upcoming personal dates
         val items = Personal.items(s.kv).sortedBy { Personal.daysLeft(it, today).let { d -> if (d < 0) 100000 else d } }.take(5)
         val rows = ArrayList<Node>()
-        if (items.isEmpty()) rows += Label("هنوز روزشماری نساخته‌اید. تولد، سالگرد یا هر رویدادی را اضافه کنید تا اینجا و در اعلان یادآوری شود.", 12.5f, Theme.TEXT3, 0, 1)
+        if (items.isEmpty()) rows += EmptyArt("art_calendar", "هنوز روزشماری نساخته‌اید. تولد، سالگرد یا هر رویدادی را اضافه کنید تا اینجا و در اعلان یادآوری شود.")
         for (it in items) { val d = Personal.daysLeft(it, today); val j = if (it.kind == 1) Personal.nextYearly(it.targetJdn, today) else it.targetJdn; val jd = Jalali.fromJdn(j)
             rows += ListItem(it.title, "${Fa.weekdays[CalMath.weekdaySat0(j)]} ${Fa.d(jd.day)} ${Fa.months[jd.month - 1]} ${Fa.d(jd.year)}", if (it.kind == 1) "heart" else "calendar", it.color,
                 value = when { d == 0 -> "امروز"; d < 0 -> "گذشته"; else -> "${Fa.d(d)} روز" }) { openOr(app, "countdown", "روزشمار") } }

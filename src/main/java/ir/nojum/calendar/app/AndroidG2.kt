@@ -135,6 +135,12 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
         /** v13: texture pixels for the CPU globe renderer (decoded on the worker, bilinear-sampled; mip level chosen by maxW). */
         fun installTexLoader(ctx: Context) { if (ir.nojum.calendar.gfx.ui.TexPix.loader != null) return
             val app = ctx.applicationContext
+            // v13.1.2: vector art (res/drawable/art_*.xml) read from the compiled XML, drawn by gfx.ui.VecArt with the M3 roles
+            ir.nojum.calendar.gfx.ui.VecArt.source = { name -> val id = app.resources.getIdentifier(name, "drawable", app.packageName)
+                if (id == 0) null else app.resources.getXml(id).use { x -> val out = ArrayList<Map<String, String>>()
+                    while (x.next() != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) if (x.eventType == org.xmlpull.v1.XmlPullParser.START_TAG) {
+                        val a = HashMap<String, String>(); a["_tag"] = x.name; for (i in 0 until x.attributeCount) a[x.getAttributeName(i)] = x.getAttributeValue(i) ?: ""; out += a }
+                    out } }
             diskDir = java.io.File(app.cacheDir, "rcache")
             ir.nojum.calendar.gfx.ui.TexPix.loader = { asset, maxW ->
                 val probe = BitmapFactory.Options().apply { inJustDecodeBounds = true }
