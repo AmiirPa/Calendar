@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- review 1-M8 (v13.1.4), Android 8-11 Auto Backup: same exclusions as data_extraction_rules.xml (cloud backup). -->
+<full-backup-content>
+    <exclude domain="file" path="db12/"/>
+    <exclude domain="file" path="perf_ring.txt"/>
+    <exclude domain="file" path="adhan_audio"/>
+    <exclude domain="file" path="salawat_audio"/>
+    <exclude domain="device_file" path="adhan_db"/>
+    <exclude domain="device_sharedpref" path="nojum_dp.xml"/>
+</full-backup-content>

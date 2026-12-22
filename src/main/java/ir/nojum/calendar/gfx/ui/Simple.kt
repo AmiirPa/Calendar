@@ -243,9 +243,10 @@ object Simple {
                     val h = sceneH
                     val now = app.nowMs(); val off = zone.rules.getOffset(java.time.Instant.ofEpochMilli(now)).totalSeconds / 60
                     SeasonFx.zoneOffMin = off; O.tick(now, off, !Theme.isLight)
-                    val drawn = try { if (Ui.lite || Ui.reduceMotion || Ui.saver) { val key = "simpleocc|$jdn|${w.toInt()}x${h.toInt()}|${Theme.paletteKey}|${Theme.isLight}|${java.time.Instant.ofEpochMilli(now).atZone(zone).hour}"
+                    // v13.1.4 (owner): live like the full home hero (≤ 30 fps, 15 in battery saver, no idle stop); still only with motion off
+                    val drawn = try { if (!O.animating) { val key = "simpleocc|$jdn|${O.stillKey()}|${w.toInt()}x${h.toInt()}|${Theme.paletteKey}|${Theme.isLight}|${java.time.Instant.ofEpochMilli(now).atZone(zone).hour}"
                             var ok = false; e.cached(key, 0f, 0f, w, h) { c -> ok = O.draw(c, 0f, 0f, w, h, 12f, 28f) }; ok || O.current() != null }
-                        else O.draw(e, 0f, 0f, w, h, HomeClock.sec(), 28f).also { if (it && O.animating) Ui.ambient() } } catch (_: Throwable) { false }
+                        else O.draw(e, 0f, 0f, w, h, HomeClock.sec(), 28f).also { if (it) O.requestFrame() } } catch (_: Throwable) { false }
                     if (!drawn) { val c = sky(phase); e.gradRRect(0f, 0f, w, h, 28f, w, 0f, 0f, h, intArrayOf(c[0], c[1]))
                         e.save(); e.clipRRect(0f, 0f, w, h, 28f); if (phase == 2) SkyArt.starfield(e, w, h, 13, .9f); weatherFx(e, w, h, s.kv.int("n8.wxcode", -1), c[2]); e.restore() }
                     e.strokeRRect(.75f, .75f, w - 1.5f, h - 1.5f, 28f, 1.2f, C.a(0xFFFFFFFF.toInt(), .35f)) }

@@ -4,7 +4,8 @@ For every APPWIDGET provider in the manifest: info xml + initialLayout exist. Fo
 visible, opaque text colour, non-empty 12/24 h formats, and the Kotlin builder sets an opaque theme colour on it. The digit
 glyphs (Vazirmatn metrics) must land inside the TextClock box for every digital style at the default and a small widget size.
 Boot: RestartReceiver handles BOOT_COMPLETED, LOCKED_BOOT_COMPLETED, MY_PACKAGE_REPLACED, TIME_SET, TIMEZONE_CHANGED,
-DATE_CHANGED; the widget job (JobScheduler, persisted) is declared and scheduled after boot."""
+(review 1-L1, v13.1.4: DATE_CHANGED is not delivered to manifest receivers on API 26+ = minSdk, so the live receiver in DayChange
+registers it; OEM QUICKBOOT goes to the rate-limited QuickbootReceiver); the widget job (JobScheduler, persisted) is declared and scheduled after boot."""
 import re, sys, os
 N = __import__('os').environ.get('NJ_ROOT') or __import__('os').path.abspath(__import__('os').path.join(__import__('os').path.dirname(__file__), '../..')); fails = []; ok = 0  # v12.4: repo-relative (review N13)
 man = open(f'{N}/android/AndroidManifest.xml').read()
@@ -48,8 +49,12 @@ for (W, H) in [(300, 170), (180, 110), (250, 250)]:
         chk(base - dig >= -0.5 and base <= bh + 0.5, f'style {st} @ {W}x{H}: digits outside the box (base {base:.1f}, box {bh:.1f})')
 # boot / time receivers and persisted widget job
 rr = re.search(r'android:name="\.app\.RestartReceiver".*?</receiver>', man, re.S).group(0)
-for a in ['BOOT_COMPLETED', 'LOCKED_BOOT_COMPLETED', 'MY_PACKAGE_REPLACED', 'TIME_SET', 'TIMEZONE_CHANGED', 'DATE_CHANGED']:
+for a in ['BOOT_COMPLETED', 'LOCKED_BOOT_COMPLETED', 'MY_PACKAGE_REPLACED', 'TIME_SET', 'TIMEZONE_CHANGED']:
     chk(f'android.intent.action.{a}"' in rr, f'RestartReceiver lacks {a}')
+dc = open(os.path.join(N, 'src/main/java/ir/nojum/calendar/app/DayChange.kt'), encoding='utf-8').read()
+chk('addAction(Intent.ACTION_DATE_CHANGED)' in dc, 'live receiver lacks DATE_CHANGED')
+qb = re.search(r'android:name="\.app\.QuickbootReceiver".*?</receiver>', man, re.S)
+chk(qb is not None and 'QUICKBOOT_POWERON' in qb.group(0), 'QuickbootReceiver missing')
 chk('RECEIVE_BOOT_COMPLETED' in man, 'no RECEIVE_BOOT_COMPLETED permission')
 chk(re.search(r'NjJob"[^>]*BIND_JOB_SERVICE|BIND_JOB_SERVICE[^>]*NjJob"', man) is not None, 'NjJob not declared with BIND_JOB_SERVICE')
 jobs = open(f'{N}/src/main/java/ir/nojum/calendar/app/Jobs.kt').read(); dc = open(f'{N}/src/main/java/ir/nojum/calendar/app/DayChange.kt').read()

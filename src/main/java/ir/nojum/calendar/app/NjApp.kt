@@ -24,6 +24,7 @@ class NjApp : Application() {
         // review 1-H2: started for a locked-boot adhan (direct boot) → credential-encrypted prefs are unreadable; nothing else runs
         if (DirectBootAdhan.locked(this)) return
         wire(this)
+        try { afterRestore(this) } catch (t: Throwable) { Log.e(TAG, "restore check", t) }
         try { migrateV8(this) } catch (t: Throwable) { Log.e(TAG, "migrate", t) }
         try { migrateV9(this) } catch (t: Throwable) { Log.e(TAG, "migrate9", t) }
         try { Notifier.channels(this) } catch (t: Throwable) { Log.e(TAG, "channels", t) }
@@ -33,6 +34,25 @@ class NjApp : Application() {
 
     companion object {
         const val TAG = "Nojum"
+        /**
+         * review 1-M8: Auto Backup restores the main prefs onto a NEW device. Their device-specific part (this phone's alarm plan and
+         * fired keys, diagnostics, notification signatures, the last crash) must not survive that. An install id is kept both in
+         * the prefs (backed up) and in noBackupFilesDir (never backed up): when they differ, the prefs came from another device.
+         */
+        fun afterRestore(ctx: Context) {
+            val sp = ctx.getSharedPreferences("nojum", Context.MODE_PRIVATE)
+            val f = java.io.File(ctx.noBackupFilesDir, "install.id"); val local = try { if (f.exists()) f.readText().trim() else "" } catch (_: Throwable) { "" }
+            val saved = sp.getString("install.id", "") ?: ""
+            if (saved.isNotEmpty() && saved == local) return
+            val id = local.ifEmpty { java.util.UUID.randomUUID().toString() }
+            if (saved.isNotEmpty()) {   // restored from another device (or this one after «clear data» + restore)
+                val e = sp.edit()
+                for (k in sp.all.keys) if (k == "alarm.plan" || k == "alarm.fired" || k == "last.crash" || k == "icon.applied" || k.startsWith("diag.") || k.startsWith("nsig.")) e.remove(k)
+                e.apply(); Log.i(TAG, "restored prefs: device-specific keys cleared")
+            }
+            sp.edit().putString("install.id", id).apply()
+            if (local.isEmpty()) try { f.writeText(id) } catch (_: Throwable) {}
+        }
         /** One-time v8 migration: v6 defaults that produced unreadable/unwanted output on light shades and the filled-disc status icon. */
         fun migrateV8(ctx: Context) {
             val sp = ctx.getSharedPreferences("nojum", Context.MODE_PRIVATE)
