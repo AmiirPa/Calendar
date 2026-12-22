@@ -64,7 +64,9 @@ interface SkyBodies {
 data class DateParts(val y: Int, val m: Int, val d: Int)
 data class Occasion(val title: String, val holiday: Boolean, val kind: Int = 0 /*0 solar 1 lunar 2 gregorian 3 astro 4 extra*/, val eventId: Int = -1,
     /** v12.3 (#135), extra-occasion rows only: source calendar (0 solar, 1 lunar, 2 gregorian), category path, source, description, year. */
-    val cal: Int = -1, val cat: String = "", val src: String = "", val dsc: String = "", val year: Int = 0)
+    val cal: Int = -1, val cat: String = "", val src: String = "", val dsc: String = "", val year: Int = 0,
+    /** v13.1.2: days the entry repeats (30 = the whole month, e.g. Rajab devotions) — month-long items are grouped in day lists. */
+    val span: Int = 1)
 /** v12.3 (#135): occasions of the extra-occasions dataset merged into the main calendar (month grid, day details, occasions list).
  *  Filled by feat9 (ExtraOccMain) with the user's category filters applied; empty until the data has loaded off the UI thread. */
 object ExtraOccasions {

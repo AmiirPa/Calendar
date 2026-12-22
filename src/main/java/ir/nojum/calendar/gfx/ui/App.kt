@@ -33,6 +33,8 @@ class NojumApp(val host: UiHost) : UiSurface {
         override val kids: List<Node> get() = if (dialogs.isNotEmpty()) listOf(dialogs.last()) else if (pages.isNotEmpty()) listOf(pages.last().sv) else listOfNotNull(screens[current], nav)
         override fun draw(g: G2) {}
     }
+    /** Harness (v13.1.2): the node tree of the top-most surface (dialog, else page, else section + nav). */
+    val topNode: Node get() = rootNode
     var onLayoutChanged: (() -> Unit)? = null
 
     // ---------------------------------------------------------------- feature sub-pages (full screen, back header)
@@ -65,10 +67,14 @@ class NojumApp(val host: UiHost) : UiSurface {
     /** v13.1 merged pages: a feature's title and freshly built content (embedded as a tab of another page). */
     fun featureTitle(id: String): String? = lookup(id)?.title
     fun featureContent(id: String): MutableList<Node>? = try { lookup(id)?.build?.invoke(this) } catch (t: Throwable) { onError?.invoke("feature $id", t); null }
+    /** Harness (v13.1.2): the top-most visible surface — "dialog:<title>" when a dialog/sheet is on top, else "page:<id>", else "section". */
+    val topSurface: String get() = if (dialogs.isNotEmpty()) "dialog:" + dialogs.last().title else pages.lastOrNull()?.let { "page:" + it.id } ?: "section"
     /** Harness: number of open dialogs and the current toast text. */
     val dialogCount: Int get() = dialogs.size
     val toastNow: String? get() = toastText
     private class Page(val id: String, val title: String, val sub: String, var sv: ScrollView, val anim: Spring = M3.Motion.stdSpatial(0f).also { it.target = 1f }) {
+        /** v13.1.2: sheets that were open when this page was opened (restored on close). */
+        var underDialogs: List<Dialog>? = null
         /** v13.1 instant open: the page appears at once with its header + a content-shaped skeleton; the real content is built on
          *  the frame after (never between the tap and the first visual response). */
         var loading = false; var openedAt = 0L; var skelFrames = 0
@@ -92,6 +98,9 @@ class NojumApp(val host: UiHost) : UiSurface {
         val f = lookup(id)
         if (f == null) { toast("این بخش در دسترس نیست"); return }
         val pg = Page(id, f.title, f.sub, buildPage(id, f.title, f.sub, listOf(Skeleton())))
+        // v13.1.2 (occasion tap): a page opened from a dialog / bottom sheet goes ON TOP of it — the open sheets are put aside and
+        // come back when this page is closed (unless the sheet itself was dismissed by the button that opened the page)
+        if (dialogs.isNotEmpty()) { pg.underDialogs = ArrayList(dialogs); dialogs.clear() }
         pg.loading = true; pg.openedAt = Ui.now; pages += pg; Ui.frame(); onPageChange?.invoke()
     }
     /** Host hook: the page on top changed (sensors / location / bars follow it; replaces the old 1 Hz poll). */
@@ -118,7 +127,8 @@ class NojumApp(val host: UiHost) : UiSurface {
         val content = try { f.build(this) } catch (t: Throwable) { onError?.invoke("feature ${p.id}", t); return }
         p.sv = buildPage(p.id, p.title, p.sub, content); p.sv.pos = pos; Ui.frame()
     }
-    fun closeFeature(): Boolean { val p = pages.removeLastOrNull() ?: return false; closing = p; p.anim.target = 0f; Ui.frame(); onPageChange?.invoke(); return true }
+    fun closeFeature(): Boolean { val p = pages.removeLastOrNull() ?: return false; closing = p
+        p.underDialogs?.filter { !it.closing }?.forEach { d -> d.w = w; d.h = h; d.measure(w); dialogs += d }; p.underDialogs = null; p.anim.target = 0f; Ui.frame(); onPageChange?.invoke(); return true }
     /** Error sink (Android host logs it). */
     var onError: ((String, Throwable) -> Unit)? = null
 
@@ -188,7 +198,7 @@ class NojumApp(val host: UiHost) : UiSurface {
         if (topP != null && closing == null && topP.anim.value >= .999f && kotlin.math.abs(topP.anim.vel) < .01f && dialogs.isEmpty()) {
             drawPage(g, topP.sv, 1f, covered = false); drawToast(g); return
         }
-        if (Simple.on) g.exact { e -> e.rect(0f, 0f, w, h, Simple.BG) } else if (SeasonFx.external) backdropScroll = sv.pos else bg.draw(g, w, h, sv.pos)
+        if (Simple.on) g.exact { e -> Simple.paintBg(e, w, h) } else if (SeasonFx.external) backdropScroll = sv.pos else bg.draw(g, w, h, sv.pos)
         val t = trans.step().coerceIn(0f, 1f)
         if ((t < 1f || kotlin.math.abs(trans.value - 1f) > .003f || kotlin.math.abs(trans.vel) > .01f) && prev >= 0) { Ui.frame()
             // M3 shared-axis X (RTL): outgoing fades out over the first 35 % while moving 30 dp, incoming fades in and travels 30 dp

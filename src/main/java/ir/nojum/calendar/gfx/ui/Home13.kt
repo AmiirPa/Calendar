@@ -88,9 +88,9 @@ object Home13 {
         val ev = (Tri.eventsFor(0, jdn) + Tri.extraFor(0, jdn)).distinctBy { it.title.trim() }
         val rows = ArrayList<Node>()
         if (ev.isEmpty()) rows += ListItem("مناسبتی ثبت نشده", "تقویم رسمی و مناسبت‌های تکمیلی", "event")
-        for (o in ev.take(4)) rows += ListItem(ir.nojum.calendar.gfx.data.Terms.plain(o.title), if (o.holiday) "تعطیل رسمی" else Tri.kindName[o.kind.coerceIn(0, 4)],
-            if (o.holiday) "celebration" else "event", Tri.kindColor(o), chevron = true) { ExtraOccList.open(app, o) }
-        if (ev.size > 4) rows += ListItem("${Fa.d(ev.size - 4)} مناسبت دیگر", "همه در جزئیات روز", "list", chevron = true) { Cal13.openDay(app, jdn) }
+        rows.addAll(ExtraOccList.dayRows(app, ev, 4, { o -> ListItem(ir.nojum.calendar.gfx.data.Terms.plain(o.title), ExtraOccList.label(o),
+            if (o.holiday) "celebration" else "event", Tri.kindColor(o), chevron = true) { ExtraOccList.open(app, o) } },
+            { n -> ListItem("${Fa.d(n)} مناسبت دیگر", "همه در جزئیات روز", "list", chevron = true) { Cal13.openDay(app, jdn) } }))
         return ListCard(rows, "مناسبت‌های امروز")
     }
 

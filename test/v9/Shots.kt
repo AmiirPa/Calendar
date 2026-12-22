@@ -23,7 +23,7 @@ object Shots {
         fun g() = AwtG2(img, sc)
         var fstep = 16L
         fun frame(ms: Long) { var left = ms; while (left > 0) { val d = minOf(fstep, left); Ui.now += d; Ui.dt = d / 1000f; val gg = g(); app.draw(gg); gg.g2.dispose(); left -= d } }
-        var checkTotal = 0; val checkLog = StringBuilder()
+        var checkTotal = 0; val checkLog = StringBuilder(); var topFails = 0
         fun shot(name: String) { val gg = g(); Measure.g = gg; AwtG2.Check.reset(); AwtG2.Check.on = System.getProperty("check") != null
             app.draw(gg); gg.g2.dispose(); AwtG2.Check.on = false
             if (!name.startsWith("f_")) ImageIO.write(img, "png", File(out, "$name.png")) else { val sm = BufferedImage(540, 1170, BufferedImage.TYPE_INT_RGB); val sg = sm.createGraphics(); sg.drawImage(img, 0, 0, 540, 1170, null); sg.dispose(); ImageIO.write(sm, "jpg", File(out, "$name.jpg")) }
@@ -76,6 +76,13 @@ object Shots {
                 "tap" -> { val x = a[1].toFloat(); val y = a[2].toFloat(); app.touch(TouchEvent(Ev.DOWN, x, y, Ui.now)); frame(50); app.touch(TouchEvent(Ev.UP, x, y, Ui.now)); frame(200) }
                 "back" -> app.back()
                 "sysfont" -> { Simple.sysFont = a[1].toFloat(); app.rebuild() }   // v13.1.1 «حالت ساده» follows the phone font size
+                // v13.1.2 occasion-tap harness: open the day bottom sheet, tap the n-th tappable occasion row of the top surface, assert the top surface
+                "daysheet" -> { Cal13.daySheet(app, DayCache.todayJdn(host.settings, clock) + (a.getOrNull(1)?.toInt() ?: 0)); frame(400) }
+                "listtap" -> { val rows = ArrayList<ListItem>(); fun walk(n: Node) { if (n is ListItem && n.onTap != null && n.chevron) rows += n; for (k in n.kids) walk(k) }
+                    walk(app.topNode); val i = a.getOrElse(1) { "0" }.toInt(); val r = rows.getOrNull(i)
+                    println("listtap $i/${rows.size}: ${r?.title}"); r?.onTap?.invoke(); frame(700) }
+                "top" -> { val want = a.getOrElse(1) { "" }; val got = app.topSurface; val ok = got.startsWith(want)
+                    println((if (ok) "TOP OK " else "TOP FAIL ") + "want=$want got=$got"); if (!ok) topFails++ }
                 "simpleday" -> Simple.openDay(app, DayCache.todayJdn(host.settings, clock) + (a.getOrNull(1)?.toInt() ?: 0))
                 "home" -> { a.getOrNull(1)?.let { CleanHome.view = it.toInt() }; a.getOrNull(2)?.let { CleanHome.cal = it.toInt(); CleanHome.shownY = 0 }; app.rebuild() }
                 "simplew" -> {   // v13.1.1 «حالت ساده»: widgets 2×2 / 4×2 and the notification line, light + dark (+ launcher previews)
@@ -321,6 +328,7 @@ object Shots {
                 else -> println("?? $cmd")
             }
         }
+        if (topFails > 0) { println("TOP ASSERT FAILURES: $topFails"); System.exit(3) }
         if (System.getProperty("check") != null) { File(out, "check").mkdirs(); File(out, "check/${System.getProperty("check")}.txt").writeText(checkLog.toString()); println("CHECK total issues: $checkTotal") }
         System.exit(0)
     }

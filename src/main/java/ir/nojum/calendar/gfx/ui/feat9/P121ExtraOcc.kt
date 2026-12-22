@@ -134,7 +134,7 @@ object ExtraOccMain {
             ix[k]?.let { cand.addAll(it) }
         val off = off()
         val r = cand.mapNotNull { e -> val vis = e.paths.filter { pa -> pa.substringBefore('>') !in off }
-            if (vis.isEmpty()) null else ir.nojum.calendar.gfx.data.Occasion(e.event.lineSequence().first().trim(), false, 4, e.id, if (e.month == 0) 3 else e.ty, pretty(vis[0]), e.manba, e.dsc, e.year) }
+            if (vis.isEmpty()) null else ir.nojum.calendar.gfx.data.Occasion(e.event.lineSequence().first().trim(), false, 4, e.id, if (e.month == 0) 3 else e.ty, pretty(vis[0]), e.manba, e.dsc, e.year, if (e.day == 0) 30 else maxOf(1, e.tekrar)) }
             .distinctBy { it.title }.sortedWith(compareBy({ if (it.year == 0) 0 else 1 }, { it.year }))
         synchronized(cache) { if (cache.size > 800) cache.clear(); cache[jdn] = r }
         return r
