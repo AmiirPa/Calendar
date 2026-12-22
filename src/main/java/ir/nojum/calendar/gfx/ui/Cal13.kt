@@ -30,29 +30,13 @@ object Cal13 {
     }
 
     private fun monthCard(app: NojumApp, today: Int): Node {
-        val s = app.s; val c = CleanHome.cal; val y = CleanHome.shownY; val mo = CleanHome.shownM
-        val start = Tri.monthStart(s, c, y, mo); val len = Tri.monthLen(s, c, y, mo)
-        val ws = s.weekStart.coerceIn(0, 2); val lead = Math.floorMod(CalMath.weekdaySat0(start) - ws, 7)
-        val rowH = 64f; val top = 104f
-        lateinit var node: MonthGrid
-        node = MonthGrid(app, today, top, rowH) { x, yy ->
-            val w = node.w; val tw = Measure.g?.textWidth("امروز", M3.T.LABEL_L, 3)?.plus(52f) ?: 110f
-            if (MonthGrid.isMoving) return@MonthGrid   // review 2-H2: no cell taps while the pager moves
-            if (yy < 56f) {
-                when { x < tw -> { CleanHome.selJdn = today; val d = Tri.ymd(s, c, today); CleanHome.shownY = d[0]; CleanHome.shownM = d[1]; app.rebuild() }
-                    // review 2-L10 (one RTL convention app-wide): the outer, left-pointing chevron is NEXT, the inner one PREVIOUS
-                    x < tw + 48f -> CleanHome.shiftMonth(app, 1)
-                    x < tw + 96f -> CleanHome.shiftMonth(app, -1) }
-            } else if (yy > top - 6f) {
-                val cw = w / 7f; val col = ((w - x) / cw).toInt().coerceIn(0, 6); val row = ((yy - top) / rowH).toInt()   // review 2-M7: the hit boundary is the drawn divider
-                val i = row * 7 + col - lead
-                // a tap on a day opens its details sheet (selection moves with the morph); the full day page is one tap away there
-                if (i in 0 until len) { val j = start + i; CleanHome.selJdn = j; Ui.haptic(); app.rebuild(); daySheet(app, j) }
-            }
-        }
+        val node = MonthGrid(app, today, 104f, 64f, MonthPager.cal, CleanHome.cal.coerceIn(0, 2)) { j -> openDaySheet(app, j) }
         // horizontal swipe on the grid changes the month (RTL: swipe right → next)
         return cleanCard(node, 14f)
     }
+
+    /** A tap on a day in a month grid (calendar tab or Home card): select it (the selection glides there) and open its sheet. */
+    fun openDaySheet(app: NojumApp, j: Int) { CleanHome.selJdn = j; Ui.haptic(); app.rebuild(); daySheet(app, j) }
 
     /** Selected day's occasions (f3 «مناسبت‌های امروز») with a button into the day page. */
     private fun dayCard(app: NojumApp, today: Int): Node {

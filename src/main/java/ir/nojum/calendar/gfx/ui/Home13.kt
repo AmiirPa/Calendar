@@ -300,28 +300,13 @@ object Home13 {
 
     // ------------------------------------------------------------------ month mini grid
     private fun monthTile(app: NojumApp, today: Int): Node {
-        val s = app.s; val c = s.calPrimary.coerceIn(0, 2); val d = Tri.ymd(s, c, today)
-        val start = Tri.monthStart(s, c, d[0], d[1]); val len = Tri.monthLen(s, c, d[0], d[1])
-        val ws = s.weekStart.coerceIn(0, 2)
-        val lead = Math.floorMod(CalMath.weekdaySat0(start) - ws, 7); val rows = (lead + len + 6) / 7
-        val hh = 56f + 28f + rows * 38f + 10f
-        return tile(hh, minuteKey = false, onTap = { app.select(1) }) { g, w, h ->
-            val m = M3.c
-            g.exact { e ->
-                e.textFit("${Tri.monthName(c, d[1])} ${Fa.d(d[0])}", w - 18f, 30f, w * .6f, M3.T.TITLE_M + 1f, m.onSurface, 1, 2)
-                Icons.draw(e, "chevron", 26f, 30f, 18f, m.onSurfaceVariant, 2f)
-                val cw = (w - 20f) / 7f; val x0 = w - 10f
-                for (k in 0 until 7) { val wd = (ws + k) % 7; e.text(Fa.weekdays[wd].take(1), x0 - (k + .5f) * cw, 66f, M3.T.LABEL_M, if (Tri.weekendCol(c, wd)) m.holiday else m.onSurfaceVariant, 0, 1) }
-                for (i in 0 until len) {
-                    val jdn = start + i; val p = lead + i; val col = p % 7; val row = p / 7
-                    val cx = x0 - (col + .5f) * cw; val cy = 96f + row * 38f
-                    val isT = jdn == today; val hol = Tri.holidayIn(c, jdn)
-                    if (isT) e.fillPath(Shapes.scallop(cx, cy, 17f), m.primary)
-                    e.text(Fa.d(i + 1), cx, cy, M3.T.BODY_M + .5f, if (isT) m.onPrimary else if (hol) m.holiday else m.onSurface, 0, if (isT) 2 else 1)
-                    if (!isT && Tri.eventsFor(c, jdn).isNotEmpty()) e.circle(cx, cy + 13f, 2f, if (hol) m.holiday else m.tertiary)
-                }
-            }
-        }
+        // v13.1.3 (owner report: the Home month could not be swiped, one «>» only, weak graphics): the same pager grid as the
+        // calendar tab on its own month state — horizontal swipe pages the month (RTL: right → next) with the spring, a vertical
+        // drag still scrolls Home; «امروز» + previous / next arrows; month span of the other calendars; a tap on a day opens its sheet
+        val c = app.s.calPrimary.coerceIn(0, 2)
+        MonthPager.syncHome(app.s, c, today)
+        val node = MonthGrid(app, today, 104f, 56f, MonthPager.home, c) { j -> Cal13.openDaySheet(app, j) }
+        return GlassCard(node, pad = 14f, radius = 24f)
     }
 
     // ------------------------------------------------------------------ quick tiles (moon / مکارم / planetary hour)
