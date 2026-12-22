@@ -15,7 +15,7 @@ object Holi {
     /** Dot types: holiday, solar/national, lunar/religious, gregorian/international, astronomical, extra, personal. */
     val TYPES = listOf("تعطیل رسمی", "ملی و شمسی", "مذهبی (قمری)", "میلادی و جهانی", "نجومی", "تکمیلی", "شخصی")
     private fun kv() = Settings.last?.kv
-    private fun aa(c: Int, bg: Int): Int { var x = c or 0xFF000000.toInt(); var i = 0
+    fun aa(c: Int, bg: Int): Int { var x = c or 0xFF000000.toInt(); var i = 0
         while (M3.contrast(x, bg) < 4.5 && i < 14) { x = C.mix(x, if (Theme.isLight) 0xFF000000.toInt() else -1, .12f); i++ }; return x }
     /** Holiday numerals / labels. */
     fun holiday(): Int { val m = M3.c; val pick = kv()?.int("hol.color", 0) ?: 0; return if (pick == 0) m.holiday else aa(pick, m.tile) }
@@ -23,8 +23,10 @@ object Holi {
     fun weekend(): Int { val m = M3.c; val pick = kv()?.int("hol.wkColor", 0) ?: 0; return if (pick == 0) holiday() else aa(pick, m.tile) }
     fun tint(): Boolean = kv()?.bool("hol.tint", true) ?: true
     /** review 2-H3: the HCT solves are cached per colour scheme (they cost ~60 µs each and ran for every cell on every frame). */
-    private val dotCache = HashMap<Int, Int>(); private var dotScheme: Any? = null
-    private fun defDot(t: Int): Int { val sc = M3.c; if (sc !== dotScheme) { dotCache.clear(); dotScheme = sc }
+    //  Only the HCT-solved types are cached (0 follows the user's holiday colour and 4 is a scheme role, both cheap and live).
+    private val dotCache = java.util.concurrent.ConcurrentHashMap<Int, Int>(); @Volatile private var dotScheme: Any? = null
+    private fun defDot(t: Int): Int { if (t == 0 || t == 4 || t !in 0..5) return defDot0(t)
+        val sc = M3.c; if (sc !== dotScheme) { dotCache.clear(); dotScheme = sc }
         return dotCache.getOrPut(t * 2 + (if (Theme.isLight) 1 else 0)) { defDot0(t) } }
     private fun defDot0(t: Int): Int { val dk = !Theme.isLight; return when (t) {
         0 -> holiday(); 1 -> M3.hct(255.0, 50.0, if (dk) 75.0 else 45.0); 2 -> M3.hct(150.0, 48.0, if (dk) 75.0 else 42.0)
@@ -56,9 +58,27 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
         private val phasePending = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         /** review 2-H2: true while the pager is off-centre or settling — a tap then must not map to a cell. */
         private var dragAny = false
+        /** A finger caught the page mid-settle and has not decided a direction yet: the spring must not fight it. */
+        private var held = false
         @JvmStatic val isMoving: Boolean get() = off != 0f || settling
-        /** review 2-H2: a pager left off-centre (e.g. after a rebuild mid-gesture) is reset instead of drawing forever. */
-        @JvmStatic fun resetPager() { dragAny = false; off = 0f; settling = false; target = 0f; snap.snap(0f) }
+        /** review 2-H3: per-month cell model (occasion types, holiday / weekend flags, secondary date), built once per month and
+         *  content generation instead of per cell per frame while paging. */
+        private class Cell(val types: IntArray, val offHol: Boolean, val wk: Boolean, val sd: IntArray)
+        private val model = java.util.LinkedHashMap<String, Array<Cell>>()
+    }
+    private fun cells(ym: IntArray, start: Int, len: Int, sec: Int): Array<Cell> {
+        val key = "$c|$sec|${ym[0]}|${ym[1]}|${s.weekStart}|${Ui.cacheGen}|${Tri.wk.contentHashCode()}"
+        model[key]?.let { return it }
+        if (model.size > 6) model.clear()
+        return Array(len) { i -> val jdn = start + i; val ev = Tri.eventsFor(c, jdn)
+            val types = (ev.map { Holi.typeOf(it) } + (if (Tri.extraFor(c, jdn).isNotEmpty()) listOf(5) else emptyList())).distinct().take(3).toIntArray()
+            Cell(types, ev.any { it.holiday }, Tri.weekend(c, jdn), Tri.ymd(s, sec, jdn)) }.also { model[key] = it }
+    }
+    /** review 2-M2: the secondary date under a cell never spills into its neighbours — «۱ ماه», else the month name, else the numeral. */
+    private fun cellLabel(e: G2, sd: IntArray, first: Boolean, sec: Int, maxW: Float): String {
+        if (!(sd[2] == 1 || first)) return Fa.d(sd[2])
+        val full = "${Fa.d(sd[2])} ${Tri.monthName(sec, sd[1])}"; val k = M3.T.LABEL_S * .74f
+        return when { e.textWidth(full, k, 0) <= maxW -> full; sd[2] == 1 && e.textWidth(Tri.monthName(sec, sd[1]), k, 0) <= maxW -> Tri.monthName(sec, sd[1]); else -> Fa.d(sd[2]) }
     }
     /** review 2-L3: Moon quarters are computed on a worker (not inside draw), keyed by zone + month, then the grid redraws. */
     private fun phases(start: Int, len: Int): Map<Int, Int> {
@@ -80,13 +100,18 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
             if (abs(off - target) < .6f && abs(snap.vel) < 5f) { settling = false
                 // review 2-L1: draw this frame normally (no blank frame) and switch the month right after it
                 if (target != 0f) { val k = if (target > 0f) 1 else -1; target = 0f; off = 0f; snap.snap(0f); CleanHome.shiftMonth(app, k) } else off = 0f } }   // rebuild only clears the screens; this frame goes on with the new month at off = 0
-        else if (!dragAny && off != 0f) { target = 0f; snap.snap(off); settling = true }   // review 2-H2: never stay half-dragged
+        else if (off != 0f && (!(dragAny || held) || !Ui.pointerDown)) {   // review 2-H2: never stay half-dragged (nor after a lost UP)
+            dragAny = false; held = false; target = 0f; snap.snap(off); settling = true }
         val m = M3.c
         g.exact { e ->
             // header row (title + «today» + prev / next) stays put
             val ym = months(0)
-            e.textFit("${Tri.monthName(c, ym[1])} ${Fa.d(ym[0])}", w - 6f, 26f, w - 190f, M3.T.TITLE_L, m.onSurface, 1, 3)
             val tw = e.textWidth("امروز", M3.T.LABEL_L, 3) + 52f
+            // review 2-M2: the title gets exactly the room right of the buttons (tw + 90 dp + 8 dp gap); the year is dropped before
+            // anything would run under the buttons, and the rest is clipped to that room
+            val room = w - 6f - (tw + 98f); val full = "${Tri.monthName(c, ym[1])} ${Fa.d(ym[0])}"
+            val title = if (e.textWidth(full, M3.T.TITLE_L * .74f, 3) <= room) full else Tri.monthName(c, ym[1])
+            e.save(); e.clipRect(tw + 98f, 0f, max(0f, room + 6f), 56f); e.textFit(title, w - 6f, 26f, room, M3.T.TITLE_L, m.onSurface, 1, 3); e.restore()
             e.rrect(0f, 8f, tw, 40f, 20f, m.primary); Icons.draw(e, "today2", tw - 22f, 28f, 20f, m.onPrimary); e.text("امروز", tw - 36f, 28f, M3.T.LABEL_L, m.onPrimary, 1, 3)
             for ((k, cx) in listOf(tw + 26f, tw + 70f).withIndex()) { e.circle(cx, 28f, 20f, m.surfaceContainerHigh)
                 if (k == 1) { e.save(); e.translate(cx, 28f); e.rotate(180f); Icons.draw(e, "chevron", 0f, 0f, 24f, m.onSurface); e.restore() } else Icons.draw(e, "chevron", cx, 28f, 24f, m.onSurface) }
@@ -112,6 +137,9 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
         for (r in 1 until rows) e.rect(4f, top + r * rowH, w - 8f, 1f, C.a(m.outlineVariant, .5f))
         fun pos(j: Int): FloatArray { val p = lead + (j - start); return floatArrayOf(w - (p % 7 + .5f) * cw, top + (p / 7) * rowH + 22f) }
         val tint = Holi.tint(); val hc = Holi.holiday(); val shR = minOf(cw * .42f, 19f)
+        // review 2-L11: the holiday numeral is checked against the tinted shape it sits on (not the plain tile)
+        val tintA = if (Theme.isLight) .14f else .22f; val hcOnTint = if (tint) Holi.aa(hc, C.mix(m.tile, hc or 0xFF000000.toInt(), tintA)) else hc
+        val model = cells(ym, start, len, sec)
         // selection: glides from the previously selected cell and morphs circle → cookie9 while its colour fades in
         if (main && CleanHome.selJdn in start until start + len && CleanHome.selJdn != today) {
             if (CleanHome.selJdn != selTo) { selFrom = if (selTo in start until start + len) selTo else CleanHome.selJdn; selTo = CleanHome.selJdn; selK.snap(0f); selK.target = 1f }
@@ -123,15 +151,16 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
         for (i in 0 until len) {
             val jdn = start + i; val pp = pos(jdn); val cx = pp[0]; val cy = pp[1]
             val isT = jdn == today; val isS = main && jdn == CleanHome.selJdn
-            val ev = Tri.eventsFor(c, jdn); val offHol = ev.any { it.holiday }; val wk = Tri.weekend(c, jdn)
+            val cell = model[i]; val offHol = cell.offHol; val wk = cell.wk
             if (isT) e.fillPath(Shapes.cached("cookie12", cx, cy, shR), m.primary)
-            else if (offHol && tint && !isS) e.fillPath(Shapes.cached("circle", cx, cy, shR), C.a(hc, if (Theme.isLight) .14f else .22f))
-            val nc = if (isT) m.onPrimary else if (isS) m.onSecondaryContainer else if (offHol) hc else if (wk) Holi.weekend() else m.onSurface
+            else if (offHol && tint && !isS) e.fillPath(Shapes.cached("circle", cx, cy, shR), C.a(hc, tintA))
+            val nc = if (isT) m.onPrimary else if (isS) m.onSecondaryContainer else if (offHol) (if (tint) hcOnTint else hc) else if (wk) Holi.weekend() else m.onSurface
             e.text(Fa.d(i + 1), cx, cy, M3.T.TITLE_M + 1f, nc, 0, if (offHol || isT) 1 else 3)
-            val sd = Tri.ymd(s, sec, jdn); val sl = if (sd[2] == 1 || i == 0) "${Fa.d(sd[2])} ${Tri.monthName(sec, sd[1])}" else Fa.d(sd[2])
-            e.textFit(sl, cx, cy + 25f, cw - 4f, M3.T.LABEL_S, if (offHol || wk) C.a(hc, .8f) else Theme.TEXT3, 0, 0)
+            val sl = cellLabel(e, cell.sd, i == 0, sec, cw - 4f)
+            // review 2-L11: small text keeps its full (AA-checked) colour — no alpha on the holiday label
+            e.textFit(sl, cx, cy + 25f, cw - 4f, M3.T.LABEL_S, if (offHol || wk) (if (wk && !offHol) Holi.weekend() else hc) else Theme.TEXT3, 0, 0)
             // occasion dots by type (≤ 3, centred under the secondary date)
-            val types = (ev.map { Holi.typeOf(it) } + (if (Tri.extraFor(c, jdn).isNotEmpty()) listOf(5) else emptyList())).distinct().take(3)
+            val types = cell.types
             val dx0 = cx + (types.size - 1) * 3.5f
             for ((k, t) in types.withIndex()) e.circle(dx0 - k * 7f, cy + 37f, 2.4f, Holi.dot(t))
             ph[jdn]?.let { q -> PhaseIcon.draw(e, cx + cw * .36f, cy - 15f, 4.5f, q, m.onSurfaceVariant) }
@@ -146,16 +175,16 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
         when (e.type) {
             // review 2-H2: a touch during the settle spring catches the page where it is (off0) instead of freezing it half-way
             Ev.DOWN -> { dx0 = e.x; dy0 = e.y; paging = false; decided = false; moved = false; lastX = e.x; lastT = e.time; vx = 0f
-                wasMoving = off != 0f || settling; if (settling) { settling = false; snap.snap(off) }; off0 = off }
+                wasMoving = off != 0f || settling; if (settling) { settling = false; snap.snap(off) }; off0 = off; held = off != 0f }
             Ev.MOVE -> {
                 val dx = e.x - dx0; val dy = e.y - dy0
                 if (abs(dx) > 8f || abs(dy) > 8f) moved = true
                 // review 2-M5: direction is decided from where the finger went DOWN (dy0), and a moved finger is never a header tap
-                if (!decided && dy0 > top - 30f && moved) { decided = true; paging = abs(dx) > abs(dy) || off0 != 0f; if (paging) { Ui.holdScroll = true; dragAny = true } else return false }
+                if (!decided && dy0 > top - 30f && moved) { decided = true; paging = abs(dx) > abs(dy) || off0 != 0f; held = false; if (paging) { Ui.holdScroll = true; dragAny = true } else return false }
                 if (paging) { val dt = max(1L, e.time - lastT); vx = .7f * vx + .3f * ((e.x - lastX) / dt * 1000f); lastX = e.x; lastT = e.time; off = off0 + dx; Ui.frame() }
                 else if (decided) return false
             }
-            Ev.UP, Ev.CANCEL -> {
+            Ev.UP, Ev.CANCEL -> { held = false
                 if (paging) { Ui.holdScroll = false; paging = false; dragAny = false
                     // review 2-L2: a clear fling decides first (a quick flick back cancels the page turn)
                     target = when { vx > 600f -> if (off >= 0f) w else 0f; vx < -600f -> if (off <= 0f) -w else 0f
