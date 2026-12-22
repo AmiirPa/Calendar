@@ -59,6 +59,30 @@ object Shots {
                     println("perf tap ${a.getOrElse(3) { "$x,$y" }} ui=${"%.2f".format((System.nanoTime() - t0) / 1e6)}ms") }
                 "placekb" -> { ir.nojum.calendar.gfx.ui.feat.FPick.place(app) {}; frame(500) }   // v12.3 #136: in-app keyboard place dialog
                 "open" -> app.openFeature(a[1])
+                "setgroup" -> SettingsScreen.openGroup(app, a[1])   // v13.1.6: a settings group page
+                "layoutfeat" -> {   // v13.1.6: every home feature present + its tap routes to the same page in every layout (⊇ classic)
+                    fun taps(n: Node, acc: MutableList<() -> Unit>) {
+                        when (n) { is Tile -> n.onTap?.let { acc += it }; is ListItem -> n.onTap?.let { acc += it }; is TopTitle -> n.onChip?.let { acc += it }
+                            is GlassCard -> n.onTap?.let { acc += it }; is Custom -> n.onTap?.let { acc += it }; else -> {} }
+                        for (k in n.kids) taps(k, acc) }
+                    fun norm(x: String) = x.replace(Regex("^page:day\\d+"), "page:day")
+                    val res = LinkedHashMap<String, Set<String>>(); val rep = StringBuilder()
+                    val keep = kv.str(Home13.KEY_LAYOUT, "synthesis")
+                    // classic first and twice (the first pass warms the lazily loaded occasion descriptions, so every layout sees the same data)
+                    for ((lay, nm) in listOf("classic" to "warm-up") + Home13.LAYOUTS.sortedBy { if (it.first == "classic") 0 else 1 }) {
+                        kv.put(Home13.KEY_LAYOUT, lay); app.restyle(); while (app.topSurface != "section") { if (!app.back()) break }; app.select(0); frame(200)
+                        val acc = ArrayList<() -> Unit>(); taps(app.topNode, acc)
+                        if (System.getProperty("lfdebug") != null) { fun dump(n: Node, d: Int) { rep.append("  ".repeat(d) + n.javaClass.simpleName + (if (n is ListItem) " " + n.title else "") + "\n"); for (k in n.kids) dump(k, d + 1) }; dump(app.topNode, 0) }
+                        val got = LinkedHashSet<String>()
+                        for (f in acc) { try { f() } catch (t: Throwable) { got += "ERR:" + t.javaClass.simpleName }; frame(50); got += norm(app.topSurface); if (System.getProperty("lfdebug") != null) rep.append("   tap → ${app.topSurface} dialogs=${app.dialogCount}\n"); var g = 0; while (app.topSurface != "section" && g++ < 6) app.back(); frame(30) }
+                        got.remove("section"); if (nm == "warm-up") continue; res[lay] = got; rep.append("$lay ($nm): ${acc.size} tappables → ${got.sorted()}\n") }
+                    kv.put(Home13.KEY_LAYOUT, keep); app.restyle()
+                    val base = res["classic"] ?: emptySet(); val need = setOf("page:places", "page:prayer", "page:saad122", "page:day", "page:sunscene", "page:moonring", "page:tasbih")
+                    var fail = 0
+                    for ((lay, got) in res) { val miss = (base + need) - got; val errs = got.filter { it.startsWith("ERR") }
+                        if (miss.isNotEmpty() || errs.isNotEmpty()) { fail++; rep.append("FAIL $lay missing=$miss errors=$errs\n") } else rep.append("ok   $lay (covers all ${base.size} classic routes)\n") }
+                    rep.append(if (fail == 0) "LAYOUT FEATURES PASS\n" else "LAYOUT FEATURES FAIL ($fail)\n"); File(out, "layoutfeat.txt").writeText(rep.toString()); print(rep); if (fail > 0) topFails++
+                }
                 "occtap" -> {   // occasion tap test: the same handler as every occasion row (month/day sheet/home/events): day offset, row index
                     val jd = DayCache.todayJdn(host.settings, clock) + a[1].toInt(); val evs = Tri.events(jd)
                     println("occtap day=$jd rows=" + evs.joinToString(" | ") { "${it.title}#${it.eventId}/k${it.kind}" })
@@ -369,14 +393,23 @@ object Shots {
                 }
                 "occbench" -> {   // v13.1.5: per-frame cost of the occasion scenes (hero size 380×248 dp @ device scale), java2d software raster
                     val O = ir.nojum.calendar.gfx.ui.occasion.OccasionFx; val n = a.getOrNull(1)?.toInt() ?: 120; val sb = StringBuilder()
-                    for (o in ir.nojum.calendar.gfx.ui.occasion.Occ.values()) for (v in 0..3) {
-                        if (v > 0 && o != ir.nojum.calendar.gfx.ui.occasion.Occ.MAWLID) continue
+                    // v13.1.6: every variant of every scene (each variant can be its own painting / scene)
+                    fun vmax(o: ir.nojum.calendar.gfx.ui.occasion.Occ) = when (o.name) { "MAWLID" -> 15; "MOURNING" -> 10; "QADR" -> 4; "POET" -> 2; "DAILY" -> 0; else -> 1 }
+                    val only = a.getOrNull(2)?.split(',')?.toSet()   // optional: occbench N NOWRUZ,SADEH
+                    for (o in ir.nojum.calendar.gfx.ui.occasion.Occ.values()) for (v in 0..vmax(o)) { if (only != null && o.name !in only) continue
                         val c = ir.nojum.calendar.gfx.ui.occasion.DayCtx(); c.occ = o; c.variant = v; c.dark = true; val sc0 = O.scene(o)
                         // v13.1.5: also the live layer alone (total minus the cached-background blit: at 380 dp the layer is drawn scaled ×1.056, which
                         // Java2D does per pixel in software — on Android that blit is a hardware drawBitmap)
-                        val ts = LongArray(n); val lv = LongArray(n); for (i in 0 until n + 20) { val gg = g(); val b0 = ir.nojum.calendar.test.f.PERF_BLIT; val t0 = System.nanoTime(); O.drawScene(gg, sc0, c, 0f, 0f, 380f, 248f, i / 30f, 0f); val d = System.nanoTime() - t0; gg.g2.dispose(); if (i >= 20) { ts[i - 20] = d; lv[i - 20] = d - (ir.nojum.calendar.test.f.PERF_BLIT - b0) } }
+                        val ts = LongArray(n); val lv = LongArray(n); for (i in 0 until n + 40) { val gg = g(); val b0 = ir.nojum.calendar.test.f.PERF_BLIT; val t0 = System.nanoTime(); O.drawScene(gg, sc0, c, 0f, 0f, 380f, 248f, i / 30f, 0f); val d = System.nanoTime() - t0; gg.g2.dispose(); if (i >= 40) { ts[i - 40] = d; lv[i - 40] = d - (ir.nojum.calendar.test.f.PERF_BLIT - b0) } }
                         ts.sort(); lv.sort(); sb.append("%-18s v%d mean %.2f ms  p95 %.2f ms  live layer mean %.2f p95 %.2f ms\n".format(o.name, v, ts.average() / 1e6, ts[(n * 95) / 100] / 1e6, lv.average() / 1e6, lv[(n * 95) / 100] / 1e6)) }
                     File(out, "occbench.txt").writeText(sb.toString()); print(sb)
+                }
+                "occ" -> {   // v13.1.6: one occasion scene at hero size (380×248 dp): occ OCC variant hijriMonth hijriDay light|dark name [t]
+                    val O = ir.nojum.calendar.gfx.ui.occasion.OccasionFx; val c = ir.nojum.calendar.gfx.ui.occasion.DayCtx()
+                    c.occ = ir.nojum.calendar.gfx.ui.occasion.Occ.valueOf(a[1]); c.variant = a[2].toInt(); c.hm = a[3].toInt(); c.hd = a[4].toInt(); c.dark = a[5] == "dark"
+                    val tt = a.getOrNull(7)?.toFloat() ?: 3.1f
+                    val im2 = BufferedImage((380 * sc).toInt(), (248 * sc).toInt(), BufferedImage.TYPE_INT_ARGB); val gg = AwtG2(im2, sc); Measure.g = gg
+                    O.drawScene(gg, O.scene(c.occ), c, 0f, 0f, 380f, 248f, tt, 24f); gg.g2.dispose(); ImageIO.write(im2, "png", File(out, a[6] + ".png")); println("occ " + a[6])
                 }
                 "w" -> { val wd = a[1].toFloat(); run { val gg = g(); Measure.g = gg; app.layout(wd, pxH / sc, 30f, 18f); gg.g2.dispose() } }
                 else -> println("?? $cmd")
