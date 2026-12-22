@@ -314,9 +314,9 @@ object Notifier {
             val st = V6Android.style(kv, t.isHolidayToday)
             val d = ctx.resources.displayMetrics.density; val wDp = (ctx.resources.displayMetrics.widthPixels / d - 56f).coerceIn(220f, 460f)
             val line1 = nextP?.let { DateFmt.digits(NotifV8.countdown(it, now)) } ?: sub8
-            val sm = art(ctx, (wDp * d).toInt(), (NotifV8.COLLAPSED_MAX * d).toInt()) { g -> Measure.g = g; NotifV8.collapsed(g, wDp, NotifV8.COLLAPSED_MAX, st, data, line1) }
+            val sm = art(ctx, (wDp * d).toInt(), (NotifV8.COLLAPSED_MAX * d).toInt()) { g -> Measure.using(g) { NotifV8.collapsed(g, wDp, NotifV8.COLLAPSED_MAX, st, data, line1) } }   // review 2-M6
             val (_, hB) = NotifV8.plan(null, wDp, st, data)
-            val bg = art(ctx, (wDp * d).toInt(), (hB * d).toInt()) { g -> Measure.g = g; NotifV8.expanded(g, wDp, hB, st, data) }
+            val bg = art(ctx, (wDp * d).toInt(), (hB * d).toInt()) { g -> Measure.using(g) { NotifV8.expanded(g, wDp, hB, st, data) } }
             val rv = RemoteViews(ctx.packageName, R.layout.notif_body); rv.setImageViewBitmap(R.id.notif_image, sm)
             val rb = RemoteViews(ctx.packageName, R.layout.notif_body); rb.setImageViewBitmap(R.id.notif_image, bg)
             b.setContentTitle(title8).setContentText(line1)

@@ -22,6 +22,8 @@ class Starfield(seed: Long = 1405L) {
     var animate = true
 
     fun draw(g: G2, w: Float, h: Float, scroll: Float, now: Long = Ui.now, dt: Float = Ui.dt, rt: Boolean = false, fx: Boolean = true) {
+        // Settings › پویانمایی › «پس‌زمینه» (motion.area.background) really stops the twinkle and the meteors
+        @Suppress("NAME_SHADOWING") val animate = this.animate && Motion.on("background")
         if (Ui.lite && !rt) { lite(g, w, h); if (fx && Motion.on("weather")) SeasonFx.draw(g, w, h, dt, now, rt); return }   // v13.1.1: weather effects also in lite
         if (Theme.clean) {   // v9 clean: calm lavender (light) or ink (dark) wash, no decorative stars
             // v13: M3 backdrop role (tonal neutral of the seed; the season / wallpaper tint comes through the scheme itself)

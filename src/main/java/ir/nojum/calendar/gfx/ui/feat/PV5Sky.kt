@@ -257,7 +257,7 @@ object SkyPainter {
                 }
                 i++
             }
-            if (!Ui.lite) Ui.ambient()
+            if (!Ui.lite && Motion.on("sky")) Ui.ambient()   // Settings › پویانمایی › «آسمان» (motion.area.sky)
         }
         // meteor (shooting star) every ~9 s at night
         if (false && op.meteors && starA > .6f && !Ui.lite) {   // v8: random meteors removed (not real data)

@@ -24,7 +24,8 @@ for f, s in src.items():
         if re.search(r'\.' + p + r'\b(?!\s*=[^=])', s): readers[k].add(rel)
 # dynamic-key families read through a prefix (per-type notification settings, per-widget overrides, per-prayer flags …)
 PREFIX_READ = ['n8.p.', 'notif.t.', 'nt.', 'w9.', 'adhan.', 'astro.n.', 'kw.', 'occx.', 'home13.', 'aod.', 'occ.cat.', 'pr.']
-ALLOW = {}
+ALLOW = {'migrate.offered': 'tombstone: marks the removed 13.1.1 launch sheet as handled (checked by test/v13/LaunchTest.kt)',
+         'simple.offered': 'tombstone: marks the removed 13.1.1 «حالت ساده» offer as handled (checked by test/v13/LaunchTest.kt)'}
 rows = []; bad = []
 for k in sorted(writers):
     rd = readers.get(k, set())

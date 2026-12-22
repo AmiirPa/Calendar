@@ -77,6 +77,8 @@ object Ui {
     /** Wakes the render loop from a worker thread (set by the Android host view). */
     @JvmStatic var poke: (() -> Unit)? = null
     fun haptic() { host?.haptic() }
+    /** review 2-M6: the Activity calls this from onDestroy so the static toolkit does not keep a destroyed Activity / view alive. */
+    fun detach(h: UiHost) { if (host === h) { host = null; poke = null } }
 }
 
 /** Services the platform provides to the pure UI (Android Activity or JVM harness). */
@@ -212,6 +214,8 @@ class TouchRouter(val root: () -> Node) {
                 return target != null
             }
             else -> {
+                // a gesture no node took still ends here: the finger is up (else a card keeps refusing its cache)
+                if (e.type == Ev.UP || e.type == Ev.CANCEL) Ui.pointerDown = false
                 val t = target ?: return false
                 if (e.type == Ev.MOVE) {
                     val ti = chain.indexOf(t)

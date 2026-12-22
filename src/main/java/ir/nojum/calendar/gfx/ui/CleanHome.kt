@@ -196,7 +196,7 @@ object CleanHome {
                 // v13.1.4: live hero also in lite (OccasionFx.frameIntervalMs); cached still only with motion off
                 if (!O.animating) { val key = "occlite|${DayCache.todayJdn(s, nowE)}|${O.stillKey()}|${w.toInt()}x${h.toInt()}|${Theme.paletteKey}|${Theme.isLight}|${java.time.Instant.ofEpochMilli(nowE).atZone(zoneNow).hour}"
                     g.exact { e -> e.cached(key, 0f, 0f, w, h) { c -> O.draw(c, 0f, 0f, w, h, 12f, 20f) } } }
-                else g.exact { e -> if (O.draw(e, 0f, 0f, w, h, HomeClock.sec(), 20f)) O.requestFrame() } }
+                else g.exact { e -> val mo = Motion.on("occasion"); if (O.draw(e, 0f, 0f, w, h, if (mo) HomeClock.sec() else 12f, 20f) && mo) O.requestFrame() } }   // hero animates while «حرکت › مناسبت» is on (no idle stop)
         }
         out += zikrPill(app, CalMath.weekdaySat0(today))
         out += prayerCard(app, t)
@@ -283,7 +283,8 @@ object CleanHome {
             val cells = cells7(tt)
             // next: first cell later than now (tomorrow mode: the first cell of tomorrow); a midnight before 12:00 is after 24:00
             var ni = -1
-            if (tmrw) ni = 0 else for (i in 0 until 7) { val m0 = cells[i]; if (m0 < 0) continue; val m = if (i == 6 && m0 < 720) m0 + 1440 else m0; if (m > nowMin) { ni = i; break } }
+            // review 2-L6: in tomorrow mode the first time that exists (a missing Fajr at high latitudes is -1)
+            if (tmrw) ni = (0 until 7).firstOrNull { cells[it] >= 0 } ?: 0 else for (i in 0 until 7) { val m0 = cells[i]; if (m0 < 0) continue; val m = if (i == 6 && m0 < 720) m0 + 1440 else m0; if (m > nowMin) { ni = i; break } }
             val place = app.s.placeName
             val l1 = (if (tmrw) "اوقات فردا (" else "اوقات شرعی (") + place + ")"; val l1w = min(w * .58f, g.textWidth(l1, 12.5f, 2) + 24f)
             g.rrect(w - l1w, 0f, l1w, 30f, 15f, if (tmrw) C.a(Theme.accent2, .22f) else Theme.CHIP); g.textFit(l1, w - l1w / 2, 15f, l1w - 16f, 12.5f, Theme.TEXT, 0, 2)
@@ -369,8 +370,9 @@ object CleanHome {
             g.text(mName, w - 16f, 26f, msz, Theme.accent, 1, 2)
             g.text(Fa.d(shownY), 16f, 26f, 20f, Theme.accent, -1, 2)
             val rx = minOf(w * .5f + 54f, w - 16f - tw - 16f); val lx = maxOf(w * .5f - 54f, 16f + yw + 16f)
-            Icons.draw(g, "chevron", rx, 26f, 18f, Theme.TEXT2, 2f)
-            g.save(); g.translate(lx, 26f); g.rotate(180f); Icons.draw(g, "chevron", 0f, 0f, 18f, Theme.TEXT2, 2f); g.restore()
+            // review 2-L10: right = previous (›), left = next (‹)
+            g.save(); g.translate(rx, 26f); g.rotate(180f); Icons.draw(g, "chevron", 0f, 0f, 18f, Theme.TEXT2, 2f); g.restore()
+            Icons.draw(g, "chevron", lx, 26f, 18f, Theme.TEXT2, 2f)
             // both months of every other calendar in the header (secondary ranges)
             val end = start + len - 1
             val sub = listOf(0, 1, 2).filter { it != c }.joinToString(" · ") { k -> val a = Tri.ymd(s, k, start); val b = Tri.ymd(s, k, end)
@@ -443,8 +445,8 @@ object CleanHome {
         val node = Custom(150f) { g, w, h ->
             val r = Tri.ymd(s, cal, w0); val r2 = Tri.ymd(s, cal, w0 + 6)
             g.text("${Fa.d(r[2])} ${Tri.monthName(cal, r[1])} تا ${Fa.d(r2[2])} ${Tri.monthName(cal, r2[1])} ${Fa.d(r2[0])}", w / 2, 14f, 13.5f, Theme.TEXT, 0, 2)
-            Icons.draw(g, "chevron", w - 10f, 14f, 18f, Theme.TEXT2, 2f)
-            g.save(); g.translate(10f, 14f); g.rotate(180f); Icons.draw(g, "chevron", 0f, 0f, 18f, Theme.TEXT2, 2f); g.restore()
+            g.save(); g.translate(w - 10f, 14f); g.rotate(180f); Icons.draw(g, "chevron", 0f, 0f, 18f, Theme.TEXT2, 2f); g.restore()   // review 2-L10
+            Icons.draw(g, "chevron", 10f, 14f, 18f, Theme.TEXT2, 2f)
             val cw = (w - 6f * 5f) / 7f
             for (i in 0 until 7) {
                 val j = w0 + i; val x = w - (i + 1) * cw - i * 5f; val y = 34f; val ch = 112f
@@ -480,8 +482,9 @@ object CleanHome {
             val yw = g.textWidth(Fa.d(b[0]), 18f, 2)
             g.textFit(range, w - 44f, h / 2, w - 44f - 52f - yw - 16f, 19f, Theme.accent, 1, 2)
             g.text(Fa.d(b[0]), 44f, h / 2, 18f, Theme.accent, -1, 2)
-            Icons.draw(g, "chevron", w - 20f, h / 2, 18f, Theme.TEXT2, 2f)
-            g.save(); g.translate(20f, h / 2); g.rotate(180f); Icons.draw(g, "chevron", 0f, 0f, 18f, Theme.TEXT2, 2f); g.restore()
+            // review 2-L10: right = previous (›), left = next (‹)
+            g.save(); g.translate(w - 20f, h / 2); g.rotate(180f); Icons.draw(g, "chevron", 0f, 0f, 18f, Theme.TEXT2, 2f); g.restore()
+            Icons.draw(g, "chevron", 20f, h / 2, 18f, Theme.TEXT2, 2f)
         }
         n.onTapAt = { x, _ -> if (x > n.w - 50f) { selJdn -= 7; app.rebuild() } else if (x < 50f) { selJdn += 7; app.rebuild() } }
         return n
@@ -527,8 +530,9 @@ object CleanHome {
             g.textFit("${Fa.d(d[2])} ${Tri.monthName(cal, d[1])} ${Fa.d(d[0])}", w / 2, 50f, w - 80f, 24f, if (hol) Theme.RED else Theme.accent, 0, 2)
             val others = listOf(0, 1, 2).filter { it != cal }
             for ((k, o) in others.withIndex()) g.textFit("${Tri.calName[o]}: ${Tri.fmt(s, o, selJdn)}", if (k == 0) w * .74f else w * .26f, 92f, w * .48f - 6f, 12.5f, Theme.TEXT2, 0, 1, .7f)
-            Icons.draw(g, "chevron", w - 16f, 50f, 20f, Theme.TEXT2, 2f)
-            g.save(); g.translate(16f, 50f); g.rotate(180f); Icons.draw(g, "chevron", 0f, 0f, 20f, Theme.TEXT2, 2f); g.restore()
+            // review 2-L10: right = previous (›), left = next (‹)
+            g.save(); g.translate(w - 16f, 50f); g.rotate(180f); Icons.draw(g, "chevron", 0f, 0f, 20f, Theme.TEXT2, 2f); g.restore()
+            Icons.draw(g, "chevron", 16f, 50f, 20f, Theme.TEXT2, 2f)
         }
         n.onTapAt = { x, _ -> if (x > n.w - 50f) { selJdn--; app.rebuild() } else if (x < 50f) { selJdn++; app.rebuild() } }
         return n

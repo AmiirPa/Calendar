@@ -448,8 +448,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
     private val pokeHook: () -> Unit = { view?.postInvalidate() }
     override fun onDestroy() { try { tts?.shutdown() } catch (_: Throwable) {}; tts = null
         // review 1-L3: no static reference keeps this destroyed activity (DateService can keep the process alive for days)
-        if (Ui.host === this) Ui.host = null
-        if (Ui.poke === pokeHook) Ui.poke = null
+        Ui.detach(this); if (Ui.poke === pokeHook) Ui.poke = null   // review 2-M6
         SettingsSync.onUi = null; ticker.removeCallbacksAndMessages(null); compass(false)
         super.onDestroy() }
     private fun hasLocation() = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED

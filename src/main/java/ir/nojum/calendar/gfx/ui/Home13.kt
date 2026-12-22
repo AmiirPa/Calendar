@@ -104,8 +104,9 @@ object Home13 {
         val tomorrow = if (CleanHome.showTomorrow(app, t, nowMin)) DayCache.get(app.s, today + 1) else null
         val cells = CleanHome.cells7(tomorrow ?: t)
         var ni = -1
-        if (tomorrow != null) ni = 0 else for (i in 0 until 7) { val m0 = cells[i]; if (m0 < 0) continue; val mm = if (i == 6 && m0 < 720) m0 + 1440 else m0; if (mm > nowMin) { ni = i; break } }
-        if (ni < 0) ni = 0
+        // review 2-L6: tomorrow's first time that exists (high latitudes can leave Fajr at -1), never a missing cell
+        if (tomorrow != null) ni = (0 until 7).firstOrNull { cells[it] >= 0 } ?: 0 else for (i in 0 until 7) { val m0 = cells[i]; if (m0 < 0) continue; val mm = if (i == 6 && m0 < 720) m0 + 1440 else m0; if (mm > nowMin) { ni = i; break } }
+        if (ni < 0) ni = (0 until 7).firstOrNull { cells[it] >= 0 } ?: 0
         var d = cells[ni] + (if (tomorrow != null || (ni == 6 && cells[ni] < 720)) 1440 else 0) - nowMin; if (d < 0) d += 1440
         var prev = if (ni - 1 >= 0) cells[ni - 1] else -1; if (prev < 0) prev = nowMin - 120
         val span = ((cells[ni] + (if (cells[ni] < prev) 1440 else 0)) - prev).coerceAtLeast(1)
@@ -186,8 +187,9 @@ object Home13 {
         val tomorrow = if (CleanHome.showTomorrow(app, t, nowMin)) DayCache.get(app.s, today + 1) else null
         val cells = CleanHome.cells7(tomorrow ?: t)
         var ni = -1
-        if (tomorrow != null) ni = 0 else for (i in 0 until 7) { val m0 = cells[i]; if (m0 < 0) continue; val mm = if (i == 6 && m0 < 720) m0 + 1440 else m0; if (mm > nowMin) { ni = i; break } }
-        if (ni < 0) ni = 0
+        // review 2-L6: tomorrow's first time that exists (high latitudes can leave Fajr at -1), never a missing cell
+        if (tomorrow != null) ni = (0 until 7).firstOrNull { cells[it] >= 0 } ?: 0 else for (i in 0 until 7) { val m0 = cells[i]; if (m0 < 0) continue; val mm = if (i == 6 && m0 < 720) m0 + 1440 else m0; if (mm > nowMin) { ni = i; break } }
+        if (ni < 0) ni = (0 until 7).firstOrNull { cells[it] >= 0 } ?: 0
         var d = cells[ni] + (if (tomorrow != null || (ni == 6 && cells[ni] < 720)) 1440 else 0) - nowMin; if (d < 0) d += 1440
         // progress since the previous time (ring)
         var pi = ni - 1; var prev = if (pi >= 0) cells[pi] else -1
@@ -298,28 +300,13 @@ object Home13 {
 
     // ------------------------------------------------------------------ month mini grid
     private fun monthTile(app: NojumApp, today: Int): Node {
-        val s = app.s; val c = s.calPrimary.coerceIn(0, 2); val d = Tri.ymd(s, c, today)
-        val start = Tri.monthStart(s, c, d[0], d[1]); val len = Tri.monthLen(s, c, d[0], d[1])
-        val ws = s.weekStart.coerceIn(0, 2)
-        val lead = Math.floorMod(CalMath.weekdaySat0(start) - ws, 7); val rows = (lead + len + 6) / 7
-        val hh = 56f + 28f + rows * 38f + 10f
-        return tile(hh, minuteKey = false, onTap = { app.select(1) }) { g, w, h ->
-            val m = M3.c
-            g.exact { e ->
-                e.textFit("${Tri.monthName(c, d[1])} ${Fa.d(d[0])}", w - 18f, 30f, w * .6f, M3.T.TITLE_M + 1f, m.onSurface, 1, 2)
-                Icons.draw(e, "chevron", 26f, 30f, 18f, m.onSurfaceVariant, 2f)
-                val cw = (w - 20f) / 7f; val x0 = w - 10f
-                for (k in 0 until 7) { val wd = (ws + k) % 7; e.text(Fa.weekdays[wd].take(1), x0 - (k + .5f) * cw, 66f, M3.T.LABEL_M, if (Tri.weekendCol(c, wd)) m.holiday else m.onSurfaceVariant, 0, 1) }
-                for (i in 0 until len) {
-                    val jdn = start + i; val p = lead + i; val col = p % 7; val row = p / 7
-                    val cx = x0 - (col + .5f) * cw; val cy = 96f + row * 38f
-                    val isT = jdn == today; val hol = Tri.holidayIn(c, jdn)
-                    if (isT) e.fillPath(Shapes.scallop(cx, cy, 17f), m.primary)
-                    e.text(Fa.d(i + 1), cx, cy, M3.T.BODY_M + .5f, if (isT) m.onPrimary else if (hol) m.holiday else m.onSurface, 0, if (isT) 2 else 1)
-                    if (!isT && Tri.eventsFor(c, jdn).isNotEmpty()) e.circle(cx, cy + 13f, 2f, if (hol) m.holiday else m.tertiary)
-                }
-            }
-        }
+        // v13.1.3 (owner report: the Home month could not be swiped, one «>» only, weak graphics): the same pager grid as the
+        // calendar tab on its own month state — horizontal swipe pages the month (RTL: right → next) with the spring, a vertical
+        // drag still scrolls Home; «امروز» + previous / next arrows; month span of the other calendars; a tap on a day opens its sheet
+        val c = app.s.calPrimary.coerceIn(0, 2)
+        MonthPager.syncHome(app.s, c, today)
+        val node = MonthGrid(app, today, 104f, 56f, MonthPager.home, c) { j -> Cal13.openDaySheet(app, j) }
+        return GlassCard(node, pad = 14f, radius = 24f)
     }
 
     // ------------------------------------------------------------------ quick tiles (moon / مکارم / planetary hour)
@@ -358,7 +345,7 @@ object Home13 {
             // when motion is really off (remove animations / «پویانمایی» off)
             if (!O.animating) { val key = "occlite|${DayCache.todayJdn(s, nowE)}|${O.stillKey()}|${w.toInt()}x${h.toInt()}|${Theme.paletteKey}|${Theme.isLight}|${java.time.Instant.ofEpochMilli(nowE).atZone(zoneNow).hour}"
                 g.exact { e -> e.cached(key, 0f, 0f, w, h) { c -> O.draw(c, 0f, 0f, w, h, 12f, 0f) } } }
-            else g.exact { e -> if (O.draw(e, 0f, 0f, w, h, HomeClock.sec(), 0f)) O.requestFrame() }
+            else g.exact { e -> val mo = Motion.on("occasion"); if (O.draw(e, 0f, 0f, w, h, if (mo) HomeClock.sec() else 12f, 0f) && mo) O.requestFrame() }   // hero animates while «حرکت › مناسبت» is on (no idle stop)
         }
     }
 }
