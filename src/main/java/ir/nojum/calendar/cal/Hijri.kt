@@ -9,7 +9,7 @@ enum class HijriMode {
     TABULAR_ASTRONOMICAL,
     /** Saudi Umm al-Qura (official table 1318–1500 AH; tabular outside) */
     UMM_AL_QURA,
-    /** Iran official: published Iranian calendars 1442/08–1448/10, astronomical crescent prediction beyond, + user adjustment */
+    /** Iran official: published Iranian calendars 1442/08–1449/10, astronomical crescent prediction beyond, + user adjustment */
     IRAN,
     /** Pure astronomical prediction (crescent visibility at the reference place, Odeh criterion) */
     ASTRONOMICAL,
@@ -24,11 +24,14 @@ data class HijriDate(val year: Int, val month: Int, val day: Int, val mode: Hijr
 /**
  * Lunar Hijri (هجری قمری) calendars.
  * Iran mode: month starts follow the official Iranian calendar (Calendar Center, Institute of Geophysics, Univ. of Tehran /
- * Supreme Leader's office announcements, as printed in the official calendar and published on time.ir) for 1442/08–1448/10.
+ * Supreme Leader's office announcements, as printed in the official calendar and published on time.ir) for 1442/08–1448/10,
+ * and the official 1406 calendar of the Calendar Center (calendar.ut.ac.ir, «تقویم رسمی سال ۱۴۰۶», published 20 Aban 1405)
+ * for 1448/11–1449/10 (tools/cal/iran_hijri_starts_1406.json).
  * Outside that range months are predicted astronomically: a month begins on the day after the first evening
  * (from the 29th) on which the crescent is visible from at least one of [refPlaces] (default: six sites spread over
  * Iran — sighting anywhere in the country counts) by the Odeh (2004) criterion V ≥ [ruleMinOdehV] (default 1.0).
- * Calibrated on the 74 official month transitions 1442/09–1448/10: 70/74 (94.6 %) reproduced, the rest ±1 day;
+ * Calibrated on the 74 official month transitions 1442/09–1448/10: 70/74 (94.6 %) reproduced; against all 86 official
+ * transitions to 1449/10 (incl. the 1406 calendar) 80/86 (93.0 %), the rest ±1 day;
  * months are kept to 29/30 days. [userAdjustDays] (±1/±2) shifts every IRAN/ASTRONOMICAL date; [setMonthStart] lets
  * the app inject an announced start (e.g. from a news push) which then anchors following predictions.
  */
@@ -83,8 +86,9 @@ object Hijri {
     // ---------------- Iran official table ----------------
     private const val IR_FIRST_Y = 1442
     private const val IR_FIRST_M = 8
-    /** month starts (JDN) 1442-08 … 1448-10, from the official Iranian calendars as published on time.ir */
-    private val IR_STARTS = intArrayOf(2459289, 2459319, 2459348, 2459378, 2459408, 2459437, 2459466, 2459496, 2459526, 2459555, 2459584, 2459614, 2459643, 2459673, 2459703, 2459732, 2459762, 2459791, 2459821, 2459851, 2459880, 2459910, 2459939, 2459968, 2459998, 2460027, 2460057, 2460086, 2460116, 2460145, 2460175, 2460205, 2460235, 2460264, 2460294, 2460323, 2460352, 2460382, 2460411, 2460441, 2460470, 2460499, 2460529, 2460559, 2460589, 2460618, 2460648, 2460678, 2460707, 2460737, 2460766, 2460795, 2460824, 2460854, 2460883, 2460913, 2460943, 2460972, 2461002, 2461032, 2461062, 2461091, 2461121, 2461150, 2461179, 2461208, 2461238, 2461267, 2461297, 2461326, 2461356, 2461386, 2461416, 2461445, 2461475)
+    /** month starts (JDN) 1442-08 … 1449-10: official Iranian calendars as published on time.ir (to 1448-10) and the official
+     *  1406 calendar of the Calendar Center, Institute of Geophysics, Univ. of Tehran (1448-11 … 1449-10; tools/cal/iran_hijri_starts_1406.json) */
+    private val IR_STARTS = intArrayOf(2459289, 2459319, 2459348, 2459378, 2459408, 2459437, 2459466, 2459496, 2459526, 2459555, 2459584, 2459614, 2459643, 2459673, 2459703, 2459732, 2459762, 2459791, 2459821, 2459851, 2459880, 2459910, 2459939, 2459968, 2459998, 2460027, 2460057, 2460086, 2460116, 2460145, 2460175, 2460205, 2460235, 2460264, 2460294, 2460323, 2460352, 2460382, 2460411, 2460441, 2460470, 2460499, 2460529, 2460559, 2460589, 2460618, 2460648, 2460678, 2460707, 2460737, 2460766, 2460795, 2460824, 2460854, 2460883, 2460913, 2460943, 2460972, 2461002, 2461032, 2461062, 2461091, 2461121, 2461150, 2461179, 2461208, 2461238, 2461267, 2461297, 2461326, 2461356, 2461386, 2461416, 2461445, 2461475, 2461504, 2461534, 2461563, 2461593, 2461622, 2461651, 2461681, 2461710, 2461740, 2461770, 2461799, 2461829)
     /** index of month (y,m) in a linear month count */
     fun monthIndex(y: Int, m: Int) = y * 12 + (m - 1)
     private val IR_FIRST_IDX get() = monthIndex(IR_FIRST_Y, IR_FIRST_M)
