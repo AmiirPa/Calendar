@@ -71,7 +71,7 @@ class NojumApp(val host: UiHost) : UiSurface {
     val topSurface: String get() = if (dialogs.isNotEmpty()) "dialog:" + dialogs.last().title else pages.lastOrNull()?.let { "page:" + it.id } ?: "section"
     /** Harness: number of open dialogs and the current toast text. */
     val dialogCount: Int get() = dialogs.size
-    val toastNow: String? get() = toastText
+    val toastNow: String? get() = pendingToast ?: toastText
     private class Page(val id: String, val title: String, val sub: String, var sv: ScrollView, val anim: Spring = M3.Motion.stdSpatial(0f).also { it.target = 1f }) {
         /** v13.1.2: sheets that were open when this page was opened (restored on close). */
         var underDialogs: List<Dialog>? = null
@@ -221,6 +221,7 @@ class NojumApp(val host: UiHost) : UiSurface {
     }
 
     private fun drawToast(g: G2) {
+        pendingToast?.let { toastText = it; toastT = 0f; pendingToast = null }
         if (toastText != null) {
             toastT += Ui.dt; val a = when { toastT < .25f -> toastT / .25f; toastT > 2.2f -> (2.5f - toastT) / .3f; else -> 1f }.coerceIn(0f, 1f)
             if (toastT > 2.5f) toastText = null else {
@@ -291,7 +292,9 @@ class NojumApp(val host: UiHost) : UiSurface {
     }
 
     fun showDialog(d: Dialog) { d.onClosed = { dialogs.remove(d); Ui.frame() }; d.w = w; d.h = h; d.measure(w); dialogs += d; Ui.frame() }
-    fun toast(t: String) { toastText = t; toastT = 0f; Ui.frame() }
+    /** review 2-L8: callable from any thread — the text is handed over to the draw (UI) thread, which owns toastText / toastT. */
+    @Volatile private var pendingToast: String? = null
+    fun toast(t: String) { pendingToast = t; Ui.frame(); Ui.poke?.invoke() }
 
     /** Back press: closes a dialog, else returns to Today; false = let the system finish. */
     override fun back(): Boolean {
