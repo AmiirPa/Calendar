@@ -507,7 +507,7 @@ object SettingsScreen {
             Label("جلوه‌های فصلی (برف، باران، برگ)", 13f, Theme.TEXT2, 1, 1),
             Seg(listOf("روشن", "کاهش‌یافته", "خاموش"), s.kv.int("fx.mode", 0)) { s.kv.put("fx.mode", it); SeasonFx.configure(s.kv); Ui.frame() },
             // #64/#66: occasion & daily scenes (home banner)
-            ListItem("پویانمایی مناسبت‌ها و روزها", "بنر بالای خانه: صحنه‌ی ویژه‌ی هر مناسبت", "star",
+            ListItem("پویانمایی صفحه‌ی اول", "صحنه‌ی متحرک یلدا، نوروز و مناسبت‌های دیگر بالای صفحه‌ی اول", "star",
                 trailing = Switch(s.kv.bool("fx.occasion", true)) { s.kv.put("fx.occasion", it); ir.nojum.calendar.gfx.ui.occasion.OccasionFx.configure(s.kv); app.rebuild() }),
             ListItem("صحنه برای روزهای عادی هم", "منظره‌ی روز با آسمان و ماه واقعی", "sun",
                 trailing = Switch(s.kv.bool("fx.occasion.daily", true)) { s.kv.put("fx.occasion.daily", it); ir.nojum.calendar.gfx.ui.occasion.OccasionFx.configure(s.kv); app.rebuild() })))
