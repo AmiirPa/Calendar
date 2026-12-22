@@ -58,7 +58,8 @@ object Events {
                 note = m["note"] as? String, wiki = m["wiki"] as? String,
                 sources = (m["src"] as? List<String>) ?: emptyList(),
             )
-        }
+        }.toMutableList()
+        list.addAll(loadAdded())
         for (e in list) {
             when {
                 e.calendar == EventCalendar.ASTRONOMICAL -> astro.add(e)
@@ -75,6 +76,17 @@ object Events {
     }
 
     fun all(): List<EventDef> = load()
+
+    /** v13.1.2: supplementary «تکمیلی» occasions (assets/cal/occ_added.tsv, built by tools/occ/build_added.py). Every row carries its
+     *  issuing body, its reference (e.g. a UN General Assembly resolution) and its source page. Missing/malformed file → no rows. */
+    fun loadAdded(path: String = "cal/occ_added.tsv"): List<EventDef> = try {
+        Res.text(path).lineSequence().filter { it.isNotBlank() && !it.startsWith("#") }.mapNotNull { l ->
+            val p = l.split('\t'); if (p.size < 10 || p[1] != "gregorian") return@mapNotNull null
+            val id = p[0].toIntOrNull() ?: return@mapNotNull null; val m = p[2].toIntOrNull() ?: return@mapNotNull null; val d = p[3].toIntOrNull() ?: return@mapNotNull null
+            EventDef(id, EventCalendar.GREGORIAN, "fixed", m, d, 0, -1, 0, 0, 0, p[4], false, EventType.INTERNATIONAL, listOf("supplementary"),
+                "تکمیلی · ${p[6]} · ${p[7]}", null, listOf(p[9]))
+        }.toList()
+    } catch (_: Throwable) { emptyList() }
 
     /**
      * Occasions on civil day [jdn].
