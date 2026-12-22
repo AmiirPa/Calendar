@@ -165,7 +165,7 @@ class NojumApp(val host: UiHost) : UiSurface {
                 else -> SettingsScreen.build(this) } }
                 catch (t: Throwable) { onError?.invoke("section $i", t); mutableListOf<Node>(Header(sections[i].second, "این بخش فعلاً در دسترس نیست")) }
             val navBand = bottomInset + maxOf(nav.h, 72f) + 18f
-            screens[i] = ScrollView(Column(content, gap = 12f, pad = 16f, padTop = 8f, padBottom = 8f), topInset = topInset, bottomInset = navBand + 6f, clipBottom = navBand)   // v13.1: 16 dp margins, 12 dp gutters (one grid)
+            screens[i] = ScrollView(Column(content, gap = 12f, pad = 16f, padTop = 8f, padBottom = 8f).also { if (Motion.on("enter")) it.enterAt = Ui.now }, topInset = topInset, bottomInset = navBand + 6f, clipBottom = navBand)   // v13.1: 16 dp margins, 12 dp gutters (one grid)
             if (i == 0) screens[i]!!.let { sv -> sv.onRefresh = { Home13.refreshWeather(this); Ui.cacheGen++; rebuild() }; sv.refreshing = { Home13.wxBusy } }
         }
         val sv = screens[i]!!; sv.viewportH = h; sv.measure(w)
@@ -199,6 +199,7 @@ class NojumApp(val host: UiHost) : UiSurface {
             drawPage(g, topP.sv, 1f, covered = false); drawToast(g); return
         }
         if (Simple.on) g.exact { e -> Simple.paintBg(e, w, h) } else if (SeasonFx.external) backdropScroll = sv.pos else bg.draw(g, w, h, sv.pos)
+        if (!Motion.on("transition")) { trans.snap(1f); pages.forEach { it.anim.snap(it.anim.target) }; closing?.anim?.snap(closing!!.anim.target) }   // v13.1.2 «جابه‌جایی صفحه‌ها» off
         val t = trans.step().coerceIn(0f, 1f)
         if ((t < 1f || kotlin.math.abs(trans.value - 1f) > .003f || kotlin.math.abs(trans.vel) > .01f) && prev >= 0) { Ui.frame()
             // M3 shared-axis X (RTL): outgoing fades out over the first 35 % while moving 30 dp, incoming fades in and travels 30 dp

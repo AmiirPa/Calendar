@@ -13,6 +13,7 @@ import kotlin.math.*
  */
 object Home13 {
     private var tileSeq = 0
+    private fun w0(t: Tile) = t.w
     /** Cached tile: [paint] is rendered into a layer that changes with the minute, the palette and async-globe completions. */
     private fun tile(h: Float, minuteKey: Boolean = true, fill: (() -> Int)? = null, onTap: (() -> Unit)? = null, paint: (G2, Float, Float) -> Unit): Tile {
         val id = tileSeq++
@@ -69,10 +70,9 @@ object Home13 {
     // ------------------------------------------------------------------ v13.1 today header (full width, 3 calendars)
     private fun todayTile(app: NojumApp, jdn: Int): Node = tile(128f, onTap = { Cal13.openDay(app, jdn) }) { g, w, h ->
         val m = M3.c; val s = app.s; val c = s.calPrimary.coerceIn(0, 2)
-        val d = Tri.ymd(s, c, jdn); val hol = Tri.holidayIn(0, jdn); val col = if (hol) m.holiday else m.primary
+        val d = Tri.ymd(s, c, jdn); val hol = Tri.holidayIn(0, jdn)
         g.exact { e ->
-            val big = Fa.d(d[2]); val bw = minOf(96f, e.textWidth(big, M3.T.DISPLAY_L, 1) + 8f)
-            e.textFit(big, w - 16f, h / 2 + 2f, bw, M3.T.DISPLAY_L, col, 1, 1)
+            val big = Fa.d(d[2]); val bw = minOf(96f, e.textWidth(big, M3.T.DISPLAY_L, 1) + 8f)   // the number itself is drawn by the live layer (count-up)
             val x = w - 16f - bw - 12f; val tw = x - 16f
             e.textFit("${Fa.weekdays[CalMath.weekdaySat0(jdn)]} ${Tri.monthName(c, d[1])} ${Fa.d(d[0])}", x, 36f, tw, M3.T.TITLE_L, m.onSurface, 1, 1, .7f)
             val o1 = (c + 1) % 3; val o2 = (c + 2) % 3
@@ -81,7 +81,10 @@ object Home13 {
             if (hol) { val lb = Tri.offLabel(0, jdn); val pw = e.textWidth(lb, M3.T.LABEL_M, 3) + 20f
                 e.rrect(16f, 16f, pw, 24f, 12f, m.errorContainer); e.text(lb, 16f + pw / 2, 28f, M3.T.LABEL_M, m.onErrorContainer, 0, 3) }
         }
-    }
+    }.also { t -> t.live = { g, w, h ->   // v13.1.2 motion: the day number counts up the first time the home shows it
+        val m = M3.c; val s = app.s; val c = s.calPrimary.coerceIn(0, 2); val d = Tri.ymd(s, c, jdn); val col = if (Tri.holidayIn(0, jdn)) m.holiday else m.primary
+        g.exact { e -> val big = Fa.d(d[2]); val bw = minOf(96f, e.textWidth(big, M3.T.DISPLAY_L, 1) + 8f)
+            e.textFit(Fa.d(Motion.countUp("today$jdn", d[2], from = 1)), w - 16f, h / 2 + 2f, bw, M3.T.DISPLAY_L, col, 1, 1) } } }
 
     // ------------------------------------------------------------------ v13.1 today's occasions (real list, every row opens)
     private fun eventsCard(app: NojumApp, jdn: Int): Node {
@@ -95,7 +98,7 @@ object Home13 {
     }
 
     // ------------------------------------------------------------------ v13.1 prayer times: one row, next highlighted + wavy progress
-    private fun prayerRow(app: NojumApp, t: TodayInfo): Node = tile(152f, onTap = { openOr(app, "prayer", "اوقات شرعی") }) { g, w, h ->
+    private fun prayerRow(app: NojumApp, t: TodayInfo): Node { var wf = 0f; return tile(152f, onTap = { openOr(app, "prayer", "اوقات شرعی") }) { g, w, h ->
         val m = M3.c
         val today = DayCache.todayJdn(app.s, app.nowMs()); val nowMin = CleanHome.nowMinutes(app)
         val tomorrow = if (CleanHome.showTomorrow(app, t, nowMin)) DayCache.get(app.s, today + 1) else null
@@ -118,15 +121,14 @@ object Home13 {
             val left = (if (d >= 60) "${Fa.d(d / 60)} ساعت و " else "") + "${Fa.d(d % 60)} دقیقه تا $name"
             val leftS = if (e.textWidth(left, M3.T.LABEL_L, 3) * .7f <= room) left else (if (d >= 60) "${Fa.d(d / 60)}:${Fa.d(String.format(java.util.Locale.US, "%02d", d % 60))}" else "${Fa.d(d % 60)} دقیقه") + " تا $name"
             e.textFit(leftS, 16f, 30f, room, M3.T.LABEL_L, m.primary, -1, 3, .7f)
-            // M3E wavy linear progress toward the next time
-            Paint13.wavy(e, 16f, 54f, w - 32f, frac, m.primary, m.secondaryContainer)
+            wf = frac   // M3E wavy linear progress toward the next time: drawn by the live layer (flows while motion is on)
             val n = 7; val cw = (w - 16f) / n
             for (i in 0 until n) { val cx = w - 8f - cw * (i + .5f); val hot = i == ni
                 if (hot) e.rrect(cx - cw / 2 + 2f, 72f, cw - 4f, 64f, 16f, m.primaryContainer)
                 e.textFit(CleanHome.shortPrayer7[i], cx, 92f, cw - 6f, M3.T.LABEL_M, if (hot) m.onPrimaryContainer else m.onSurfaceVariant, 0, 3, .7f)
                 e.textFit(minToFa(cells[i]), cx, 118f, cw - 6f, M3.T.TITLE_S, if (hot) m.onPrimaryContainer else m.onSurface, 0, if (hot) 1 else 3, .7f) }
         }
-    }
+    }.also { tl -> tl.live = { g, w, _ -> val ph = Motion.tick("home"); Paint13.wavy(g, 16f, 54f, w - 32f, wf, M3.c.primary, M3.c.secondaryContainer, phase = -ph * 3.2f * Motion.amp()) } } }
 
     // ------------------------------------------------------------------ v13.1 Moon (photoreal, true phase)
     private fun moonTile(app: NojumApp, t: TodayInfo): Node = cachedTile("hmoon", 164f, { 0xFF0A0D14.toInt() }, { openOr(app, "moonring", "ماه") }) { g, w, h ->   // v13.1 perf: rasterised once a minute, not every frame
@@ -134,7 +136,8 @@ object Home13 {
         SkyArt.moon(g, w / 2, 66f, 40f, now, t.moonIllum, t.moonWaxing, glow = true, slot = "h")
         g.exact { e -> e.textFit(t.moonPhaseName.substringBefore(" ("), w / 2, 128f, w - 24f, M3.T.TITLE_S, 0xFFE8EAF2.toInt(), 0, 3, .7f)
             e.textFit("${Fa.d((t.moonIllum * 100).roundToInt())}٪ روشن", w / 2, 148f, w - 24f, M3.T.LABEL_M, 0xFFB9C0D4.toInt(), 0, 0) }
-    }
+    }.also { tl -> tl.live = { g, w, _ -> val ph = Motion.tick("home")   // v13.1.2: a few stars twinkle on both sides of the Moon (never over it or the text)
+        Motion.twinkle(g, 8f, 10f, (w / 2 - 58f).coerceAtLeast(0f), 92f, 5, 17, ph, 0xFFE8EEFF.toInt()); Motion.twinkle(g, w / 2 + 50f, 10f, (w / 2 - 58f).coerceAtLeast(0f), 92f, 5, 41, ph, 0xFFE8EEFF.toInt()) } }
 
     // ------------------------------------------------------------------ v13.1 planetary hour + مکارم (traditional, labelled)
     private fun hourTile(app: NojumApp, t: TodayInfo): Node = tile(150f, onTap = { openOr(app, "saad122", "سعد و نحس") }) { g, w, h ->
@@ -205,11 +208,11 @@ object Home13 {
     }
 
     // ------------------------------------------------------------------ sun path
-    private fun sunTile(app: NojumApp, t: TodayInfo): Node = tile(164f, onTap = { openOr(app, "sunscene", "طلوع و غروب") }) { g, w, h ->
+    private fun sunTile(app: NojumApp, t: TodayInfo): Node = tile(164f, onTap = { openOr(app, "sunscene", "طلوع و غروب") }) { g, w, h ->   // the Sun disc is drawn by the live layer
         val m = M3.c; val nowMin = CleanHome.nowMinutes(app)
         val f = if (t.sunset > t.sunrise) (nowMin - t.sunrise).toFloat() / (t.sunset - t.sunrise) else -1f
         val night = f !in 0f..1f
-        if (!night) Paint13.sunArc(g, 22f, 22f, w - 44f, 66f, f, !Theme.isLight)
+        if (!night) Paint13.sunArc(g, 22f, 22f, w - 44f, 66f, f, !Theme.isLight, disc = false)
         else g.exact { e ->   // v13.1 night: the arc below the horizon (dashed) with the Moon glyph and the next sunrise
             val cx = w / 2; val base = 70f; val rx = (w - 44f) / 2
             e.line(18f, base, w - 18f, base, 1.5f, m.outlineVariant)
@@ -226,7 +229,10 @@ object Home13 {
                 e.textFit(minToFa(t.sunset), 16f, y, (w - 32f) / 3, M3.T.LABEL_L, m.onSurface, -1, 3) }
             e.textFit("طلوع و غروب", w - 16f, 152f, w - 32f, M3.T.TITLE_S, m.onSurface, 1, 1)
         }
-    }
+    }.also { tl -> tl.live = { g, w, _ ->   // v13.1.2 motion: the Sun sits at the current second on its arc (moves continuously), glow breathes
+        if (t.sunset > t.sunrise) { val sec = (app.nowMs() / 1000L).let { val z = java.time.Instant.ofEpochSecond(it).atZone(DayCache.zone(app.s)); z.hour * 3600 + z.minute * 60 + z.second }
+            val f = (sec / 60f - t.sunrise) / (t.sunset - t.sunrise)
+            if (f in 0f..1f) { val ph = Motion.tick("home"); g.exact { e -> sunDisc(e, 22f, 22f, w - 44f, 66f, f, !Theme.isLight, ph) } } } } }
 
     // ------------------------------------------------------------------ weather
     /** Weather refresh in progress (spinning refresh glyph on the tile). */
@@ -244,7 +250,7 @@ object Home13 {
         val desc = after.replace(temp, "").trim()
         val code = s.kv.int("n8.wxcode", -1)
         val night = SkyArt.sunAltitudeSign(app, app.nowMs()) < 0
-        WxIcon.draw(g, w - 40f, 40f, 24f, code, !Theme.isLight, night)
+        // v13.1.2: the condition icon is drawn by the live layer (gentle drift while motion is on)
         // refresh control (start corner = left in RTL) with the reading's time; spins while fetching
         val at = s.kv.str("n8.wxat", "0").toLongOrNull() ?: 0L
         g.exact { e -> e.save(); e.translate(28f, 28f); if (wxBusy) { e.rotate((Ui.sec() * 360f) % 360f); Ui.frame() }
@@ -256,7 +262,10 @@ object Home13 {
             else { e.textFit(temp.ifEmpty { "—" } + if (temp.isNotEmpty()) "C" else "", w - 16f, 112f, w - 28f, M3.T.HEADLINE_M, m.onSurface, 1, 1)
                 e.textFit(desc.ifEmpty { "—" }, w - 16f, 144f, w - 28f, M3.T.BODY_M, m.onSurfaceVariant, 1, 0, .7f) }
         }
-    }.also { t -> t.tapAt = { x, y -> if (x < 64f && y < 70f) refreshWeather(app) else openOr(app, "weather", "آب‌وهوا") } }
+    }.also { t -> t.tapAt = { x, y -> if (x < 64f && y < 70f) refreshWeather(app) else openOr(app, "weather", "آب‌وهوا") }
+        t.live = { g, _, _ -> val ph = if (Motion.on("weather")) Motion.tick("home") else 0f; val code = app.s.kv.int("n8.wxcode", -1)
+            val night = SkyArt.sunAltitudeSign(app, app.nowMs()) < 0; val dx = 2.5f * Motion.amp() * sin(ph * 1.1f); val dy = 1.5f * Motion.amp() * sin(ph * 1.7f)
+            WxIcon.draw(g, w0(t) - 40f + dx, 40f + dy, 24f, code, !Theme.isLight, night) } }
 
     // ------------------------------------------------------------------ occasion
     private fun occasionTile(app: NojumApp, jdn: Int): Node = tile(150f, minuteKey = false, onTap = { Cal13.openDay(app, jdn) }) { g, w, h ->

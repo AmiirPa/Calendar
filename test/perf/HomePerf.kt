@@ -68,17 +68,24 @@ fun main(args: Array<String>) {
     val npSet = try { Ui::class.java.getMethod("setNeedParticles", Boolean::class.javaPrimitiveType) } catch (_: Throwable) { null }
     val fadeHost = npSet != null   // v13.1.1 host: particles fade after 20 s idle and are exempt from the idle stop until faded
     val fpsCap = (System.getProperty("fpscap") ?: "60").toInt()
+    val nm = try { Ui::class.java.getMethod("getNeedMotion") } catch (_: Throwable) { null }
+    val nmSet = try { Ui::class.java.getMethod("setNeedMotion", Boolean::class.javaPrimitiveType) } catch (_: Throwable) { null }
+    fun motion() = try { nm?.invoke(null) == true } catch (_: Throwable) { false }
+    var late = 0; var minGap = Long.MAX_VALUE; var lastF = 0L   // frames drawn after 20 s idle; shortest gap between ambient frames
     while (t < 1_000L + durMs) {
         t += 16; Ui.now = t; Ui.dt = .016f
         val idle = t - Ui.lastTouch
         val p = particles()
-        val ambStop = (Ui.lite && !p) || Ui.reduceMotion || (Ui.idleStopMs > 0 && idle > Ui.idleStopMs && !(fadeHost && p))
+        val mo = motion()   // v13.1.2 host: «پویانمایی» loops run in lite and stop 20 s after the last touch
+        val ambStop = (Ui.lite && !p && !mo) || Ui.reduceMotion || (Ui.idleStopMs > 0 && idle > Ui.idleStopMs && !(fadeHost && p) && !(mo && idle < 20_000L))
         val doFrame = Ui.needFrame || (Ui.needAmbient && !ambStop && t - lastAmb >= 1000L / Ui.ambientFps.coerceIn(1, fpsCap)) ||
             (Ui.needSecond && t / 1000L != lastSec)
         if (!doFrame) continue
         if (Ui.needAmbient) lastAmb = t
         lastSec = t / 1000L
-        Ui.needFrame = false; Ui.needAmbient = false; Ui.needSecond = false; try { npSet?.invoke(null, false) } catch (_: Throwable) {}
+        val ambOnly = !Ui.needFrame && Ui.needAmbient
+        Ui.needFrame = false; Ui.needAmbient = false; Ui.needSecond = false; try { npSet?.invoke(null, false); nmSet?.invoke(null, false) } catch (_: Throwable) {}
+        if (idle > 20_000L && ambOnly) late++; if (ambOnly && lastF > 0L) minGap = minOf(minGap, t - lastF); lastF = t
         val g = CountG2(412f, 892f); Measure.g = g
         val a = System.nanoTime(); app.draw(g); val fns = System.nanoTime() - a; if (fns > maxFrameNs) maxFrameNs = fns; if (fns > 16_000_000L) slowFrames++; if (fadeHost && !SeasonFx.external) SeasonFx.target = if (Ui.reduceMotion || t - Ui.lastTouch > 20_000L) 0f else 1f; drawNs += System.nanoTime() - a
         frames++; ops += g.ops; if (System.getProperty("seq") != null) print("${t}:${g.ops} "); for ((k, v) in g.c) tot[k] = (tot[k] ?: 0) + v
@@ -95,6 +102,7 @@ fun main(args: Array<String>) {
         println("   scroll+3s: frames=$sf ops=$sops avg=${if (sf > 0) sops / sf else 0} drawCPU=${"%.0f".format(sNs / 1e6)} ms ${st.toSortedMap()}")
     }
     println("== $label: cold(build+layout+1st draw) ${"%.0f".format(coldMs)} ms JVM | first-frame ops ${g1.ops} ${g1.c.toSortedMap()}")
+    println("   motion: frames after 20 s idle=$late, shortest ambient gap=${if (minGap == Long.MAX_VALUE) "-" else "$minGap ms"}")
     println("   ${durMs / 1000} s idle: frames=$frames ops=$ops drawCPU=${"%.0f".format(drawNs / 1e6)} ms  per-frame avg ops=${if (frames > 0) ops / frames else 0}")
     println("   totals ${tot.toSortedMap()}")
     println("   max frame ${"%.1f".format(maxFrameNs / 1e6)} ms, frames >16 ms: $slowFrames")

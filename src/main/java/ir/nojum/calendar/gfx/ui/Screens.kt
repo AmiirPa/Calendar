@@ -540,6 +540,12 @@ object SettingsScreen {
         // v13.1: source / attribution lines — one global switch + per area (display only; the data stays)
         out += ListCard(listOf(sw("نمایش منبع‌ها", "خط منبع و «تفسیر سنتی» زیر متن‌ها", "book", s.kv.bool("src.show", true)) { s.kv.put("src.show", it); app.liveApply(); h.refreshNotification() }) +
             Sources.AREAS.map { (k, n) -> sw(n, null, "info", s.kv.bool("src.$k", Sources.def(k))) { s.kv.put("src.$k", it); app.liveApply(); h.refreshNotification() } }, "منبع‌ها")
+        // v13.1.2 «پویانمایی»: master switch + level (خاموش / ملایم / کامل) + one switch per area (see Motion)
+        run { val st = if (Ui.systemReduceMotion) "«حذف انیمیشن» گوشی روشن است: همه‌ی پویانمایی‌ها خاموش" else if (Ui.saver) "صرفه‌جویی باتری فعال است: پویانمایی‌ها متوقف" else "حرکت‌ها حداکثر ۳۰ فریم، فقط وقتی دیده می‌شوند، و ۲۰ ثانیه پس از آخرین لمس می‌ایستند"
+            val lv = Motion.level
+            out += ListCard(listOf<Node>(sw("پویانمایی", st, "wave", s.kv.bool("motion.master", true)) { s.kv.put("motion.master", it); Theme.load(s); app.restyle() },
+                Seg(listOf("خاموش", "ملایم", "کامل"), when (lv) { Motion.OFF -> 0; Motion.SOFT -> 1; else -> 2 }) { s.kv.put("ui.motion", when (it) { 0 -> Motion.OFF; 1 -> Motion.SOFT; else -> Motion.FULL }); Theme.load(s); app.liveApply() }) +
+                Motion.AREAS.map { (id, n, sub) -> sw(n, sub, "eye", s.kv.bool(Motion.areaKey(id), true)) { s.kv.put(Motion.areaKey(id), it); Theme.load(s); app.liveApply() } as Node }, "پویانمایی") }
         // v13.1 battery: static scenes / no animations — automatic (follows the phone's battery saver), always, or never
         out += ListCard(listOf<Node>(SectionTitle("حالت صرفه‌جویی باتری", "صحنه‌ها ثابت، بدون پویانمایی"),
             Seg(listOf("خودکار (کم‌مصرف)", "همیشه", "هرگز"), s.kv.int("ui.saver", 0)) { s.kv.put("ui.saver", it); Theme.load(s); app.liveApply() }))

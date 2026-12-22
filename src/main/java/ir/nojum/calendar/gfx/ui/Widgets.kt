@@ -5,6 +5,8 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sign
+import kotlin.math.sin
+import kotlin.math.PI
 
 // ---------------------------------------------------------------- layout containers
 
@@ -20,7 +22,7 @@ open class Column(val items: MutableList<Node> = ArrayList(), var gap: Float = 1
     }
     override fun draw(g: G2) {
         val el = Ui.now - enterAt
-        if (enterAt == 0L || el > 900L || Ui.reduceMotion) { enterAt = 0L; drawKids(g); return }
+        if (enterAt == 0L || el > 900L || !Motion.on("enter")) { enterAt = 0L; drawKids(g); return }
         Ui.frame(); var i = 0
         for (k in items) {
             if (!k.visible) continue
@@ -687,7 +689,7 @@ class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, va
     private fun drawClean(g: G2) {
         val m = M3.c; val pw = pw(); val px = (w - pw) / 2; val ph = 68f; val py = h - ph
         GlassCard.elevated(g, px, py, pw, ph, ph / 2, if (Theme.isLight) m.surfaceContainerLowest else m.surfaceContainerHigh)
-        val iw = (pw - 16f) / items.size; ind.target = selected.toFloat(); val p = ind.step()
+        val iw = (pw - 16f) / items.size; ind.target = selected.toFloat(); if (!Motion.on("nav")) ind.snap(ind.target); val p = ind.step()
         val cx = px + pw - 8f - (p + .5f) * iw
         val stretch = 1f + .35f * minOf(1f, abs(ind.vel) / 8f)   // the indicator stretches while it travels (expressive)
         val iwid = 56f * stretch
@@ -695,7 +697,8 @@ class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, va
         for ((i, it) in items.withIndex()) {
             val ic = px + pw - 8f - (i + .5f) * iw; val d = (1f - abs(p - i)).coerceIn(0f, 1f)
             val col = C.mix(m.onSurfaceVariant, m.onSecondaryContainer, d)
-            g.exact { e -> Icons.draw(e, it.first, ic, py + 25f, 24f, col, 2f + .3f * d, d > .5f)   // M3: FILL 1 for the active destination
+            val pop = if (d in .02f..0.98f && Motion.on("nav")) 1f + .14f * Motion.amp() * sin(PI.toFloat() * d) else 1f   // v13.1.2 icon morph: outline→fill with a small pop mid-way
+            g.exact { e -> Icons.draw(e, it.first, ic, py + 25f, 24f * pop, col, 2f + .3f * d, d > .5f)   // M3: FILL 1 for the active destination
                 e.textFit(it.second, ic, py + ph - 14f, iw - 4f, M3.T.LABEL_M, if (d > .5f) m.onSurface else m.onSurfaceVariant, 0, if (d > .5f) 2 else 1) }
         }
     }

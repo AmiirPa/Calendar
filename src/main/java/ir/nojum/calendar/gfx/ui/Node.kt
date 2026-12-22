@@ -16,6 +16,8 @@ object Ui {
     var needAmbient = false
     /** v13.1.1: weather particles were drawn in this frame (lets the lite host keep its ≤ 30 fps ambient loop for them only). */
     @JvmStatic var needParticles = false
+    /** v13.1.2: a [Motion] loop asked for an ambient frame this frame (host: allowed in lite, stops 20 s after the last touch). */
+    @JvmStatic var needMotion = false
     /** Lite mode (v12.4: ON by default): no glow/blur/shadow/gradients, flat static backdrop drawn by the UI view itself (no backdrop
      *  render thread), static occasion banner, no ambient motion. Clocks still tick through [second]. */
     @JvmStatic var lite = true

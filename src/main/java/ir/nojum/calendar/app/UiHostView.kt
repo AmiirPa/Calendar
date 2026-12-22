@@ -93,7 +93,7 @@ class UiHostView(ctx: Context, var surface: UiSurface, private val transparent: 
         Ui.needFrame = false
         Ui.needAmbient = false
         Ui.needSecond = false
-        Ui.needParticles = false
+        Ui.needParticles = false; Ui.needMotion = false
         val cur = g
         val gg = if (cur != null && cur.width == width / density && cur.height == height / density) cur.also { it.canvas = canvas } else AndroidG2(context, canvas, density, width / density, height / density)
         g = gg; Measure.g = gg
@@ -118,7 +118,8 @@ class UiHostView(ctx: Context, var surface: UiSurface, private val transparent: 
             // minute-boundary invalidate in MainActivity's ticker; a touch restarts the motion.
             // v13.1.1: weather particles are exempt from the 10 s idle stop: they keep ≤ 30 fps until the 20 s fade-out above has finished
             // (SeasonFx.draw stops asking for frames at fade 0), so rain never freezes mid-air
-            val stop = powerSave || Ui.saver || (Ui.lite && !Ui.needParticles) || Ui.reduceMotion || (Ui.idleStopMs > 0 && idleMs > Ui.idleStopMs && !Ui.needParticles)
+            // v13.1.2: «پویانمایی» loops (Ui.needMotion) run in lite too and carry their own 20 s idle stop (Motion.live)
+            val stop = powerSave || Ui.saver || (Ui.lite && !Ui.needParticles && !Ui.needMotion) || Ui.reduceMotion || (Ui.idleStopMs > 0 && idleMs > Ui.idleStopMs && !Ui.needParticles && !(Ui.needMotion && idleMs < 20_000L))
             if (!stop) postInvalidateDelayed(1000L / Ui.ambientFps.coerceIn(5, 30)) /* #83: ≤ 30 fps (hard cap) */
             else if (Ui.needSecond) postInvalidateDelayed(1005L - now % 1000L)
             lastFrame = 0L

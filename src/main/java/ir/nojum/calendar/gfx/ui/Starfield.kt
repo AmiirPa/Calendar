@@ -22,16 +22,16 @@ class Starfield(seed: Long = 1405L) {
     var animate = true
 
     fun draw(g: G2, w: Float, h: Float, scroll: Float, now: Long = Ui.now, dt: Float = Ui.dt, rt: Boolean = false, fx: Boolean = true) {
-        if (Ui.lite && !rt) { lite(g, w, h); if (fx && !Ui.reduceMotion) SeasonFx.draw(g, w, h, dt, now, rt); return }   // v13.1.1: weather effects also in lite
+        if (Ui.lite && !rt) { lite(g, w, h); if (fx && Motion.on("weather")) SeasonFx.draw(g, w, h, dt, now, rt); return }   // v13.1.1: weather effects also in lite
         if (Theme.clean) {   // v9 clean: calm lavender (light) or ink (dark) wash, no decorative stars
             // v13: M3 backdrop role (tonal neutral of the seed; the season / wallpaper tint comes through the scheme itself)
             g.exact { e -> e.rect(0f, 0f, w, h, Theme.BG) }
-            if (fx && !Ui.reduceMotion) SeasonFx.draw(g, w, h, dt, now, rt)
+            if (fx && Motion.on("weather")) SeasonFx.draw(g, w, h, dt, now, rt)
             return
         }
         if (Theme.isLight && Theme.kvOrnate) {   // v12.0.6: classic astral LIGHT = parchment + sepia astrolabe ring (item 10)
             g.exact { e -> AstralArt.parchment(e, w, h) }
-            if (fx && !Ui.reduceMotion) SeasonFx.draw(g, w, h, dt, now, rt)
+            if (fx && Motion.on("weather")) SeasonFx.draw(g, w, h, dt, now, rt)
             return
         }
         if (Theme.isLight) {   // v12: astral style, LIGHT — pale sky wash tinted by the preset's nebula colours, no decorative stars
@@ -40,7 +40,7 @@ class Starfield(seed: Long = 1405L) {
                 e.cached("lneb-${Theme.paletteKey}-${w.toInt()}x${h.toInt()}", 0f, 0f, w, h) { c ->
                     c.radial(w * .85f, h * .1f, w * .8f, intArrayOf(C.a(neb0[0], .10f), C.a(neb0[0], 0f))); c.radial(w * .1f, h * .55f, w * .7f, intArrayOf(C.a(neb0[1 % neb0.size], .08f), C.a(neb0[1 % neb0.size], 0f)))
                     c.radial(w * .7f, h * .9f, w * .7f, intArrayOf(C.a(neb0[2 % neb0.size], .08f), C.a(neb0[2 % neb0.size], 0f))) } }
-            if (fx && !Ui.reduceMotion) SeasonFx.draw(g, w, h, dt, now, rt)
+            if (fx && Motion.on("weather")) SeasonFx.draw(g, w, h, dt, now, rt)
             return
         }
         g.rect(0f, 0f, w, h, Theme.bg)
@@ -64,7 +64,7 @@ class Starfield(seed: Long = 1405L) {
             g.line(x - s.r * 3, y, x + s.r * 3, y, 0.5f, C.a(s.col, gl)); g.line(x, y - s.r * 3, x, y + s.r * 3, 0.5f, C.a(s.col, gl))
             g.circle(x, y, s.r, C.a(s.col, a))
         }
-        if (fx && !Ui.reduceMotion) SeasonFx.draw(g, w, h, dt, now, rt)
+        if (fx && Motion.on("weather")) SeasonFx.draw(g, w, h, dt, now, rt)
         if (animate && !Ui.lite && Theme.animIntensity > 0.01f && Theme.meteorRate > 0.01f) {
             if (meteorT < 0) { nextMeteor -= dt; if (nextMeteor <= 0) { meteorT = 0f; mx = w * (0.3f + rnd.nextFloat() * 0.7f); my = h * rnd.nextFloat() * 0.4f; nextMeteor = (6f + rnd.nextFloat() * 8f) / Theme.meteorRate.coerceIn(.1f, 5f) } }
             else {

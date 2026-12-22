@@ -46,13 +46,15 @@ class Tile(fixedH: Float, val fill: (() -> Int)? = null, val onTap: (() -> Unit)
     var radius = 24f
     /** Optional position-aware tap (used when [onTap] is null). */
     var tapAt: ((Float, Float) -> Unit)? = null
+    /** v13.1.2: uncached painter drawn over the (cached) content every frame — the tile's motion layer (see [Motion]). */
+    var live: ((G2, Float, Float) -> Unit)? = null
     override fun measure(width: Float): Float { w = width; h = hh; return h }
     override fun draw(g: G2) {
         press.target = if (down) 1f else 0f; val p = if (Ui.lite && !down) { press.snap(press.target); press.target } else press.step()
         val r = radius * (1f - .3f * p.coerceIn(0f, 1.2f))
         val bg = fill?.invoke() ?: Theme.CARD
         g.exact { e -> e.rrect(0f, 0f, w, h, r, bg) }
-        g.save(); g.clipRRect(0f, 0f, w, h, r); paint(g, w, h)
+        g.save(); g.clipRRect(0f, 0f, w, h, r); paint(g, w, h); live?.invoke(g, w, h)
         if (p > .01f) g.exact { e -> e.rect(0f, 0f, w, h, C.a(if (C.lum(bg) > .4) 0xFF000000.toInt() else -1, .08f * p.coerceIn(0f, 1f))) }
         g.restore()
     }
@@ -114,12 +116,12 @@ object Paint13 {
         Ui.frame()
     }
     /** M3E wavy linear progress (RTL: fills from the right): wavy active part, flat inactive track with a 4 dp gap and stop dot. */
-    fun wavy(g: G2, x: Float, y: Float, w: Float, f: Float, active: Int, track: Int, amp: Float = 3f, wl: Float = 20f) {
+    fun wavy(g: G2, x: Float, y: Float, w: Float, f: Float, active: Int, track: Int, amp: Float = 3f, wl: Float = 20f, phase: Float = 0f) {
         g.exact { e ->
             val ax = x + w * (1f - f.coerceIn(0f, 1f))
             if (ax - x > 6f) { e.line(x, y, ax - 6f, y, 4f, track); e.circle(x + 2f, y, 2f, active) }
             if (x + w - ax > 2f) { val p = Path2(); var px = x + w; p.moveTo(px, y)
-                while (px > ax) { px -= 2f; val xx = maxOf(px, ax); p.lineTo(xx, y + amp * sin((x + w - xx) / wl * 2f * PI.toFloat())) }
+                while (px > ax) { px -= 2f; val xx = maxOf(px, ax); p.lineTo(xx, y + amp * sin((x + w - xx) / wl * 2f * PI.toFloat() + phase)) }
                 e.strokePath(p, 4f, active) }
         }
     }
@@ -143,7 +145,7 @@ object Paint13 {
     /** Tile header line: label in onSurfaceVariant at the start edge (RTL right). */
     fun label(g: G2, s: String, x: Float, y: Float, maxW: Float, color: Int = M3.c.onSurfaceVariant) { g.exact { e -> e.textFit(s, x, y, maxW, M3.T.LABEL_L, color, 1, 1) } }
     /** Sun path arc (half ellipse) with the sun at fraction [f] (0 = sunrise, 1 = sunset; <0 / >1 = below the horizon). */
-    fun sunArc(g: G2, x: Float, y: Float, w: Float, h: Float, f: Float, dark: Boolean) {
+    fun sunArc(g: G2, x: Float, y: Float, w: Float, h: Float, f: Float, dark: Boolean, disc: Boolean = true) {
         val m = M3.c; val cx = x + w / 2; val base = y + h; val rx = w / 2; val ry = h
         g.exact { e ->
             e.line(x - 6f, base, x + w + 6f, base, 1.5f, m.outlineVariant)
@@ -155,12 +157,18 @@ object Paint13 {
                 for (i in 0..k) { val a = PI.toFloat() * (i.toFloat() / n); val px = cx + rx * cos(a); val py = base - ry * sin(a); if (i == 0) q.moveTo(px, py) else q.lineTo(px, py) }
                 e.strokePath(q, 3.5f, m.sun)
                 // review 2-H4: RTL — the path starts at the RIGHT end (sunrise label side) and the Sun travels to the left
-                val a = PI.toFloat() * f; val sx = cx + rx * cos(a); val sy = base - ry * sin(a)
-                if (!Ui.lite) e.radial(sx, sy, 22f, intArrayOf(C.a(m.sunGlow, if (dark) .55f else .45f), C.a(m.sunGlow, 0f)))
-                e.circle(sx, sy, 8f, m.sunGlow); e.circle(sx, sy, 5f, 0xFFFFE6A8.toInt())
+                if (disc) sunDisc(e, x, y, w, h, f, dark, 0f)
             } else e.circle(if (f < 0f) x + w else x, base, 5f, m.outline)
         }
     }
+}
+
+/** v13.1.2: the Sun on its arc (glow breathes with [phase] seconds; 0 = still). Same geometry as [Paint13.sunArc]. */
+fun sunDisc(e: G2, x: Float, y: Float, w: Float, h: Float, f: Float, dark: Boolean, phase: Float) {
+    val m = M3.c; val cx = x + w / 2; val base = y + h; val a = PI.toFloat() * f.coerceIn(0f, 1f); val sx = cx + w / 2 * cos(a); val sy = base - h * sin(a)
+    val br = if (phase == 0f) 1f else 1f + .18f * Motion.amp() * sin(phase * 2.4f)
+    if (!Ui.lite) e.radial(sx, sy, 22f * br, intArrayOf(C.a(m.sunGlow, if (dark) .55f else .45f), C.a(m.sunGlow, 0f)))
+    e.circle(sx, sy, 8f, m.sunGlow); e.circle(sx, sy, 5f, 0xFFFFE6A8.toInt())
 }
 
 /** Material Symbols «notifications» bell, filled when [on] (outlined + slash when off). */
