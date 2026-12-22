@@ -24,63 +24,14 @@ object FNet {
     fun ago(ms: Long): String { val m = ((System.currentTimeMillis() - ms) / 60000).coerceAtLeast(0); return when { m < 1 -> "همین حالا"; m < 60 -> "${Fa.d(m)} دقیقه پیش"; m < 1440 -> "${Fa.d(m / 60)} ساعت پیش"; else -> "${Fa.d(m / 1440)} روز پیش" } }
 }
 
-/** Vector weather icons for the WMO icon keys of conv.WeatherCodes. */
+/** Weather icons for the WMO icon keys of conv.WeatherCodes — v13.1.4: crisp vector art (WxArt), no blur. */
 object WxIcon {
-    fun draw(g: G2, key: String, cx: Float, cy: Float, s: Float) {
-        val night = key.endsWith("_night")
-        fun sun(x: Float, y: Float, r: Float) {
-            g.radial(x, y, r * 2.2f, intArrayOf(0x66FFC24A, 0x00FFC24A))
-            for (i in 0 until 8) { val a = i * PI / 4; g.line(x + (cos(a) * r * 1.35f).toFloat(), y + (sin(a) * r * 1.35f).toFloat(), x + (cos(a) * r * 1.75f).toFloat(), y + (sin(a) * r * 1.75f).toFloat(), r * .22f, 0xFFFFC24A.toInt()) }
-            g.circle(x, y, r, 0xFFFFD25A.toInt())
-        }
-        fun moon(x: Float, y: Float, r: Float) = wxMoon(g, x, y, r)
-        fun cloud(x: Float, y: Float, w: Float, c: Int) = wxCloud(g, x, y, w, c)
-        fun drops(n: Int, c: Int, snow: Boolean) { for (i in 0 until n) { val x = cx - s * .25f + i * s * .25f / max(1, n - 1) * 2f; val y = cy + s * .3f
-            if (snow) { g.circle(x, y + (i % 2) * s * .08f, s * .045f, c) } else g.line(x, y, x - s * .06f, y + s * .14f, s * .05f, c) } }
-        val cl = 0xFFDDE3F0.toInt(); val dark = 0xFF8C93A8.toInt()
-        when {
-            key.startsWith("clear") -> if (night) moon(cx, cy, s * .3f) else sun(cx, cy, s * .26f)
-            key.startsWith("mostly_clear") || key.startsWith("partly_cloudy") -> { if (night) moon(cx + s * .12f, cy - s * .12f, s * .22f) else sun(cx + s * .12f, cy - s * .12f, s * .2f); cloud(cx - s * .05f, cy + s * .02f, s * (if (key.startsWith("mostly")) .55f else .75f), cl) }
-            key == "overcast" -> { cloud(cx + s * .12f, cy - s * .1f, s * .6f, dark); cloud(cx - s * .06f, cy + s * .02f, s * .8f, cl) }
-            key.startsWith("fog") -> { cloud(cx, cy - s * .12f, s * .7f, dark); for (i in 0..2) g.line(cx - s * .38f + i * s * .05f, cy + s * .18f + i * s * .1f, cx + s * .38f - i * s * .05f, cy + s * .18f + i * s * .1f, s * .05f, cl) }
-            key.contains("thunder") -> { cloud(cx, cy - s * .1f, s * .8f, dark); g.fillPath(Path2().moveTo(cx + s * .02f, cy + s * .05f).lineTo(cx - s * .12f, cy + s * .28f).lineTo(cx, cy + s * .28f).lineTo(cx - s * .08f, cy + s * .46f).lineTo(cx + s * .14f, cy + s * .2f).lineTo(cx + s * .02f, cy + s * .2f).close(), 0xFFFFD25A.toInt()) }
-            key.contains("snow") -> { cloud(cx, cy - s * .1f, s * .8f, cl); drops(4, 0xFFFFFFFF.toInt(), true) }
-            key.contains("rain") || key.contains("drizzle") || key.contains("shower") -> { if (key.startsWith("showers") && !night) sun(cx + s * .18f, cy - s * .18f, s * .14f); cloud(cx, cy - s * .1f, s * .8f, if (key.contains("heavy")) dark else cl); drops(if (key.contains("heavy")) 5 else 3, 0xFF6FB6FF.toInt(), false) }
-            else -> cloud(cx, cy, s * .8f, cl)
-        }
-    }
+    fun draw(g: G2, key: String, cx: Float, cy: Float, s: Float, night: Boolean = key.endsWith("_night")) = WxArt.icon(g, key, cx, cy, s, night, !Theme.isLight)
 }
 
-/** v12.0.11 (bug 26): soft volumetric cloud — overlapping feathered radial puffs, shaded base and lit top (cached per size/colour,
- *  so drifting clouds cost one bitmap blit per frame). */
-fun wxCloud(g: G2, x: Float, y: Float, w: Float, c: Int, alpha: Float = 1f) {
-    val ww = (w / 4f).toInt() * 4f; if (ww < 4f) return
-    val bw = ww * 1.2f; val bh = ww * .8f
-    if (alpha < .999f) { g.save(); g.alphaLayer(alpha) }
-    // v12.0.12 (bug 26): natural cumulus — 16 puffs on a dome with a flat base, built from many LOW-alpha soft layers
-    // (no hard-edged opaque balls), a soft blue-grey underside and sun-lit tops.
-    g.cached("wxcloud2-${ww.toInt()}-${Integer.toHexString(c)}", x - ww * .6f, y - ww * .5f, bw, bh) { e ->
-        val cx = ww * .6f; val cy = ww * .5f
-        val shade = C.mix(c, 0xFF5A6078.toInt(), .42f); val lit = C.mix(c, -1, .6f)
-        val rnd = java.util.Random(ww.toLong() * 31L + c)
-        val n = 16; val px = FloatArray(n); val py = FloatArray(n); val pr = FloatArray(n)
-        for (i in 0 until n) { val t = (i + .5f) / n * 2f - 1f; val dome = 1f - t * t
-            pr[i] = ww * (.08f + .10f * dome + rnd.nextFloat() * .035f)
-            px[i] = cx + t * ww * .32f + (rnd.nextFloat() - .5f) * ww * .04f
-            py[i] = cy + ww * .02f - dome * ww * .13f - rnd.nextFloat() * ww * .04f }
-        for (i in 0 until n) e.radial(px[i], py[i] + pr[i] * .3f, pr[i] * 1.2f, intArrayOf(C.a(shade, .26f), C.a(shade, .14f), C.a(shade, 0f)), floatArrayOf(0f, .55f, 1f))
-        for (i in 0 until n) e.radial(px[i], py[i], pr[i] * 1.12f, intArrayOf(C.a(c, .60f), C.a(c, .36f), C.a(c, .09f), C.a(c, 0f)), floatArrayOf(0f, .45f, .78f, 1f))
-        for (i in 0 until n) e.radial(px[i] - pr[i] * .15f, py[i] - pr[i] * .35f, pr[i] * .7f, intArrayOf(C.a(lit, .32f), C.a(lit, 0f)))
-    }
-    if (alpha < .999f) g.restore()
-}
-/** Crescent / gibbous Moon drawn inside its own disc (no dark disc pasted on the sky). */
-fun wxMoon(g: G2, x: Float, y: Float, r: Float) {
-    g.radial(x, y, r * 2f, intArrayOf(0x44CFD6FF, 0x00CFD6FF))
-    g.save(); g.clipRRect(x - r, y - r, r * 2, r * 2, r)
-    g.circle(x, y, r, 0xFFE9ECFA.toInt()); g.radial(x + r * .5f, y - r * .32f, r * 1.05f, intArrayOf(0xF2101528.toInt(), 0xE6101528.toInt(), 0x00101528))
-    g.restore(); g.strokeCircle(x, y, r, .8f, 0x33FFFFFF)
-}
+/** v13.1.4: crisp cumulus (WxArt.cloud) — the v12 feathered radial-puff cloud is gone. */
+fun wxCloud(g: G2, x: Float, y: Float, w: Float, c: Int, alpha: Float = 1f) = WxArt.cloud(g, x, y, w, C.mix(c, -1, .35f), C.mix(c, 0xFF4A5164.toInt(), .35f), true, alpha)
+fun wxMoon(g: G2, x: Float, y: Float, r: Float) = WxArt.moon(g, x, y, r)
 
 /** weather: current + hourly + 7-day forecast + air quality for the chosen place (Open-Meteo). */
 object WeatherPage : FPage() {
@@ -143,9 +94,8 @@ object WeatherPage : FPage() {
         return GlassCard(Custom(200f) { g, w, h ->
             val icon = cur?.icon ?: "unknown"
             val col = if (cur?.isDay == false) FW.VIOLET else Theme.accent
-            g.radial(90f, 86f, 120f, intArrayOf(C.a(col, .3f), C.a(col, 0f)))
-            WxIcon.draw(g, icon, 86f, 82f, 120f)
-            g.glowText(t(cur?.temperature ?: Double.NaN), w - 6f, 62f, 64f, Theme.TEXT, C.a(col, .6f), 16f, 1, 2)
+            WxIcon.draw(g, icon, 70f, 84f, 112f, cur?.isDay == false)   // v13.1.4: sharp 112 dp icon, no halo
+            g.text(t(cur?.temperature ?: Double.NaN), w - 6f, 62f, 64f, Theme.TEXT, 1, 2)   // v13.1.4: crisp (no glow halo)
             g.text(cur?.info?.fa ?: "", w - 6f, 120f, 16f, Theme.TEXT, 1, 2)
             g.text("احساس ${t(cur?.apparent ?: Double.NaN)} · بیشینه ${t(today?.tMax ?: Double.NaN)} · کمینه ${t(today?.tMin ?: Double.NaN)}", w - 6f, 148f, 12.5f, Theme.TEXT2, 1, 0)
             g.text(name, w - 6f, 176f, 12.5f, Theme.TEXT3, 1, 0)
@@ -157,11 +107,11 @@ object WeatherPage : FPage() {
 
     private fun hourly(r: OpenMeteo.WeatherReport): Node {
         val now = Feat.now / 1000
-        // v13.1.2: every 3 hours (8 columns) so each hour gets a big condition icon (≥ 34 dp, within its column)
-        val hs = r.hourly.filter { it.time >= now - 3600 }.take(24).filterIndexed { i, _ -> i % 3 == 0 }
+        // v13.1.4: every 4 hours (6 columns) so each column gets a crisp condition icon ≥ 40 dp aligned over its temperature point
+        val hs = r.hourly.filter { it.time >= now - 3600 }.take(24).filterIndexed { i, _ -> i % 4 == 0 }
         if (hs.isEmpty()) return Spacer(0f)
         return FW.card(FW.title("۲۴ ساعت آینده"), Custom(184f) { g, w, h ->
-            val n = hs.size; val cw = w / n; val isz = minOf(40f, cw - 6f)
+            val n = hs.size; val cw = w / n; val isz = minOf(48f, cw - 4f).coerceAtLeast(40f)
             val tmin = hs.minOf { it.temperature }; val tmax = hs.maxOf { it.temperature }; val span = max(1.0, tmax - tmin)
             fun x(i: Int) = w - (i + .5f) * cw
             fun y(v: Double) = (128f - 36f * ((v - tmin) / span)).toFloat()
@@ -170,7 +120,7 @@ object WeatherPage : FPage() {
             for ((i, hr) in hs.withIndex()) {
                 g.circle(x(i), y(hr.temperature), 3f, Theme.accent)
                 g.text(t(hr.temperature), x(i), y(hr.temperature) - 14f, 11f, Theme.TEXT, 0, 1)
-                WxIcon.draw(g, hr.icon, x(i), 26f, isz)
+                WxIcon.draw(g, hr.icon, x(i), 30f, isz, !hr.isDay)
                 if (!hr.precipProbability.isNaN() && hr.precipProbability >= 10) g.text("${Fa.d(hr.precipProbability.roundToInt())}٪", x(i), 148f, 10f, FW.BLUE, 0, 1)
                 g.text(FT.hm(hr.time * 1000, r.zone).take(2), x(i), 170f, 11.5f, Theme.TEXT3, 0, 0)
             }
@@ -187,7 +137,7 @@ object WeatherPage : FPage() {
                 if (i > 0) g.gradRRect(0f, i * 50f, w, 1f, 0f, 0f, 0f, w, 0f, intArrayOf(0x00FFFFFF, Theme.HAIRLINE, 0x00FFFFFF))
                 val wd = Fa.weekdays[(d.date.dayOfWeek.value + 1) % 7]
                 g.text(if (i == 0) "امروز" else wd, w, y, 13.5f, Theme.TEXT, 1, if (i == 0) 2 else 1)
-                WxIcon.draw(g, d.info.iconKey(true), w - 104f, y, 30f)
+                WxIcon.draw(g, d.info.iconKey(true), w - 104f, y, 36f)
                 if (!d.precipProbMax.isNaN() && d.precipProbMax >= 10) g.text("${Fa.d(d.precipProbMax.roundToInt())}٪", w - 136f, y, 10.5f, FW.BLUE, 1, 1)
                 val bx0 = 44f; val bx1 = w - 176f; val bw = bx1 - bx0
                 g.rrect(bx0, y - 3f, bw, 6f, 3f, 0x16FFFFFF)
@@ -239,47 +189,108 @@ object WeatherPage : FPage() {
 }
 
 
-/** Animated weather scene: sky by time & cloud cover, drifting clouds, rain/snow/hail particles, lightning, sun rays, stars, wind streaks, fog. */
+/**
+ * Animated weather scene — v13.1.4 rewrite: the scene follows the REPORTED condition (WMO code), not the cloud-cover percentage:
+ * overcast / rain / snow / storm → a layered grey cloud deck and no sun; partly cloudy → the sun (or Moon) partly behind crisp
+ * cumulus; clear night → Moon and stars. Sky gradient by time of day (night · twilight within an hour of sunrise/sunset · day),
+ * crisp clouds (WxArt, no blur) drifting with the wind, rain/snow/hail particles, lightning, fog bars, haze, and three parallax
+ * hill silhouettes with a depth gradient. Animation runs through Motion «آب‌وهوا» (≤ 30 fps, only while drawn, idle stop).
+ */
 object WxScene {
     private val rnd = java.util.Random(11)
     private val drops = List(160) { floatArrayOf(rnd.nextFloat(), rnd.nextFloat(), .6f + rnd.nextFloat() * .8f, rnd.nextFloat()) }
-    private val starsW = List(70) { floatArrayOf(rnd.nextFloat(), rnd.nextFloat() * .6f, rnd.nextFloat() * 6.28f) }
+    private val starsW = List(60) { floatArrayOf(rnd.nextFloat(), rnd.nextFloat() * .55f, .6f + rnd.nextFloat() * .9f) }
+    /** Test hook: forces the scene condition / day flag (preview renders of every condition). */
+    @JvmStatic var forceCode: Int? = null; @JvmStatic var forceDay: Boolean? = null; @JvmStatic var forceTwilight: Float? = null
+
+    /** 1 = full day, 0 = night; between = twilight (within an hour of sunrise / sunset). */
+    private fun dayLevel(r: OpenMeteo.WeatherReport, isDay: Boolean): Float {
+        forceTwilight?.let { return it }
+        val d = r.daily.firstOrNull() ?: return if (isDay) 1f else 0f
+        val now = Feat.now / 1000; if (d.sunrise <= 0 || d.sunset <= 0) return if (isDay) 1f else 0f
+        val m = minOf(now - d.sunrise, d.sunset - now).toFloat()
+        return if (m <= 0f) 0f else (m / 3600f).coerceIn(0f, 1f) * .7f + .3f
+    }
+
     fun card(r: OpenMeteo.WeatherReport): Node {
         val cur = r.current
-        return GlassCard(Custom(210f) { g, w, h ->
-            val key = cur?.icon ?: "unknown"; val day = cur?.isDay != false; val t = if (Motion.on("weather")) Ui.sec() else 0f
-            val cloud = ((cur?.cloudCover?.takeIf { !it.isNaN() } ?: 30.0) / 100.0).toFloat().coerceIn(0f, 1f); val wind = ((cur?.windSpeed?.takeIf { !it.isNaN() } ?: 5.0) / 40.0).toFloat().coerceIn(.05f, 1.5f)   // review 3-M1: NaN-safe
-            val sky = if (day) intArrayOf(C.mix(0xFF2E7BD6.toInt(), 0xFF5B6475.toInt(), cloud), C.mix(0xFF8CC8FF.toInt(), 0xFF9AA3B0.toInt(), cloud)) else intArrayOf(0xFF04061A.toInt(), C.mix(0xFF1A2050.toInt(), 0xFF2A2D3A.toInt(), cloud))
-            g.save(); g.clipRRect(0f, 0f, w, h, 18f); g.gradRRect(0f, 0f, w, h, 18f, 0f, 0f, 0f, h, sky)
-            if (!day) for (st in starsW) g.circle(st[0] * w, st[1] * h, .9f, C.a(-1, ((.5f + .5f * sin(t * 1.7f + st[2])) * (1f - cloud)).coerceIn(0f, 1f)))
-            val sx = w * .78f; val sy = h * .3f
-            if (cloud < .85f) { if (day) { g.save(); g.translate(sx, sy); g.rotate(t * 6f)
-                    for (i in 0 until 12) { val a = i * PI / 6; g.line((cos(a) * 34).toFloat(), (sin(a) * 34).toFloat(), (cos(a) * 54).toFloat(), (sin(a) * 54).toFloat(), 3f, C.a(0xFFFFD25A.toInt(), .5f * (1 - cloud))) }
-                    g.restore(); g.radial(sx, sy, 70f, intArrayOf(C.a(0xFFFFE9A0.toInt(), .8f), 0x00FFE9A0)); g.circle(sx, sy, 26f, 0xFFFFE27A.toInt()) }
-                else wxMoon(g, sx, sy, 20f) }
-            // clouds drifting with wind
-            val nC = (2 + cloud * 6).toInt()
-            for (i in 0 until nC) { val sp = 6f + wind * 30f; val x = ((i * 137f + t * sp * (1 + i % 3 * .3f)) % (w + 160f)) - 80f; val y = 30f + (i * 41 % 90)
-                val cc = if (key.contains("thunder") || key.contains("heavy")) 0xFF5A6070.toInt() else if (day) 0xFFF4F7FC.toInt() else 0xFF8A90A8.toInt(); val a = .55f + .4f * cloud
-                wxCloud(g, x + 26f, y, 112f + (i % 3) * 20f, cc, a) }
-            val rain = key.contains("rain") || key.contains("drizzle") || key.contains("shower"); val snow = key.contains("snow")
-            if (rain || snow) { val n = if (key.contains("heavy")) drops.size else if (key.contains("drizzle")) 50 else 100
-                for (i in 0 until n) { val d = drops[i]; val fall = if (snow) 40f * d[2] else 320f * d[2]
-                    val y = ((d[1] * h + t * fall) % (h + 20f)) - 10f; val x = ((d[0] * w + (if (snow) sin(t + d[3] * 6f) * 10f else t * wind * 60f)) % w + w) % w
-                    if (snow) g.circle(x, y, 1.6f + d[3] * 1.6f, 0xEEFFFFFF.toInt()) else g.line(x, y, x - wind * 6f, y + 10f * d[2], 1.2f, 0xAA9FD0FF.toInt()) } }
-            if (key.contains("thunder")) { val ph = (t * .7f) % 4f; if (ph < .12f) { g.rect(0f, 0f, w, h, 0x55FFFFFF); val bx = w * .35f
-                g.strokePath(Path2().moveTo(bx, 40f).lineTo(bx - 16f, 90f).lineTo(bx + 6f, 92f).lineTo(bx - 12f, 150f), 3f, 0xFFFFF3B0.toInt()) } }
-            if (key.contains("fog")) for (i in 0 until 5) { val y = 60f + i * 28f; val off = sin(t * .3f + i) * 30f; g.rrect(-40f + off, y, w + 80f, 16f, 8f, 0x33FFFFFF) }
-            // v13.1.2 sharp scene: two crisp hill silhouettes (far/near) on the horizon, tinted by day/night and cloud cover
-            run { val far = if (day) C.mix(0xFF5E8F6E.toInt(), 0xFF5F6670.toInt(), cloud) else 0xFF141A2E.toInt(); val near = if (day) C.mix(0xFF3F6E4E.toInt(), 0xFF474D57.toInt(), cloud) else 0xFF0B0F1E.toInt()
-                val p1 = Path2().moveTo(0f, h); p1.lineTo(0f, h - 52f); p1.cubicTo(w * .18f, h - 78f, w * .32f, h - 46f, w * .5f, h - 62f); p1.cubicTo(w * .68f, h - 80f, w * .84f, h - 50f, w, h - 66f); p1.lineTo(w, h); p1.close(); g.fillPath(p1, far)
-                val p2 = Path2().moveTo(0f, h); p2.lineTo(0f, h - 30f); p2.cubicTo(w * .25f, h - 50f, w * .45f, h - 22f, w * .7f, h - 38f); p2.cubicTo(w * .82f, h - 46f, w * .92f, h - 34f, w, h - 40f); p2.lineTo(w, h); p2.close(); g.fillPath(p2, near) }
-            if (wind > .6f) for (i in 0 until 6) { val y = 40f + i * 26f; val x = ((t * 220f + i * 90f) % (w + 120f)) - 60f; g.line(x, y, x + 50f, y, 1.2f, 0x55FFFFFF) }
-            g.gradRRect(0f, h - 34f, w, 34f, 0f, 0f, h - 34f, 0f, h, intArrayOf(0x00000000, 0x88000000.toInt()))
-            g.text((cur?.info?.fa ?: "") + (if (cur != null) " · ابر ${if (cur.cloudCover.isNaN()) "—" else Fa.d((cloud * 100).roundToInt())}٪ · باد ${if (cur.windSpeed.isNaN()) "—" else Fa.d(cur.windSpeed.roundToInt())} کیلومتر بر ساعت" else ""), w - 12f, h - 14f, 12f, -1, 1, 1)
-            g.restore()
-            Motion.tick("weather")   // v13.1.2: Motion «آب‌وهوا» (≤ 30 fps, only while drawn, 20 s idle stop, off with reduce-motion / saver)
-        }, pad = 0f)
+        return GlassCard(Custom(210f) { g, w, h -> paint(g, w, h, r, cur) }, pad = 0f)
+    }
+
+    fun paint(g: G2, w: Float, h: Float, r: OpenMeteo.WeatherReport?, cur: OpenMeteo.Current?) {
+        val code = forceCode ?: cur?.weatherCode ?: -1
+        val k = WxArt.key(code); val isDay = forceDay ?: (cur?.isDay != false)
+        val t = if (Motion.on("weather")) Ui.sec() else 0f
+        val dl = if (r != null) dayLevel(r, isDay) else if (isDay) 1f else 0f
+        val cov = WxArt.cover(k); val dark = k == WxArt.THUNDER || k == WxArt.HAIL || k == WxArt.HEAVY_RAIN
+        val wet = dark || k == WxArt.RAIN || k == WxArt.DRIZZLE || k == WxArt.SNOW || k == WxArt.SLEET
+        val wind = ((cur?.windSpeed?.takeIf { !it.isNaN() } ?: 8.0) / 40.0).toFloat().coerceIn(.08f, 1.5f)
+        // ---- sky by time of day, then greyed by the cover
+        val dayT = 0xFF2F80ED.toInt(); val dayB = 0xFF9FD3FF.toInt(); val gldT = 0xFF4767A8.toInt(); val gldB = 0xFFFFB27A.toInt()
+        val ngtT = 0xFF040920.toInt(); val ngtB = 0xFF1B2A57.toInt()
+        val tw = (1f - ((dl - .3f) / .7f).coerceIn(0f, 1f))   // 0 = full day, 1 = sun on the horizon
+        var top: Int; var bot: Int
+        if (dl <= 0f) { top = ngtT; bot = ngtB } else { top = C.mix(dayT, gldT, tw); bot = C.mix(dayB, gldB, tw) }
+        val grey = if (dl <= 0f) (if (dark) 0xFF12141B.toInt() to 0xFF262A35.toInt() else 0xFF171A22.toInt() to 0xFF2C313D.toInt())
+                   else (if (dark) 0xFF4A505D.toInt() to 0xFF7A808C.toInt() else if (wet) 0xFF606978.toInt() to 0xFF9AA2AE.toInt() else 0xFF7A8494.toInt() to 0xFFB5BCC7.toInt())
+        val gk = (cov * .95f).coerceIn(0f, 1f); top = C.mix(top, grey.first, gk); bot = C.mix(bot, grey.second, gk)
+        g.save(); g.clipRRect(0f, 0f, w, h, 18f); g.gradRRect(0f, 0f, w, h, 18f, 0f, 0f, 0f, h, intArrayOf(top, bot))
+        // ---- stars (clear-ish nights only), crisp points
+        if (dl <= 0f && cov < .8f) for (st in starsW) { val a = ((1f - cov / .8f) * (.55f + .45f * sin(t * 1.3f + st[0] * 40f))).coerceIn(0f, 1f)
+            g.circle(st[0] * w, st[1] * h, st[2] * .8f, C.a(-1, a)) }
+        // ---- sun / Moon only for conditions that show it
+        if (WxArt.showsSun(k)) { val sx = w * .74f; val sy = h * (.30f + .12f * tw)
+            if (dl > 0f) WxArt.sun(g, sx, sy, 22f, t * 4f) else WxArt.moon(g, sx, sy, 19f) }
+        // ---- clouds (crisp cumulus) — palette by day/night and storminess
+        val night = dl <= 0f
+        val white = if (night) 0xFF717A97.toInt() to 0xFF333A50.toInt() else C.mix(-1, 0xFFFFD9B8.toInt(), tw * .5f) to C.mix(0xFFCFD8E8.toInt(), 0xFFB79A9A.toInt(), tw * .4f)
+        val mid = if (night) 0xFF4E5568.toInt() to 0xFF262B39.toInt() else if (dark) 0xFF8F96A6.toInt() to 0xFF4B5263.toInt() else if (wet) 0xFFA9B0BD.toInt() to 0xFF5F6777.toInt() else 0xFFD3D8E0.toInt() to 0xFF8C94A4.toInt()
+        val deep = if (night) 0xFF393F50.toInt() to 0xFF1B1F2A.toInt() else if (dark) 0xFF6F7686.toInt() to 0xFF353B4A.toInt() else if (wet) 0xFF868D9B.toInt() to 0xFF4A5161.toInt() else 0xFFB2B9C5.toInt() to 0xFF707889.toInt()
+        fun layer(n: Int, y0: Float, dy: Float, cw: Float, speed: Float, pal: Pair<Int, Int>, shadow: Boolean, seed: Int) {
+            val span = w + cw
+            for (i in 0 until n) { val bx = ((i + .37f * (seed % 3)) / n) * span; val x = ((bx + t * speed * (1f + (i % 3) * .15f)) % span + span) % span - cw / 2
+                val y = y0 + ((i * 37 + seed * 11) % 7) / 6f * dy; val ww = cw * (.85f + ((i * 13 + seed) % 5) * .07f)
+                WxArt.cloud(g, x, y, ww, pal.first, pal.second, shadow) } }
+        val sp = 4f + wind * 14f
+        if (cov >= .75f) {   // full deck: a ceiling band + three overlapping layers
+            g.gradRRect(0f, 0f, w, 60f, 0f, 0f, 0f, 0f, 60f, intArrayOf(deep.second, C.a(deep.second, 0f)))
+            layer(7, 4f, 18f, 130f, sp * .5f, deep, false, 1)
+            layer(5, 40f, 20f, 140f, sp * .75f, mid, true, 2)
+            if (k == WxArt.CLOUDY) layer(3, 84f, 14f, 120f, sp, white, true, 3) else layer(4, 80f, 14f, 120f, sp, mid, true, 3)
+        } else if (k == WxArt.PARTLY || k == WxArt.SHOWERS) {
+            layer(2, 30f, 26f, 120f, sp * .6f, if (k == WxArt.SHOWERS) mid else white, true, 4)
+            WxArt.cloud(g, w * .60f + sin(t * .05f) * 10f, h * .44f, 150f, white.first, white.second, true)   // in front of (part of) the sun
+            layer(1, 96f, 0f, 130f, sp, white, true, 5)
+        } else if (k == WxArt.MOSTLY_CLEAR) { layer(2, 40f, 40f, 100f, sp * .7f, white, true, 6) }
+        // ---- precipitation
+        val rain = k == WxArt.RAIN || k == WxArt.DRIZZLE || k == WxArt.HEAVY_RAIN || k == WxArt.SHOWERS || k == WxArt.THUNDER || k == WxArt.SLEET
+        val snow = k == WxArt.SNOW || k == WxArt.SLEET; val hail = k == WxArt.HAIL
+        if (rain || snow || hail) { val n = when (k) { WxArt.HEAVY_RAIN, WxArt.THUNDER -> drops.size; WxArt.DRIZZLE -> 50; WxArt.HAIL -> 70; else -> 100 }
+            for (i in 0 until n) { val d = drops[i]; val isSnow = snow && (k == WxArt.SNOW || i % 2 == 0)
+                val fall = if (isSnow) 40f * d[2] else if (hail) 380f * d[2] else 320f * d[2]
+                val y = ((d[1] * h + t * fall) % (h + 20f) + (h + 20f)) % (h + 20f) - 10f; val x = ((d[0] * w + (if (isSnow) sin(t + d[3] * 6f) * 10f else t * wind * 60f)) % w + w) % w
+                when { isSnow -> g.circle(x, y, 1.6f + d[3] * 1.6f, 0xF2FFFFFF.toInt()); hail -> g.circle(x, y, 1.8f + d[3] * 1.2f, 0xEEE8F1FF.toInt())
+                    else -> g.line(x, y, x - wind * 6f, y + 13f * d[2], 1.4f, if (dl > 0f) 0xE6EEF5FF.toInt() else 0xCC9DB8DD.toInt()) } } }
+        if (k == WxArt.THUNDER || k == WxArt.HAIL) { val ph = ((t * .7f) % 4f + 4f) % 4f; if (ph < .12f) { g.rect(0f, 0f, w, h, 0x44FFFFFF); val bx = w * .35f
+            g.strokePath(Path2().moveTo(bx, 70f).lineTo(bx - 16f, 110f).lineTo(bx + 6f, 112f).lineTo(bx - 12f, 160f), 3f, 0xFFFFF3B0.toInt()) } }
+        // ---- hills: three parallax silhouettes with a depth gradient (aerial perspective toward the horizon colour)
+        val hillDay = C.mix(0xFF3F7150.toInt(), 0xFF4E555F.toInt(), cov * .8f); val hill = if (night) 0xFF0C1224.toInt() else C.mix(hillDay, 0xFF5A3E3A.toInt(), tw * .35f)
+        for ((li, spec) in listOf(floatArrayOf(.38f, 70f, 16f, .010f), floatArrayOf(.65f, 50f, 14f, .022f), floatArrayOf(1f, 30f, 12f, .045f)).withIndex()) {
+            val depth = spec[0]; val base = h - spec[1]; val amp = spec[2]; val ph = t * spec[3] + li * 1.7f
+            val col = C.mix(bot, hill, depth); val colLow = C.mix(col, 0xFF000000.toInt(), .18f + li * .06f)
+            val p = Path2().moveTo(0f, h); var x = 0f
+            while (x <= w + 6f) { val u = x / w * 6.283f; val y = base - amp * (sin(u * (1.1f + li * .4f) + ph * 6.283f) * .6f + sin(u * (2.7f + li) + 1.3f + ph * 9f) * .4f); p.lineTo(x, y); x += 6f }
+            p.lineTo(w, h); p.close()
+            g.save(); g.clipPath(p); g.gradRRect(0f, base - amp, w, h - base + amp, 0f, 0f, base - amp, 0f, h, intArrayOf(col, colLow)); g.restore()
+        }
+        if (k == WxArt.FOG) for (i in 0 until 5) { val y = 70f + i * 26f; val off = sin(t * .3f + i) * 30f; g.rrect(-40f + off, y, w + 80f, 14f, 7f, if (night) 0x33C8CEDA else 0x55E6EAF0) }
+        if (k == WxArt.HAZE) g.gradRRect(0f, 0f, w, h, 0f, 0f, 0f, 0f, h, intArrayOf(0x22E2C79A, 0x66D2B07A))
+        if (wind > .6f || k == WxArt.WIND) for (i in 0 until 6) { val y = 40f + i * 24f; val x = ((t * 220f + i * 90f) % (w + 120f) + (w + 120f)) % (w + 120f) - 60f; g.line(x, y, x + 50f, y, 1.2f, 0x66FFFFFF) }
+        g.gradRRect(0f, h - 34f, w, 34f, 0f, 0f, h - 34f, 0f, h, intArrayOf(0x00000000, 0x88000000.toInt()))
+        val cc = cur?.cloudCover ?: Double.NaN
+        g.text((cur?.info?.fa ?: "") + (if (cur != null) " · ابر ${if (cc.isNaN()) "—" else Fa.d(cc.roundToInt())}٪ · باد ${if (cur.windSpeed.isNaN()) "—" else Fa.d(cur.windSpeed.roundToInt())} کیلومتر بر ساعت" else ""), w - 12f, h - 14f, 12f, -1, 1, 1)
+        g.restore()
+        Motion.tick("weather")
     }
 }
 

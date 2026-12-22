@@ -381,27 +381,6 @@ object Mosque {
 
 /** Weather glyphs (sun / cloud / rain / snow / storm) from the WMO code the weather reader stored (n8.wxcode, −1 = unknown). */
 object WxIcon {
-    fun draw(g: G2, cx: Float, cy: Float, r: Float, code: Int, dark: Boolean, night: Boolean = false) {
-        val m = M3.c
-        if (night && (code in 0..2 || code < 0)) { g.exact { e ->   // v13.1: after sunset — crescent Moon and stars, never a sun
-            val mc = if (dark) 0xFFE8E2C8.toInt() else 0xFF8A7F5A.toInt()
-            if (!Ui.lite) e.radial(cx, cy, r * 1.6f, intArrayOf(C.a(mc, .25f), C.a(mc, 0f)))
-            Icons.draw(e, "moon", cx, cy, r * 1.7f, mc, fill = true)
-            for ((dx, dy) in listOf(-.9f to -.7f, .8f to -.9f, .95f to .2f)) e.fillPath(Shapes.cached("sunny", cx + dx * r, cy + dy * r, r * .14f), mc)
-            if (code == 2) { val cc = if (dark) 0xFFB8BFD0.toInt() else 0xFF9AA3B5.toInt(); e.circle(cx + r * .1f, cy + r * .5f, r * .42f, cc); e.circle(cx + r * .55f, cy + r * .55f, r * .32f, cc); e.rrect(cx - r * .25f, cy + r * .55f, r * 1.1f, r * .4f, r * .2f, cc) } }
-            return }
-        g.exact { e ->
-            val sun = code in 0..1 || code < 0; val cloud = code >= 2
-            if (sun || code == 2) { val sx = if (code == 2) cx + r * .35f else cx; val sy = if (code == 2) cy - r * .3f else cy; val rr = if (code == 2) r * .55f else r * .6f
-                if (!Ui.lite) e.radial(sx, sy, rr * 2f, intArrayOf(C.a(m.sunGlow, if (dark) .45f else .3f), C.a(m.sunGlow, 0f)))
-                for (i in 0 until 8) { val a = i * PI.toFloat() / 4f; e.line(sx + cos(a) * rr * 1.3f, sy + sin(a) * rr * 1.3f, sx + cos(a) * rr * 1.65f, sy + sin(a) * rr * 1.65f, 2.4f, 0xFFFFB300.toInt()) }
-                e.circle(sx, sy, rr, 0xFFFFC107.toInt()) }
-            if (cloud) { val cc = if (dark) 0xFFD5D9E4.toInt() else 0xFF9AA3B5.toInt()
-                e.circle(cx - r * .35f, cy + r * .12f, r * .42f, cc); e.circle(cx + r * .12f, cy - r * .1f, r * .55f, cc); e.circle(cx + r * .55f, cy + r * .18f, r * .38f, cc)
-                e.rrect(cx - r * .75f, cy + r * .1f, r * 1.65f, r * .48f, r * .24f, cc)
-                if (code in 51..67 || code in 80..82) for (i in 0 until 3) e.line(cx - r * .4f + i * r * .4f, cy + r * .75f, cx - r * .5f + i * r * .4f, cy + r * 1.05f, 2.2f, m.primary)
-                if (code in 71..77 || code in 85..86) for (i in 0 until 3) e.circle(cx - r * .4f + i * r * .4f, cy + r * .9f, 2.2f, m.primary)
-                if (code >= 95) { val p = Path2().moveTo(cx, cy + r * .55f).lineTo(cx - r * .18f, cy + r * .95f).lineTo(cx + .02f * r, cy + r * .95f).lineTo(cx - r * .1f, cy + r * 1.3f); e.strokePath(p, 2.2f, 0xFFFFB300.toInt()) } }
-        }
-    }
+    /** v13.1.4: crisp WxArt glyph (no blurred halo); [r] is the old glyph radius, the art box is 2.3 r. */
+    fun draw(g: G2, cx: Float, cy: Float, r: Float, code: Int, dark: Boolean, night: Boolean = false) = WxArt.icon(g, WxArt.key(code), cx, cy, r * 2.3f, night, dark)
 }
