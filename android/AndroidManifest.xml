@@ -25,6 +25,8 @@
         android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@style/Theme.Nojum" android:supportsRtl="true" android:hardwareAccelerated="true"
         android:largeHeap="true" android:allowBackup="true" android:usesCleartextTraffic="false"
+        android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="true"
         android:resizeableActivity="true">
         <activity android:name=".app.MainActivity" android:exported="true" android:launchMode="singleTask"
             android:screenOrientation="unspecified" android:windowSoftInputMode="adjustResize"
@@ -553,20 +555,25 @@
             </intent-filter>
         </receiver>
         <receiver android:name=".app.AlertReceiver" android:exported="false" android:directBootAware="true"/>
-        <!-- v9: restart / clock receiver. Exported because OEM boot broadcasts (QUICKBOOT) are not always sent from the system uid;
-             it only re-posts our own notification and alarms (idempotent), so external triggering is harmless. -->
+        <!-- v9: restart / clock receiver. Exported only because the system boot/clock broadcasts below are delivered to it; they are
+             protected broadcasts (only the system can send them). review 1-L1: DATE_CHANGED is never delivered to manifest receivers
+             on API 26+ (the live receiver in DayChange handles it) and the OEM QUICKBOOT actions, which ANY app may send, moved to
+             QuickbootReceiver, which ignores repeats within 10 minutes. -->
         <receiver android:name=".app.RestartReceiver" android:exported="true" android:directBootAware="true">
             <intent-filter>
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED"/>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
-                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
-                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
                 <action android:name="android.intent.action.TIME_SET"/>
                 <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
-                <action android:name="android.intent.action.DATE_CHANGED"/>
                 <action android:name="android.intent.action.LOCALE_CHANGED"/>
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".app.QuickbootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
             </intent-filter>
         </receiver>
         <receiver android:name=".app.W9Prayer6" android:exported="true" android:label="@string/w9_prayer6">

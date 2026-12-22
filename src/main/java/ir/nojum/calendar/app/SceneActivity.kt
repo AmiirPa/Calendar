@@ -145,6 +145,4 @@ class SceneActivity : Activity(), SensorEventListener {
     override fun onResume() { super.onResume(); try { gl?.onResume() } catch (_: Throwable) {}; if (sensorOn) setSensor(true) }
     override fun onPause() { super.onPause(); try { gl?.onPause() } catch (_: Throwable) {}; sensors?.unregisterListener(this) }
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() { @Suppress("DEPRECATION") super.onBackPressed() }
 }

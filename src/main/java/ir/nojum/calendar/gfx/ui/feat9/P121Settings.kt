@@ -22,7 +22,7 @@ object Settings121 : P121() {
         out += sw("trad.show", true, "نمایش احکام سنتی", "خاموش: سعد و نحس، احکام منازل، قمر در عقرب سنتی و برچسب‌های اختیارات در صفحه‌های ۱۲.۱، تقویم رویدادها و فیلتر تقویم پنهان می‌شوند", "star") { app.host.action("settingsChanged") }
         out += FW.title("نمایش")
         out += sw("ui.nightRed", false, "حالت شب قرمز (رصد)", "همه‌ی برنامه با فیلتر قرمز تا چشم به تاریکی عادت کرده بماند", "eye") { app.host.action("nightFilter") }
-        out += sw("ui.hiContrast", false, "کنتراست بالا", "متن‌ها پررنگ‌تر و پس‌زمینه‌ها ساده‌تر", "eye") { app.host.action("nightFilter") }
+        out += sw("ui.hiContrast", false, "کنتراست بالا", "متن‌های کم‌رنگ هم‌رنگ متن اصلی و خط‌های جداکننده پررنگ‌تر", "eye") { app.host.action("settingsChanged") }
         out += FW.card(FW.title("صفحه‌ی شروع", "هنگام باز کردن برنامه"), SelChips(START.map { it.second }, START.indexOfFirst { it.first == kv.str("ui.startPage", "") }.coerceAtLeast(0)) { kv.put("ui.startPage", START[it].first); refresh() })
         out += FW.card(FW.title("فشردگی (#۱۲۲)", "اندازه‌ی فاصله‌ها، گوشه‌ها و کارت‌ها"), SelChips(listOf("فشرده", "معمولی", "بزرگ"), kv.int("ui.density", 1)) { kv.put("ui.density", it); app.host.action("settingsChanged"); refresh() })
         out += FW.card(FW.title("حرکت و انیمیشن (#۱۲۴)", "در حالت صرفه‌جویی باتری و «حذف انیمیشن» سیستم همیشه کم/خاموش"), SelChips(listOf("کامل", "کم", "خاموش"), kv.int("ui.motion", 0)) { kv.put("ui.motion", it); kv.put("theme.anim", listOf(1f, .4f, 0f)[it]); app.host.action("settingsChanged"); refresh() })
@@ -50,7 +50,10 @@ object Settings121 : P121() {
         out += FW.card(SelChips(listOf("خودکار (فارسی راست، لاتین چپ)", "راست‌چین", "وسط‌چین", "چپ‌چین"), kv.int("ui.align", 0)) { kv.put("ui.align", it); app.host.action("settingsChanged"); refresh() },
             FW.note("اعداد، تاریخ‌ها و ساعت‌ها همیشه با جداسازی جهت (LRI…PDI) نمایش داده می‌شوند."))
         out += FW.title("حریم خصوصی (R28)")
-        out += FW.textCard("داده‌های شما", listOf("مکان فقط روی گوشی برای محاسبه‌ی طلوع، اوقات و آسمان به کار می‌رود. تنها وقتی صفحه‌ی آنلاین (آب‌وهوا، کیفیت رصد، TLE، NOAA) را باز می‌کنید، مختصات تقریبی (۲ تا ۳ رقم اعشار) برای آن سرویس فرستاده می‌شود؛ همه‌ی منابع آنلاین HTTPS هستند. دفترچه‌ی رصد، گزارش هلال و تنظیمات فقط روی همین گوشی است و از «پشتیبان» قابل حذف و خروجی است."), badge = false)
+        // review 1-M5: the statement matches what the app sends (weather 2 decimals, observing 2–3 decimals) and the hourly background
+        // weather job (app/Jobs, «wx.bg») can be switched off right here
+        out += sw("wx.bg", true, "به‌روزرسانی آب‌وهوا در پس‌زمینه", "پس از نخستین باز کردن آب‌وهوا، هر حدود یک ساعت (فقط با اینترنت و باتری کافی) برای ویجت و صفحه‌ی خانه", "cloud") { app.host.action("settingsChanged") }
+        out += FW.textCard("داده‌های شما", listOf("مکان فقط روی گوشی برای محاسبه‌ی طلوع، اوقات و آسمان به کار می‌رود. وقتی صفحه‌ی آنلاین (آب‌وهوا، کیفیت رصد، TLE، NOAA) را باز می‌کنید، مختصات گردشده (۲ تا ۳ رقم اعشار، حدود ۱ کیلومتر) برای آن سرویس فرستاده می‌شود؛ اگر «به‌روزرسانی آب‌وهوا در پس‌زمینه» روشن باشد، همین مختصات گردشده حدود هر ساعت یک بار به Open-Meteo هم فرستاده می‌شود. همه‌ی منابع آنلاین HTTPS هستند. دفترچه‌ی رصد، گزارش هلال و تنظیمات فقط روی همین گوشی است و از «پشتیبان» قابل حذف و خروجی است."), badge = false)
         return out
     }
 }

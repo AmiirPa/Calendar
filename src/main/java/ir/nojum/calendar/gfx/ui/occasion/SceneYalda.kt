@@ -27,7 +27,7 @@ class YaldaScene : SceneBase("yalda") {
         g.save()
         g.translate(wx, top + 62f); g.scale(ww, (bot - top - 62f).coerceAtLeast(10f)); g.clipPath(OA.arch); g.scale(1f / ww, 1f / (bot - top - 62f).coerceAtLeast(10f)); g.translate(-wx, -(top + 62f))
         OA.vgrad(g, wx - ww, 0f, ww * 2, bot, if (dk) nightD else nightL)
-        OA.stars(g, W, bot, 0f, 110, .9f, 1f, 5)
+        // (stars: drawn live in [animate] so they twinkle — v13.1.4 owner: «all these scenes must be animated»)
         OA.ridge(g, W, bot - 6f, 16f, 41, .5f, if (dk) 0xFFB8C4DC.toInt() else 0xFFDCE6F4.toInt(), 0, .35f, tmp)
         OA.ridge(g, W, bot + 4f, 10f, 43, .4f, if (dk) 0xFFD8E0F0.toInt() else 0xFFF2F6FC.toInt(), 0, -1f, tmp)
         // distant village lights
@@ -58,6 +58,7 @@ class YaldaScene : SceneBase("yalda") {
         val top = 30f; val bot = korsiY; val shy = bot - top - 62f
         // moon + falling snow outside (clipped)
         g.save(); g.translate(wx, top + 62f); g.scale(ww, shy); g.clipPath(OA.arch); g.scale(1f / ww, 1f / shy); g.translate(-wx, -(top + 62f))
+        OA.stars(g, W, bot, t, n(110), .6f, 1f, 5)   // upper sky only (drawn over the cached hills), twinkling (OA.stars: per-star sine on t)
         OA.moon(g, wx + 26f, top + 28f, 11f, max(cx.moonIllum, .55f).coerceAtMost(1f), cx.waxing, 0xFFFFF4D6.toInt(), if (dk) 0xFF1A2440.toInt() else 0xFF3A5080.toInt(), 1f, moonPath, moonKey)
         for (i in 0 until n(40)) { val d = .4f + OA.hash(i + 400) * .8f
             val x = wx - ww + OA.wrap(OA.hash(i + 410) * ww * 2 + sin(t * .8f + i) * 6f + t * 4f, ww * 2)

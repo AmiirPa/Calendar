@@ -128,10 +128,10 @@ class OpenMeteo(
             "precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant"
 
         fun forecastUrl(lat: Double, lon: Double, timezone: String = "auto", hours: Int = 48, days: Int = 16): String =
-            "$FORECAST?latitude=${"%.4f".format(java.util.Locale.US, lat)}&longitude=${"%.4f".format(java.util.Locale.US, lon)}" +
+            "$FORECAST?latitude=${"%.2f".format(java.util.Locale.US, lat)}&longitude=${"%.2f".format(java.util.Locale.US, lon)}" +
             "&current=$CUR&hourly=$HOURLY&daily=$DAILY&forecast_hours=$hours&forecast_days=$days&timezone=${enc(timezone)}&timeformat=unixtime"
         fun airUrl(lat: Double, lon: Double, timezone: String = "auto", hours: Int = 48): String =
-            "$AIR?latitude=${"%.4f".format(java.util.Locale.US, lat)}&longitude=${"%.4f".format(java.util.Locale.US, lon)}" +
+            "$AIR?latitude=${"%.2f".format(java.util.Locale.US, lat)}&longitude=${"%.2f".format(java.util.Locale.US, lon)}" +
             "&current=us_aqi,european_aqi,pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,dust,uv_index,uv_index_clear_sky" +
             "&hourly=us_aqi,european_aqi,pm10,pm2_5,uv_index&forecast_hours=$hours&timezone=${enc(timezone)}&timeformat=unixtime"
     }

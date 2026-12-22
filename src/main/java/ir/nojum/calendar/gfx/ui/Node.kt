@@ -18,6 +18,9 @@ object Ui {
     @JvmStatic var needParticles = false
     /** v13.1.2: a [Motion] loop asked for an ambient frame this frame (host: allowed in lite, stops 20 s after the last touch). */
     @JvmStatic var needMotion = false
+    /** v13.1.4: the home hero scene (OccasionFx) drew a live frame — the host keeps it at OccasionFx.frameIntervalMs with NO idle
+     *  stop and also in lite (it pauses only when not drawn: hidden window, screen off, scrolled away). */
+    @JvmStatic var needHero = false
     /** Lite mode (v12.4: ON by default): no glow/blur/shadow/gradients, flat static backdrop drawn by the UI view itself (no backdrop
      *  render thread), static occasion banner, no ambient motion. Clocks still tick through [second]. */
     @JvmStatic var lite = true

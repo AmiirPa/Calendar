@@ -19,7 +19,7 @@ import kotlin.math.*
  *  | NOWRUZ             | Jalali 1/1 – 1/12                          | 1, 2, 4, 6, 7, 11, 15      | festive   |
  *  | SIZDAH             | Jalali 1/13                                | 16                         | festive   |
  *  | CHAHARSHANBE_SURI  | eve of last Wednesday of Esfand (Tuesday)  | 400 (399)                  | festive   |
- *  | YALDA              | Jalali 9/30 (+ 10/1 morning)               | 325, 327, 652              | festive   |
+ *  | YALDA              | Jalali 9/30 (+ 10/1 until local sunrise)   | 325, 327, 652              | festive   |
  *  | MEHREGAN           | Jalali 7/10, 7/16                          | 238, 243                   | festive   |
  *  | SEPANDARMAZGAN     | Jalali 11/29                               | 395                        | festive   |
  *  | BAHMAN22           | Jalali 11/22 (11/12 – 11/22 dahe-ye fajr)  | 392 (387, 391)             | national  |
@@ -42,6 +42,12 @@ import kotlin.math.*
  *  | MAWLID             | Hijri 3/12 – 3/17, 7/13, 6/20, 11/11       | 446, 449–451, 466, 461, 499| festive   |
  *  | DAILY              | every other day                            | —                          | calm      |
  *
+ * Time-limited rows (v13.1.4, owner report 1 Dey 1405): [occasionOf] gives the scene of the civil DAY; [fill] narrows it by the
+ * time of day — Yalda night ends at the sunrise of 1 Dey at the user's place (real solar altitude, −0.833° = sunrise), after
+ * which 1 Dey is an ordinary day (DAILY). Every other row is a whole civil day by design: Chaharshanbe-Suri is the Tuesday (its
+ * eve) and never spills into Wednesday; Nowruz 1/1–1/12 and its variants, Sizdah, Mehregan … are full days; Hijri rows follow
+ * the civil day of the Iranian reckoning.
+ *
  * Priority when two overlap (e.g. Nowruz inside Ramadan 1405–1407): mourning day > dedicated festive day > month-long theme.
  */
 enum class Occ(val tone: Int /*0 calm 1 festive 2 mourning 3 spiritual 4 national*/, val fa: String) {
@@ -60,6 +66,8 @@ class DayCtx {
     /** v12.4 (review N-M2): Hijri method and UTC offset the day fields were computed with; a change recomputes them. */
     @JvmField var mode: HijriMode? = null; @JvmField var off = Int.MIN_VALUE
     @JvmField var occ = Occ.DAILY; @JvmField var variant = 0
+    /** the scene of the civil day from [OccMap.occasionOf] before the time-of-day narrowing (e.g. YALDA v1 on 1 Dey). */
+    @JvmField var dayOcc = Occ.DAILY; @JvmField var dayVariant = 0
     /** real sun altitude (deg) at the user's place now; 0..1 night→day light level derived from it. */
     @JvmField var sunAlt = 30f; @JvmField var light = 1f
     /** 0 night, 1 dawn, 2 day, 3 dusk */
@@ -118,7 +126,7 @@ object OccMap {
         if (jm == 12 && jd == 29) return r(Occ.OIL)
         if (jm == 7 && (jd == 10 || jd == 16)) return r(Occ.MEHREGAN)
         if (jm == 11 && jd == 29) return r(Occ.SEPANDARMAZGAN)
-        if (jm == 10 && jd == 1) return r(Occ.YALDA, 1)
+        if (jm == 10 && jd == 1) return r(Occ.YALDA, 1)   // 1 Dey: Yalda NIGHT only — [fill] ends it at local sunrise
         // 3) month-long themes
         if (m == 9) return r(Occ.RAMADAN, if (d >= 18 && d <= 23) 1 else 0)
         return r(Occ.DAILY, 0)
@@ -159,7 +167,7 @@ object OccMap {
             c.jdn = jdn; c.mode = hijriMode; c.off = offMin; val j = Jalali.fromJdn(jdn); c.jy = j.year; c.jm = j.month; c.jd = j.day
             c.doy = (if (j.month <= 6) (j.month - 1) * 31 else 186 + (j.month - 7) * 30) + j.day
             val h = try { Hijri.fromJdn(jdn, hijriMode) } catch (_: Throwable) { Hijri.fromJdn(jdn, HijriMode.TABULAR) }; c.hm = h.month; c.hd = h.day
-            c.variant = 0; c.occ = occasionOf(jdn, c)
+            c.variant = 0; c.dayOcc = occasionOf(jdn, c); c.dayVariant = c.variant
             c.season = (j.month - 1) / 3
             // deterministic per date (same every year): biome rotates through the month's three, motif permutes; neighbours always differ
             val b = BIOMES[j.month - 1]; c.biome = b[c.doy % 3]
@@ -171,6 +179,7 @@ object OccMap {
                 c.moonIllum = MoonCalc.illumination(jdNoon).toFloat(); c.waxing = MoonCalc.lonDiff(jdNoon) > 0 } catch (_: Throwable) {}
         }
         c.weather = if (realWeatherAt > 0L && ms - realWeatherAt in 0L..3 * 3_600_000L) realWeather else -1
+        val minuteOfDay = Math.floorMod((ms / 60000L + offMin), 1440L).toInt()
         try {
             c.sunAlt = SolarCalc.altitude(jd0, lat, lon).toFloat()
             val later = SolarCalc.altitude(jd0 + 1.0 / 96, lat, lon).toFloat(); val rising = later > c.sunAlt
@@ -184,5 +193,12 @@ object OccMap {
             var dm = minute - transitMin; if (dm > 720) dm -= 1440; if (dm < -720) dm += 1440
             c.moonU = .5f + dm / 720f; c.moonAlt = 60f * cos(dm / 720f * PI.toFloat())
         } catch (_: Throwable) {}
+        // time-of-day narrowing (re-evaluated every minute by OccasionFx.tick, so the scene switches AT sunrise, not at the day change)
+        val o = narrow(c.dayOcc, c.dayVariant, minuteOfDay, c.sunAlt)
+        c.occ = o.first; c.variant = o.second
     }
+
+    /** 1 Dey (YALDA variant 1): Yalda only while it is still night before sunrise ([sunAlt] below −0.833°, before local noon). */
+    fun narrow(o: Occ, v: Int, minuteOfDay: Int, sunAlt: Float): Pair<Occ, Int> =
+        if (o == Occ.YALDA && v == 1 && !(minuteOfDay < 720 && sunAlt < -0.833f)) Occ.DAILY to 0 else o to v
 }

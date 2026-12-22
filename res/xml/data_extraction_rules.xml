@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- review 1-M8 (v13.1.4), Android 12+: what Auto Backup / device transfer carry. Excluded: the re-creatable SQLite copies (db12/,
+     ~7 MB, re-copied from the APK), the slow-frame recorder, the user's own adhan/salawat recordings (one long recording could push
+     the backup over the 25 MB quota, and then NOTHING is backed up, to-dos and personal dates included) and the device-protected
+     direct-boot mirror (alarm times of this device). Device-specific keys inside the main prefs (alarm plan, diagnostics) are
+     cleared after a restore by NjApp.afterRestore. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="db12/"/>
+        <exclude domain="file" path="perf_ring.txt"/>
+        <exclude domain="file" path="adhan_audio"/>
+        <exclude domain="file" path="salawat_audio"/>
+        <exclude domain="device_file" path="adhan_db"/>
+        <exclude domain="device_sharedpref" path="nojum_dp.xml"/>
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="db12/"/>
+        <exclude domain="file" path="perf_ring.txt"/>
+        <exclude domain="device_file" path="adhan_db"/>
+        <exclude domain="device_sharedpref" path="nojum_dp.xml"/>
+    </device-transfer>
+</data-extraction-rules>

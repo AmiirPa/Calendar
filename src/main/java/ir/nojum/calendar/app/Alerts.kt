@@ -225,7 +225,9 @@ object Alerts {
             if (nx != null) set(ctx, RC_ASTRO, "astro", nx.first, nx.second.ms) else cancel(ctx, RC_ASTRO) } catch (e: Throwable) { Log.w(NjApp.TAG, "astro plan", e) }
         commit(ctx)
     }
-    private const val RC_ASTRO = 59; private const val ID_ASTRO = 109
+    /** Notification ids of this object: 100-110, the to-do series 104 + 10k, 9000 (summary). review 1-M1: the pre-adhan has its own id
+     *  (it was ID_PRAYER + 1 = 103 = ID_PERSONAL and replaced the birthday/countdown reminder, and the reverse). */
+    private const val RC_ASTRO = 59; private const val ID_ASTRO = 109; private const val ID_PREADHAN = 110
     private var ayatKey = ""; private var ayatList: List<ir.nojum.calendar.gfx.data.Shari.Ecl> = emptyList()
     private fun nextAyat(s: Settings, now: Long): ir.nojum.calendar.gfx.data.Shari.Ecl? {
         val key = "${s.lat}|${s.lon}|${now / 86_400_000L}"
@@ -365,14 +367,15 @@ object Alerts {
                 val mode = s.kv.int("adhan.sound", 0)   // 0 notification tone, 1 alarm tone (played), 2 user's adhan file, 3 vibrate only
                 val isAdhan = p == PrayerTime.FAJR || p == PrayerTime.DHUHR || p == PrayerTime.ASR || p == PrayerTime.MAGHRIB || p == PrayerTime.ISHA
                 val title = if (isAdhan) "اذان ${p.titleFa.removePrefix("اذان ")} ${fmt(at)}" else "${p.titleFa} ${fmt(at)}"   // #133: titleFa already starts with «اذان» for صبح/ظهر/مغرب → was «اذان اذان مغرب»   // #98: the actual time in the title
-                postT(ctx, ID_PRAYER, NotifTypes.Msg("adhan", title, "اذان", "", "${p.titleFa}: ${fmt(at)} به افق ${s.placeName}", "", "", at, s.placeName), if (mode == 0) Notifier.CH_PRAYER else Notifier.CH_PRAYER_SILENT)
-                if ((mode == 1 || mode == 2) && isAdhan) AdhanService.start(ctx, title, "${fmt(at)} به افق ${s.placeName}")
+                val played = (mode == 1 || mode == 2) && isAdhan && AdhanService.start(ctx, title, "${fmt(at)} به افق ${s.placeName}")
+                val audibleCard = mode == 0 || ((mode == 1 || mode == 2) && isAdhan && !played)   // review 1-L6: audio refused → the card rings
+                postT(ctx, ID_PRAYER, NotifTypes.Msg("adhan", title, "اذان", "", "${p.titleFa}: ${fmt(at)} به افق ${s.placeName}", "", "", at, s.placeName), if (audibleCard) Notifier.CH_PRAYER else Notifier.CH_PRAYER_SILENT)
                 if (isAdhan && s.kv.int("adhan.display", 0) == 1) AdhanActivity.show(ctx, title, "${fmt(at)} به افق ${s.placeName}",
                     when (p) { PrayerTime.FAJR -> 0; PrayerTime.DHUHR -> 1; PrayerTime.ASR -> 2; PrayerTime.MAGHRIB -> 3; else -> 4 })
                 if (mode == 3) vibrate(ctx)
             } }
             "prayer_pre" -> if (!late && NotifTypes.on(s.kv, "preadhan")) { val p = PrayerTime.values().getOrNull((x / 10_000).toInt()); val m = (x % 10_000).toInt()
-                if (p != null) postT(ctx, ID_PRAYER + 1, NotifTypes.Msg("preadhan", "${Fa.d(m)} دقیقه تا ${p.titleFa}", "پیش از اذان", "", "${p.titleFa}: ${fmt(at + m * 60_000L)} به افق ${s.placeName}", "", "", at, s.placeName)) }
+                if (p != null) postT(ctx, ID_PREADHAN, NotifTypes.Msg("preadhan", "${Fa.d(m)} دقیقه تا ${p.titleFa}", "پیش از اذان", "", "${p.titleFa}: ${fmt(at + m * 60_000L)} به افق ${s.placeName}", "", "", at, s.placeName)) }
             "todo" -> if (NotifTypes.on(s.kv, "reminder")) try {
                 // v12.0.5: Todo12 model (priority, category, subtasks, repeats); repeating tasks move to their next occurrence after posting
                 val l = ir.nojum.calendar.gfx.data.Todo12.parse(s.kv.str("todo.items", ""))
@@ -414,14 +417,17 @@ class AlertReceiver : BroadcastReceiver() {
         if (DirectBootAdhan.locked(ctx)) return   // credential storage is not readable before the first unlock
         if (intent.action == Alerts.ACTION_ACT) { val pr = goAsync(); Thread { try { Alerts.onAction(ctx, intent) } catch (t: Throwable) { Log.e(NjApp.TAG, "act", t) } finally { try { pr.finish() } catch (_: Throwable) {} } }.start(); return }
         val kind0 = intent.getStringExtra("kind") ?: return
-        // v12.2: the single plan alarm carries every alert due now; a legacy per-kind alarm (pre-update) still works
-        val jobs: List<Triple<String, Long, Long>> = if (kind0 == "plan") Alerts.due(ctx) else listOf(Triple(kind0, intent.getLongExtra("at", 0), intent.getLongExtra("x", 0)))
-        if (jobs.isEmpty()) { val pr0 = goAsync(); Thread { try { NjApp.warmUpBlocking(ctx); Alerts.scheduleAll(ctx) } catch (t: Throwable) { Log.e(NjApp.TAG, "replan", t) } finally { try { pr0.finish() } catch (_: Throwable) {} } }.start(); return }
         val quickSet = setOf("prayer", "prayer_pre", "test", "todo", "personal", "salawat", "ayat", "snooze")
         // v12: user-facing alerts are posted at once, BEFORE the (slow on a cold process) data warm-up, so a broadcast
         // time-out can never swallow an adhan/reminder; the hour/scorpio alerts need the ephemerides and run after it.
+        // review 1-M2: goAsync() first — Alerts.due() takes the plan lock, which a running re-plan can hold for an ephemeris search,
+        // so it never runs on the main thread
         val pr = goAsync()
         Thread {
+            // v12.2: the single plan alarm carries every alert due now; a legacy per-kind alarm (pre-update) still works
+            val jobs: List<Triple<String, Long, Long>> = try { if (kind0 == "plan") Alerts.due(ctx) else listOf(Triple(kind0, intent.getLongExtra("at", 0), intent.getLongExtra("x", 0))) }
+                catch (t: Throwable) { Log.e(NjApp.TAG, "due", t); emptyList() }
+            if (jobs.isEmpty()) { try { NjApp.warmUpBlocking(ctx); Alerts.scheduleAll(ctx) } catch (t: Throwable) { Log.e(NjApp.TAG, "replan", t) } finally { try { pr.finish() } catch (_: Throwable) {} }; return@Thread }
             try { val e = ctx.getSharedPreferences("nojum", Context.MODE_PRIVATE).edit(); for (j in jobs) e.putLong("diag.fired.${j.first}", System.currentTimeMillis()); e.apply() } catch (_: Throwable) {}
             for ((kind, at, x) in jobs) if (kind in quickSet) try { Alerts.fire(ctx, kind, at, x) } catch (t: Throwable) { Log.e(NjApp.TAG, "fire", t) }
             try { NjApp.warmUpBlocking(ctx)

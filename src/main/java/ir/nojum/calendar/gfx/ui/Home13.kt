@@ -354,9 +354,11 @@ object Home13 {
         return Tile(if (isOcc) 200f else 128f, onTap = todayOcc?.let { o -> { ExtraOccList.open(app, o) } }) { g, w, h ->
             val O = ir.nojum.calendar.gfx.ui.occasion.OccasionFx
             val nowE = app.nowMs(); O.tick(nowE, zoneNow.rules.getOffset(java.time.Instant.ofEpochMilli(nowE)).totalSeconds / 60, !Theme.isLight)
-            if (Ui.lite) { val key = "occlite|${DayCache.todayJdn(s, nowE)}|${w.toInt()}x${h.toInt()}|${Theme.paletteKey}|${Theme.isLight}|${java.time.Instant.ofEpochMilli(nowE).atZone(zoneNow).hour}"
+            // v13.1.4 (owner): the hero is live in lite too (≤ 30 fps, no idle stop — OccasionFx.frameIntervalMs); a cached still only
+            // when motion is really off (remove animations / «پویانمایی» off)
+            if (!O.animating) { val key = "occlite|${DayCache.todayJdn(s, nowE)}|${O.stillKey()}|${w.toInt()}x${h.toInt()}|${Theme.paletteKey}|${Theme.isLight}|${java.time.Instant.ofEpochMilli(nowE).atZone(zoneNow).hour}"
                 g.exact { e -> e.cached(key, 0f, 0f, w, h) { c -> O.draw(c, 0f, 0f, w, h, 12f, 0f) } } }
-            else g.exact { e -> if (O.draw(e, 0f, 0f, w, h, HomeClock.sec(), 0f)) { if (O.animating) Ui.ambient() } }
+            else g.exact { e -> if (O.draw(e, 0f, 0f, w, h, HomeClock.sec(), 0f)) O.requestFrame() }
         }
     }
 }

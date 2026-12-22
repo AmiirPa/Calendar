@@ -71,7 +71,7 @@ object NFont {
 
     /** Title + lines drawn into one bitmap (RTL, selected font, digits normalised). */
     fun textBitmap(ctx: Context, font: Int, persian: Boolean, title: String, lines: List<String>, k: Float, align: Int, maxLines: Int, night: Boolean, collapsed: Boolean): android.graphics.Bitmap {
-        val res = ctx.resources; val dm = res.displayMetrics; val d = dm.density; val sd = dm.scaledDensity
+        val res = ctx.resources; val dm = res.displayMetrics; val d = dm.density   // review 1 warnings: sp via TypedValue (Android 14 non-linear font scaling), not the deprecated scaledDensity
         val (tfR, tfB) = faces(ctx, font)
         val fg = if (night) 0xFFEDEBF5.toInt() else 0xFF1C1B22.toInt(); val fg2 = if (night) 0xFFB9B6C6.toInt() else 0xFF5A5866.toInt()
         val wDp = minOf(dm.widthPixels, dm.heightPixels) / d
@@ -79,7 +79,7 @@ object NFont {
         val al = when (align) { 1 -> android.text.Layout.Alignment.ALIGN_CENTER; 2 -> android.text.Layout.Alignment.ALIGN_OPPOSITE; else -> android.text.Layout.Alignment.ALIGN_NORMAL }
         fun lay(t0: String, tf: Typeface, sp: Float, c: Int, maxL: Int): android.text.StaticLayout {
             val t = dig(persian, t0)
-            val p = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; textSize = sp * k * sd; color = c }
+            val p = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp * k, dm); color = c }
             lastFace = tf; lastText = t
             return android.text.StaticLayout.Builder.obtain(t, 0, t.length, p, w).setAlignment(al)
                 .setTextDirection(android.text.TextDirectionHeuristics.RTL).setLineSpacing(0f, 1.1f).setIncludePad(false)
