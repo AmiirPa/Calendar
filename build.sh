@@ -68,7 +68,7 @@ pkg)  # v10 gates: Quran integrity + overlap/ellipsis/fit checker must have pass
       if [ ! -f "$KS" ]; then echo "!! keystore $KS missing — refusing to sign (see docs/SIGNING.md)"; exit 1; fi
       if [ -z "$NJ_KS_PASS" ] || [ -z "$NJ_KEY_PASS" ]; then echo "!! NJ_KS_PASS / NJ_KEY_PASS not set (keys/signing.env) — refusing to sign"; exit 1; fi
       export NJ_KS_PASS NJ_KEY_PASS
-      java -jar $BT/lib/apksigner.jar sign --ks "$KS" --ks-pass env:NJ_KS_PASS --key-pass env:NJ_KEY_PASS --ks-key-alias ${NJ_KEY_ALIAS:-nojum} --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out $OUT/nojum.apk $B/aligned.apk
+      java -jar $BT/lib/apksigner.jar sign --ks "$KS" --ks-pass env:NJ_KS_PASS --key-pass env:NJ_KEY_PASS --ks-key-alias ${NJ_KEY_ALIAS:-nojum} --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --out $OUT/nojum.apk $B/aligned.apk
       java -jar $BT/lib/apksigner.jar verify --verbose $OUT/nojum.apk | head -6
       ls -la $OUT/nojum.apk ;;
 *) echo "unknown stage $st"; exit 1 ;;
