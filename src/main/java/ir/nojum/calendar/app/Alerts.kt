@@ -35,6 +35,8 @@ object Alerts {
     const val ACTION = "ir.nojum.calendar.ALERT"
     private const val RC_HOUR = 20; private const val RC_SC_PRE = 30; private const val RC_SC_START = 31; private const val RC_SC_END = 32; private const val RC_PRAYER = 40; private const val RC_PERSONAL = 50; private const val RC_TODO = 51; private const val RC_TEST = 52; private const val RC_SAAD = 53; private const val RC_OCC = 54; const val RC_SAL = 55; private const val RC_AYAT = 56; private const val RC_SNOOZE = 57; private const val RC_WPRAY = 58
     const val ACTION_ACT = "ir.nojum.calendar.ALERT_ACT"
+    /** review 1-M1: own id — ID_PRAYER + 1 was ID_PERSONAL, so a pre-adhan replaced a birthday reminder and vice versa. */
+    private const val ID_PREADHAN = 109
     private const val ID_SC = 100; private const val ID_HOUR = 101; private const val ID_PRAYER = 102; private const val ID_PERSONAL = 103; private const val ID_TODO = 104; private const val ID_SAAD = 105; private const val ID_OCC = 106; const val ID_SAL = 107; private const val ID_AYAT = 108
     @Volatile var zone: ZoneId = ZoneId.systemDefault()
     fun zone(s: Settings): ZoneId = AppZone.of(s).also { zone = it }
@@ -372,7 +374,7 @@ object Alerts {
                 if (mode == 3) vibrate(ctx)
             } }
             "prayer_pre" -> if (!late && NotifTypes.on(s.kv, "preadhan")) { val p = PrayerTime.values().getOrNull((x / 10_000).toInt()); val m = (x % 10_000).toInt()
-                if (p != null) postT(ctx, ID_PRAYER + 1, NotifTypes.Msg("preadhan", "${Fa.d(m)} دقیقه تا ${p.titleFa}", "پیش از اذان", "", "${p.titleFa}: ${fmt(at + m * 60_000L)} به افق ${s.placeName}", "", "", at, s.placeName)) }
+                if (p != null) postT(ctx, ID_PREADHAN, NotifTypes.Msg("preadhan", "${Fa.d(m)} دقیقه تا ${p.titleFa}", "پیش از اذان", "", "${p.titleFa}: ${fmt(at + m * 60_000L)} به افق ${s.placeName}", "", "", at, s.placeName)) }
             "todo" -> if (NotifTypes.on(s.kv, "reminder")) try {
                 // v12.0.5: Todo12 model (priority, category, subtasks, repeats); repeating tasks move to their next occurrence after posting
                 val l = ir.nojum.calendar.gfx.data.Todo12.parse(s.kv.str("todo.items", ""))
@@ -412,25 +414,27 @@ class AlertReceiver : BroadcastReceiver() {
         if (intent.getStringExtra("kind") == DirectBootAdhan.KIND) { val at = intent.getLongExtra("at", 0L); val pr = goAsync()
             Thread { try { DirectBootAdhan.fire(ctx, at) } catch (t: Throwable) { Log.e(NjApp.TAG, "db fire", t) } finally { try { pr.finish() } catch (_: Throwable) {} } }.start(); return }
         if (DirectBootAdhan.locked(ctx)) return   // credential storage is not readable before the first unlock
-        if (intent.action == Alerts.ACTION_ACT) { val pr = goAsync(); Thread { try { Alerts.onAction(ctx, intent) } catch (t: Throwable) { Log.e(NjApp.TAG, "act", t) } finally { try { pr.finish() } catch (_: Throwable) {} } }.start(); return }
+        // review 1-M2: goAsync first — the plan lock and disk commit inside Alerts.due / scheduleAll never run on the main thread
+        val pr = goAsync()
+        Thread { try { handle(ctx, intent) } catch (t: Throwable) { Log.e(NjApp.TAG, "alert", t) } finally { try { pr.finish() } catch (_: Throwable) {} } }.start()
+    }
+    private fun handle(ctx: Context, intent: Intent) {
+        if (intent.action == Alerts.ACTION_ACT) { Alerts.onAction(ctx, intent); return }
         val kind0 = intent.getStringExtra("kind") ?: return
         // v12.2: the single plan alarm carries every alert due now; a legacy per-kind alarm (pre-update) still works
         val jobs: List<Triple<String, Long, Long>> = if (kind0 == "plan") Alerts.due(ctx) else listOf(Triple(kind0, intent.getLongExtra("at", 0), intent.getLongExtra("x", 0)))
-        if (jobs.isEmpty()) { val pr0 = goAsync(); Thread { try { NjApp.warmUpBlocking(ctx); Alerts.scheduleAll(ctx) } catch (t: Throwable) { Log.e(NjApp.TAG, "replan", t) } finally { try { pr0.finish() } catch (_: Throwable) {} } }.start(); return }
+        if (jobs.isEmpty()) { NjApp.warmUpBlocking(ctx); Alerts.scheduleAll(ctx); return }
         val quickSet = setOf("prayer", "prayer_pre", "test", "todo", "personal", "salawat", "ayat", "snooze")
         // v12: user-facing alerts are posted at once, BEFORE the (slow on a cold process) data warm-up, so a broadcast
         // time-out can never swallow an adhan/reminder; the hour/scorpio alerts need the ephemerides and run after it.
-        val pr = goAsync()
-        Thread {
-            try { val e = ctx.getSharedPreferences("nojum", Context.MODE_PRIVATE).edit(); for (j in jobs) e.putLong("diag.fired.${j.first}", System.currentTimeMillis()); e.apply() } catch (_: Throwable) {}
-            for ((kind, at, x) in jobs) if (kind in quickSet) try { Alerts.fire(ctx, kind, at, x) } catch (t: Throwable) { Log.e(NjApp.TAG, "fire", t) }
-            try { NjApp.warmUpBlocking(ctx)
-                for ((kind, at, x) in jobs) if (kind !in quickSet) try { Alerts.fire(ctx, kind, at, x) } catch (t: Throwable) { Log.e(NjApp.TAG, "fire", t) }
-                // review M4: an hour boundary / widget-only wake refreshes the notification + alarms; widgets only when one shows the hour
-                if (jobs.all { it.first == "hour" || it.first == "wrefresh" }) Notifier.refreshHourOnly(ctx)
-                else Notifier.refreshAfterAlert(ctx)   // #83: notification + widgets + next alarms only (no icon-alias / job churn every hour)
-            } catch (t: Throwable) { Log.e(NjApp.TAG, "alert refresh", t) } finally { try { pr.finish() } catch (_: Throwable) {} }
-        }.start()
+        try { val e = ctx.getSharedPreferences("nojum", Context.MODE_PRIVATE).edit(); for (j in jobs) e.putLong("diag.fired.${j.first}", System.currentTimeMillis()); e.apply() } catch (_: Throwable) {}
+        for ((kind, at, x) in jobs) if (kind in quickSet) try { Alerts.fire(ctx, kind, at, x) } catch (t: Throwable) { Log.e(NjApp.TAG, "fire", t) }
+        try { NjApp.warmUpBlocking(ctx)
+            for ((kind, at, x) in jobs) if (kind !in quickSet) try { Alerts.fire(ctx, kind, at, x) } catch (t: Throwable) { Log.e(NjApp.TAG, "fire", t) }
+            // review M4: an hour boundary / widget-only wake refreshes the notification + alarms; widgets only when one shows the hour
+            if (jobs.all { it.first == "hour" || it.first == "wrefresh" }) Notifier.refreshHourOnly(ctx)
+            else Notifier.refreshAfterAlert(ctx)   // #83: notification + widgets + next alarms only (no icon-alias / job churn every hour)
+        } catch (t: Throwable) { Log.e(NjApp.TAG, "alert refresh", t) }
     }
 }
 

@@ -58,7 +58,20 @@ class AdhanService : Service() {
         const val CH = "adhan_play"
         fun start(ctx: Context, title: String, text: String) {
             val i = Intent(ctx, AdhanService::class.java).putExtra("title", title).putExtra("text", text)
-            try { if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i) } catch (t: Throwable) { Log.w(NjApp.TAG, "adhan fgs", t) }
+            try { if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i) } catch (t: Throwable) { Log.w(NjApp.TAG, "adhan fgs", t); tapToPlay(ctx, title, text, i, t) }
+        }
+        /** review 1-L6: Android 12+ refuses a background FGS start without the exact-alarm exemption — instead of silence, a
+         *  notification with «پخش اذان»; the user's tap is allowed to start the playback service. */
+        private fun tapToPlay(ctx: Context, title: String, text: String, i: Intent, t: Throwable) {
+            if (Build.VERSION.SDK_INT < 31 || t !is android.app.ForegroundServiceStartNotAllowedException) return
+            try {
+                val pi = PendingIntent.getForegroundService(ctx, 8, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                val b = Notification.Builder(ctx, Notifier.CH_PRAYER_SILENT).setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                    .setContentTitle(title).setContentText("$text — اندروید اجازهٔ پخش خودکار نداد (مجوز «هشدار دقیق»)").setAutoCancel(true)
+                    .setContentIntent(pi).addAction(Notification.Action.Builder(null, "پخش اذان", pi).build()).setCategory(Notification.CATEGORY_ALARM)
+                ctx.getSystemService(NotificationManager::class.java).notify(56, b.build())
+                ctx.getSharedPreferences("nojum", Context.MODE_PRIVATE).edit().putLong("diag.fgsBlocked", System.currentTimeMillis()).apply()
+            } catch (e: Throwable) { Log.w(NjApp.TAG, "adhan tap-to-play", e) }
         }
         fun stop(ctx: Context) { ctx.stopService(Intent(ctx, AdhanService::class.java)) }
         /** v12.0.3: plays [file] (the user's own صلوات recording) through the alarm stream, to the end. */
@@ -112,7 +125,8 @@ class AdhanService : Service() {
             if (sound != 2) h.postDelayed(stopper, 20_000)
         } catch (t: Throwable) { Log.w(NjApp.TAG, "adhan play", t); stopSelf() }
     }
-    override fun onDestroy() { h.removeCallbacks(stopper); try { mp?.stop(); mp?.release() } catch (_: Throwable) {}; mp = null; playingTitle = null
+    override fun onDestroy() { try { getSystemService(NotificationManager::class.java).cancel(78) } catch (_: Throwable) {}   // review 1-L7: full-screen adhan card
+        h.removeCallbacks(stopper); try { mp?.stop(); mp?.release() } catch (_: Throwable) {}; mp = null; playingTitle = null
         if (Build.VERSION.SDK_INT >= 26) try { (focus as? android.media.AudioFocusRequest)?.let { getSystemService(android.media.AudioManager::class.java).abandonAudioFocusRequest(it) } } catch (_: Throwable) {}
         focus = null; super.onDestroy() }
 }
