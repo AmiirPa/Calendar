@@ -172,7 +172,7 @@ object GraphicsPage : FPage() {
         out += FW.card(listOf<Node>(FW.title("پس‌زمینه‌ی کیهانی")) + sl("تعداد ستاره‌ها", "theme.stars", 1f, 0f, 2f, .1f) + sl("بسامد شهاب‌ها", "gfx.meteors", 1f, 0f, 4f, .1f, { if (it < .01f) "خاموش" else "×" + FT.num(it.toDouble(), 1) }) +
             sl("شدت پویانمایی", "theme.anim", 1f, 0f, 2f, .05f) + listOf(ListItem("ستاره‌ها و شهاب‌های متحرک", null, "star", trailing = Switch(s.particles) { s.particles = it; app.applyPrefs() })))
         out += FW.card(listOf<Node>(FW.title("آسمان زنده‌ی صفحه‌ی اول")) + sl("تعداد ابرها", "home.sky.cloudN", 6f, 0f, 6f, 1f, { Fa.d(it.toInt()) }) +
-            listOf(ListItem("خطوط صورت‌های فلکی", null, "star", trailing = Switch(kv.bool("home.sky.lines", true)) { kv.put("home.sky.lines", it) }), ListItem("شهاب‌ها", null, "star", trailing = Switch(kv.bool("home.sky.meteor", true)) { kv.put("home.sky.meteor", it) })))
+            listOf(ListItem("خطوط صورت‌های فلکی", null, "star", trailing = Switch(kv.bool("home.sky.lines", true)) { kv.put("home.sky.lines", it) })))   // review 3-L5: no «شهاب‌ها» switch (meteors in the live sky are disabled)
         out += FW.card(listOf<Node>(FW.title("پویانمایی طبیعی فصل‌ها", "شکوفه، برگ، باران و برف روی پس‌زمینه"),
             SelChips(SeasonFx.NAMES, kv.int("fx.season", 1), FW.AMBER) { kv.put("fx.season", it); Theme.load(s); refresh() }) + sl("تراکم ذرات", "fx.density", 1f, 0f, 3f, .1f) + sl("سرعت", "fx.speed", 1f, .2f, 3f, .1f) +
             listOf(ListItem("باران در پاییز و زمستان", null, "sun", trailing = Switch(kv.bool("fx.rain", true)) { kv.put("fx.rain", it); Theme.load(s); SeasonFx.mode = SeasonFx.mode }),
@@ -388,10 +388,13 @@ object Notif6Page : FPage() {
     }
 }
 /** Planetary hours of the planetary day containing [now] (before sunrise it is still yesterday's day). */
-private var hCache: List<ir.nojum.calendar.ikh.PlanetaryHour> = emptyList()
+// review 3-M3: the cache is keyed by place + zone (a city change no longer keeps the old city's hours) and published atomically
+// (read from the notification worker and the UI thread)
+@Volatile private var hCache: Pair<String, List<ir.nojum.calendar.ikh.PlanetaryHour>> = "" to emptyList()
 fun hoursAt(now: Long): List<ir.nojum.calendar.ikh.PlanetaryHour> {
-    hCache.let { if (it.size == 24 && now >= it[0].start && now < it[23].end) return it }
-    return hoursAt0(now).also { hCache = it }
+    val c = PlaceStore.current; val key = "${c.lat},${c.lon},${FT.zone().id}"
+    hCache.let { (k, l) -> if (k == key && l.size == 24 && now >= l[0].start && now < l[23].end) return l }
+    return hoursAt0(now).also { hCache = key to it }
 }
 private fun hoursAt0(now: Long): List<ir.nojum.calendar.ikh.PlanetaryHour> {
     val d = FT.localDate(FT.jdnOf(now)); val sd = SunDays.of(d); val use = if (sd != null && now < sd.sunrise) SunDays.of(d.minusDays(1)) else sd
@@ -418,7 +421,7 @@ object PrayerSetPage : FPage() {
         out += FW.card(FW.title("مختصات دستی", "برای جایی که در فهرست نیست"), Row(listOf(numField(app, "عرض جغرافیایی", lat) { lat = it }, numField(app, "طول جغرافیایی", lon) { lon = it }), gap = 8f),
             Button("ثبت این مختصات به‌عنوان مکان", "pin") { val la = FInput.parse(lat); val lo = FInput.parse(lon)
                 if (la == null || lo == null || abs(la) > 90 || abs(lo) > 180) { app.toast("مختصات نامعتبر است"); return@Button }
-                PlaceStore.set(PlaceStore.Cur(0, "مختصات دستی", "${FT.num(la, 3)}، ${FT.num(lo, 3)}", la, lo, 0.0, c.tz, c.countryCode)); app.restyle(); app.host.rescheduleAlerts(); app.toast("مکان ثبت شد") })
+                PlaceStore.set(PlaceStore.Cur(0, "مختصات دستی", "${FT.num(la, 3)}، ${FT.num(lo, 3)}", la, lo, 0.0, ir.nojum.calendar.places.PlaceDb.zoneFor(la, lo) ?: c.tz, ir.nojum.calendar.places.PlaceDb.countryAt(la, lo) ?: c.countryCode) /* review 3-L12: zone of the coordinates, not of the previous place */); app.restyle(); app.host.rescheduleAlerts(); app.toast("مکان ثبت شد") })
         out += ListItem("اوقات دو شهر کنار هم", null, "clock", chevron = true) { Feat.openFeature(app, "prayer2") }
         return out
     }

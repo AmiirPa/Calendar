@@ -25,13 +25,15 @@ object RemainingPage : FPage() {
     fun spans(now: Long = Feat.now): List<Span> {
         val z = FT.zone(); val jdn = FT.jdnOf(now, z); val j = Jalali.fromJdn(jdn); val t = FT.zdt(now, z)
         val wd = CalMath.weekdaySat0(jdn); val d0 = FT.midnight(jdn, z); val d1 = FT.midnight(jdn + 1, z)
-        val w0 = FT.midnight(jdn - wd, z); val w1 = FT.midnight(jdn - wd + 7, z)
+        // review 3-L14: the week starts on the user's chosen day (cal.weekStart: 0 Saturday, 1 Sunday, 2 Monday), as the calendar views
+        val wOff = Math.floorMod(wd - when (Settings.last?.weekStart ?: 0) { 1 -> 1; 2 -> 2; else -> 0 }, 7)
+        val w0 = FT.midnight(jdn - wOff, z); val w1 = FT.midnight(jdn - wOff + 7, z)
         val ml = Jalali.monthLength(j.year, j.month); val m0j = Jalali.toJdn(j.year, j.month, 1)
         val sm = (j.month - 1) / 3 * 3 + 1; val s0j = Jalali.toJdn(j.year, sm, 1); val sLen = (0..2).sumOf { Jalali.monthLength(j.year, sm + it) }
         val y0j = Jalali.toJdn(j.year, 1, 1); val yl = Jalali.yearLength(j.year)
         return listOf(
             Span("روز ${Fa.weekdays[wd]}", d0, d1, 24, t.hour, "ساعت"),
-            Span("هفته", w0, w1, 7, wd, "روز"),
+            Span("هفته", w0, w1, 7, wOff, "روز"),
             Span("ماه ${Fa.months[j.month - 1]}", FT.midnight(m0j, z), FT.midnight(m0j + ml, z), ml, j.day - 1, "روز"),
             Span("فصل ${seasonOf(j.month)}", FT.midnight(s0j, z), FT.midnight(s0j + sLen, z), sLen, jdn - s0j, "روز"),
             Span("سال ${Fa.d(j.year)}", FT.midnight(y0j, z), FT.midnight(y0j + yl, z), 12, j.month - 1, "ماه"))

@@ -122,7 +122,7 @@ object WeatherPage : FPage() {
                 g.text(t(hr.temperature), x(i), y(hr.temperature) - 14f, 11f, Theme.TEXT, 0, 1)
                 WxIcon.draw(g, hr.icon, x(i), 30f, isz, !hr.isDay)
                 if (!hr.precipProbability.isNaN() && hr.precipProbability >= 10) g.text("${Fa.d(hr.precipProbability.roundToInt())}٪", x(i), 148f, 10f, FW.BLUE, 0, 1)
-                g.text(FT.hm(hr.time * 1000, r.zone).take(2), x(i), 170f, 11.5f, Theme.TEXT3, 0, 0)
+                g.text(java.time.Instant.ofEpochSecond(hr.time).atZone(r.zone).hour.let { hh -> Fa.d(if (DateFmt.h12) (if (hh % 12 == 0) 12 else hh % 12) else hh) }, x(i), 170f   /* review 3-L4: the hour itself, not hm().take(2) */, 11.5f, Theme.TEXT3, 0, 0)
             }
         }, gap = 6f)
     }

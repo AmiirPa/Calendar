@@ -94,7 +94,7 @@ object Qamar6Page : FPage() {
                 if (c != null) "اکنون" else "بعدی", if (c != null) Theme.RED else FW.BLUE, strong = m == mode) }
         out += FW.card(FW.title("سه روش، کنار هم", "آغاز ← پایان به وقت ${FT.zone().id}"), RowList(rows, 60f) { mode = it; refresh() })
         // 60-day timeline
-        list.load("q6", root = { root }) {
+        list.load("q6|${Feat.now / (6 * 3_600_000L)}", root   /* review 3-L11: recomputed every 6 h, not once per process */ = { root }) {
             val now = Feat.now; val to = now + 365L * 86_400_000L
             val a = MoonInScorpio.intervals(now - 86_400_000L, to, ScorpioMode.SIGN); val b = MoonInScorpio.intervals(now - 86_400_000L, to, ScorpioMode.SIGN, Ayanamsa.LAHIRI); val c = MoonInScorpio.intervals(now - 86_400_000L, to, ScorpioMode.CONSTELLATION)
             (0 until max(a.size, max(b.size, c.size))).map { Triple(a.getOrNull(it), b.getOrNull(it), c.getOrNull(it)) }
@@ -135,6 +135,7 @@ object HourWheelPage : FPage() {
         val day = if (sd != null && t < sd.sunrise) sdY else sd
         val hours = try { day?.let { PlanetaryHours.hours(it) } ?: emptyList() } catch (_: Exception) { emptyList() }
         val cur = hours.firstOrNull { t >= it.start && t < it.end }
+        if (hh < 0 && jdn == FT.todayJdn()) expireAt(cur?.end ?: (Feat.now + 60_000L))   // review 3-L16: «اکنون» follows the clock
         out += Row(listOf(FW.field("تاریخ (هر سالی، گذشته یا آینده)", FT.jLong(jdn)) { val j = Jalali.fromJdn(jdn); FPick.date(app, "تاریخ", 0, j.year, j.month, j.day) { y, m, d -> jdn = Jalali.toJdn(y, m, Math.min(d, Jalali.monthLength(y, m))); refresh() } },
             FW.field("ساعت", if (hh < 0) "اکنون" else DateFmt.time(hh, mm), "clock", Theme.accent2) { val z = FT.zdt(t); FPick.time(app, "ساعت", z.hour, z.minute) { h2, m2 -> hh = h2; mm = m2; refresh() } }), floatArrayOf(1.4f, 1f), gap = 8f)
         out += FW.pills(listOf("اکنون" to { jdn = FT.todayJdn(); hh = -1; refresh() }, "۱ سال پیش" to { jdn -= 365; refresh() }, "۱۰ سال پیش" to { jdn -= 3652; refresh() }, "روز قبل" to { jdn--; refresh() }, "روز بعد" to { jdn++; refresh() }))
@@ -206,7 +207,7 @@ object Mansions6Page : FPage() {
         }, pad = 8f, glow = Theme.accent)
         val info = try { MoonIkh.mansion(curM + 1) } catch (_: Exception) { null }
         if (info != null) out += FW.card(FW.title("${info.nameFa} (${info.nameAr})", "موقعیت محاسبه‌ای ماه"), FW.note("احکام سعد و نحس منازل منبع جلد و صفحه نداشت و در نسخه‌ی ۱۲.۲ برداشته شد. متن منبع‌دار درباره‌ی ماه در عقرب (الکافی ج۸ ص۲۷۵) در صفحه‌ی «سعد و نحس (با منبع)» است.", 1), Button("سعد و نحس (با منبع)", "book", false) { app.openFeature("saad122") })
-        ing.load("m6", root = { root }) { Lunar.mansionIngresses(now, now + 30L * 86_400_000L).map { it.first to it.second.index + 1 } }   // v8: 1-based (was 0 → «۰ · منزل ۰»)
+        ing.load("m6|${Feat.now / (6 * 3_600_000L)}", root   /* review 3-L11 */ = { root }) { Lunar.mansionIngresses(now, now + 30L * 86_400_000L).map { it.first to it.second.index + 1 } }   // v8: 1-based (was 0 → «۰ · منزل ۰»)
         ing.data?.let { l -> out += FW.card(FW.title("ورود ماه به منازل در ۳۰ روز آینده"), RowList(l.map { (t, i) -> val mi = try { MoonIkh.mansion(i) } catch (_: Exception) { null }
             RowList.Row4("${mi?.nameFa ?: Fa.d(i)} · منزل ${Fa.d(i)}", "${FT.jLong(FT.jdnOf(t))} ساعت ${FT.hm(t)}", null, Theme.accent) }, 56f)) } ?: run { out += FW.loading("محاسبه‌ی زمان ورود به منازل…") }
         out += FW.note("منازل بیست‌وهشت‌گانه با تقسیم برابر ۱۲°۵۱′ از نقطه‌ی اعتدال (محاسبه). روش‌های دیگر مرزبندی در «منازل ماه (کامل)».", 1)
