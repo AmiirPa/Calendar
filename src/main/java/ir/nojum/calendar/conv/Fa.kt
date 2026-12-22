@@ -40,7 +40,11 @@ object Fa {
 
     /** Parses user input with any digit script, thousands separators, '٫' decimal. Returns null if invalid. */
     fun parseNumber(input: String): BigDecimal? {
-        var t = toLatinDigits(input.trim()).replace(",", "").replace(" ", "").replace("\u200c", "").replace("_", "")
+        var t = toLatinDigits(input.trim()).replace(" ", "").replace("\u200c", "").replace("_", "")
+        // review 5-L9: ',' '،' '٬' are thousands separators only where they really group 3 digits («1,5» was 15); «۱٬۲۳۴» = 1234.
+        // Scientific notation («1e3») stays accepted on purpose (unit converters).
+        t = t.replace('،', ',').replace('٬', ',')
+        if (t.contains(',')) { if (!Regex("^[+-]?\\d{1,3}(,\\d{3})+([.٫/]\\d*)?([eE][+-]?\\d+)?$").matches(t)) return null; t = t.replace(",", "") }
         t = t.replace('٫', '.').replace(Regex("(?<=\\d)/(?=\\d)"), ".")   // v12.4 (review logic-L5): «۳/۵» and «۳٫۵» = 3.5
         if (t.startsWith("+")) t = t.substring(1)
         if (t.isEmpty()) return null
