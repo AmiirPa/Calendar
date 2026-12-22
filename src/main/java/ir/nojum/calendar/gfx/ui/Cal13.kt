@@ -29,19 +29,10 @@ object Cal13 {
         return out
     }
 
-    /** Quarter phases of the month: jdn → 0 new, 1 first quarter, 2 full, 3 last quarter. */
-    private fun phases(app: NojumApp, start: Int, len: Int): Map<Int, Int> {
-        val z = DayCache.zone(app.s); val g = CalMath.jdnToGregorian(start)
-        val t0 = java.time.LocalDate.of(g[0], g[1], g[2]).atStartOfDay(z).toInstant().toEpochMilli()
-        return try { ir.nojum.calendar.astro.Lunar.phases(t0, t0 + len * 86_400_000L).associate { p ->
-            val off = z.rules.getOffset(java.time.Instant.ofEpochMilli(p.epochMs)).totalSeconds / 60
-            CalMath.jdnOfMillis(p.epochMs, off) to p.type.ordinal } } catch (_: Throwable) { emptyMap() }
-    }
-
     private fun monthCard(app: NojumApp, today: Int): Node {
         val s = app.s; val c = CleanHome.cal; val y = CleanHome.shownY; val mo = CleanHome.shownM
         val start = Tri.monthStart(s, c, y, mo); val len = Tri.monthLen(s, c, y, mo)
-        val ws = s.weekStart.coerceIn(0, 2); val lead = Math.floorMod(CalMath.weekdaySat0(start) - ws, 7); val rows = (lead + len + 6) / 7
+        val ws = s.weekStart.coerceIn(0, 2); val lead = Math.floorMod(CalMath.weekdaySat0(start) - ws, 7)
         val rowH = 64f; val top = 104f
         lateinit var node: MonthGrid
         node = MonthGrid(app, today, top, rowH) { x, yy ->
@@ -49,8 +40,9 @@ object Cal13 {
             if (MonthGrid.isMoving) return@MonthGrid   // review 2-H2: no cell taps while the pager moves
             if (yy < 56f) {
                 when { x < tw -> { CleanHome.selJdn = today; val d = Tri.ymd(s, c, today); CleanHome.shownY = d[0]; CleanHome.shownM = d[1]; app.rebuild() }
-                    x < tw + 48f -> CleanHome.shiftMonth(app, -1)
-                    x < tw + 96f -> CleanHome.shiftMonth(app, 1) }
+                    // review 2-L10 (one RTL convention app-wide): the outer, left-pointing chevron is NEXT, the inner one PREVIOUS
+                    x < tw + 48f -> CleanHome.shiftMonth(app, 1)
+                    x < tw + 96f -> CleanHome.shiftMonth(app, -1) }
             } else if (yy > top - 6f) {
                 val cw = w / 7f; val col = ((w - x) / cw).toInt().coerceIn(0, 6); val row = ((yy - top) / rowH).toInt()   // review 2-M7: the hit boundary is the drawn divider
                 val i = row * 7 + col - lead
@@ -106,8 +98,9 @@ object Cal13 {
                 val o = listOf(0, 1, 2).filter { it != c }
                 e.textFit("${Tri.calName[o[0]]}: ${Tri.fmt(s, o[0], jdn)}", w / 2, 110f, w - 40f, M3.T.BODY_M, m.onSurfaceVariant, 0, 1)
                 e.textFit("${Tri.calName[o[1]]}: ${Tri.fmt(s, o[1], jdn)}", w / 2, 134f, w - 40f, M3.T.BODY_M, m.onSurfaceVariant, 0, 1)
+                // review 2-L10: right = previous (›), left = next (‹) — same convention as the month header and the swipe
                 for ((k, cx) in listOf(w - 30f, 30f).withIndex()) { e.circle(cx, 44f, 20f, m.surfaceContainerHigh)
-                    if (k == 1) { e.save(); e.translate(cx, 44f); e.rotate(180f); Icons.draw(e, "chevron", 0f, 0f, 18f, m.onSurface, 2.2f); e.restore() } else Icons.draw(e, "chevron", cx, 44f, 18f, m.onSurface, 2.2f) }
+                    if (k == 0) { e.save(); e.translate(cx, 44f); e.rotate(180f); Icons.draw(e, "chevron", 0f, 0f, 18f, m.onSurface, 2.2f); e.restore() } else Icons.draw(e, "chevron", cx, 44f, 18f, m.onSurface, 2.2f) }
             }
         }.also { n -> n.tapAt = { x, y -> if (y < 80f) { if (x > n.w - 60f) swapDay(app, jdn - 1) else if (x < 60f) swapDay(app, jdn + 1) } } }
         val noon = DayCache.noonMs(s, jdn)

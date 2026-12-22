@@ -104,8 +104,9 @@ object Home13 {
         val tomorrow = if (CleanHome.showTomorrow(app, t, nowMin)) DayCache.get(app.s, today + 1) else null
         val cells = CleanHome.cells7(tomorrow ?: t)
         var ni = -1
-        if (tomorrow != null) ni = 0 else for (i in 0 until 7) { val m0 = cells[i]; if (m0 < 0) continue; val mm = if (i == 6 && m0 < 720) m0 + 1440 else m0; if (mm > nowMin) { ni = i; break } }
-        if (ni < 0) ni = 0
+        // review 2-L6: tomorrow's first time that exists (high latitudes can leave Fajr at -1), never a missing cell
+        if (tomorrow != null) ni = (0 until 7).firstOrNull { cells[it] >= 0 } ?: 0 else for (i in 0 until 7) { val m0 = cells[i]; if (m0 < 0) continue; val mm = if (i == 6 && m0 < 720) m0 + 1440 else m0; if (mm > nowMin) { ni = i; break } }
+        if (ni < 0) ni = (0 until 7).firstOrNull { cells[it] >= 0 } ?: 0
         var d = cells[ni] + (if (tomorrow != null || (ni == 6 && cells[ni] < 720)) 1440 else 0) - nowMin; if (d < 0) d += 1440
         var prev = if (ni - 1 >= 0) cells[ni - 1] else -1; if (prev < 0) prev = nowMin - 120
         val span = ((cells[ni] + (if (cells[ni] < prev) 1440 else 0)) - prev).coerceAtLeast(1)
@@ -186,8 +187,9 @@ object Home13 {
         val tomorrow = if (CleanHome.showTomorrow(app, t, nowMin)) DayCache.get(app.s, today + 1) else null
         val cells = CleanHome.cells7(tomorrow ?: t)
         var ni = -1
-        if (tomorrow != null) ni = 0 else for (i in 0 until 7) { val m0 = cells[i]; if (m0 < 0) continue; val mm = if (i == 6 && m0 < 720) m0 + 1440 else m0; if (mm > nowMin) { ni = i; break } }
-        if (ni < 0) ni = 0
+        // review 2-L6: tomorrow's first time that exists (high latitudes can leave Fajr at -1), never a missing cell
+        if (tomorrow != null) ni = (0 until 7).firstOrNull { cells[it] >= 0 } ?: 0 else for (i in 0 until 7) { val m0 = cells[i]; if (m0 < 0) continue; val mm = if (i == 6 && m0 < 720) m0 + 1440 else m0; if (mm > nowMin) { ni = i; break } }
+        if (ni < 0) ni = (0 until 7).firstOrNull { cells[it] >= 0 } ?: 0
         var d = cells[ni] + (if (tomorrow != null || (ni == 6 && cells[ni] < 720)) 1440 else 0) - nowMin; if (d < 0) d += 1440
         // progress since the previous time (ring)
         var pi = ni - 1; var prev = if (pi >= 0) cells[pi] else -1
@@ -356,7 +358,7 @@ object Home13 {
             val nowE = app.nowMs(); O.tick(nowE, zoneNow.rules.getOffset(java.time.Instant.ofEpochMilli(nowE)).totalSeconds / 60, !Theme.isLight)
             if (Ui.lite) { val key = "occlite|${DayCache.todayJdn(s, nowE)}|${w.toInt()}x${h.toInt()}|${Theme.paletteKey}|${Theme.isLight}|${java.time.Instant.ofEpochMilli(nowE).atZone(zoneNow).hour}"
                 g.exact { e -> e.cached(key, 0f, 0f, w, h) { c -> O.draw(c, 0f, 0f, w, h, 12f, 0f) } } }
-            else g.exact { e -> if (O.draw(e, 0f, 0f, w, h, HomeClock.sec(), 0f)) { if (O.animating) Ui.ambient() } }
+            else g.exact { e -> if (O.draw(e, 0f, 0f, w, h, if (Motion.on("occasion")) HomeClock.sec() else 12f, 0f)) { if (O.animating && Motion.on("occasion")) Ui.ambient() } }
         }
     }
 }
