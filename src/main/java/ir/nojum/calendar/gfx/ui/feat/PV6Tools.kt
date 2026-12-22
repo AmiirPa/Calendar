@@ -166,7 +166,9 @@ object TimetablePage : FPage() {
 // ---------------------------------------------------------------------------------------------- قطب‌نما و تراز
 object Compass6Page : FPage() {
     private var smooth = 0f
-    override fun onOpen(app: NojumApp) { V6Hooks.sensorsOn?.invoke(true) }
+    /** v13.1.5 (page-open jump): the dial starts AT the current heading instead of spinning in from the last session's angle. */
+    private var snap = true
+    override fun onOpen(app: NojumApp) { V6Hooks.sensorsOn?.invoke(true); snap = true }
     override fun content(app: NojumApp): List<Node> {
         val out = ArrayList<Node>()
         val c = PlaceStore.current; val obs = Observer(c.lat, c.lon, 0.0); val qb = Qibla.bearing(c.lat, c.lon)
@@ -174,6 +176,7 @@ object Compass6Page : FPage() {
             val cx = w / 2; val cy = h / 2 + 6f; val R = min(w, h) / 2 - 18f
             val hd = V6Hooks.heading?.invoke() ?: QiblaPage.heading?.toFloat()
             val target = hd ?: ((Ui.now / 120f) % 360f)
+            if (snap) { smooth = target; snap = false }
             var d = target - smooth; while (d > 180) d -= 360; while (d < -180) d += 360; smooth += d * .15f
             val rot = -smooth
             g.radial(cx, cy, R + 14f, intArrayOf(0x33203050, 0x00000000))

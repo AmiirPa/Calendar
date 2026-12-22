@@ -13,8 +13,12 @@ import kotlin.math.PI
 /** Vertical stack. */
 open class Column(val items: MutableList<Node> = ArrayList(), var gap: Float = 12f, var pad: Float = 0f, var padTop: Float = pad, var padBottom: Float = pad) : Node() {
     override val kids: List<Node> get() = items
-    /** v13.1 staggered entry (M3E): when set, the first visible children fade in and rise [M3.Motion.ENTER_DP] one after another. */
+    /** v13.1 staggered entry (M3E): when set, the first visible children fade in one after another.
+     *  v13.1.5 (page-open jump): entry is OPACITY ONLY. The old 22 dp rise moved every card (and the page title, which had already
+     *  been on screen with the skeleton) after it appeared — the small jump on every page open. [enterSkip] leading children (the
+     *  page header that the skeleton frame already showed) are drawn as they are, with no re-fade. */
     var enterAt = 0L
+    var enterSkip = 0
     override fun measure(width: Float): Float {
         w = width; var cy = padTop
         for (k in items) { if (!k.visible) continue; k.x = pad; k.y = cy; cy += k.measure(width - pad * 2) + gap }
@@ -23,13 +27,14 @@ open class Column(val items: MutableList<Node> = ArrayList(), var gap: Float = 1
     override fun draw(g: G2) {
         val el = Ui.now - enterAt
         if (enterAt == 0L || el > 900L || !Motion.on("enter")) { enterAt = 0L; drawKids(g); return }
-        Ui.frame(); var i = 0
+        Ui.frame(); var i = 0; var seen = 0
         for (k in items) {
             if (!k.visible) continue
+            if (seen++ < enterSkip) { g.save(); g.translate(k.x, k.y); g.setFit(-6f, k.w + 6f); k.draw(g); g.restore(); continue }
             if (!g.visible(k.x - 24f, k.y - 24f, k.w + 48f, k.h + 48f)) { i++; continue }
-            val t = ((el - i * M3.Motion.STAGGER_MS) / 260f).coerceIn(0f, 1f); val e = 1f - (1f - t) * (1f - t) * (1f - t); i++
+            val t = ((el - i * M3.Motion.STAGGER_MS) / 220f).coerceIn(0f, 1f); val e = 1f - (1f - t) * (1f - t) * (1f - t); i++
             if (e <= 0f) continue
-            g.save(); g.translate(k.x, k.y + M3.Motion.ENTER_DP * (1f - e)); if (e < 1f) g.alphaLayer(e); g.setFit(-6f, k.w + 6f); k.draw(g); g.restore()
+            g.save(); g.translate(k.x, k.y); if (e < 1f) g.alphaLayer(e); g.setFit(-6f, k.w + 6f); k.draw(g); g.restore()
         }
     }
 }

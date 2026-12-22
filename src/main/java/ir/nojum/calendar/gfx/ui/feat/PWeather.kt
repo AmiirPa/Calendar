@@ -64,8 +64,11 @@ object WeatherPage : FPage() {
         val out = ArrayList<Node>()
         val f = wx.data
         if (f == null) {
-            out += if (wx.loading) FW.loading("دریافت پیش‌بینی هوای ${c.name}…", 120f)
-                   else FW.errorCard("اتصال برقرار نشد", "برای آب‌وهوا به اینترنت نیاز است و هنوز داده‌ی ذخیره‌شده‌ای وجود ندارد.\n${shortErr(wx.error)}".trim()) { force = true; wx.key = null; refresh() }
+            // v13.1.5 (page-open jump): nothing is placed under the loading card — the attribution used to sit below it and jumped
+            // when the card was replaced by the error card / the forecast
+            if (wx.loading) { out += FW.loading("دریافت پیش‌بینی هوای ${c.name}…", 120f); return out }
+            out += FW.errorCard("اتصال برقرار نشد", "برای آب‌وهوا به اینترنت نیاز است و هنوز داده‌ی ذخیره‌شده‌ای وجود ندارد.
+${shortErr(wx.error)}".trim()) { force = true; wx.key = null; refresh() }
             out += FW.attribution("Weather data by Open-Meteo.com (CC BY 4.0)")
             return out
         }

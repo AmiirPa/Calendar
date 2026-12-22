@@ -78,6 +78,8 @@ class NojumApp(val host: UiHost) : UiSurface {
         /** v13.1 instant open: the page appears at once with its header + a content-shaped skeleton; the real content is built on
          *  the frame after (never between the tap and the first visual response). */
         var loading = false; var openedAt = 0L; var skelFrames = 0
+        /** v13.1.5: the skeleton fades out UNDER the arriving content (it used to vanish in one frame → a blink before the fade-in). */
+        var skel: ScrollView? = null; var skelGone = 0L
     }
     private val pages = ArrayList<Page>()
     private var closing: Page? = null
@@ -86,7 +88,7 @@ class NojumApp(val host: UiHost) : UiSurface {
 
     private fun buildPage(id: String, title: String, sub: String, content: List<Node>, stagger: Boolean = false): ScrollView {
         val items = ArrayList<Node>(); items += PageHeader(title, sub) { back() }; items.addAll(content)
-        val col = Column(items, gap = 14f * Theme.gapK, pad = 16f, padTop = 8f, padBottom = 8f); if (stagger) col.enterAt = Ui.now
+        val col = Column(items, gap = 14f * Theme.gapK, pad = 16f, padTop = 8f, padBottom = 8f); if (stagger) { col.enterAt = Ui.now; col.enterSkip = 1 }
         val sv = ScrollView(col, topInset = topInset, bottomInset = bottomInset + 24f)
         sv.viewportH = h; sv.measure(w); return sv
     }
@@ -111,6 +113,7 @@ class NojumApp(val host: UiHost) : UiSurface {
         val f = lookup(pg.id) ?: return
         val t0 = System.nanoTime()
         val content = try { f.build(this) } catch (t: Throwable) { onError?.invoke("feature ${pg.id}", t); pages.remove(pg); toast("این بخش فعلاً در دسترس نیست"); return }
+        pg.skel = pg.sv; pg.skelGone = Ui.now
         pg.sv = buildPage(pg.id, pg.title, pg.sub, content, stagger = true)
         lastOpenMs = (System.nanoTime() - t0) / 1e6; Ui.frame()
     }
@@ -196,7 +199,8 @@ class NojumApp(val host: UiHost) : UiSurface {
         // v6 perf: a fully opened feature page covers the section — don't render the section (and its live cards) underneath
         val topP = pages.lastOrNull()
         if (topP != null && closing == null && topP.anim.value >= .999f && kotlin.math.abs(topP.anim.vel) < .01f && dialogs.isEmpty()) {
-            drawPage(g, topP.sv, 1f, covered = false); drawToast(g); return
+            if (SeasonFx.external) backdropScroll = topP.sv.pos   // v13.1.5: the render-thread backdrop follows the PAGE (it kept the section's scroll → a parallax jump when the page settled)
+            drawPage(g, topP.sv, 1f, covered = false, under = topP); drawToast(g); return
         }
         if (Simple.on) g.exact { e -> Simple.paintBg(e, w, h) } else if (SeasonFx.external) backdropScroll = sv.pos else bg.draw(g, w, h, sv.pos)
         if (!Motion.on("transition")) { trans.snap(1f); pages.forEach { it.anim.snap(it.anim.target) }; closing?.anim?.snap(closing!!.anim.target) }   // v13.1.2 «جابه‌جایی صفحه‌ها» off
@@ -214,7 +218,7 @@ class NojumApp(val host: UiHost) : UiSurface {
         if (top == null || pt < 1f) { g.save(); g.translate(nav.x, nav.y); nav.draw(g); g.restore() }
         closing?.let { c -> val ct = c.anim.step().coerceIn(0f, 1f)
             if (ct <= 0.01f && c.anim.target == 0f) closing = null else { drawPage(g, c.sv, ct); Ui.frame() } }
-        if (top != null) { drawPage(g, top.sv, pt); if (pt < 1f) Ui.frame() }
+        if (top != null) { drawPage(g, top.sv, pt, under = top); if (pt < 1f) Ui.frame() }
         val list = ArrayList(dialogs)
         for (d in list) d.draw(g)
         drawToast(g)
@@ -255,7 +259,7 @@ class NojumApp(val host: UiHost) : UiSurface {
             e.restore() }
     }
     @Volatile private var pinnedK = 0f
-    private fun drawPage(g: G2, sv: ScrollView, t: Float, covered: Boolean = true) {
+    private fun drawPage(g: G2, sv: ScrollView, t: Float, covered: Boolean = true, under: Page? = null) {
         g.save(); g.alphaLayer(((t - .05f) / .6f).coerceIn(0f, 1f))
         // v10: with the render-thread backdrop the page is transparent once nothing else is drawn beneath it (the
         // backdrop shows through); while a section or dialog is underneath it gets an opaque wash so nothing bleeds through.
@@ -263,7 +267,10 @@ class NojumApp(val host: UiHost) : UiSurface {
         // v12.0.11 (bug 10): while a page slides in it gets the SAME backdrop the render thread shows once it settles (was a flat
         // Theme.BG wash → a visible colour jump at the end of every page-open in Classic Astro, whose backdrop is parchment / night sky)
         else if (covered || t < .999f) { bg.draw(g, w, h, sv.pos, fx = false) }   // particles stay on the render thread only (no shared state across threads) else backdropScroll = sv.pos
-        g.translate(-(1f - t) * 48f, 0f); sv.draw(g); pinnedBar(g, sv); g.restore()
+        g.translate(-(1f - t) * 48f, 0f)
+        under?.skel?.let { sk -> val k = 1f - ((Ui.now - under.skelGone) / 200f).coerceIn(0f, 1f)
+            if (k <= 0f) under.skel = null else { sk.pos = sv.pos; ((sk.content as? Column)?.items?.firstOrNull())?.visible = false; g.save(); g.alphaLayer(k); sk.draw(g); g.restore(); Ui.frame() } }
+        sv.draw(g); pinnedBar(g, sv); g.restore()
         g.save(); g.alphaLayer(t); statusScrim(g); g.restore()
     }
 
