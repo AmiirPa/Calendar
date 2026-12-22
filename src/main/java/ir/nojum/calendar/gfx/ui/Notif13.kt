@@ -75,8 +75,9 @@ object Notif13 {
         val on = listOf(c.calJ, c.calH, c.calG); var prim = c.primary; if (!on[prim]) prim = on.indexOfFirst { it }.let { if (it < 0) 0 else it }
         val cals = listOf(jal, hij, gre)
         val wd = if (c.weekday) Fa.weekdays[t.weekday.coerceIn(0, 6)] + " " else ""
-        val title = DateFmt.digits(wd + cals[prim])
-        val sub = DateFmt.digits((0..2).filter { it != prim && on[it] }.joinToString(" • ") { cals[it] })
+        // v13.1.2: each calendar's date is one unbreakable unit (never «۱۲ دسامبر» on one line and «۲۰۲۶» on the next)
+        val title = DateFmt.digits(wd + NoBreak.protect(cals[prim]).replace(' ', NoBreak.NBSP))
+        val sub = DateFmt.digits((0..2).filter { it != prim && on[it] }.joinToString(" • ") { cals[it].trim().replace(' ', NoBreak.NBSP) })
         val day = DateFmt.digits(Fa.d(when (prim) { 1 -> t.hijri.d; 2 -> t.gregorian.d; else -> t.jalali.d }))
         val vs = ArrayList<Verdict>()
         if (c.verdict) {

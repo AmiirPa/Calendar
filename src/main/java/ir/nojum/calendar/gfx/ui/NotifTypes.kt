@@ -69,11 +69,11 @@ object NotifTypes {
         val t = java.time.Instant.ofEpochMilli(m.atMs).atZone(z)
         val jdn = CalMath.gregorianToJdn(t.year, t.monthValue, t.dayOfMonth)
         return when (f) {
-            "time" -> "ساعت " + DateFmt.time(t.hour, t.minute)
+            "time" -> "ساعت\u00A0" + DateFmt.time(t.hour, t.minute)
             "weekday" -> Fa.weekdays[CalMath.weekdaySat0(jdn)]
             "jalali" -> { val d = Tri.ymd(s, 0, jdn); Fa.d(d[0]) + "/" + Fa.two(d[1]) + "/" + Fa.two(d[2]) }
-            "hijri" -> { val d = Tri.ymd(s, 1, jdn); "${Fa.d(d[2])} ${Fa.hMonths[d[1] - 1]} ${Fa.d(d[0])}" }
-            "greg" -> { val d = Tri.ymd(s, 2, jdn); "${Fa.d(d[2])} ${Fa.gMonths[d[1] - 1]} ${Fa.d(d[0])}" }
+            "hijri" -> { val d = Tri.ymd(s, 1, jdn); "${Fa.d(d[2])}\u00A0${Fa.hMonths[d[1] - 1]}\u00A0${Fa.d(d[0])}" }   // v13.1.2: one unit
+            "greg" -> { val d = Tri.ymd(s, 2, jdn); "${Fa.d(d[2])}\u00A0${Fa.gMonths[d[1] - 1]}\u00A0${Fa.d(d[0])}" }
             "kind" -> m.kind
             "place" -> if (m.place.isNotEmpty()) "به افق ${m.place}" else ""
             else -> ""
@@ -99,7 +99,11 @@ object NotifTypes {
     /** Top-row tokens laid into lines of ≤ [maxW]: never splits a field unless the field alone is wider than a line. */
     fun rowLines(g: G2, fields: List<String>, sep: String, maxW: Float, sz: Float): List<List<String>> {
         val out = ArrayList<List<String>>(); var cur = ArrayList<String>(); var w = 0f; val sw = g.textWidth("  $sep  ", sz, 0)
-        for (f in fields) for (part in (if (g.textWidth(f, sz, 0) > maxW) g.wrap(f, maxW, sz, 0) else listOf(f))) {
+        // v13.1.2: a field wider than the whole line steps down (drops «میلادی») and otherwise takes a line of its own as a whole unit
+        fun shorten(f: String): List<String> { if (g.textWidth(f, sz, 0) <= maxW) return listOf(f)
+            val b = f.removeSuffix("میلادی").trimEnd(' ', '\u00A0'); if (g.textWidth(b, sz, 0) <= maxW) return listOf(b)
+            return g.wrap(f, maxW, sz, 0) }
+        for (f in fields) for (part in shorten(f)) {
             val pw = g.textWidth(part, sz, 0)
             if (cur.isNotEmpty() && w + sw + pw > maxW) { out += cur; cur = ArrayList(); w = 0f }
             w += (if (cur.isEmpty()) 0f else sw) + pw; cur += part

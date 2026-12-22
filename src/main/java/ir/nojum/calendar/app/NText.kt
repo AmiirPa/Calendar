@@ -34,6 +34,8 @@ object NText {
     }
     const val TITLE_SP = 15f; const val BODY_SP = 13.5f; const val INFO_SP = 11.5f
 
+    /** v13.1.2: dates / times / number+unit stay on one line in every notification TextView. */
+    private fun nb(s: String) = ir.nojum.calendar.gfx.ui.NoBreak.protect(s)
     private fun id(ctx: Context, n: String) = ctx.resources.getIdentifier(n, "id", ctx.packageName)
 
     /** Applies a title + lines (+ source) body to [b]: collapsed = title + first line, expanded = everything. */
@@ -41,13 +43,13 @@ object NText {
         val title = NFont.dig(kv, title0); val lines = lines0.map { NFont.dig(kv, it) }
         val small = rv(ctx, kv, "n12_small")
         val iT = id(ctx, "s_title"); val iS = id(ctx, "s_sub")
-        small.setTextViewText(iT, title); small.setTextViewText(iS, lines.firstOrNull() ?: "")
+        small.setTextViewText(iT, nb(title)); small.setTextViewText(iS, nb(lines.firstOrNull() ?: ""))
         style(small, kv, iT, TITLE_SP); style(small, kv, iS, BODY_SP)
         val big = rv(ctx, kv, "n12_text")
-        big.setTextViewText(iT, title); style(big, kv, iT, TITLE_SP)
+        big.setTextViewText(iT, nb(title)); style(big, kv, iT, TITLE_SP)
         for (i in 0 until 6) { val li = id(ctx, "s_l${i}x"); val l = lines.getOrNull(i)
-            if (l == null) big.setViewVisibility(li, android.view.View.GONE) else { big.setTextViewText(li, l); style(big, kv, li, BODY_SP) } }
-        val si = id(ctx, "s_src"); if (src.isEmpty()) big.setViewVisibility(si, android.view.View.GONE) else { big.setTextViewText(si, src); style(big, kv, si, INFO_SP) }
+            if (l == null) big.setViewVisibility(li, android.view.View.GONE) else { big.setTextViewText(li, nb(l)); style(big, kv, li, BODY_SP) } }
+        val si = id(ctx, "s_src"); if (src.isEmpty()) big.setViewVisibility(si, android.view.View.GONE) else { big.setTextViewText(si, nb(src)); style(big, kv, si, INFO_SP) }
         b.setContentTitle(title).setContentText(lines.firstOrNull() ?: "")
         b.setStyle(Notification.DecoratedCustomViewStyle()).setCustomContentView(small).setCustomBigContentView(big)
     }
@@ -66,7 +68,7 @@ object NText {
         val sb = android.text.SpannableStringBuilder()
         for ((i, f) in fields.withIndex()) {
             if (i > 0) { val a = sb.length; sb.append("\u2009 $sep \u2009"); sb.setSpan(android.text.style.ForegroundColorSpan(0x66888888), a, sb.length, 0) }
-            sb.append("\u2068").append(f).append("\u2069")   // bidi-isolate each field (dates/times never reorder across separators)
+            sb.append(ir.nojum.calendar.gfx.ui.NoBreak.unit(f))   // v13.1.2: a field (a date) is ONE unit — NBSP inside, FSI…PDI around   // bidi-isolate each field (dates/times never reorder across separators)
         }
         return sb
     }
@@ -87,7 +89,7 @@ object NText {
         val title = if (tm.isEmpty() || title0.contains(tm)) title0 else "$title0  •  $tm"
         val small = rvT(ctx, "n12_small", f)
         val iT = id(ctx, "s_title"); val iS = id(ctx, "s_sub")
-        small.setTextViewText(iT, title); small.setTextViewText(iS, NFont.dig(P, o.body.firstOrNull() ?: o.fields.joinToString(" ${o.sep} ")))
+        small.setTextViewText(iT, NFont.dig(P, nb(title))); small.setTextViewText(iS, NFont.dig(P, o.body.firstOrNull()?.let { nb(it) } ?: o.fields.joinToString(" ${o.sep} ") { ir.nojum.calendar.gfx.ui.NoBreak.unit(it) }))
         st(small, iT, TITLE_SP); st(small, iS, BODY_SP)
         if (f != 2 && kv.int("notif.render", 0) == 1) try {   // v13.1.2: picture body only on request — default = system text colours
             val bmp = alertBitmap(ctx, o, f, k, gr, acc, ty.glyph)
@@ -113,9 +115,9 @@ object NText {
         val aF = id(ctx, "a_fields"); val aR = id(ctx, "a_rule"); val aT = id(ctx, "a_title"); val aB = id(ctx, "a_body"); val aG = id(ctx, "a_tag")
         if (o.fields.isEmpty()) { big.setViewVisibility(aF, android.view.View.GONE); big.setViewVisibility(aR, android.view.View.GONE) }
         else { big.setTextViewText(aF, fieldsSpan(o.fields.map { NFont.dig(P, it) }, o.sep)); st(big, aF, 12f) }
-        if (o.title.isEmpty()) big.setViewVisibility(aT, android.view.View.GONE) else { big.setTextViewText(aT, NFont.dig(P, o.title)); st(big, aT, TITLE_SP) }
-        if (o.body.isEmpty()) big.setViewVisibility(aB, android.view.View.GONE) else { big.setTextViewText(aB, NFont.dig(P, o.body.joinToString("\n"))); st(big, aB, BODY_SP) }
-        if (o.tag.isEmpty()) big.setViewVisibility(aG, android.view.View.GONE) else { big.setTextViewText(aG, NFont.dig(P, o.tag)); st(big, aG, INFO_SP) }   // v13.1.2: system Info ink
+        if (o.title.isEmpty()) big.setViewVisibility(aT, android.view.View.GONE) else { big.setTextViewText(aT, NFont.dig(P, nb(o.title))); st(big, aT, TITLE_SP) }
+        if (o.body.isEmpty()) big.setViewVisibility(aB, android.view.View.GONE) else { big.setTextViewText(aB, NFont.dig(P, nb(o.body.joinToString("\n")))); st(big, aB, BODY_SP) }
+        if (o.tag.isEmpty()) big.setViewVisibility(aG, android.view.View.GONE) else { big.setTextViewText(aG, NFont.dig(P, nb(o.tag))); st(big, aG, INFO_SP) }   // v13.1.2: system Info ink
         big.setInt(id(ctx, "a_stripe"), "setBackgroundColor", (acc and 0x00FFFFFF) or 0xBB000000.toInt())
         try { big.setImageViewBitmap(id(ctx, "a_glyph"), glyph(ctx, ty.glyph, acc)) } catch (_: Throwable) { big.setViewVisibility(id(ctx, "a_glyph"), android.view.View.GONE) }
         b.setContentTitle(title).setContentText(NFont.dig(P, o.body.firstOrNull() ?: ""))

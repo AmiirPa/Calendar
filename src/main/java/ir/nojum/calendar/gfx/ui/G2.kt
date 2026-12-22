@@ -214,15 +214,9 @@ object Fa {
 
 /** Word-wraps [s] into lines no wider than [maxW]. */
 fun G2.wrap(s: String, maxW: Float, size: Float, weight: Int = 0): List<String> {
+    // v13.1.2: dates, times and number+unit runs are one unit (NoBreak.protect → NBSP) and a lone last word is avoided
     val out = ArrayList<String>()
-    for (raw in s.split('\n')) {
-        var line = ""
-        for (wd in raw.split(' ')) {
-            val t = if (line.isEmpty()) wd else "$line $wd"
-            if (line.isNotEmpty() && textWidth(t, size, weight) > maxW) { out += line; line = wd } else line = t
-        }
-        out += line
-    }
+    for (raw in s.split('\n')) out += NoBreak.wrapUnits(NoBreak.protect(raw).split(' '), maxW) { textWidth(it, size, weight) }
     return out
 }
 
