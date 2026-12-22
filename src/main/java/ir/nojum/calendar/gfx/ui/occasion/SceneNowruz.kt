@@ -42,6 +42,8 @@ class NowruzScene : SceneBase("nowruz") {
             while (x < W + 10f) { boteh(g, x, yy, 7.5f, if (row % 2 == 0) 25f else -25f, gold); x += 36f }
             yy += 22f; row++ }
         for (i in 0 until 60) { val fx = i * 6.2f; g.line(fx, H - 8f, fx + 1f, H, .7f, C.a(gold, .45f)) }
+        // v13.1.6 perf: the haft-sin items that do not move are part of the cached layer
+        samanu(g, 96f, ty + 6f); senjed(g, 132f, ty + 8f); apple(g, 266f, ty + 4f); garlic(g, 292f, ty + 7f); vinegar(g, 318f, ty + 6f); eggs(g, 150f, ty + 16f)
     }
 
     /** boteh jeqqe (paisley): teardrop with curled tip, inner teardrop and dots, in gold on the termeh. */
@@ -61,15 +63,9 @@ class NowruzScene : SceneBase("nowruz") {
         petals(g, t, 0)
         candles(g, t, ty)
         sabzeh(g, 44f, ty + 4f, t)
-        samanu(g, 96f, ty + 6f)
-        senjed(g, 132f, ty + 8f)
         fishbowl(g, 186f, ty - 30f, t)
         hyacinth(g, 238f, ty + 2f, t)
-        apple(g, 266f, ty + 4f)
-        garlic(g, 292f, ty + 7f)
-        vinegar(g, 318f, ty + 6f)
         coins(g, 343f, ty + 9f, t)
-        eggs(g, 150f, ty + 16f)
         petals(g, t, 1)
     }
 
@@ -87,7 +83,7 @@ class NowruzScene : SceneBase("nowruz") {
         val pts = floatArrayOfNotAlloc
         for (i in 0 until pts.size / 3) { val bx = pts[i * 3]; val by = pts[i * 3 + 1]; val r = pts[i * 3 + 2]
             val flut = sin(t * 2.1f + i) * 6f
-            OA.blossom(g, bx, by, r, i * 37f + flut, if (i % 3 == 0) pc2 else pc, 0xFFE85A8A.toInt()) }
+            OA.blossomLite(g, bx, by, r, i * 37f + flut, if (i % 3 == 0) pc2 else pc, 0xFFE85A8A.toInt()) }   // v13.1.6 perf: no stamen dots at this size
         for (i in 0 until 6) { val bx = -30f - i * 22f; val by = 20f + (i % 3) * 14f; g.circle(bx, by, 2.2f, 0xFFE86F98.toInt()) }
         g.restore()
     }
@@ -95,7 +91,7 @@ class NowruzScene : SceneBase("nowruz") {
         -62f, 48f, 7f, -70f, 66f, 6f, -106f, 66f, 5.5f, -30f, 22f, 5f, -84f, 32f, 5f, -118f, 40f, 5f)
 
     private fun petals(g: G2, t: Float, layer: Int) {
-        val n = n(if (layer == 0) 18 else 10)
+        val n = n(if (layer == 0) 12 else 7)
         val pc = if (dk) 0xEEF7C6D8.toInt() else 0xF0FFC8DA.toInt()
         for (i in 0 until n) { val q = i + layer * 50
             val d = if (layer == 0) .55f + OA.hash(q) * .35f else 1f + OA.hash(q) * .45f
@@ -113,7 +109,7 @@ class NowruzScene : SceneBase("nowruz") {
         OA.ellipse(g, x, y + 2f, 30f, 7f, if (dk) 0xFF2F5E7A.toInt() else 0xFF3F86A8.toInt())
         OA.ellipse(g, x, y - 1f, 27f, 5f, 0xFF4E3A22.toInt())
         // blades: back to front, each swaying with a wind gust that travels across
-        val n = 64
+        val n = 40   // v13.1.6 perf (was 64)
         for (i in 0 until n) { val u = OA.hash(i * 3 + 1); val bx = x - 24f + u * 48f; val back = OA.hash(i * 3 + 2)
             val by = y - 1f + (back - .5f) * 4f
             val hgt = 26f + OA.hash(i * 3 + 3) * 16f - abs(u - .5f) * 10f
@@ -186,7 +182,7 @@ class NowruzScene : SceneBase("nowruz") {
         g.save(); g.rotate(16f); g.scale(3f, 12f); g.translate(0f, -1f); g.fillPath(OA.leaf, 0xFF4B9038.toInt()); g.restore()
         val c1 = 0xFF8E6BE0.toInt(); val c2 = 0xFFB89BF2.toInt()
         for (i in 0 until 18) { val yy = -18f - i * 1.15f; val xx = (if (i % 2 == 0) -3.2f else 3.2f) * (1f - i / 26f)
-            OA.blossom(g, xx, yy, 2.3f, i * 41f, if (i % 3 == 0) c2 else c1, 0xFFF3E9FF.toInt()) }
+            OA.blossomLite(g, xx, yy, 2.3f, i * 41f, if (i % 3 == 0) c2 else c1, 0xFFF3E9FF.toInt()) }
         g.restore()
     }
     private fun apple(g: G2, x: Float, y: Float) {

@@ -47,7 +47,7 @@ internal object Nature {
             val k = 1.4f; val e = (1f - exp(-k * ph)) / k   // drag-integrated displacement
             val sx = x + vx * e + sin(t * 3f + i) * 4f * life; val sy = y - s * .4f + vy * e + 18f * ph * ph
             val col = C.mix(0xFFFFF2B0.toInt(), 0xFFFF4A10.toInt(), life)
-            g.circle(sx, sy, (1.3f - life) * 1.1f + .2f, C.a(col, 1f - life)); OA.glow(g, sx, sy, 4f, 0x88FF9A30.toInt(), (1f - life) * .6f) }
+            g.circle(sx, sy, 2.8f, C.a(0xFFFF9A30.toInt(), (1f - life) * .22f)); g.circle(sx, sy, (1.3f - life) * 1.1f + .2f, C.a(col, 1f - life)) }   // v13.1.6 perf: flat halo
     }
 }
 
@@ -169,8 +169,9 @@ class SuriScene : SceneBase("suri") {
         for (k in 0 until 2) { val per = 3.4f + k; val ph = OA.wrap(t + k * 1.7f, per); if (ph < 1.6f) { val bx = 70f + k * 210f; val by = 40f + k * 16f; val r = ph * 28f; val a = (1f - ph / 1.6f)
             for (i in 0 until 16) { val an = i * .3927f; g.circle(bx + cos(an) * r, by + sin(an) * r + ph * ph * 6f, 1.1f, C.a(if (k == 0) 0xFFFFD27A.toInt() else 0xFF7AD8FF.toInt(), a)) } } }
         // smoke
-        for (i in 0 until 8) { val ph = OA.fract(t * .12f + i / 8f); OA.glow(g, 130f + i * 14f + sin(t * .5f + i) * 10f, ground - 30f - ph * 110f, 16f + ph * 30f, 0x33A09090, (1f - ph) * .6f) }
-        val sp = n(26)
+        for (i in 0 until 8) { val ph = OA.fract(t * .12f + i / 8f); val x = 130f + i * 14f + sin(t * .5f + i) * 10f; val y = ground - 30f - ph * 110f; val r = 16f + ph * 30f; val a = (1f - ph) * .6f
+            g.circle(x, y, r, C.a(0x22A09090, a)); g.circle(x, y, r * .55f, C.a(0x22A09090, a)) }   // v13.1.6 perf: flat smoke puffs
+        val sp = n(18)   // v13.1.6 perf (was 26 per fire)
         Nature.fire(g, 90f, ground + 6f, 22f, t, 1f, sp)
         Nature.fire(g, 200f, ground + 8f, 26f, t + 3f, 2f, sp)
         Nature.fire(g, 300f, ground + 6f, 20f, t + 7f, 3f, sp)
@@ -208,23 +209,11 @@ class MehreganScene : SceneBase("mehregan") {
         OA.ridge(g, W, H * .7f, 16f, 25, .45f, if (dk) 0xFF3A1A12.toInt() else 0xFFB8742E.toInt(), 0, -1f, tmp)
         g.rect(0f, H * .72f, W, H * .28f, if (dk) 0xFF2A140E.toInt() else 0xFFA4642A.toInt())
         for (i in 0 until 6) { val x = 20f + i * 62f; OA.shape(g, OA.cypress, x, H * .7f, 14f, 30f, 0f, if (dk) 0xFF2A1A12.toInt() else 0xFF6A4A1E.toInt()) }
-    }
-    override fun animate(g: G2, t: Float) {
-        val sx = 180f; val sy = H * .48f
-        OA.glow(g, sx, sy, 120f, if (dk) 0xAAFFB040.toInt() else 0xAAFFFFFF.toInt(), 1f)
-        g.save(); g.translate(sx, sy); g.rotate(t * 3f)
-        for (i in 0 until 16) { g.save(); g.rotate(i * 22.5f); g.save(); g.translate(0f, -40f); g.scale(4f, 18f); g.fillPath(OA.flame, C.a(0xFFFFD060.toInt(), .55f)); g.restore(); g.restore() }
-        g.restore()
-        g.circle(sx, sy, 30f, 0xFFFFC23D.toInt()); g.circle(sx, sy, 24f, 0xFFFFE07A.toInt())
-        g.strokeCircle(sx, sy, 27f, 1.2f, 0xFFE8962A.toInt())
+        // v13.1.6 perf: the sun's glow and the harvest table do not move → cached layer
+        OA.glow(g, 180f, H * .48f, 120f, if (dk) 0xAAFFB040.toInt() else 0xAAFFFFFF.toInt(), 1f)
         // harvest cloth
         g.gradRRect(40f, H * .8f, 280f, 40f, 8f, 0f, H * .8f, 0f, H, cloth)
         g.line(46f, H * .82f, 314f, H * .82f, 1f, 0xFFE8B84A.toInt())
-        // wheat sheaf
-        for (i in 0 until 9) { val a = (i - 4) * 5f + sin(t * 1.2f + i) * 1.5f; g.save(); g.translate(70f, H * .86f); g.rotate(a); g.line(0f, 0f, 0f, -46f, 1f, 0xFFD8A84A.toInt())
-            for (k in 0 until 5) { g.save(); g.translate(0f, -40f - k * 2.6f); g.rotate(25f); g.scale(1.3f, 2.6f); g.fillPath(OA.petal, 0xFFE8B84A.toInt()); g.restore()
-                g.save(); g.translate(0f, -40f - k * 2.6f); g.rotate(-25f); g.scale(1.3f, 2.6f); g.fillPath(OA.petal, 0xFFD8A040.toInt()); g.restore() }
-            g.restore() }
         g.rrect(64f, H * .78f, 12f, 4f, 2f, 0xFF8A2A1A.toInt())
         // fruits
         for (i in 0 until 3) { val px = 120f + i * 22f; g.save(); g.translate(px, H * .85f - (i % 2) * 6f); g.scale(10f, 10f); g.fillPath(OA.pomegranate, 0xFFB01828.toInt()); g.restore(); g.circle(px - 3f, H * .85f - (i % 2) * 6f - 4f, 2f, 0x55FFFFFF) }
@@ -232,6 +221,19 @@ class MehreganScene : SceneBase("mehregan") {
         for (r in 0 until 4) for (c in 0 until 4 - r) g.circle(250f + c * 5f + r * 2.5f, H * .78f + r * 5f, 2.8f, 0xFF6A2A6A.toInt())
         // fire-holder (atashdan)
         g.rrect(292f, H * .8f, 18f, 12f, 3f, 0xFFB08A3A.toInt()); g.rrect(288f, H * .78f, 26f, 4f, 2f, 0xFFC89A4A.toInt())
+    }
+    override fun animate(g: G2, t: Float) {
+        val sx = 180f; val sy = H * .48f
+        g.save(); g.translate(sx, sy); g.rotate(t * 3f)
+        for (i in 0 until 16) { g.save(); g.rotate(i * 22.5f); g.save(); g.translate(0f, -40f); g.scale(4f, 18f); g.fillPath(OA.flame, C.a(0xFFFFD060.toInt(), .55f)); g.restore(); g.restore() }
+        g.restore()
+        g.circle(sx, sy, 30f, 0xFFFFC23D.toInt()); g.circle(sx, sy, 24f, 0xFFFFE07A.toInt())
+        g.strokeCircle(sx, sy, 27f, 1.2f, 0xFFE8962A.toInt())
+        // wheat sheaf
+        for (i in 0 until 9) { val a = (i - 4) * 5f + sin(t * 1.2f + i) * 1.5f; g.save(); g.translate(70f, H * .86f); g.rotate(a); g.line(0f, 0f, 0f, -46f, 1f, 0xFFD8A84A.toInt())
+            for (k in 0 until 5) { g.save(); g.translate(0f, -40f - k * 2.6f); g.rotate(25f); g.scale(1.3f, 2.6f); g.fillPath(OA.petal, 0xFFE8B84A.toInt()); g.restore()
+                g.save(); g.translate(0f, -40f - k * 2.6f); g.rotate(-25f); g.scale(1.3f, 2.6f); g.fillPath(OA.petal, 0xFFD8A040.toInt()); g.restore() }
+            g.restore() }
         OA.flame(g, 301f, H * .78f, 14f, t, 5f)
         // chinar leaves falling (tumbling)
         for (i in 0 until n(16)) { val d = .6f + OA.hash(i + 300) * .6f
@@ -258,13 +260,17 @@ class SepandScene : SceneBase("sepand") {
         OA.ridge(g, W, H * .74f, 14f, 34, .4f, if (dk) 0xFFD8D0E0.toInt() else 0xFFF4F4FA.toInt(), 0, -1f, tmp)
         g.rect(0f, H * .76f, W, H * .24f, if (dk) 0xFFC8C0D4.toInt() else 0xFFEEEEF6.toInt())
         for (i in 0 until 7) OA.ellipse(g, 30f + i * 50f + OA.hash(i) * 10f, H * .84f + OA.hash(i + 1) * 20f, 14f, 3f, if (dk) 0xFF6A8A4A.toInt() else 0xFF9AC06A.toInt())   // thawing patches
+        run { val vx = 270f; val vy = H * .92f   // v13.1.6 perf: the vase does not move → cached layer
+            g.save(); g.translate(vx, vy); g.fillPath(vasePath, vase[0]); g.save(); g.clipPath(vasePath); g.gradRRect(-20f, -40f, 40f, 42f, 0f, -20f, 0f, 20f, 0f, vase); g.restore()
+        g.line(-12f, -22f, 12f, -22f, 1.2f, 0xFFF2E8D0.toInt()); g.restore()
+        }
     }
     override fun animate(g: G2, t: Float) {
         // almond tree (left) with first blossoms
         val bark = if (dk) 0xFF3A2A2A.toInt() else 0xFF5A4038.toInt(); val sw = sin(t * .6f) * 1f
         g.save(); g.translate(60f, H * .82f); g.rotate(sw)
         g.line(0f, 0f, 4f, -60f, 4f, bark); g.line(4f, -60f, -26f, -96f, 2.6f, bark); g.line(4f, -60f, 36f, -100f, 2.6f, bark); g.line(2f, -40f, -30f, -56f, 2f, bark); g.line(20f, -80f, 44f, -78f, 1.6f, bark)
-        for (i in 0 until 14) { val bx = floatArrayOfB[i * 2]; val by = floatArrayOfB[i * 2 + 1]; OA.blossom(g, bx, by, 4.2f, i * 40f + sin(t * 2f + i) * 5f, if (i % 3 == 0) 0xFFFFFFFF.toInt() else 0xFFF8D0E0.toInt(), 0xFFE07090.toInt()) }
+        for (i in 0 until 14) { val bx = floatArrayOfB[i * 2]; val by = floatArrayOfB[i * 2 + 1]; OA.blossomLite(g, bx, by, 4.2f, i * 40f + sin(t * 2f + i) * 5f, if (i % 3 == 0) 0xFFFFFFFF.toInt() else 0xFFF8D0E0.toInt(), 0xFFE07090.toInt()) }
         g.restore()
         // vase with red roses & tulips (right)
         val vx = 270f; val vy = H * .92f
@@ -273,10 +279,8 @@ class SepandScene : SceneBase("sepand") {
             g.save(); g.translate(4f, -hh * .5f); g.rotate(40f); g.scale(3f, 6f); g.fillPath(OA.leaf, 0xFF4E8A3E.toInt()); g.restore()
             if (i % 2 == 0) rose(g, 0f, -hh, 7.5f, i) else { g.save(); g.translate(0f, -hh + 8f); g.scale(16f, 16f); g.fillPath(OA.tulipBack, 0xFF9A1020.toInt()); g.fillPath(OA.tulipFront, 0xFFD8203A.toInt()); g.restore() }
             g.restore() }
-        g.save(); g.translate(vx, vy); g.fillPath(vasePath, vase[0]); g.save(); g.clipPath(vasePath); g.gradRRect(-20f, -40f, 40f, 42f, 0f, -20f, 0f, 20f, 0f, vase); g.restore()
-        g.line(-12f, -22f, 12f, -22f, 1.2f, 0xFFF2E8D0.toInt()); g.restore()
         // drifting rose petals
-        for (i in 0 until n(14)) { val d = .6f + OA.hash(i + 500) * .7f
+        for (i in 0 until n(10)) { val d = .6f + OA.hash(i + 500) * .7f
             val x = OA.wrap(OA.hash(i + 501) * W - t * 10f * d, W + 20f) - 10f; val y = OA.wrap(OA.hash(i + 502) * H + t * 9f * d + sin(t + i) * 8f, H + 20f) - 10f
             val flip = cos(t * 1.2f + i); g.save(); g.translate(x, y); g.rotate(i * 50f + t * 20f); g.scale(2.8f * d * (.3f + .7f * abs(flip)), 3.2f * d); g.fillPath(OA.petal, 0xEED8203A.toInt()); g.restore() }
     }
@@ -286,7 +290,7 @@ class SepandScene : SceneBase("sepand") {
     private fun rose(g: G2, x: Float, y: Float, r: Float, seed: Int) {
         g.save(); g.translate(x, y); g.scale(1f, .85f)
         g.circle(0f, 0f, r, 0xFF9A0E1E.toInt())
-        for (k in 0 until 3) { val rr = r * (1f - k * .28f); for (i in 0 until 5) { g.save(); g.rotate(i * 72f + k * 36f + seed * 13f); g.save(); g.translate(0f, -rr * .45f); g.scale(rr * .6f, rr * .55f); g.fillPath(OA.petal, C.mix(0xFFC8102A.toInt(), 0xFFE8304A.toInt(), k / 2f)); g.restore(); g.restore() } }
+        for (k in 0 until 2) { val rr = r * (1f - k * .36f); for (i in 0 until 5) { g.save(); g.rotate(i * 72f + k * 36f + seed * 13f); g.save(); g.translate(0f, -rr * .45f); g.scale(rr * .6f, rr * .55f); g.fillPath(OA.petal, C.mix(0xFFC8102A.toInt(), 0xFFE8304A.toInt(), k / 2f)); g.restore(); g.restore() } }
         g.strokeArc(0f, 0f, r * .25f, 0f, 270f, .8f, 0xFF7A0A18.toInt())
         g.restore()
     }

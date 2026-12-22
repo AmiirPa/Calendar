@@ -264,7 +264,9 @@ class ShabanScene : SceneBase("shaban") {
     override fun background(g: G2) {
         OA.vgrad(g, 0f, 0f, W, H, if (dk) skyD else skyL); OA.stars(g, W, H, 0f, 80, .6f, .8f, 131)
         Arch.skyline(g, W, H - 10f, 11f, if (dk) 0xFF070A16.toInt() else 0xFF241E3A.toInt(), 0xFFFFD27A.toInt(), 133)
-        Arch.shrine(g, W * .5f, H - 8f, 11f, if (dk) 0xFF070A16.toInt() else 0xFF241E3A.toInt(), 0xFFFFE08A.toInt(), true, if (dk) 0xFF3A7AC0.toInt() else 0xFF4A8AD0.toInt())
+        // v13.1.6: the Jamkaran mosque larger (it was a speck under the lights) with its blue dome lit from below
+        OA.glow(g, W * .5f, H - 40f, 120f, 0x664A8AE0, 1f)
+        Arch.shrine(g, W * .5f, H - 8f, 20f, if (dk) 0xFF070A16.toInt() else 0xFF241E3A.toInt(), 0xFFFFE08A.toInt(), true, if (dk) 0xFF3A7AC0.toInt() else 0xFF4A8AD0.toInt())
     }
     override fun animate(g: G2, t: Float) {
         if (cx.variant == 0) for (k in 0 until 4) { val per = 2.8f + k * .6f; val ph = OA.wrap(t + k * .9f, per)

@@ -13,6 +13,7 @@ class YaldaScene : SceneBase("yalda") {
     private val wallL = intArrayOf(0xFFE9CDB0.toInt(), 0xFFF2DCC2.toInt(), 0xFFE2C0A0.toInt())
     private val nightD = intArrayOf(0xFF050818.toInt(), 0xFF0E1838.toInt(), 0xFF1E2C56.toInt())
     private val nightL = intArrayOf(0xFF1A2A5A.toInt(), 0xFF34508A.toInt(), 0xFF6A84B8.toInt())
+    private val dawn = intArrayOf(0xFF2A3A7A.toInt(), 0xFFB07A9A.toInt(), 0xFFFFC890.toInt())
     private val quilt = intArrayOf(0xFF8A1A22.toInt(), 0xFF5C0E16.toInt())
     private val bookC = intArrayOf(0xFF5A2A16.toInt(), 0xFF7A3A1E.toInt())
     private val glass = intArrayOf(0x99FFFFFF.toInt(), 0x55FFFFFF)
@@ -26,8 +27,11 @@ class YaldaScene : SceneBase("yalda") {
         val top = 30f; val bot = korsiY
         g.save()
         g.translate(wx, top + 62f); g.scale(ww, (bot - top - 62f).coerceAtLeast(10f)); g.clipPath(OA.arch); g.scale(1f / ww, 1f / (bot - top - 62f).coerceAtLeast(10f)); g.translate(-wx, -(top + 62f))
-        OA.vgrad(g, wx - ww, 0f, ww * 2, bot, if (dk) nightD else nightL)
-        OA.stars(g, W, bot, 0f, 110, .9f, 1f, 5)
+        // v13.1.6: 1 Dey (variant 1) — the morning after the longest night: dawn breaks behind the hills, the sun rising
+        if (cx.variant == 1) { OA.vgrad(g, wx - ww, 0f, ww * 2, bot, dawn); OA.stars(g, W, bot * .5f, 0f, 30, .5f, .5f, 5)
+            OA.glow(g, wx - 14f, bot - 10f, 70f, 0xAAFFC070.toInt(), 1f); g.circle(wx - 14f, bot - 12f, 10f, 0xFFFFE6A0.toInt()) }
+        else { OA.vgrad(g, wx - ww, 0f, ww * 2, bot, if (dk) nightD else nightL)
+        OA.stars(g, W, bot, 0f, 110, .9f, 1f, 5) }
         OA.ridge(g, W, bot - 6f, 16f, 41, .5f, if (dk) 0xFFB8C4DC.toInt() else 0xFFDCE6F4.toInt(), 0, .35f, tmp)
         OA.ridge(g, W, bot + 4f, 10f, 43, .4f, if (dk) 0xFFD8E0F0.toInt() else 0xFFF2F6FC.toInt(), 0, -1f, tmp)
         // distant village lights
@@ -58,7 +62,8 @@ class YaldaScene : SceneBase("yalda") {
         val top = 30f; val bot = korsiY; val shy = bot - top - 62f
         // moon + falling snow outside (clipped)
         g.save(); g.translate(wx, top + 62f); g.scale(ww, shy); g.clipPath(OA.arch); g.scale(1f / ww, 1f / shy); g.translate(-wx, -(top + 62f))
-        OA.moon(g, wx + 26f, top + 28f, 11f, max(cx.moonIllum, .55f).coerceAtMost(1f), cx.waxing, 0xFFFFF4D6.toInt(), if (dk) 0xFF1A2440.toInt() else 0xFF3A5080.toInt(), 1f, moonPath, moonKey)
+        if (cx.variant == 1) OA.glow(g, wx - 14f, bot - 12f, 30f + 4f * sin(t * .8f), 0x66FFE0A0, 1f)   // v13.1.6: the new sun breathes
+        else OA.moon(g, wx + 26f, top + 28f, 11f, max(cx.moonIllum, .55f).coerceAtMost(1f), cx.waxing, 0xFFFFF4D6.toInt(), if (dk) 0xFF1A2440.toInt() else 0xFF3A5080.toInt(), 1f, moonPath, moonKey)
         for (i in 0 until n(40)) { val d = .4f + OA.hash(i + 400) * .8f
             val x = wx - ww + OA.wrap(OA.hash(i + 410) * ww * 2 + sin(t * .8f + i) * 6f + t * 4f, ww * 2)
             val y = OA.wrap(OA.hash(i + 420) * bot + t * 10f * d, bot)

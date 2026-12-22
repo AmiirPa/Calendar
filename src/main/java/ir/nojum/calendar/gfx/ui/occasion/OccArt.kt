@@ -227,11 +227,17 @@ internal object OA {
         g.restore()
     }
     /** small five-petal blossom (top view). */
-    fun blossom(g: G2, x: Float, y: Float, r: Float, rot: Float, petal: Int, center: Int) {
+    /** v13.1.6 perf: a small blossom from five discs (no curved paths, no transform) for the live layer of busy scenes. */
+    fun blossomLite(g: G2, x: Float, y: Float, r: Float, rot: Float, petal: Int, center: Int) {
+        val a0 = rot * .01745f
+        for (i in 0 until 5) { val a = a0 + i * 1.2566f; g.circle(x + cos(a) * r * .5f, y + sin(a) * r * .5f, r * .48f, petal) }
+        g.circle(x, y, r * .26f, center)
+    }
+    fun blossom(g: G2, x: Float, y: Float, r: Float, rot: Float, petal: Int, center: Int, stamens: Boolean = true) {
         g.save(); g.translate(x, y); g.rotate(rot)
         for (i in 0 until 5) { g.save(); g.rotate(i * 72f); g.scale(r, r); g.fillPath(bPetal, petal); g.restore() }
         g.circle(0f, 0f, r * .26f, center)
-        for (i in 0 until 5) { val a = (i * 72f + 36f) * PI.toFloat() / 180f; g.circle(cos(a) * r * .38f, sin(a) * r * .38f, r * .06f, 0xFFB8862B.toInt()) }
+        if (stamens) for (i in 0 until 5) { val a = (i * 72f + 36f) * PI.toFloat() / 180f; g.circle(cos(a) * r * .38f, sin(a) * r * .38f, r * .06f, 0xFFB8862B.toInt()) }
         g.restore()
     }
 }

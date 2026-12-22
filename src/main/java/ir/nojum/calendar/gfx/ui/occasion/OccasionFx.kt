@@ -21,6 +21,9 @@ interface OccScene {
  */
 object OccasionFx {
     const val KEY_ON = "fx.occasion"; const val KEY_DAILY = "fx.occasion.daily"; const val KEY_QUALITY = "fx.occasion.q"
+    /** v13.1.6 «شدت پویانمایی صحنه»: 0 still frame · 1 calm (half speed, fewer particles) · 2 full (default) */
+    const val KEY_INTENSITY = "fx.occasion.intensity"
+    @JvmStatic var intensity = 2
     @JvmStatic var on = true; @JvmStatic var daily = true; @JvmStatic var qualityPref = -1
     /** device tier 0 low · 1 mid · 2 high (from [tierFor]); [qualityPref] ≥ 0 overrides. */
     @JvmStatic var deviceTier = 2
@@ -28,13 +31,13 @@ object OccasionFx {
     @JvmStatic @Volatile var powerSave = false
     val tier get() = if (qualityPref >= 0) qualityPref.coerceIn(0, 2) else deviceTier
     /** particle multiplier used by every scene. */
-    val particleK get() = when (tier) { 0 -> .35f; 1 -> .65f; else -> 1f }
+    val particleK get() = when (tier) { 0 -> .35f; 1 -> .65f; else -> 1f } * (if (intensity == 1) .55f else 1f)
     /** target frame interval for the host loop (ms); 0 = do not animate (draw one still frame). */
     /** v13.1.5: an occasion day animates in lite mode too (lite still keeps ordinary days as a still frame). */
-    val frameIntervalMs get() = if (!on || !visible || powerSave || Ui.saver || Ui.reduceMotion || tier == 0 || (Ui.lite && ctx.occ == Occ.DAILY)) 0L else if (tier == 1) 33L else 16L
+    val frameIntervalMs get() = if (!on || !visible || powerSave || Ui.saver || Ui.reduceMotion || tier == 0 || (Ui.lite && ctx.occ == Occ.DAILY) || intensity == 0) 0L else if (tier == 1) 33L else 16L
     val animating get() = frameIntervalMs > 0L && current() != null
 
-    fun configure(kv: KV) { on = kv.bool(KEY_ON, true); daily = kv.bool(KEY_DAILY, true); qualityPref = kv.int(KEY_QUALITY, -1) }
+    fun configure(kv: KV) { on = kv.bool(KEY_ON, true); daily = kv.bool(KEY_DAILY, true); qualityPref = kv.int(KEY_QUALITY, -1); intensity = kv.int(KEY_INTENSITY, 2).coerceIn(0, 2) }
 
     /** Device class (call once at startup on Android with ActivityManager / Display values). */
     @JvmStatic fun tierFor(lowRam: Boolean, memClassMb: Int, refreshHz: Float, cores: Int): Int = when {
@@ -57,11 +60,15 @@ object OccasionFx {
     private fun create(o: Occ): OccScene = when (o) {
         Occ.NOWRUZ -> NowruzScene(); Occ.SIZDAH -> SizdahScene(); Occ.CHAHARSHANBE_SURI -> SuriScene()
         Occ.YALDA -> YaldaScene(); Occ.MEHREGAN -> MehreganScene(); Occ.SEPANDARMAZGAN -> SepandScene()
-        Occ.MUHARRAM, Occ.TASUA, Occ.ASHURA, Occ.MOURNING, Occ.NATIONAL_MOURNING -> MuharramScene()
-        Occ.SAFAR, Occ.ARBAEEN -> ArbaeenScene(); Occ.FATEMIYEH -> FatemiyehScene()
-        Occ.RAMADAN -> RamadanScene(); Occ.QADR -> QadrScene(); Occ.EID_FITR -> FitrScene(); Occ.ARAFA_ADHA -> AdhaScene()
+        Occ.MUHARRAM -> MuharramScene(); Occ.MOURNING -> MourningHub()
+        // v13.1.6: Tasua (Abbas shrine), Ashura (Imam Husayn shrine), 14–15 Khordad, Arbaeen day, Safar each have their own scene
+        Occ.TASUA -> PaintedScene(Shrines2.TASUA); Occ.ASHURA -> PaintedScene(Shrines2.ASHURA); Occ.NATIONAL_MOURNING -> PaintedScene(Shrines2.KHORDAD)
+        Occ.ARBAEEN -> ArbaeenHub(); Occ.SAFAR -> PaintedScene(Shrines2.ZAYNAB_MOURN); Occ.FATEMIYEH -> FatemiyehScene()
+        Occ.RAMADAN -> RamadanScene(); Occ.QADR -> QadrHub(); Occ.EID_FITR -> FitrScene(); Occ.ARAFA_ADHA -> AdhaScene()
         Occ.GHADIR -> GhadirScene(); Occ.MABATH -> MabathScene(); Occ.NIMEH_SHABAN -> ShabanScene(); Occ.MAWLID -> MawlidHub()
-        Occ.BAHMAN22, Occ.OIL -> NationalScene(); Occ.DAILY -> DailyScene()
+        Occ.BAHMAN22 -> BahmanHub(); Occ.OIL -> PaintedScene(Shrines2.OIL); Occ.DAILY -> DailyScene()
+        Occ.REPUBLIC -> RepublicScene(); Occ.KHORRAMSHAHR -> KhorramshahrScene(); Occ.PERSIAN_GULF -> GulfScene(); Occ.SADEH -> SadehScene()
+        Occ.TIRGAN -> TirganScene(); Occ.POET -> PoetScene()
     }
     /** the scene for today, or null when switched off (or an ordinary day with [daily] off). */
     fun current(): OccScene? = if (!on || (ctx.occ == Occ.DAILY && !daily)) null else scene(ctx.occ)
@@ -72,7 +79,7 @@ object OccasionFx {
      */
     fun draw(g: G2, x: Float, y: Float, w: Float, h: Float, tSec: Float, radius: Float = 0f): Boolean {
         val s = current() ?: return false
-        drawScene(g, s, ctx, x, y, w, h, if (frameIntervalMs == 0L) 2.5f else tSec, radius)
+        drawScene(g, s, ctx, x, y, w, h, if (frameIntervalMs == 0L) 2.5f else if (intensity == 1) tSec * .55f else tSec, radius)
         return true
     }
     fun drawScene(g: G2, s: OccScene, c: DayCtx, x: Float, y: Float, w: Float, h: Float, tSec: Float, radius: Float = 0f) {

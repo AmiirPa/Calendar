@@ -97,7 +97,7 @@ class MuharramScene : SceneBase("muharram") {
         OA.shape(g, OA.drop, px, top - 10f, 4.4f, 7f, 0f, gold); g.circle(px, top - 4f, 2.2f, gold)
         OA.glow(g, px, top - 12f, 10f, 0x66FFD080, .5f)
         val amp = 5.5f
-        OA.cloth(g, px, top, len, hh, t, seed, col, (len / 1.8f).toInt(), amp, speed, dir)
+        OA.cloth(g, px, top, len, hh, t, seed, col, (len / 3f).toInt(), amp, speed, dir)   // v13.1.6 perf: 3 dp strips
         // fringe (gold tassels) at the free edge follows the wave
         val endDy = OA.clothDy(1f, t, seed, amp, speed)
         val ex = px + dir * len

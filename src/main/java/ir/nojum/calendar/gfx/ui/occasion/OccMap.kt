@@ -39,7 +39,10 @@ import kotlin.math.*
  *  | GHADIR             | Hijri 12/18                                | 508                        | festive   |
  *  | MABATH             | Hijri 7/27                                 | 471                        | festive   |
  *  | NIMEH_SHABAN       | Hijri 8/15 (8/3 – 8/5 sha'baniyeh lights)  | 478, 479, 472, 473, 475    | festive   |
- *  | MAWLID             | Hijri 3/12 – 3/17, 7/13, 6/20, 11/11       | 446, 449–451, 466, 461, 499| festive   |
+ *  | MAWLID             | Hijri 3/12 – 3/17, 7/13, 6/20, 11/11, 8/3–5,| 446, 449–451, 466, 461, 499| festive   |
+ *  |                    | 7/10, 11/1, 9/15, 7/1, 12/15, 5/5, 12/24   | (v13.1.6 shrine per birth) |           |
+ *  | REPUBLIC           | Jalali 1/12                                | —                          | national  |
+ *  | KHORRAMSHAHR · PERSIAN_GULF · SADEH · TIRGAN · POET (1/2, 25/2, 20/7) | Jalali 3/3, 2/10, 11/10, 4/13 | — | v13.1.6 |
  *  | DAILY              | every other day                            | —                          | calm      |
  *
  * Priority when two overlap (e.g. Nowruz inside Ramadan 1405–1407): mourning day > dedicated festive day > month-long theme.
@@ -49,7 +52,10 @@ enum class Occ(val tone: Int /*0 calm 1 festive 2 mourning 3 spiritual 4 nationa
     SEPANDARMAZGAN(1, "سپندارمذگان"), BAHMAN22(4, "۲۲ بهمن"), OIL(4, "ملی شدن صنعت نفت"), NATIONAL_MOURNING(2, "سوگ ملی"),
     MUHARRAM(2, "محرم"), TASUA(2, "تاسوعا"), ASHURA(2, "عاشورا"), SAFAR(2, "صفر"), ARBAEEN(2, "اربعین"), MOURNING(2, "سوگواری"),
     FATEMIYEH(2, "فاطمیه"), RAMADAN(3, "رمضان"), QADR(3, "شب‌های قدر"), EID_FITR(1, "عید فطر"), ARAFA_ADHA(1, "عید قربان"),
-    GHADIR(1, "عید غدیر"), MABATH(1, "مبعث"), NIMEH_SHABAN(1, "نیمهٔ شعبان"), MAWLID(1, "میلاد"), DAILY(0, "روزانه");
+    GHADIR(1, "عید غدیر"), MABATH(1, "مبعث"), NIMEH_SHABAN(1, "نیمهٔ شعبان"), MAWLID(1, "میلاد"),
+    // v13.1.6: national / cultural days that used to fall back to another scene
+    REPUBLIC(4, "روز جمهوری اسلامی"), KHORRAMSHAHR(4, "آزادسازی خرمشهر"), PERSIAN_GULF(4, "روز خلیج فارس"), SADEH(1, "جشن سده"),
+    TIRGAN(1, "جشن تیرگان"), POET(1, "بزرگداشت شاعران"), DAILY(0, "روزانه");
     val mourning get() = tone == 2
 }
 
@@ -94,13 +100,22 @@ object OccMap {
         if (m == 2 && (d == 28 || d >= 29 && d == h.monthLength)) return r(Occ.MOURNING, if (d == 28) 1 else 2)   // 441 Prophet & Imam Hassan, 442 Imam Reza
         if ((m == 6 && d in 1..3) || (m == 5 && d in 13..15)) return r(Occ.FATEMIYEH, if (m == 6 && d == 3) 1 else 0)
         if (m == 9 && d in 19..21) return r(Occ.QADR, d - 19 + 1)   // 485 (19: strike), 21: martyrdom of Imam Ali — Qadr nights carry it
-        if ((m == 3 && d == 8) || (m == 7 && d == 25) || (m == 10 && d == 25) || (m == 1 && d == 25) || (m == 7 && d == 3)) return r(Occ.MOURNING)
+        // v13.1.6: each martyrdom has its own variant (3 Imam Askari, 4 Imam Kazim, 5 Imam Sadiq, 6 Imam Sajjad, 7 Imam Hadi)
+        if (m == 3 && d == 8) return r(Occ.MOURNING, 3)
+        if (m == 7 && d == 25) return r(Occ.MOURNING, 4)
+        if (m == 10 && d == 25) return r(Occ.MOURNING, 5)
+        if (m == 1 && d == 25) return r(Occ.MOURNING, 6)
+        if (m == 7 && d == 3) return r(Occ.MOURNING, 7)
+        if (m == 11 && d == 29) return r(Occ.MOURNING, 8)                 // v13.1.6: Imam Jawad (Kadhimiya)
+        if (m == 7 && d == 15) return r(Occ.MOURNING, 9)                  // v13.1.6: Hazrat Zaynab (Damascus)
+        if (m == 12 && d == 7) return r(Occ.MOURNING, 10)                 // v13.1.6: Imam Baqir (al-Baqi)
         if (jm == 3 && (jd == 14 || jd == 15)) return r(Occ.NATIONAL_MOURNING)
         if (m == 1) return r(Occ.MUHARRAM, if (d < 9) 0 else 1)          // 0: first decade (before Ashura), 1: after Ashura
         if (m == 2 && d in 13..19) return r(Occ.ARBAEEN, 1)               // the walk (variant 1: pilgrims on the road)
         if (m == 2) return r(Occ.SAFAR)
         // 2) dedicated festive / national days
         if (jm == 1 && jd == 13) return r(Occ.SIZDAH)
+        if (jm == 1 && jd == 12) return r(Occ.REPUBLIC)                   // v13.1.6: Islamic Republic day (was the Nowruz scene)
         if (jm == 1 && jd <= 12) return r(Occ.NOWRUZ, if (jd <= 4) 0 else 1)
         if (jm == 12 && isChaharshanbeSuriEve(jdn, j)) return r(Occ.CHAHARSHANBE_SURI)
         if (jm == 9 && jd == 30) return r(Occ.YALDA)
@@ -109,16 +124,38 @@ object OccMap {
         if (m == 12 && d == 18) return r(Occ.GHADIR)
         if (m == 7 && d == 27) return r(Occ.MABATH)
         if (m == 8 && d == 15) return r(Occ.NIMEH_SHABAN)
-        if (m == 8 && d in 3..5) return r(Occ.NIMEH_SHABAN, 1)
+        // v13.1.6: each Sha'baniyeh birth its own shrine (3 Imam Husayn, 4 Abbas, 5 Imam Sajjad) — they shared the 15 Sha'ban lights
+        if (m == 8 && d == 3) return r(Occ.MAWLID, 7)
+        if (m == 8 && d == 4) return r(Occ.MAWLID, 8)
+        if (m == 8 && d == 5) return r(Occ.MAWLID, 9)
+        if (m == 7 && d == 10) return r(Occ.MAWLID, 4)                    // Imam Jawad (Kadhimiya)
+        if (m == 11 && d == 1) return r(Occ.MAWLID, 5)                    // Hazrat Masumeh, Girls' day (Qom)
+        if (m == 9 && d == 15) return r(Occ.MAWLID, 6)                    // Imam Hasan (Medina)
+        if (m == 7 && d == 1) return r(Occ.MAWLID, 10)                    // Imam Baqir (Medina)
+        if (m == 12 && d == 15) return r(Occ.MAWLID, 11)                  // Imam Hadi (Samarra)
+        if (m == 5 && d == 5) return r(Occ.MAWLID, 12)                    // Hazrat Zaynab, Nurses' day (Damascus)
+        if (m == 12 && d == 24) return r(Occ.MAWLID, 13)                  // Mubahala
+        if (m == 4 && d == 8) return r(Occ.MAWLID, 14)                    // v13.1.6: Imam Hasan Askari (Samarra)
+        if (m == 8 && d == 11) return r(Occ.MAWLID, 15)                   // v13.1.6: Ali Akbar, Youth day (Karbala)
         if (m == 3 && d in 12..17) return r(Occ.MAWLID, 0)                // week of unity → Prophet's birthday (17)
         if ((m == 7 && d == 13)) return r(Occ.MAWLID, 1)                  // 466 Imam Ali
         if ((m == 6 && d == 20)) return r(Occ.MAWLID, 2)                  // 461 Hazrat Fatemeh, Mother's day
         if ((m == 11 && d == 11)) return r(Occ.MAWLID, 3)                 // 499 Imam Reza
         if (jm == 11 && jd == 22) return r(Occ.BAHMAN22)
+        if (jm == 11 && jd in 12..21) return r(Occ.BAHMAN22, 1)            // v13.1.6: Dahe-ye Fajr keeps the drawn national scene
         if (jm == 12 && jd == 29) return r(Occ.OIL)
         if (jm == 7 && (jd == 10 || jd == 16)) return r(Occ.MEHREGAN)
         if (jm == 11 && jd == 29) return r(Occ.SEPANDARMAZGAN)
         if (jm == 10 && jd == 1) return r(Occ.YALDA, 1)
+        // v13.1.6: national and cultural days with their own scene
+        if (jm == 3 && jd == 3) return r(Occ.KHORRAMSHAHR)
+        if (jm == 2 && jd == 10) return r(Occ.PERSIAN_GULF)
+        if (jm == 11 && jd == 10) return r(Occ.SADEH)
+        if (jm == 4 && jd == 13) return r(Occ.TIRGAN)
+        if (jm == 2 && jd == 1) return r(Occ.POET, 0)                      // Saadi
+        if (jm == 2 && jd == 25) return r(Occ.POET, 1)                     // Ferdowsi, Persian language day
+        if (jm == 7 && jd == 20) return r(Occ.POET, 2)                     // Hafez
+        if (m == 9 && d == 23) return r(Occ.QADR, 4)                       // v13.1.6: the 23rd night of Qadr (was the Ramadan scene)
         // 3) month-long themes
         if (m == 9) return r(Occ.RAMADAN, if (d >= 18 && d <= 23) 1 else 0)
         return r(Occ.DAILY, 0)

@@ -31,7 +31,7 @@ class NajafScene : SceneBase("najaf") {
         // sky continued above the painting (its top row colour), then the painting itself
         val row = if (dk) 0xFF081320.toInt() else 0xFF8ABDDB.toInt()
         if (y0 > 0f) OA.vgrad(g, 0f, 0f, W, y0 + 2f, intArrayOf(if (dk) 0xFF050D18.toInt() else 0xFF7DB2D6.toInt(), row))
-        g.image(if (dk) "occ/najaf_night.jpg" else "occ/najaf_day.jpg", 0f, y0, W, ih)
+        g.image(if (dk) "occ/najaf_night.webp" else "occ/najaf_day.webp", 0f, y0, W, ih)
         // the painting's top edge is not one flat colour: a short fade into the sky colour hides the seam
         if (y0 > 0f) OA.vgrad(g, 0f, y0 - .5f, W, 16f, intArrayOf(row, C.a(row, 0f)))
     }
@@ -164,10 +164,59 @@ class NajafScene : SceneBase("najaf") {
     }
 }
 
-/** MAWLID days dispatch to their own scene by variant (1 = 13 Rajab → Najaf); the rest keep the shared mawlid scene for now. */
+/** MAWLID days dispatch to their own scene by variant: 0 unity week / 17 Rabi I → Masjid an-Nabawi, 1 = 13 Rajab → Najaf,
+ *  2 = 20 Jumada II (Fatemeh, Mother's day) → Masjid an-Nabawi with its own title, 3 = 11 Dhu al-Qa'dah → Imam Reza shrine. */
 class MawlidHub : OccScene {
     private val najaf by lazy { NajafScene() }
-    private val base by lazy { MawlidScene() }
-    fun pick(c: DayCtx): OccScene = if (c.variant == 1) najaf else base
+    private val medina by lazy { PaintedScene(Shrines.MEDINA) }
+    private val fatemeh by lazy { PaintedScene(Shrines.MEDINA_FATEMEH) }
+    private val mashhad by lazy { PaintedScene(Shrines.MASHHAD) }
+    private val more = HashMap<Int, OccScene>()
+    private fun sp(v: Int): ShrineSpec? = when (v) { 4 -> Shrines2.KADHIMIYA; 5 -> Shrines2.QOM; 6 -> Shrines2.MEDINA_HASAN; 7 -> Shrines2.HUSSAIN
+        8 -> Shrines2.ABBAS; 9 -> Shrines2.MEDINA_SAJJAD; 10 -> Shrines2.MEDINA_BAQIR; 11 -> Shrines2.SAMARRA; 12 -> Shrines2.ZAYNAB; 13 -> Shrines2.MUBAHALA; 14 -> Shrines2.SAMARRA_ASKARI; 15 -> Shrines2.ALI_AKBAR; else -> null }
+    fun pick(c: DayCtx): OccScene = when (c.variant) { 1 -> najaf; 2 -> fatemeh; 3 -> mashhad; 0 -> medina
+        else -> sp(c.variant)?.let { s -> more.getOrPut(c.variant) { PaintedScene(s) } } ?: medina }
+    override fun draw(g: G2, w: Float, h: Float, t: Float, c: DayCtx) = pick(c).draw(g, w, h, t, c)
+}
+
+/** MOURNING days: 1 = 28 Safar (Prophet, Imam Hasan) and 5/6 = 25 Shawwal / 25 Muharram (Imam Sadiq / Imam Sajjad, al-Baqi in
+ *  Medina) → Masjid an-Nabawi in mourning; 2 = end of Safar → Imam Reza shrine in mourning. */
+class MourningHub : OccScene {
+    private val medina by lazy { PaintedScene(Shrines.MEDINA_MOURN) }
+    private val mashhad by lazy { PaintedScene(Shrines.MASHHAD_MOURN) }
+    private val base by lazy { MuharramScene() }
+    private val kadhimiya by lazy { PaintedScene(Shrines2.KADHIMIYA_MOURN) }
+    private val samarra by lazy { PaintedScene(Shrines2.SAMARRA_MOURN) }
+    private val baqi by lazy { PaintedScene(Shrines2.BAQI_MOURN) }
+    private val zaynab by lazy { PaintedScene(Shrines2.ZAYNAB_MOURN) }
+    /** v13.1.6: every martyrdom at its own shrine — 3 / 7 Samarra (Imam Askari / Imam Hadi), 4 / 8 Kadhimiya (Imam Kazim / Imam Jawad),
+     *  5 / 6 al-Baqi (Imam Sadiq / Imam Sajjad), 9 Damascus (Hazrat Zaynab). */
+    fun pick(c: DayCtx): OccScene = when (c.variant) { 1 -> medina; 2 -> mashhad; 3, 7 -> samarra; 4, 8 -> kadhimiya; 5, 6, 10 -> baqi; 9 -> zaynab; else -> base }
+    override fun draw(g: G2, w: Float, h: Float, t: Float, c: DayCtx) = pick(c).draw(g, w, h, t, c)
+}
+
+/** QADR nights: 19 (the strike) and 21 (martyrdom of Imam Ali) → Najaf in mourning; 20 keeps the Qadr scene. */
+class QadrHub : OccScene {
+    private val najaf by lazy { PaintedScene(Shrines.NAJAF_MOURN) }
+    private val base by lazy { QadrScene() }
+    private val q23 by lazy { Qadr23Scene() }
+    /** v13.1.6: 4 = the 23rd night → worshippers raising the Qur'an (it shared the Ramadan lanterns). */
+    fun pick(c: DayCtx): OccScene = if (c.variant == 1 || c.variant == 3) najaf else if (c.variant == 4) q23 else base
+    override fun draw(g: G2, w: Float, h: Float, t: Float, c: DayCtx) = pick(c).draw(g, w, h, t, c)
+}
+
+/** v13.1.6 ARBAEEN: the day itself (20 Safar) → Bayn al-Haramayn painting; the walk days before it keep the drawn pilgrims scene. */
+class ArbaeenHub : OccScene {
+    private val day by lazy { PaintedScene(Shrines2.ARBAEEN) }
+    private val walk by lazy { ArbaeenScene() }
+    fun pick(c: DayCtx): OccScene = if (c.variant == 0) day else walk
+    override fun draw(g: G2, w: Float, h: Float, t: Float, c: DayCtx) = pick(c).draw(g, w, h, t, c)
+}
+
+/** v13.1.6 BAHMAN22: 22 Bahman → Azadi tower with fireworks; Dahe-ye Fajr (variant 1) keeps the drawn national scene. */
+class BahmanHub : OccScene {
+    private val day by lazy { PaintedScene(Shrines2.BAHMAN22) }
+    private val fajr by lazy { NationalScene() }
+    fun pick(c: DayCtx): OccScene = if (c.variant == 0) day else fajr
     override fun draw(g: G2, w: Float, h: Float, t: Float, c: DayCtx) = pick(c).draw(g, w, h, t, c)
 }
