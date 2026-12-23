@@ -440,27 +440,6 @@ class AlertReceiver : BroadcastReceiver() {
     }
 }
 
-/** Material You: Android 12+ system palettes → Theme.dynamicPalette (used when the user enables dynamic colour). */
-object DynamicColor {
-    /** Re-reads the Material You palette (wallpaper may have changed); returns true if it differs from the current one. */
-    fun install(ctx: Context): Boolean {
-        if (Build.VERSION.SDK_INT < 31) return false
-        return try {
-            val r = ctx.resources
-            fun c(id: Int) = r.getColor(id, null)
-            val p = intArrayOf(c(android.R.color.system_accent1_200), c(android.R.color.system_accent3_200),
-                c(android.R.color.system_accent1_800), c(android.R.color.system_accent2_800), c(android.R.color.system_accent3_800),
-                c(android.R.color.system_neutral1_900), c(android.R.color.system_accent1_100),
-                c(android.R.color.system_accent1_600), c(android.R.color.system_accent3_600))   // v12.0.11: tone 600 = accent on LIGHT surfaces (200 is for dark)
-            // v13: wallpaper seeds (tone 500 of each system palette) for the M3 scheme generator
-            val seeds = intArrayOf(c(android.R.color.system_accent1_500), c(android.R.color.system_accent2_500), c(android.R.color.system_accent3_500),
-                c(android.R.color.system_neutral1_500), c(android.R.color.system_neutral2_500))
-            val changed = !p.contentEquals(Theme.dynamicPalette) || !seeds.contentEquals(ir.nojum.calendar.gfx.ui.M3.wallpaper)
-            Theme.dynamicPalette = p; ir.nojum.calendar.gfx.ui.M3.wallpaper = seeds; changed
-        } catch (t: Throwable) { Log.w(NjApp.TAG, "dynamic colour", t); false }
-    }
-}
-
 /** #133: «… (… (…)) …» → «… (…، …) …» — an inner pair inside parentheses becomes a comma clause (hour alerts read cleanly). */
 fun flatParens(s: String): String {
     val sb = StringBuilder(s.length); var depth = 0

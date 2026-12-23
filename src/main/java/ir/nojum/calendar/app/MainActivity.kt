@@ -20,7 +20,6 @@ import ir.nojum.calendar.gfx.ui.*
 
 /** The single main screen: hosts the custom-drawn [NojumApp] in a [UiHostView]. */
 class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
-    private var backdrop: BackdropView? = null
     private lateinit var kv: AndroidKV
     override lateinit var settings: Settings
     private var app: NojumApp? = null
@@ -39,13 +38,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         kv = AndroidKV(this); settings = Settings(kv)
         try { ir.nojum.calendar.gfx.ui.Ui.systemReduceMotion = android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f } catch (_: Throwable) {}   // v12.3
         Settings.primary = settings   // review UI-C1 (v12.2): only the host sets the shared settings; throw-away Settings no longer overwrite it
-        // review H1 (v12.2): device tier for the home scene (particle count / frame interval), once per start
-        try { val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
-            val hz = try { if (Build.VERSION.SDK_INT >= 30) display?.refreshRate ?: 60f else @Suppress("DEPRECATION") windowManager.defaultDisplay.refreshRate } catch (_: Throwable) { 60f }
-            ir.nojum.calendar.gfx.ui.occasion.OccasionFx.deviceTier = ir.nojum.calendar.gfx.ui.occasion.OccasionFx.tierFor(am.isLowRamDevice, am.memoryClass, hz, Runtime.getRuntime().availableProcessors())
-        } catch (_: Throwable) {}
         Theme.systemDark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        DynamicColor.install(this)
         setupWindow()
         try { FontManager.load(this, settings) } catch (t: Throwable) { Log.e(NjApp.TAG, "font", t); settings.customFont = ""; FontManager.load(this, settings) }
         Ui.host = this
@@ -56,17 +49,13 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         app = a
         val v = UiHostView(this, a)
         view = v
-        // v10: backdrop + particles on a render thread (TextureView) behind the transparent UI view
+        // minimal look: one flat UI view paints the whole screen (no backdrop layer, no scene/particle thread)
         val root = android.widget.FrameLayout(this)
-        // v12.4 lite (default): no backdrop TextureView / render thread at all — the UI view paints a flat static background itself,
-        // which removes one full-screen layer of overdraw and a second rendering thread. Full graphics keep the backdrop.
-        if (!Ui.lite) try { val bd = BackdropView(this, a); backdrop = bd; root.addView(bd, android.widget.FrameLayout.LayoutParams(-1, -1)); SeasonFx.external = true; v.onFrame = { bd.wake(); Perf.screenNow(a.currentFeature ?: SEC[a.current.coerceIn(0, 3)], Ui.lastTouch) } }
-        catch (t: Throwable) { Log.w(NjApp.TAG, "backdrop", t); SeasonFx.external = false }
-        else { SeasonFx.external = false; v.onFrame = { Perf.screenNow(a.currentFeature ?: SEC[a.current.coerceIn(0, 3)], Ui.lastTouch) } }
+        v.onFrame = { Perf.screenNow(a.currentFeature ?: SEC[a.current.coerceIn(0, 3)], Ui.lastTouch) }
         root.addView(v, android.widget.FrameLayout.LayoutParams(-1, -1))
         try { Perf.install(this) } catch (t: Throwable) { Log.w(NjApp.TAG, "perf", t) }   // #105 recorder
         setContentView(root)
-        if (Ui.lite) try { window.setBackgroundDrawable(null) } catch (_: Throwable) {}   // v12.4: the UI view paints every pixel → no window-background overdraw
+        try { window.setBackgroundDrawable(null) } catch (_: Throwable) {}   // the UI view paints every pixel → no window-background overdraw
         // v12.3 #135: register the feat9 index (sets the extra-occasions hook for the main calendar) off the UI thread
         // review N9 (v12.4): the feat9 page index is no longer class-initialised on a raw startup thread (a class-init lock the UI
         // thread could block on). It loads lazily on the first feature lookup; the extra-occasions hook is set in NjApp.wire.
@@ -151,22 +140,19 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
 
     override fun onResume() {
         super.onResume()
-        try { if (DynamicColor.install(this) && Theme.useDynamic) { app?.restyle(); Thread { Notifier.refreshAll(applicationContext) }.start() } } catch (_: Throwable) {}
         // the day may have changed while we were in the background
         val key = (System.currentTimeMillis() / 3_600_000).toString()
         val dayNow = try { ir.nojum.calendar.gfx.ui.DayCache.todayJdn(settings, System.currentTimeMillis()) } catch (_: Throwable) { 0 }
         if ((lastDayKey.isNotEmpty() && lastDayKey != key) || (ir.nojum.calendar.gfx.ui.CleanHome.builtJdn != 0 && dayNow != ir.nojum.calendar.gfx.ui.CleanHome.builtJdn)) app?.rebuild()
         lastDayKey = key
         lastFeat = null; ticker.removeCallbacksAndMessages(null); ticker.post(tick); applyFullscreen()
-        backdrop?.onResume(); try { Perf.onResume(this) } catch (_: Throwable) {}
+        try { Perf.onResume(this) } catch (_: Throwable) {}
         SettingsSync.ctx = applicationContext
         SettingsSync.onUi = { app?.liveApply() }
         // review 1-L3: the AOD / widget-config / scene windows may have replaced the redraw hook — back on screen, it is ours again
         Ui.host = this; Ui.poke = pokeHook
         app?.onPageChange = { ticker.removeCallbacks(tick); ticker.post(tick) }
         try { Ui.systemPowerSave = (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode; Theme.load(settings) } catch (_: Throwable) {}   // v13.1: every setting applies the same moment (no restart / «apply» button)
-        ir.nojum.calendar.gfx.ui.occasion.OccasionFx.visible = true   // #83: scenes animate only while the app is on screen
-        // (battery saver → OccasionFx.powerSave is set by Theme.load from Ui.saver)
         view?.invalidate()
     }
 
@@ -182,7 +168,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         }
     }
 
-    override fun onPause() { super.onPause(); ir.nojum.calendar.gfx.ui.occasion.OccasionFx.visible = false; backdrop?.onPause(); try { Perf.onPause(this) } catch (_: Throwable) {}; lastDayKey = (System.currentTimeMillis() / 3_600_000).toString(); ticker.removeCallbacksAndMessages(null); compass(false) }
+    override fun onPause() { super.onPause(); try { Perf.onPause(this) } catch (_: Throwable) {}; lastDayKey = (System.currentTimeMillis() / 3_600_000).toString(); ticker.removeCallbacksAndMessages(null); compass(false) }
 
     // ------------------------------------------------------------------------------------------ feature-page hooks
     // (feature pages live in gfx/ui/feat, owned by another agent → reached by reflection so their refactors can't break the build)

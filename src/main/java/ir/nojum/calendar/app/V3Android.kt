@@ -107,7 +107,6 @@ class WidgetConfigActivity : Activity() {
         val kv = AndroidKV(this); val base = Settings(kv)
         Theme.systemDark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         WStyle.sysNight = Theme.systemDark
-        try { DynamicColor.install(this) } catch (_: Throwable) {}
         try { Theme.load(base) } catch (_: Throwable) {}
         try { FontManager.load(this, base) } catch (_: Throwable) {}
         // review 1-L2: Ui.host is left alone (it belongs to MainActivity; clearing it disabled haptics there until a restart)

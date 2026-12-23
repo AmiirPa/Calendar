@@ -90,7 +90,6 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
      *  touched (or their bitmaps recycled) from two threads. */
     init { installTexLoader(ctx); if (!isolated) ir.nojum.calendar.gfx.ui.Ui.pxPerDp = density }
     private val shM: LinkedHashMap<Long, Shader> = if (isolated) object : LinkedHashMap<Long, Shader>(64, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, Shader>?) = size > 200 } else shaders
-    private val sdM: LinkedHashMap<Long, Bitmap> = if (isolated) object : LinkedHashMap<Long, Bitmap>(8, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, Bitmap>?) = size > 8 } else shadows
     private val lyM: LinkedHashMap<String, Bitmap> = if (isolated) LinkedHashMap(128, .75f, true) else layers
     private var isoPx = 0L
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
@@ -135,12 +134,6 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
         /** v13: texture pixels for the CPU globe renderer (decoded on the worker, bilinear-sampled; mip level chosen by maxW). */
         fun installTexLoader(ctx: Context) { if (ir.nojum.calendar.gfx.ui.TexPix.loader != null) return
             val app = ctx.applicationContext
-            // v13.1.2: vector art (res/drawable/art_*.xml) read from the compiled XML, drawn by gfx.ui.VecArt with the M3 roles
-            ir.nojum.calendar.gfx.ui.VecArt.source = { name -> val id = app.resources.getIdentifier(name, "drawable", app.packageName)
-                if (id == 0) null else app.resources.getXml(id).use { x -> val out = ArrayList<Map<String, String>>()
-                    while (x.next() != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) if (x.eventType == org.xmlpull.v1.XmlPullParser.START_TAG) {
-                        val a = HashMap<String, String>(); a["_tag"] = x.name; for (i in 0 until x.attributeCount) a[x.getAttributeName(i)] = x.getAttributeValue(i) ?: ""; out += a }
-                    out } }
             diskDir = java.io.File(app.cacheDir, "rcache")
             ir.nojum.calendar.gfx.ui.TexPix.loader = { asset, maxW ->
                 val probe = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -155,11 +148,9 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
         private val net = object : LinkedHashMap<String, Bitmap>(32, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Bitmap>?) = size > 60 }
         private val loadingNet = HashSet<String>()
         private val tlayouts = object : LinkedHashMap<String, android.text.StaticLayout>(64, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, android.text.StaticLayout>?) = size > 300 }
-        fun clearCaches() { layers.clear(); layerPx = 0; planets.clear(); shaders.clear(); shadows.clear() }
+        fun clearCaches() { layers.clear(); layerPx = 0; planets.clear(); shaders.clear() }
         /** Gradient shaders are immutable and positioned in local coords, so the same card re-uses its shader every frame (no per-frame allocation → no GC hitches while scrolling). */
         private val shaders = object : LinkedHashMap<Long, Shader>(256, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, Shader>?) = size > 600 }
-        /** Pre-blurred rounded-rect shadows drawn as 9-slices (BlurMaskFilter per frame is the most expensive call on HWUI). */
-        private val shadows = object : LinkedHashMap<Long, Bitmap>(32, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, Bitmap>?) = size > 48 }
     }
 
     /** #105: alpha bucket for cached text layouts — only needed when a harakat span colour differs (span colours are baked in). */
@@ -202,37 +193,6 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
         val k = gkey(2, 0f, 0f, 1f, 0f, colors, stops)
         fill.shader = shM[k] ?: RadialGradient(0f, 0f, 1f, colors.clone(), stops(colors, stops), Shader.TileMode.CLAMP).also { shM[k] = it }; fill.color = -1; fill.alpha = pa()
         canvas.save(); canvas.translate(cx, cy); canvas.scale(r, r); canvas.drawCircle(0f, 0f, 1f, fill); canvas.restore(); fill.shader = null
-    }
-    override fun shadowRRect(x: Float, y: Float, w: Float, h: Float, r: Float, blur: Float, color: Int, dy: Float) {
-        if (Ui.lite || w <= 0 || h <= 0) return
-        // 9-slice of a pre-blurred alpha mask: corner size = r + blur, tinted by the paint colour (ALPHA_8 bitmap)
-        val rr = r.coerceAtMost(minOf(w, h) / 2f); val c = rr + blur * 2f
-        val k = (Math.round(rr * 4).toLong() shl 20) or Math.round(blur * 4).toLong() or (Math.round(density * 8).toLong() shl 40)
-        val bm = sdM[k] ?: run {
-            val side = ((c * 2 + 2) * density).toInt().coerceAtLeast(4)
-            val b = Bitmap.createBitmap(side, side, Bitmap.Config.ALPHA_8); val cv = Canvas(b)
-            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = -1; maskFilter = BlurMaskFilter(blur * density, BlurMaskFilter.Blur.NORMAL) }
-            val inset = blur * 2f * density
-            cv.drawRoundRect(RectF(inset, inset, side - inset, side - inset), rr * density, rr * density, p)
-            // punch the inside out (OUTER-style) so translucent cards don't show a dark core
-            val clr = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) }
-            cv.drawRoundRect(RectF(inset, inset, side - inset, side - inset), rr * density, rr * density, clr)
-            b.also { sdM[k] = it }
-        }
-        val sp = bmpP; val oc = sp.color; sp.color = ca(color)
-        val bs = bm.width; val cs = (c * density).toInt().coerceAtMost(bs / 2)
-        val L = x - blur * 2f; val T = y + dy - blur * 2f; val R = x + w + blur * 2f; val B = y + h + dy + blur * 2f
-        val cw = minOf(c, (R - L) / 2f); val ch = minOf(c, (B - T) / 2f)
-        val xs = sXs; xs[0] = L; xs[1] = L + cw; xs[2] = R - cw; xs[3] = R; val ys = sYs; ys[0] = T; ys[1] = T + ch; ys[2] = B - ch; ys[3] = B
-        val us = sUs; us[0] = 0; us[1] = cs; us[2] = bs - cs; us[3] = bs
-        val src = sSrc; val dst = sDst   // #105: no per-frame allocation
-        for (i in 0..2) for (j in 0..2) {
-            if (i == 1 && j == 1) continue
-            if (xs[i + 1] - xs[i] <= 0f || ys[j + 1] - ys[j] <= 0f) continue
-            src.set(us[i], us[j], us[i + 1], us[j + 1]); dst.set(xs[i], ys[j], xs[i + 1], ys[j + 1])
-            canvas.drawBitmap(bm, src, dst, sp)
-        }
-        sp.color = oc; sp.alpha = 255
     }
     override fun circle(cx: Float, cy: Float, r: Float, color: Int) { fill.shader = null; fill.color = ca(color); canvas.drawCircle(cx, cy, r, fill) }
     override fun strokeCircle(cx: Float, cy: Float, r: Float, sw: Float, color: Int) { stroke.shader = null; stroke.color = ca(color); stroke.strokeWidth = sw; canvas.drawCircle(cx, cy, r, stroke) }
@@ -277,11 +237,6 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
         canvas.drawText(t, x, y - (fm.ascent + fm.descent) / 2f, p)
     }
     override fun textWidth(s: String, size: Float, weight: Int): Float = tp(size, weight, -1, -1).measureText(Fa.norm(s, weight))
-    override fun glowText(s: String, x: Float, y: Float, size: Float, color: Int, glow: Int, radius: Float, align: Int, weight: Int) {
-        val p = tp(size, weight, color, align); val t = fit(Fa.norm(s, weight), x, align, p); val fm = fmR; p.getFontMetrics(fm); val by = y - (fm.ascent + fm.descent) / 2f
-        if (Ui.lite) { canvas.drawText(t, x, by, p); return }
-        p.setShadowLayer(radius, 0f, 0f, ca(glow)); canvas.drawText(t, x, by, p); p.clearShadowLayer(); canvas.drawText(t, x, by, p)
-    }
 
     override fun tashkeel(s: String, x: Float, y: Float, size: Float, color: Int, harakat: Int, align: Int, weight: Int) {
         if (s.isEmpty()) return

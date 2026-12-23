@@ -38,7 +38,7 @@ class SceneActivity : Activity(), SensorEventListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         NjApp.wire(this)
-        settings = Settings(AndroidKV(this)); DynamicColor.install(this); Theme.load(settings)
+        settings = Settings(AndroidKV(this)); Theme.load(settings)
         try { FontManager.load(this, settings) } catch (_: Throwable) {}
         window.statusBarColor = Color.TRANSPARENT; window.navigationBarColor = Color.TRANSPARENT
         window.decorView.setBackgroundColor(Color.BLACK)

@@ -104,7 +104,7 @@ object Notifier {
     /** Settings + theme (incl. Material You palette) + data-layer configuration, for code running outside the UI. */
     fun prefs(ctx: Context): Settings {
         val s = settings(ctx)
-        DynamicColor.install(ctx); Theme.load(s)
+        Theme.load(s)
         try { ir.nojum.calendar.gfx.data.Real.configure(s.hijriMethod, s.prayerMethod, s.showIntlDays, s.showAstroEvents); ir.nojum.calendar.gfx.data.Real.hijriAtMaghrib = s.kv.bool("cal.hijriMaghrib", false)
             ir.nojum.calendar.gfx.data.Real.setHijriAdjust(s.kv.int("cal.hijriAdj", 0), s.kv.str("cal.hijriStarts", "")) } catch (_: Throwable) {}
         // v12.1 (#133): the background process used the method defaults (no user Fajr/Isha/Asr/offsets, no elevation) while the
@@ -248,7 +248,7 @@ object Notifier {
             val iT = rid("s_title"); val iS = rid("s_sub")
             for (r in listOf(big, small)) { r.setTextViewText(iT, titleS); r.setTextViewText(iS, subS); NText.style(r, kv, iT, NText.TITLE_SP); NText.style(r, kv, iS, NText.BODY_SP)
  }   // v13.1.2: no hard-coded red ink (unreadable on dark shades) — the sub line starts with «تعطیل»
-            val acc = kv.int("notif.color", 0).takeIf { it != 0 } ?: Theme.CLEAN_INDIGO
+            val acc = kv.int("notif.color", 0).takeIf { it != 0 } ?: Theme.accent
             // ≤ 6 prayer cells in one row; at the two largest text sizes (or > 6 items) they split into rows of 3 so each time keeps its width
             val split = NText.k(kv) >= 1.12f
             // #70: 7 times (with «غروب») → 4 + 3 on two rows; ≤ 6 keep the single row unless the text is large
