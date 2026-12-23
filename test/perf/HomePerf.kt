@@ -12,7 +12,6 @@ class CountG2(override val width: Float, override val height: Float) : G2 {
     override fun gradRRect(x: Float, y: Float, w: Float, h: Float, r: Float, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray, stops: FloatArray?) = n("gradient")
     override fun gradStrokeRRect(x: Float, y: Float, w: Float, h: Float, r: Float, sw: Float, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray) = n("gradient")
     override fun radial(cx: Float, cy: Float, r: Float, colors: IntArray, stops: FloatArray?) = n("radial")
-    override fun shadowRRect(x: Float, y: Float, w: Float, h: Float, r: Float, blur: Float, color: Int, dy: Float) = n("shadow")
     override fun circle(cx: Float, cy: Float, r: Float, color: Int) = n("circle")
     override fun strokeCircle(cx: Float, cy: Float, r: Float, sw: Float, color: Int) = n("stroke")
     override fun strokeArc(cx: Float, cy: Float, r: Float, startDeg: Float, sweepDeg: Float, sw: Float, color: Int, round: Boolean) = n("stroke")
@@ -21,7 +20,6 @@ class CountG2(override val width: Float, override val height: Float) : G2 {
     override fun strokePath(p: Path2, sw: Float, color: Int) = n("path")
     override fun text(s: String, x: Float, y: Float, size: Float, color: Int, align: Int, weight: Int) = n("text")
     override fun textWidth(s: String, size: Float, weight: Int): Float = s.length * size * .52f
-    override fun glowText(s: String, x: Float, y: Float, size: Float, color: Int, glow: Int, radius: Float, align: Int, weight: Int) = n("glowText")
     override fun image(asset: String, x: Float, y: Float, w: Float, h: Float, alpha: Float, circle: Boolean) = n("image")
     override fun planet(asset: String, cx: Float, cy: Float, r: Float, lightDeg: Float, phase: Float, rotDeg: Float) = n("planet")
     override fun cached(key: String, x: Float, y: Float, w: Float, h: Float, draw: (G2) -> Unit) { if (layers.add(key)) { n("layerRaster"); draw(this) } else n("layerBlit") }

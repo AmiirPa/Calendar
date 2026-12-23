@@ -118,13 +118,6 @@ class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
         if (r <= 0) return
         g2.paint = RadialGradientPaint(Point2D.Float(cx, cy), r, fr(colors, stops), colors.map { c(it) }.toTypedArray()); g2.fill(Ellipse2D.Float(cx - r, cy - r, r * 2, r * 2))
     }
-    override fun shadowRRect(x: Float, y: Float, w: Float, h: Float, r: Float, blur: Float, color: Int, dy: Float) {
-        val n = 10; val a0 = (color ushr 24) / 255f
-        val sc = g2.clip; val outside = Area(Rectangle2D.Float(x - blur * 3, y - blur * 3 + dy, w + blur * 6, h + blur * 6)); outside.subtract(Area(rr(x, y, w, h, r))); g2.clip(outside)
-        for (i in n downTo 1) { val k = i / n.toFloat(); val e = blur * k
-            g2.color = c(C.withA(color, (a0 * 255 * (1 - k) * 0.28f).toInt())); g2.fill(rr(x - e, y - e + dy, w + 2 * e, h + 2 * e, r + e)) }
-        g2.clip = sc
-    }
     override fun circle(cx: Float, cy: Float, r: Float, color: Int) { g2.color = c(color); val sh = Ellipse2D.Float(cx - r, cy - r, r * 2, r * 2); g2.fill(sh); recG(sh, false, color) }
     override fun strokeCircle(cx: Float, cy: Float, r: Float, sw: Float, color: Int) { g2.color = c(color); g2.stroke = BasicStroke(sw); val sh = Ellipse2D.Float(cx - r, cy - r, r * 2, r * 2); g2.draw(sh); recG(sh, true, color, sw) }
     override fun strokeArc(cx: Float, cy: Float, r: Float, startDeg: Float, sweepDeg: Float, sw: Float, color: Int, round: Boolean) {
@@ -174,12 +167,6 @@ class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
                 val by = yy + lh / 2 + (tl.ascent - tl.descent) / 2; tl.draw(g2, bx, by); val bb = tl.bounds; recT("¶" + s0.take(20), bx + bb.x.toFloat(), by + bb.y.toFloat(), bb.width.toFloat(), bb.height.toFloat()) }
             yy += lh }
         return n * lh
-    }
-    override fun glowText(s: String, x: Float, y: Float, size: Float, color: Int, glow: Int, radius: Float, align: Int, weight: Int) {
-        val ga = (glow ushr 24) / 255f
-        for (rr in listOf(radius, radius * .6f, radius * .3f)) for (i in 0 until 12) { val a = i * Math.PI / 6
-            text(s, x + (Math.cos(a) * rr).toFloat(), y + (Math.sin(a) * rr).toFloat(), size, C.withA(glow, (ga * 255 * .05f).toInt()), align, weight) }
-        text(s, x, y, size, color, align, weight)
     }
     override fun image(asset: String, x: Float, y: Float, w: Float, h: Float, alpha: Float, circle: Boolean) {
         val im = imgCache.getOrPut(asset) { val src = readImg(if (asset.startsWith("/")) File(asset) else File("$NJ/assets/$asset")); val b = BufferedImage(1024, (1024f * src.height / src.width).toInt(), BufferedImage.TYPE_INT_RGB)

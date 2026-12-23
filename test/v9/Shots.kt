@@ -67,10 +67,7 @@ object Shots {
                 "kv" -> { val v = a[2]; kv.put(a[1], v.toIntOrNull() ?: v.toFloatOrNull() ?: v.toBooleanStrictOrNull() ?: v); app.restyle() }
                 "dark" -> { kv.put("ui.mode", 2); app.restyle() }
                 "light" -> { kv.put("ui.mode", 1); app.restyle() }
-                "astral" -> { kv.put("ui.style", 1); app.restyle() }
-                "clean" -> { kv.put("ui.style", 0); app.restyle() }
                 // v12.0.12 test fixture: a sample Android-12 system palette (green seed, tones as Alerts.kt reads them) so Material You can be rendered on the JVM
-                "dyn" -> { Theme.dynamicPalette = intArrayOf(0xFFA6D396.toInt(), 0xFFA0CFD2.toInt(), 0xFF1B4E1A.toInt(), 0xFF3A4C36.toInt(), 0xFF1E4D50.toInt(), 0xFF1A1C19.toInt(), 0xFFC1F0B0.toInt(), 0xFF3D6A33.toInt(), 0xFF38656A.toInt()); kv.put("theme.dynamic", true); app.restyle() }
                 "scroll" -> { val d = a[1].toFloat(); val x = 200f; var y = 700f
                     app.touch(TouchEvent(Ev.DOWN, x, y, Ui.now)); for (i in 1..12) { frame(16); y -= d / 12; app.touch(TouchEvent(Ev.MOVE, x, y, Ui.now)) }; Ui.now += 400; app.touch(TouchEvent(Ev.UP, x, y, Ui.now)); frame(1500) }
                 "tap" -> { val x = a[1].toFloat(); val y = a[2].toFloat(); app.touch(TouchEvent(Ev.DOWN, x, y, Ui.now)); frame(50); app.touch(TouchEvent(Ev.UP, x, y, Ui.now)); frame(200) }
@@ -153,8 +150,7 @@ object Shots {
                 "contrast" -> { var fails = 0; var n = 0
                     fun runSet(tag: String) { for (light in listOf(true, false)) { val m = M3.scheme(light)
                         for ((nm, r, need) in M3.contrastPairs(m)) { n++; if (r < need) { fails++; println("contrast FAIL $tag ${if (light) "light" else "dark"} $nm ${"%.2f".format(r)} < $need") } } } }
-                    Theme.dynamicPalette = null; kv.put("theme.dynamic", false); app.restyle(); runSet("static")
-                    Theme.dynamicPalette = intArrayOf(0xFFA6D396.toInt(), 0xFFA0CFD2.toInt(), 0xFF1B4E1A.toInt(), 0xFF3A4C36.toInt(), 0xFF1E4D50.toInt(), 0xFF1A1C19.toInt(), 0xFFC1F0B0.toInt(), 0xFF3D6A33.toInt(), 0xFF38656A.toInt()); kv.put("theme.dynamic", true); app.restyle(); runSet("dynamic")
+                    app.restyle(); runSet("minimal")
                     for (sc in 0..3) { val pp = WidgetsV9.pal(sc); val bg = if (pp.transparent) 0xFF505050.toInt() else pp.bg
                         fun chk(nm: String, fg: Int, b: Int, need: Double) { n++; val r = C.contrast(fg, b); if (r < need) { fails++; println("contrast FAIL widget scheme $sc $nm ${"%.2f".format(r)} < $need") } }
                         chk("text/bg", pp.text, bg, 4.5); chk("text2/bg", pp.text2, bg, 4.5); chk("onAccent/accent", pp.onAccent, pp.accent, 4.5); chk("text/chip", pp.text, C.mix(bg, pp.chip or 0xFF000000.toInt(), (pp.chip ushr 24) / 255f), 4.5) }
@@ -329,6 +325,22 @@ object Shots {
                 "audit" -> { val all = ToolsScreen.v9Groups + ToolsScreen.groups; var miss = 0
                     for ((g0, l) in all) for (t in l) if (!app.hasFeature(t.id)) { miss++; println("MISSING tool ${t.id} «${t.title}» in «$g0»") }
                     println("audit: ${all.sumOf { it.second.size }} tools, $miss missing") }
+                // minimal pass: inventory of every route / entry point (feature pages, Tools entries and their tabs, Sky tab, sections,
+                // widget kinds) so before/after counts can be compared; writes routes.txt
+                "routes" -> { val sb = StringBuilder()
+                    fun ids(cn: String): List<String> = try { val c = Class.forName(cn); val i = c.getField("INSTANCE").get(null)
+                        (c.getMethod("getAll").invoke(i) as List<*>).map { f -> f!!.javaClass.getMethod("getId").invoke(f) as String } } catch (_: Throwable) { emptyList() }
+                    val f1 = ids("ir.nojum.calendar.gfx.ui.feat.FeatureIndex"); val f9 = ids("ir.nojum.calendar.gfx.ui.feat9.Index9")
+                    val pagesAll = (f1 + f9).distinct().sorted()
+                    sb.append("feature pages (FeatureIndex + Index9, distinct): ${pagesAll.size}\n"); pagesAll.forEach { sb.append("  page ").append(it).append(" open=").append(app.hasFeature(it)).append('\n') }
+                    val t13 = ToolsScreen.TOOLS13.flatMap { it.second }; sb.append("Tools entries: ${t13.size} (+tabs ${t13.sumOf { it.tabs.size }})\n")
+                    t13.forEach { e -> sb.append("  tool ").append(e.id).append(" tabs=").append(e.tabs.joinToString(",")).append('\n') }
+                    val tg = (ToolsScreen.v9Groups + ToolsScreen.groups).flatMap { it.second }; sb.append("tool tiles (groups): ${tg.size}\n"); tg.forEach { sb.append("  tile ").append(it.id).append('\n') }
+                    sb.append("sections: ${app.sections.map { it.first }}\nsimple sections: ${app.simpleSections.map { it.first }}\n")
+                    sb.append("widget kinds: ${WidgetsV9.KINDS.size} ${WidgetsV9.KINDS.map { it.id }}\n")
+                    val unreachable = (t13.flatMap { listOf(it.id) + it.tabs } + tg.map { it.id }).distinct().filter { !app.hasFeature(it) }
+                    sb.append("entry ids that do not open a page: ${unreachable.size} $unreachable\n")
+                    File(out, "routes.txt").writeText(sb.toString()); println(sb.lines().filter { !it.startsWith("  ") }.joinToString("\n")) }
                 "w" -> { val wd = a[1].toFloat(); run { val gg = g(); Measure.g = gg; app.layout(wd, pxH / sc, 30f, 18f); gg.g2.dispose() } }
                 else -> println("?? $cmd")
             }
