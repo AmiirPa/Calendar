@@ -76,6 +76,7 @@ class NjApp : Application() {
                 if (wired) return
                 val am = ctx.applicationContext.assets
                 Res.provider = { p -> am.open(p) }
+                Res.unpack = { s -> ir.nojum.calendar.core.Lzma.stream(s) }   // v13.2 size: «name.lz» assets (tools/size/njlz_list.txt)
                 ir.nojum.calendar.places.Sql12.backend = Sql12Android(ctx)
                 Real.log = { m, t -> if (t != null) Log.w(TAG, m, t) else Log.i(TAG, m) }
                 Real.install()

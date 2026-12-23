@@ -18,7 +18,10 @@ object ExtraOccData {
     @Volatile var tree: Map<String, Int> = emptyMap()
     fun load(): List<E> = all ?: synchronized(this) { all ?: run {
         val l = ArrayList<E>(23000)
-        java.util.zip.GZIPInputStream(Res.open("v121/occ_extra.tsv.gz")).bufferedReader(Charsets.UTF_8).forEachLine { s -> if (s.startsWith("#")) return@forEachLine
+        // v13.2 size: the APK ships the same rows NJLZ-packed as «occ_extra.tsv.lz» (opened as occ_extra.tsv through Res, byte-identical
+        // to the gunzipped repo file — test/size/njlz_gate.sh); the JVM tests and older layouts read the repo's .gz.
+        val src = try { Res.open("v121/occ_extra.tsv") } catch (_: java.io.FileNotFoundException) { java.util.zip.GZIPInputStream(Res.open("v121/occ_extra.tsv.gz")) }
+        src.bufferedReader(Charsets.UTF_8).forEachLine { s -> if (s.startsWith("#")) return@forEachLine
             val p = s.split('\t'); if (p.size < 12) return@forEachLine
             // v12.4 (review L9/N10): a malformed row is skipped instead of aborting the whole load
             val i0 = p[0].toIntOrNull() ?: return@forEachLine; val i1 = p[1].toIntOrNull() ?: return@forEachLine; val i2 = p[2].toIntOrNull() ?: return@forEachLine

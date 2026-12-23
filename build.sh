@@ -1,6 +1,8 @@
 #!/bin/bash
 # Staged, cached APK build (no Gradle). Each stage < 120 s. Usage: ./build.sh [stage...]
 #   stages: mods (pure modules) data gl ui feat feat9 res app dex|r8 pkg   (default: all, in order; cached stages are skipped)
+#   v13.2 size: `res` packs the APK's assets first (tools/size/stage_assets.py → $B/assets_apk: the files in tools/size/njlz_list.txt
+#   as NJLZ «name.lz», everything else unchanged, cached).
 #   v12.4: r8 = shrunk dex (unused Kotlin-stdlib code dropped, app classes kept whole; android/r8-rules.pro), the default instead of dex
 #   review 1-L12/1-M9 (v13.1.4): every stage that fails stops the build (exit 1) — no stale jar is ever kept or packaged.
 #   review 1-H4 (v13.1.4): compiled against android-36 and targetSdk 36 (Google Play: new apps and updates must target API 36
@@ -57,10 +59,11 @@ r8)   # v12.4 size: R8 shrinking only (-dontobfuscate -dontoptimize, every ir.no
       [ -f $B/dexout/classes.dex ] || { echo "!! r8 produced no classes.dex"; exit 1; }
       ls -la $B/dexout ;;
 res)  rm -rf $B/res $B/gen; mkdir -p $B/res $B/gen   # v12.2: gen cleared too (a renamed package left a stale R.java)
+      python3 $N/tools/size/stage_assets.py $N/assets $B/assets_apk $B/njlz_cache || { echo "!! asset staging failed"; exit 1; }
       $ST/aapt2 compile --dir $N/res -o $B/res/res.zip
-      $ST/aapt2 link -o $B/base.apk -I $AJ --manifest $N/android/AndroidManifest.xml -A $N/assets \
+      $ST/aapt2 link -o $B/base.apk -I $AJ --manifest $N/android/AndroidManifest.xml -A $B/assets_apk \
         --min-sdk-version $MIN_SDK --target-sdk-version $SDK --version-code $VC --version-name $VN \
-        --java $B/gen --auto-add-overlay -0 jpg -0 png -0 webp -0 ttf -0 opus -0 ogg -0 mp3 $B/res/res.zip
+        --java $B/gen --auto-add-overlay -0 jpg -0 png -0 webp -0 ttf -0 opus -0 ogg -0 mp3 -0 gz -0 lz $B/res/res.zip
       # v12.0.11 (item 38): bin/db/sqlite are DEFLATED in the APK — every one is read through AssetManager.open() streams
       # (PlaceDb/Data12/Res read whole files; Sql12Android copies the DBs to files/ once per versionCode). Only the adhan audio is
       # opened with openFd() (MediaPlayer) and stays stored, as do already-compressed images and fonts.
