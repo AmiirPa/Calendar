@@ -29,11 +29,15 @@ internal object Nature {
             g.restore() }
         g.line(0f, -s * .6f, 0f, s * .55f, s * .14f, 0xFF2A1A12.toInt()); g.restore()
     }
+    /** the steady big glow of [fire] (for a cached background layer). */
+    fun fireGlow(g: G2, x: Float, y: Float, s: Float) = OA.glow(g, x, y - s * .5f, s * 3.2f, 0x88FF7A20.toInt(), .8f)
     /** distant bird in flight (wing beat), facing right. */
     fun bird(g: G2, x: Float, y: Float, s: Float, t: Float, col: Int) { val wb = sin(t * 9f); g.save(); g.translate(x, y); g.scale(s, s * (.25f + .75f * abs(wb)) * sign(wb + .3f)); g.fillPath(OA.wings, col); g.restore() }
     /** fire: layered flames with sparks rising (gravity, drag, cooling colour). */
-    fun fire(g: G2, x: Float, y: Float, s: Float, t: Float, seed: Float, sparks: Int) {
-        OA.glow(g, x, y - s * .5f, s * 3.2f, 0x88FF7A20.toInt(), .8f + .15f * OA.n1(t * 5f, seed))
+    fun fire(g: G2, x: Float, y: Float, s: Float, t: Float, seed: Float, sparks: Int, steadyGlowCached: Boolean = false) {
+        // v13.1.6 perf: a scene may paint the steady part of the big glow into its cached layer ([fireGlow]); only a small flicker stays live
+        if (steadyGlowCached) OA.glow(g, x, y - s * .5f, s * 1.5f, 0x88FF7A20.toInt(), .22f + .15f * OA.n1(t * 5f, seed))
+        else OA.glow(g, x, y - s * .5f, s * 3.2f, 0x88FF7A20.toInt(), .8f + .15f * OA.n1(t * 5f, seed))
         for (k in 0 until 7) { val dx = (k - 3) * s * .16f; val hh = s * (1f - abs(k - 3) * .16f) * (1f + .25f * OA.n1(t * (6f + k), seed + k))
             g.save(); g.translate(x + dx, y); g.rotate(OA.n1(t * 3f, seed + k * 2f) * 10f + (k - 3) * 4f)
             g.save(); g.scale(s * .42f, hh); g.fillPath(OA.flame, 0xDDFF5A10.toInt()); g.restore()
@@ -163,6 +167,7 @@ class SuriScene : SceneBase("suri") {
         Arch.skyline(g, W, ground - 2f, 9f, sil, 0xFFFFC870.toInt(), 13)
         g.rect(0f, ground, W, H - ground, if (dk) 0xFF140E0E.toInt() else 0xFF2E2420.toInt())
         OA.glow(g, W * .5f, ground, 200f, 0x66FF7A20, 1f)
+        Nature.fireGlow(g, 90f, ground + 6f, 22f); Nature.fireGlow(g, 200f, ground + 8f, 26f); Nature.fireGlow(g, 300f, ground + 6f, 20f)
     }
     override fun animate(g: G2, t: Float) {
         // distant fireworks (gentle)
@@ -170,11 +175,11 @@ class SuriScene : SceneBase("suri") {
             for (i in 0 until 16) { val an = i * .3927f; g.circle(bx + cos(an) * r, by + sin(an) * r + ph * ph * 6f, 1.1f, C.a(if (k == 0) 0xFFFFD27A.toInt() else 0xFF7AD8FF.toInt(), a)) } } }
         // smoke
         for (i in 0 until 8) { val ph = OA.fract(t * .12f + i / 8f); val x = 130f + i * 14f + sin(t * .5f + i) * 10f; val y = ground - 30f - ph * 110f; val r = 16f + ph * 30f; val a = (1f - ph) * .6f
-            g.circle(x, y, r, C.a(0x22A09090, a)); g.circle(x, y, r * .55f, C.a(0x22A09090, a)) }   // v13.1.6 perf: flat smoke puffs
-        val sp = n(18)   // v13.1.6 perf (was 26 per fire)
-        Nature.fire(g, 90f, ground + 6f, 22f, t, 1f, sp)
-        Nature.fire(g, 200f, ground + 8f, 26f, t + 3f, 2f, sp)
-        Nature.fire(g, 300f, ground + 6f, 20f, t + 7f, 3f, sp)
+            g.circle(x, y, r * .8f, C.a(0x30A09090, a)) }   // v13.1.6 perf: one flat disc per puff (was two overlapping)
+        val sp = n(15)   // v13.1.6 perf (was 26 per fire)
+        Nature.fire(g, 90f, ground + 6f, 22f, t, 1f, sp, true)
+        Nature.fire(g, 200f, ground + 8f, 26f, t + 3f, 2f, sp, true)
+        Nature.fire(g, 300f, ground + 6f, 20f, t + 7f, 3f, sp, true)
         // the leap: parabola over the middle fire every 4.5 s
         val per = 4.5f; val ph = OA.wrap(t, per)
         val run = (ph / per)

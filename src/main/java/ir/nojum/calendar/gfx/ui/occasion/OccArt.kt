@@ -190,6 +190,12 @@ internal object OA {
     }
     /** candle (cylinder with melted lip) standing at (x, base), width cw, height ch, then its flame. */
     fun candle(g: G2, x: Float, base: Float, cw: Float, ch: Float, wax: IntArray, t: Float, seed: Float, light: Boolean) {
+        candleBody(g, x, base, cw, ch, wax, seed, light); candleFlame(g, x, base, cw, ch, t, seed)
+    }
+    /** v13.1.6 perf: the candle's flame alone (the body can live in a scene's cached layer, [candleBody]). */
+    fun candleFlame(g: G2, x: Float, base: Float, cw: Float, ch: Float, t: Float, seed: Float) = flame(g, x, base - ch - cw * .02f, cw * 1.25f, t, seed)
+    /** the still part of [candle]: wax body, rim, drips and the inner glow. */
+    fun candleBody(g: G2, x: Float, base: Float, cw: Float, ch: Float, wax: IntArray, seed: Float, light: Boolean) {
         val top = base - ch
         g.gradRRect(x - cw / 2, top, cw, ch, cw * .12f, x - cw / 2, 0f, x + cw / 2, 0f, wax)
         ellipse(g, x, top + cw * .06f, cw * .5f, cw * .14f, C.a(wax[1], 1f))
@@ -198,7 +204,6 @@ internal object OA {
         g.rrect(x + cw * .18f, top, cw * .1f, ch * (.1f + hash((seed * 17).toInt()) * .15f), cw * .05f, C.a(wax[1], .95f))
         // inner translucency lit by the flame
         glow(g, x, top + cw * .3f, cw * .9f, 0x88FFC870.toInt(), if (light) .45f else .8f)
-        flame(g, x, top - cw * .02f, cw * 1.25f, t, seed)
     }
 
     /** waving cloth (flag / banner) as vertical strips with a travelling wave whose amplitude grows from the pole. */

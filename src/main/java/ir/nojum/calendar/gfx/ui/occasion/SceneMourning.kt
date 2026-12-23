@@ -67,6 +67,8 @@ class MuharramScene : SceneBase("muharram") {
         }
         g.gradRRect(0f, ground, W, H - ground, 0f, 0f, ground, 0f, H, if (dk) floorD else floorL)
         g.line(0f, ground, W, ground, .6f, if (dk) 0x33FFB070 else 0x33FFFFFF)
+        // v13.1.6 perf: the candle bodies do not move → cached layer (the flames stay live in [candles])
+        for (i in 0 until 7) { val x = 70f + i * 37f; val hh = 16f + OA.hash(i + 3) * 18f; OA.candleBody(g, x, ground + 12f, 7.5f, hh, wax, i * 1.7f + .4f, !dk) }
     }
     private val tmp = Path2()
 
@@ -97,7 +99,7 @@ class MuharramScene : SceneBase("muharram") {
         OA.shape(g, OA.drop, px, top - 10f, 4.4f, 7f, 0f, gold); g.circle(px, top - 4f, 2.2f, gold)
         OA.glow(g, px, top - 12f, 10f, 0x66FFD080, .5f)
         val amp = 5.5f
-        OA.cloth(g, px, top, len, hh, t, seed, col, (len / 3f).toInt(), amp, speed, dir)   // v13.1.6 perf: 3 dp strips
+        OA.cloth(g, px, top, len, hh, t, seed, col, (len / 3.6f).toInt(), amp, speed, dir)   // v13.1.6 perf: ~3.6 dp strips
         // fringe (gold tassels) at the free edge follows the wave
         val endDy = OA.clothDy(1f, t, seed, amp, speed)
         val ex = px + dir * len
@@ -127,7 +129,7 @@ class MuharramScene : SceneBase("muharram") {
     }
     private fun candles(g: G2, t: Float) {
         for (i in 0 until 7) { val x = 70f + i * 37f; val hh = 16f + OA.hash(i + 3) * 18f
-            OA.candle(g, x, ground + 12f, 7.5f, hh, wax, t * .85f, i * 1.7f + .4f, !dk) }
+            OA.candleFlame(g, x, ground + 12f, 7.5f, hh, t * .85f, i * 1.7f + .4f) }
     }
     private fun tulips(g: G2, t: Float) {
         val red = 0xFFC8102E.toInt(); val redD = 0xFF7E0A1C.toInt(); val stem = if (dk) 0xFF2E5A2A.toInt() else 0xFF3E7A36.toInt()
