@@ -629,15 +629,42 @@ class TabBar(val tabs: List<String>, var selected: Int = 0, val onSelect: (Int) 
  * ≥ 48 dp wide and ≥ 64 dp tall, the label line grows with the font scale (bars grow with it), a pressed slot shows a faint
  * state layer, and selection eases in ~150 ms (critically damped; instant when «نوار پایین» motion / reduce-motion is off).
  * The floating looks (0, 3) stop above the gesture bar and leave the page colour around them; the flat bars (1, 2) run under it.
+ *
+ * Four glass looks (owner's references «Glassy Navigation Tabs», Dec 2026). Each is a floating rounded bar of frosted glass: on
+ * Android 12+ the page really runs under it and is blurred behind it (G2.backdropBegin / glass → RenderNode + RenderEffect); on older
+ * phones (and software canvases) the same shape gets a solid translucent fill — no imitation blur. The page is NOT clipped above
+ * these looks (that is what the glass shows), and its bottom padding clears the hump / circle by 16 dp.
+ *  4 شیشه با برآمدگی — icon + label; the active tab sits in a hump that rises 16 dp above the bar's top edge with smooth S-curved
+ *    shoulders (at the bar's ends the hump becomes the bar's own rounded end); its icon is lifted into the hump, accent icon + label,
+ *    a small accent dot under the label and a thin accent glow line along the bar's bottom edge, brightest under the active tab.
+ *  5 نورافکن — icons only; a short bright accent bar on the top edge above the active icon casts a soft light cone down (accent
+ *    gradient fading out), and the active icon sits in a faintly tinted rounded square.
+ *  6 دایره‌ی شناور — icons only; the active icon is lifted into an accent circle (soft glow) that breaks out above the bar, and the
+ *    bar has a smooth concave notch (filleted shoulders) around it.
+ *  7 شیشه‌ی گرم — light, warm-tinted frosted glass, icon + label on every tab, the active one in accent.
+ * Hump, cone and circle slide to the new tab in 220 ms (cubic-bezier .2, 0, 0, 1 — no overshoot), instantly when «نوار پایین»
+ * motion or reduce-motion is off; an icon lifts / lights as the hump or circle passes over it.
  */
 class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, val onSelect: (Int) -> Unit) : Node() {
     companion object {
-        /** Current look, 0..3 (see the class comment). */
+        /** Current look, 0..7 (see the class comment). */
         @JvmStatic var style = 0
         /** Row titles of «سبک منوی پایین», in [style] order. */
-        val STYLES = listOf("کپسول شناور", "فقط نماد", "خط زیرین", "داک")
+        val STYLES = listOf("کپسول شناور", "فقط نماد", "خط زیرین", "داک", "شیشه با برآمدگی", "نورافکن", "دایره‌ی شناور", "شیشه‌ی گرم")
+        const val COUNT = 8
         const val ICON = 24f
         private const val GAP_TOP = 6f; private const val GAP_BOTTOM = 12f
+        // glass looks
+        /** Hump height above the bar's top edge (look 4). */
+        const val HUMP = 16f
+        /** Circle radius and how far its centre sits below the bar's top edge (look 6); notch = circle + [NGAP], shoulders [FIL]. */
+        const val CR = 22f; const val DY = 2f; const val NGAP = 4f; const val FIL = 6f
+        /** Backdrop blur radius (dp) and the selection slide (s). */
+        const val BLUR = 20f; const val SLIDE = .22f
+        private const val K = .5523f   // cubic handle of a quarter circle
+        /** Glass tint (opaque RGB) and its alpha over a real blur / as the solid fallback; light and dark, neutral and warm. */
+        fun glassTint(dark: Boolean, warm: Boolean): Int = when { warm && dark -> M3.Min.WARM_D; warm -> M3.Min.WARM_L; dark -> M3.Min.GLASS_D; else -> M3.Min.GLASS_L }
+        fun glassAlpha(dark: Boolean, warm: Boolean, blurred: Boolean): Float = if (!blurred) .95f else if (warm) (if (dark) .74f else .72f) else (if (dark) .66f else .64f)
     }
     private val n get() = items.size
     private val ind = M3.Motion.fastSpatial(selected.toFloat())
@@ -646,10 +673,14 @@ class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, va
     // last laid-out slots (x, width) and the touchable band, shared by draw and touch
     private val sx = FloatArray(items.size); private val sw = FloatArray(items.size)
     private var bandX = 0f; private var bandW = 0f; private var bandY = 0f; private var bandH = 0f
-    private val st get() = style.coerceIn(0, 3)
+    private val st get() = style.coerceIn(0, COUNT - 1)
+    /** The glass looks (4–7): the page runs under them, so [NojumApp] does not clip it at the bar. */
+    val seeThrough: Boolean get() = st >= 4
+    /** Set by [NojumApp] each frame: the page behind was captured with G2.backdropBegin, so [glassBody] may blur it. */
+    var backdrop = false
     /** Page content is clipped this far above the nav's top: 0 under a flat bar (cut by its hairline), 10 dp above a floating
      *  look (with its own 6 dp gap that leaves 16 dp of page colour between the last visible content and the capsule / dock). */
-    val clipGap: Float get() = if (st == 0 || st == 3) 10f else 0f
+    val clipGap: Float get() = if (st == 0 || st >= 3) 10f else 0f
     /** One label line at the user's font scale. */
     private fun lh() = Theme.ts(M3.T.LABEL_M) * 1.34f
     /** Icon + 4 dp + label: the block every labelled look centres. */
@@ -660,7 +691,10 @@ class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, va
     private fun dockH() = maxOf(64f, 7f + 36f + lh() + 5f)
     override fun measure(width: Float): Float {
         w = width
-        h = when (st) { 0 -> GAP_TOP + capH() + GAP_BOTTOM; 3 -> GAP_TOP + dockH() + GAP_BOTTOM; else -> barH() }
+        h = when (st) { 0 -> GAP_TOP + capH() + GAP_BOTTOM; 3 -> GAP_TOP + dockH() + GAP_BOTTOM
+            4 -> HUMP + 4f + capH() + GAP_BOTTOM; 5 -> GAP_TOP + 64f + GAP_BOTTOM; 6 -> CR - DY + 4f + 64f + GAP_BOTTOM; 7 -> GAP_TOP + capH() + GAP_BOTTOM
+            else -> barH() }
+        if (seeThrough) glassLayout()
         return h
     }
     private fun animate() {
@@ -684,7 +718,7 @@ class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, va
     }
 
     override fun draw(g: G2) {
-        animate()
+        animate(); stepPos()
         val m = M3.c; val dark = !Theme.light
         when (st) {
             0 -> {   // floating capsule
@@ -741,7 +775,7 @@ class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, va
                         icon(ee, i, c, top + ICON / 2, col)
                         ee.textFit(items[i].second, c, top + ICON + 4f + lh() / 2, sw[i] - 6f, M3.T.LABEL_M, col, 0, if (k > .5f) 3 else 0) } }
             }
-            else -> {   // dock
+            3 -> {   // dock
                 val iw = ((w - 24f - 12f) / n).coerceIn(48f, 56f); val dw = iw * n + 12f; val dx = (w - dw) / 2; val dh = dockH(); val dy = GAP_TOP
                 bandX = dx; bandW = dw; bandY = dy; bandH = dh
                 equalSlots(dx + 6f, dw - 12f)
@@ -755,11 +789,230 @@ class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, va
                         icon(ee, i, c, ccy, C.mix(m.onSurfaceVariant, m.onPrimary, k))
                         if (k > .01f) ee.textFit(items[i].second, c, ccy + 18f + lh() / 2, iw + 20f, M3.T.LABEL_M, C.a(m.onSurface, k), 0, 3) } }
             }
+            else -> drawGlass(g)
         }
     }
-    private fun slotAt(x: Float): Int { for (i in 0 until n) if (x >= sx[i] && x < sx[i] + sw[i]) return i; return -1 }
+
+    // ------------------------------------------------------------------ glass looks (4–7)
+    // bar geometry, laid out in measure (touch needs it before the first draw)
+    private var gL = 0f; private var gW = 0f; private var gTop = 0f; private var gH = 0f; private var gRad = 0f; private var gIns = 8f; private var gSw = 0f
+    private fun notchR() = CR + NGAP
+    /** Horizontal distance from the circle's centre to where the notch's shoulder meets the bar's top edge. */
+    private fun notchDx(): Float { val a = notchR() + FIL; val b = FIL - DY; return kotlin.math.sqrt(a * a - b * b) }
+    private fun glassLayout() {
+        val side = if (w < 360f) 12f else 16f; gW = minOf(w - side * 2, 560f); gL = (w - gW) / 2
+        when (st) {
+            4 -> { gTop = HUMP + 4f; gH = capH(); gRad = 26f; gIns = 8f }
+            // the light bar (28 dp) on the top edge must stay on the straight part even above the end tabs: the slots are inset so
+            // the end slot's centre is ≥ corner radius + 14 + 4 dp from the bar's end (320 dp, 5 tabs → slots 49 dp)
+            5 -> { gTop = GAP_TOP; gH = 64f; gRad = 28f; val need = gRad + 18f
+                gIns = if (n > 1) maxOf(12f, (need - gW / (2 * n)) / (1f - 1f / n)) else 12f }
+            // the notch (with its shoulders) must stay on the straight top edge even under the end tabs: the slots are inset so
+            // that end slot's centre is ≥ notchDx + corner radius from the bar's end (320 dp, 5 tabs → slots 48 dp)
+            6 -> { gTop = CR - DY + 4f; gH = 64f; gRad = 20f; val need = notchDx() + gRad
+                gIns = if (n > 1) maxOf(8f, (need - gW / (2 * n)) / (1f - 1f / n)) else 8f }
+            else -> { gTop = GAP_TOP; gH = capH(); gRad = 24f; gIns = 8f }
+        }
+        gSw = (gW - 2 * gIns) / n
+        for (i in 0 until n) { sw[i] = gSw; sx[i] = gL + gW - gIns - (i + 1) * gSw }
+        bandX = gL; bandW = gW; bandY = gTop; bandH = gH
+    }
+    /** Centre x of (fractional) slot [k], index 0 at the right. */
+    private fun cAt(k: Float) = gL + gW - gIns - (k + .5f) * gSw
+
+    // selection slide: a 220 ms tween (cubic-bezier .2, 0, 0, 1 — decelerating, never past the target)
+    private var pFrom = selected.toFloat(); private var pTo = selected.toFloat(); private var pT = 1f
+    /** Where the hump / cone / circle is now, in slot units. */
+    var pos = selected.toFloat(); private set
+    /** Layout probes of the glass looks (read by NavStyleTest): the bar's [left, top, width, height] in local dp, the centre x of
+     *  slot [i], and the centre x of the hump / cone / circle now. */
+    val barRect: FloatArray get() = floatArrayOf(gL, gTop, gW, gH)
+    fun slotCenter(i: Int): Float = sx[i] + sw[i] / 2
+    val activeCx: Float get() = cAt(pos)
+    private fun stepPos() {
+        val tgt = selected.coerceIn(0, maxOf(0, n - 1)).toFloat()
+        if (tgt != pTo) { pFrom = pos; pTo = tgt; pT = 0f }
+        if (!Motion.on("nav") || Ui.reduceMotion) pT = 1f
+        if (pT < 1f) { pT = minOf(1f, pT + Ui.dt / SLIDE); Ui.frame() }
+        pos = pFrom + (pTo - pFrom) * emph(pT)
+    }
+    private fun bez(u: Float, p1: Float, p2: Float): Float { val v = 1f - u; return 3f * v * v * u * p1 + 3f * v * u * u * p2 + u * u * u }
+    private fun emph(t: Float): Float {
+        if (t <= 0f) return 0f; if (t >= 1f) return 1f
+        var lo = 0f; var hi = 1f; repeat(20) { val mid = (lo + hi) / 2; if (bez(mid, .2f, 0f) < t) lo = mid else hi = mid }
+        return bez((lo + hi) / 2, 0f, 1f)
+    }
+    /** 1 when the hump / circle is centred on tab [i], falling to 0 one slot away (sharper for the small circle). */
+    private fun near(i: Int, sharp: Float = 1f) = (1f - abs(pos - i) * sharp).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+
+    // paths (one closed outline each, so the hairline never crosses the inside)
+    private fun arc(p: Path2, cx: Float, cy: Float, r: Float, a0: Float, sweep: Float) {
+        val segs = kotlin.math.ceil(abs(sweep) / 90f).toInt().coerceAtLeast(1); val d = Math.toRadians((sweep / segs).toDouble())
+        val k = (4.0 / 3.0 * kotlin.math.tan(d / 4)).toFloat(); var a = Math.toRadians(a0.toDouble())
+        repeat(segs) { val a1 = a + d
+            val c0 = kotlin.math.cos(a).toFloat(); val s0 = kotlin.math.sin(a).toFloat(); val c1 = kotlin.math.cos(a1).toFloat(); val s1 = kotlin.math.sin(a1).toFloat()
+            p.cubicTo(cx + r * (c0 - k * s0), cy + r * (s0 + k * c0), cx + r * (c1 + k * s1), cy + r * (s1 - k * c1), cx + r * c1, cy + r * s1); a = a1 }
+    }
+    private fun rrPath(x: Float, y: Float, ww: Float, hh: Float, r: Float): Path2 = Path2().moveTo(x, y + r)
+        .cubicTo(x, y + r - r * K, x + r - r * K, y, x + r, y).lineTo(x + ww - r, y)
+        .cubicTo(x + ww - r + r * K, y, x + ww, y + r - r * K, x + ww, y + r).lineTo(x + ww, y + hh - r)
+        .cubicTo(x + ww, y + hh - r + r * K, x + ww - r + r * K, y + hh, x + ww - r, y + hh).lineTo(x + r, y + hh)
+        .cubicTo(x + r - r * K, y + hh, x, y + hh - r + r * K, x, y + hh - r).close()
+    private fun circlePath(cx: Float, cy: Float, r: Float): Path2 { val p = Path2().moveTo(cx + r, cy); arc(p, cx, cy, r, 0f, 360f); return p.close() }
+    /** The bar's lower part: right side down from (R, top + r), bottom corners, closed back up the left side. */
+    private fun closeBottom(p: Path2, L: Float, R: Float, top: Float, bot: Float, r: Float): Path2 = p.lineTo(R, bot - r)
+        .cubicTo(R, bot - r + r * K, R - r + r * K, bot, R - r, bot).lineTo(L + r, bot)
+        .cubicTo(L + r - r * K, bot, L, bot - r + r * K, L, bot - r).close()
+    /** Base width of the hump: on the straight top edge at the end tabs when it fits there; otherwise wide enough that the end
+     *  tab's hump always becomes the bar's rounded end (so every resting state is one of the two clean shapes, never a blend). */
+    private fun humpBase(): Float { val fit = gSw + 2 * gIns - 2 * gRad
+        return if (fit >= 72f) minOf((gSw * 1.4f).coerceIn(72f, 104f), fit) else maxOf((gSw * 1.5f).coerceIn(72f, 104f), fit + 32f) }
+    /** Look 4: the bar with a hump centred on [c]. Each side of the hump is a smooth S (horizontal tangents at the foot and on the
+     *  plateau); where the foot would run into the bar's corner, that side becomes a wall: the bar's end rises to the plateau
+     *  with its own rounded corner. [e] blends the two forms continuously while the hump slides. */
+    private fun humpPath(L: Float, R: Float, top: Float, bot: Float, r: Float, c: Float): Path2 {
+        val hh = HUMP; val rt = minOf(r, 18f); val wb = humpBase(); val wt = wb * .34f
+        fun lp(a: Float, b: Float, e: Float) = a + (b - a) * e
+        val eL = (((L + r) - (c - wb / 2)) / 16f).coerceIn(0f, 1f); val eR = (((c + wb / 2) - (R - r)) / 16f).coerceIn(0f, 1f)
+        val fA = maxOf(c - wb / 2, L + r); val pA = maxOf(c - wt / 2, fA + 2f); val sA = pA - fA
+        val fAR = minOf(c + wb / 2, R - r); val pAR = minOf(c + wt / 2, fAR - 2f); val sAR = fAR - pAR
+        val tH = top - hh
+        // Each end is the same pieces in both forms, so the blend never adds a step: wall, corner, flat run, shoulder.
+        //  A (hump away from the end): wall to the bar's corner, quarter corner r, flat top edge to the foot, S-shoulder up.
+        //  B (hump on the end tab): wall up to tH + rt, a zero corner, no flat run, and the shoulder IS the plateau's rounded
+        //  corner (quarter rt). While blending, the corner shrinks and the tangent where it meets the shoulder turns from
+        //  horizontal (A) to vertical (B) — shared by both curves, so the outline stays smooth (no crease) and never has a flat
+        //  shelf / momentary dent between corner and shoulder (the flat run is already 0 whenever eL > 0: the foot is then
+        //  clamped to the corner's end).
+        val p = Path2().moveTo(L, top + r)
+        // the corner is a true circular arc of radius r·(1 − e) that turns from the wall's vertical to the joint's direction
+        // θ = 90°·e (0 = horizontal, A; 90° = vertical, B); the shoulder leaves the joint along the same direction
+        run {
+            val th = (eL * Math.PI / 2).toFloat(); val dx = kotlin.math.cos(th); val dy = -kotlin.math.sin(th)
+            val phi = 90f * (1f - eL); val rc = r * (1f - eL); val pr = Math.toRadians(phi.toDouble())
+            val jy = lp(top, tH + rt, eL); val wl = jy + rc * kotlin.math.sin(pr).toFloat(); val jx = L + rc * (1f - kotlin.math.cos(pr).toFloat())
+            p.lineTo(L, wl); if (rc > .01f) arc(p, L + rc, wl, rc, 180f, phi)
+            if (eL <= 0f) p.lineTo(fA, top)
+            val sx0 = if (eL <= 0f) fA else jx; val k3 = lp(sA * .5f, rt * K, eL)
+            p.cubicTo(sx0 + dx * k3, jy + dy * k3, lp(pA - sA * .5f, L + rt - rt * K, eL), tH, lp(pA, L + rt, eL), tH)
+        }
+        // plateau, then the right end mirrored
+        run {
+            val th = (eR * Math.PI / 2).toFloat(); val dx = kotlin.math.cos(th); val dy = kotlin.math.sin(th)
+            val phi = 90f * (1f - eR); val rc = r * (1f - eR); val pr = Math.toRadians(phi.toDouble())
+            val jy = lp(top, tH + rt, eR); val wr = jy + rc * kotlin.math.sin(pr).toFloat(); val jx = R - rc * (1f - kotlin.math.cos(pr).toFloat())
+            val ex = if (eR <= 0f) fAR else jx; val k3 = lp(sAR * .5f, rt * K, eR)
+            p.lineTo(lp(pAR, R - rt, eR), tH)
+            p.cubicTo(lp(pAR + sAR * .5f, R - rt + rt * K, eR), tH, ex - dx * k3, jy - dy * k3, ex, jy)
+            if (eR <= 0f) p.lineTo(R - r, top)
+            if (rc > .01f) arc(p, R - rc, wr, rc, -phi, phi)
+        }
+        p.lineTo(R, top + r)
+        return closeBottom(p, L, R, top, bot, r)
+    }
+    /** Look 6: the bar with a concave notch of radius [notchR] around the circle at ([c], top + DY), its two shoulders rounded
+     *  with radius [FIL] (each fillet tangent to the top edge and to the notch). */
+    private fun notchPath(L: Float, R: Float, top: Float, bot: Float, r: Float, c: Float): Path2 {
+        val rn = notchR(); val f = FIL; val cy = top + DY; val dx = notchDx()
+        fun deg(y: Float, x: Float) = Math.toDegrees(kotlin.math.atan2(y.toDouble(), x.toDouble())).toFloat()
+        val p = Path2().moveTo(L, top + r).cubicTo(L, top + r - r * K, L + r - r * K, top, L + r, top).lineTo(c - dx, top)
+        val aL = deg(cy - (top + f), dx); arc(p, c - dx, top + f, f, -90f, aL + 90f)
+        val n0 = deg(f - DY, -dx); val n1 = deg(f - DY, dx); arc(p, c, cy, rn, n0, n1 - n0)
+        val aR = deg(cy - (top + f), -dx); arc(p, c + dx, top + f, f, aR, -90f - aR)
+        p.lineTo(R - r, top).cubicTo(R - r + r * K, top, R, top + r - r * K, R, top + r)
+        return closeBottom(p, L, R, top, bot, r)
+    }
+
+    /** Frosted glass: the real blur of the page behind (when the backdrop was captured and the platform blurs), then the tint at its
+     *  alpha (higher, near-opaque, when nothing was blurred), a faint light sheen over the upper part and a hairline edge. */
+    private fun glassBody(ee: G2, p: Path2, warm: Boolean, sheenTop: Float) {
+        val dark = !Theme.light
+        val blurred = backdrop && ee.glass(p, BLUR, x, y)
+        ee.fillPath(p, C.a(glassTint(dark, warm), glassAlpha(dark, warm, blurred)))
+        val wht = 0xFFFFFFFF.toInt()
+        ee.shade(p, 0f, sheenTop, 0f, gTop + gH, intArrayOf(C.a(wht, if (dark) .07f else if (warm) .30f else .45f), C.a(wht, 0f)), floatArrayOf(0f, .7f))
+        ee.strokePath(p, 1f, if (dark) C.a(wht, .13f) else C.a(0xFF000000.toInt(), if (warm) .10f else .09f))
+    }
+    private fun iconK(g: G2, i: Int, cx: Float, cy: Float, col: Int, filled: Boolean) {
+        val name = items[i].first
+        if (filled && Icons.sym(name, true) != null) Icons.drawFilled(g, name, cx, cy, ICON, col) else Icons.draw(g, name, cx, cy, ICON, col, 1.75f)
+    }
+    private fun pressLayer(ee: G2, m: M3.Scheme) { for (i in 0 until n) { val p = pk(i); if (p > .01f) {
+        val hh = gH - 8f; ee.rrect(sx[i] + 3f, gTop + 4f, sw[i] - 6f, hh, minOf(hh / 2, 20f), C.a(m.onSurface, .08f * p)) } } }
+
+    private fun drawGlass(g: G2) {
+        glassLayout()
+        val m = M3.c; val dark = !Theme.light; val L = gL; val R = gL + gW; val top = gTop; val bot = gTop + gH; val c = cAt(pos)
+        val wht = 0xFFFFFFFF.toInt()
+        g.exact { ee -> when (st) {
+            4 -> {   // glass bump
+                glassBody(ee, humpPath(L, R, top, bot, gRad, c), false, top - HUMP)
+                // thin accent glow line on the bar's bottom edge, brightest under the active tab, with a soft glow around it
+                // both stay on the bar's straight bottom edge: the glow shrinks near an end tab instead of spilling past the bar,
+                // and the line fades out over its last 20 dp instead of stopping while still bright
+                val spread = (gW * .30f).coerceIn(70f, 150f); val x0 = L + gRad; val x1 = R - gRad
+                ee.halo(c, bot, minOf(spread * .75f, minOf(c - x0, x1 - c) + 12f), 6f, C.a(m.primary, if (dark) .42f else .26f))
+                val lp = Path2().moveTo(x0, bot - 1.25f).lineTo(x1, bot - 1.25f).lineTo(x1, bot + .25f).lineTo(x0, bot + .25f).close()
+                val ns = 25; val cols = IntArray(ns); val stops = FloatArray(ns)
+                for (k in 0 until ns) { val t = k / (ns - 1f); val xx = x0 + (x1 - x0) * t; stops[k] = t
+                    val a = (1f - abs(xx - c) / spread).coerceIn(0f, 1f) * minOf(1f, (xx - x0) / 20f, (x1 - xx) / 20f).coerceIn(0f, 1f)
+                    cols[k] = C.a(m.primary, a) }
+                ee.shade(lp, x0, bot, x1, bot, cols, stops)
+                pressLayer(ee, m)
+                val bt = top + (gH - block()) / 2; val lift = (gH - block()) / 2 + 6f   // the active icon's centre rises to 6 dp below the top edge
+                for (i in 0 until n) { val k = near(i); val cx = sx[i] + sw[i] / 2; val col = C.mix(m.onSurfaceVariant, m.primary, k)
+                    iconK(ee, i, cx, bt + ICON / 2 - lift * k, col, k > .5f)
+                    ee.textFit(items[i].second, cx, bt + ICON + 4f + lh() / 2, sw[i] - 6f, M3.T.LABEL_M, col, 0, if (k > .5f) 3 else 0)
+                    if (k > .01f) ee.circle(cx, bt + block() + 3f + 2f, 2f * k, C.a(m.primary, k)) }
+            }
+            5 -> {   // spotlight
+                glassBody(ee, rrPath(L, top, gW, gH, gRad), false, top)
+                val cy = top + gH / 2; val hb = minOf(64f, gSw + 8f) / 2; val cb = top + gH * .8f
+                val cone = Path2().moveTo(c - 14f, top + 1f).lineTo(c + 14f, top + 1f).lineTo(c + hb, cb).lineTo(c - hb, cb).close()
+                ee.shade(cone, c, top + 1f, c, cb, intArrayOf(C.a(m.primary, if (dark) .34f else .24f), C.a(m.primary, if (dark) .10f else .07f), C.a(m.primary, 0f)), floatArrayOf(0f, .45f, 1f))
+                ee.rrect(c - 22f, cy - 22f, 44f, 44f, 14f, C.a(m.primary, if (dark) .18f else .11f))
+                pressLayer(ee, m)
+                ee.halo(c, top, 30f, 7f, C.a(m.primary, if (dark) .55f else .38f))
+                ee.rrect(c - 14f, top - 1.5f, 28f, 3f, 1.5f, if (dark) C.mix(m.primary, wht, .35f) else m.primary)
+                val act = if (dark) m.onPrimaryContainer else m.primary
+                for (i in 0 until n) { val k = near(i); iconK(ee, i, sx[i] + sw[i] / 2, cy, C.mix(m.onSurfaceVariant, act, k), k > .5f) }
+            }
+            6 -> {   // floating circle in a notch
+                glassBody(ee, notchPath(L, R, top, bot, gRad, c), false, top)
+                pressLayer(ee, m)
+                val cy = top + DY
+                ee.halo(c, cy + 3f, CR + 16f, CR + 16f, C.a(m.primary, if (dark) .40f else .28f))
+                ee.circle(c, cy, CR, m.primary)
+                ee.shade(circlePath(c, cy, CR), c, cy - CR, c, cy + CR, intArrayOf(C.a(wht, if (dark) .22f else .20f), C.a(wht, 0f)), floatArrayOf(0f, .6f))
+                ee.strokeCircle(c, cy, CR - .5f, 1f, C.a(wht, if (dark) .30f else .28f))
+                val rest = top + gH / 2
+                for (i in 0 until n) { val k = near(i, 1.6f); iconK(ee, i, sx[i] + sw[i] / 2, rest + (cy - rest) * k, C.mix(m.onSurfaceVariant, m.onPrimary, k), k > .5f) }
+            }
+            else -> {   // warm frosted
+                glassBody(ee, rrPath(L, top, gW, gH, gRad), true, top)
+                pressLayer(ee, m)
+                val ink = if (dark) M3.Min.WARM_INK_D else M3.Min.WARM_INK_L
+                val bt = top + (gH - block()) / 2
+                for (i in 0 until n) { val k = near(i); val cx = sx[i] + sw[i] / 2; val col = C.mix(ink, m.primary, k)
+                    iconK(ee, i, cx, bt + ICON / 2, col, k > .5f)
+                    ee.textFit(items[i].second, cx, bt + ICON + 4f + lh() / 2, sw[i] - 6f, M3.T.LABEL_M, col, 0, if (k > .5f) 3 else 0) }
+            }
+        } }
+    }
+    private fun slotAt(x: Float): Int { for (i in 0 until n) if (x >= sx[i] && x < sx[i] + sw[i]) return i
+        // inside the bar but beside the slots (the glass looks' end insets): the nearest end slot
+        return if (n == 0) -1 else if (x >= sx[0] + sw[0]) 0 else if (x < sx[n - 1]) n - 1 else -1 }
+    private fun inBand(x: Float, y: Float): Boolean {
+        if (x >= bandX && x <= bandX + bandW && y >= bandY - 4f && y <= bandY + bandH + 8f) return true
+        if (!seeThrough) return false
+        val c = cAt(pos)   // the raised hump / lifted circle of the active tab belongs to it
+        return when (st) { 4 -> abs(x - c) <= gSw / 2 && y >= gTop - HUMP && y <= bandY + bandH; 6 -> kotlin.math.hypot(x - c, y - (gTop + DY)) <= CR + 4f; else -> false }
+    }
+    /** Glass looks: only the bar (and the active hump / circle) takes touches — the transparent band around it belongs to the page,
+     *  which runs under these looks. The opaque looks keep the whole node as before. */
+    override fun hit(px: Float, py: Float): Boolean = px >= 0 && py >= 0 && px <= w && py <= h && (!seeThrough || inBand(px, py))
     override fun onTouch(e: TouchEvent): Boolean {
-        val inside = e.x >= bandX && e.x <= bandX + bandW && e.y >= bandY - 4f && e.y <= bandY + bandH + 8f
+        val inside = inBand(e.x, e.y)
         when (e.type) {
             Ev.DOWN -> { if (!inside) return false; pressIdx = slotAt(e.x) }
             Ev.MOVE -> if (pressIdx >= 0 && (!inside || slotAt(e.x) != pressIdx)) pressIdx = -1

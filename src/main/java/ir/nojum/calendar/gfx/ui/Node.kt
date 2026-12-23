@@ -155,7 +155,7 @@ abstract class Node {
     open fun intercept(e: TouchEvent): Boolean = false
     /** Called on every node under the finger at DOWN (before targeting), so scroll containers can track the gesture start. */
     open fun preDown(e: TouchEvent) {}
-    fun hit(px: Float, py: Float) = px >= 0 && py >= 0 && px <= w && py <= h
+    open fun hit(px: Float, py: Float) = px >= 0 && py >= 0 && px <= w && py <= h
 
     fun drawKids(g: G2) {
         val sy = scrollY

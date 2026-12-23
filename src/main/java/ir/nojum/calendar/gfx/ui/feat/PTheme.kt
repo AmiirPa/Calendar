@@ -7,7 +7,7 @@ import kotlin.math.*
  * «ظاهر و خوانایی» (route "theme", formerly the colour studio). Since the minimal pass the app has ONE look, so the old studio
  * (preset skins, HSV accent wheel, nebula colours, star density, Material You) is gone with the designs it chose between. The route
  * stays and holds the appearance settings that still change something real: light / dark / follow the phone, high contrast,
- * bottom-menu look («سبک منوی پایین», four real BottomNav looks), spacing density, text size and weight — each applied at once and shown in the live preview at the top.
+ * bottom-menu look («سبک منوی پایین», eight real BottomNav looks: four opaque, four glass), spacing density, text size and weight — each applied at once and shown in the live preview at the top.
  */
 object ThemePage : FPage() {
     override fun content(app: NojumApp): List<Node> {

@@ -356,4 +356,59 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
     override fun clipRect(x: Float, y: Float, w: Float, h: Float) { canvas.clipRect(x, y, x + w, y + h) }
     override fun clipRRect(x: Float, y: Float, w: Float, h: Float, r: Float) { path.reset(); path.addRoundRect(x, y, x + w, y + h, r, r, Path.Direction.CW); canvas.clipPath(path) }
     override fun alphaLayer(a: Float) { alpha *= a }
+
+    // >>> nav-glass — «سبک منوی پایین» looks 5–8 only (minimal_gate allows a gradient / glow / blur inside this block alone)
+    private val shadeP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private fun caAll(cs: IntArray) = IntArray(cs.size) { ca(cs[it]) }
+    override fun shade(p: Path2, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray, stops: FloatArray?) {
+        if (colors.size < 2) { if (colors.isNotEmpty()) fillPath(p, colors[0]); return }
+        shadeP.shader = LinearGradient(x0, y0, x1, y1, caAll(colors), stops, Shader.TileMode.CLAMP); canvas.drawPath(toPath(p), shadeP); shadeP.shader = null }
+    override fun halo(cx: Float, cy: Float, rx: Float, ry: Float, color: Int) {
+        if (rx <= 0f || ry <= 0f) return
+        shadeP.shader = RadialGradient(0f, 0f, 1f, intArrayOf(ca(color), ca(color and 0xFFFFFF or ((color ushr 24) * 45 / 100 shl 24)), ca(color and 0xFFFFFF)),
+            floatArrayOf(0f, .45f, 1f), Shader.TileMode.CLAMP)
+        canvas.save(); canvas.translate(cx, cy); canvas.scale(rx, ry); canvas.drawCircle(0f, 0f, 1f, shadeP); canvas.restore(); shadeP.shader = null }
+    // Real backdrop blur (Android 12+, hardware canvas): the page is recorded into [bdNode] and drawn normally; glass() replays the
+    // part behind the bar into [glassNode], which carries a RenderEffect blur, clipped to the bar's outline. Older devices and
+    // software canvases (widget bitmaps, screenshots) report false and the bar uses its opaque translucent fill.
+    private var bdNode: RenderNode? = null; private var glassNode: RenderNode? = null; private var bdOuter: Canvas? = null
+    private var bdReady = false; private var blurFx: RenderEffect? = null; private var blurPx = -1f
+    override fun backdropBegin(): Boolean {
+        bdReady = false
+        if (Build.VERSION.SDK_INT < 31 || isolated || bdOuter != null || !canvas.isHardwareAccelerated) return false
+        return try {
+            val wpx = (width * density).toInt().coerceAtLeast(1); val hpx = (height * density).toInt().coerceAtLeast(1)
+            val n = bdNode ?: RenderNode("nj-backdrop").also { bdNode = it }
+            n.setPosition(0, 0, wpx, hpx)
+            val rc = n.beginRecording(wpx, hpx); rc.scale(density, density)
+            bdOuter = canvas; canvas = rc; true
+        } catch (_: Throwable) { false }
+    }
+    override fun backdropEnd() {
+        val o = bdOuter ?: return; val n = bdNode ?: return
+        n.endRecording(); canvas = o; bdOuter = null
+        canvas.save(); canvas.scale(1f / density, 1f / density); canvas.drawRenderNode(n); canvas.restore()
+        bdReady = true
+    }
+    override fun glass(p: Path2, blur: Float, ox: Float, oy: Float): Boolean {
+        val src = bdNode; if (!bdReady || src == null || Build.VERSION.SDK_INT < 31 || bdOuter != null) return false
+        return try {
+            var x0 = Float.MAX_VALUE; var y0 = Float.MAX_VALUE; var x1 = -Float.MAX_VALUE; var y1 = -Float.MAX_VALUE
+            var i = 0; val o = p.ops
+            while (i < o.size) { val n = when (o[i].toInt()) { 0, 1 -> 2; 2 -> 4; 3 -> 6; else -> 0 }; var k = 0
+                while (k < n) { val x = o[i + 1 + k]; val y = o[i + 2 + k]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; k += 2 }
+                i += 1 + n }
+            if (x1 <= x0 || y1 <= y0) return false
+            val rpx = blur * density; val pad = rpx * 1.5f
+            val l = ((ox + x0) * density - pad).toInt(); val t = ((oy + y0) * density - pad).toInt()
+            val r = ((ox + x1) * density + pad).toInt() + 1; val b = ((oy + y1) * density + pad).toInt() + 1
+            val gn = glassNode ?: RenderNode("nj-glass").also { glassNode = it }
+            if (blurFx == null || blurPx != rpx) { blurFx = RenderEffect.createBlurEffect(rpx, rpx, Shader.TileMode.CLAMP); blurPx = rpx }
+            gn.setPosition(l, t, r, b); gn.setRenderEffect(blurFx)
+            val rc = gn.beginRecording(r - l, b - t); rc.translate(-l.toFloat(), -t.toFloat()); rc.drawRenderNode(src); gn.endRecording()
+            canvas.save(); canvas.clipPath(toPath(p)); canvas.translate(-ox, -oy); canvas.scale(1f / density, 1f / density); canvas.drawRenderNode(gn); canvas.restore()
+            true
+        } catch (_: Throwable) { false }
+    }
+    // <<< nav-glass
 }

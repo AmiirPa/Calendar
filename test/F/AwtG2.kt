@@ -204,4 +204,50 @@ class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
     override fun clipRect(x: Float, y: Float, w: Float, h: Float) = g2.clip(Rectangle2D.Float(x, y, w, h))
     override fun clipRRect(x: Float, y: Float, w: Float, h: Float, r: Float) = if (EXP_NOCLIP) g2.clip(Rectangle2D.Float(x, y, w, h)) else g2.clip(rr(x, y, w, h, r))
     override fun alphaLayer(a: Float) { alpha *= a }
+
+    // >>> nav-glass — «سبک منوی پایین» looks 5–8 only (minimal_gate allows a gradient / glow / blur inside this block alone).
+    // The preview models an Android 12+ phone (real blur of what is already drawn under the bar); -Dnoblur=1 models an older phone
+    // (glass() → false, BottomNav paints its opaque fallback fill).
+    override fun shade(p: Path2, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray, stops: FloatArray?) {
+        if (colors.size < 2) { if (colors.isNotEmpty()) fillPath(p, colors[0]); return }
+        if (x0 == x1 && y0 == y1) { fillPath(p, colors.last()); return }
+        g2.paint = LinearGradientPaint(Point2D.Float(x0, y0), Point2D.Float(x1, y1), fr(colors, stops), Array(colors.size) { c(colors[it]) }, MultipleGradientPaint.CycleMethod.NO_CYCLE)
+        g2.fill(path(p)) }
+    override fun halo(cx: Float, cy: Float, rx: Float, ry: Float, color: Int) {
+        if (rx <= 0f || ry <= 0f) return
+        val mid = color and 0xFFFFFF or ((color ushr 24) * 45 / 100 shl 24)
+        val sv = g2.transform; g2.translate(cx.toDouble(), cy.toDouble()); g2.scale(rx.toDouble(), ry.toDouble())
+        g2.paint = RadialGradientPaint(Point2D.Float(0f, 0f), 1f, floatArrayOf(0f, .45f, 1f), arrayOf(c(color), c(mid), c(color and 0xFFFFFF)))
+        g2.fill(Ellipse2D.Float(-1f, -1f, 2f, 2f)); g2.transform = sv }
+    override fun backdropBegin(): Boolean = !NO_BLUR
+    override fun glass(p: Path2, blur: Float, ox: Float, oy: Float): Boolean {
+        if (NO_BLUR) return false
+        val sh = g2.transform.createTransformedShape(path0(p)); val bb = sh.bounds2D
+        val sigma = blur * dpScale * .57735f + .5f; val pad = Math.ceil(3.0 * sigma).toInt()
+        val x0 = (Math.floor(bb.x).toInt() - pad).coerceIn(0, img.width); val y0 = (Math.floor(bb.y).toInt() - pad).coerceIn(0, img.height)
+        val x1 = (Math.ceil(bb.maxX).toInt() + pad).coerceIn(0, img.width); val y1 = (Math.ceil(bb.maxY).toInt() + pad).coerceIn(0, img.height)
+        val w = x1 - x0; val h = y1 - y0; if (w <= 0 || h <= 0) return false
+        val src = img.getRGB(x0, y0, w, h, null, 0, w)
+        val bl = src.copyOf(); val rb = ((Math.sqrt(12.0 * sigma * sigma / 3 + 1) - 1) / 2).toInt().coerceAtLeast(1)
+        repeat(3) { boxH(bl, w, h, rb); boxV(bl, w, h, rb) }
+        val mask = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB); val mg = mask.createGraphics(); setup(mg)
+        mg.translate(-x0.toDouble(), -y0.toDouble()); mg.color = Color.WHITE; mg.fill(sh); mg.dispose()
+        val ma = mask.getRGB(0, 0, w, h, null, 0, w)
+        for (i in src.indices) { val a = (ma[i] ushr 24) * alpha / 255f; if (a <= 0f) continue
+            val s0 = src[i]; val b0 = bl[i]
+            fun ch(sh: Int) = (((s0 ushr sh) and 255) + ((((b0 ushr sh) and 255) - ((s0 ushr sh) and 255)) * a)).toInt().coerceIn(0, 255)
+            src[i] = (ch(24) shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0) }
+        img.setRGB(x0, y0, w, h, src, 0, w); return true }
+    private fun boxH(px: IntArray, w: Int, h: Int, r: Int) { val row = IntArray(w); val n = 2 * r + 1
+        for (y in 0 until h) { val o = y * w; System.arraycopy(px, o, row, 0, w)
+            for (sh in intArrayOf(24, 16, 8, 0)) { var acc = 0; for (k in -r..r) acc += (row[k.coerceIn(0, w - 1)] ushr sh) and 255
+                for (x in 0 until w) { px[o + x] = (px[o + x] and (255 shl sh).inv()) or ((acc / n) shl sh)
+                    acc += ((row[(x + r + 1).coerceAtMost(w - 1)] ushr sh) and 255) - ((row[(x - r).coerceAtLeast(0)] ushr sh) and 255) } } } }
+    private fun boxV(px: IntArray, w: Int, h: Int, r: Int) { val col = IntArray(h); val n = 2 * r + 1
+        for (x in 0 until w) { for (y in 0 until h) col[y] = px[y * w + x]
+            for (sh in intArrayOf(24, 16, 8, 0)) { var acc = 0; for (k in -r..r) acc += (col[k.coerceIn(0, h - 1)] ushr sh) and 255
+                for (y in 0 until h) { val i = y * w + x; px[i] = (px[i] and (255 shl sh).inv()) or ((acc / n) shl sh)
+                    acc += ((col[(y + r + 1).coerceAtMost(h - 1)] ushr sh) and 255) - ((col[(y - r).coerceAtLeast(0)] ushr sh) and 255) } } } }
+    // <<< nav-glass
 }
+val NO_BLUR = System.getProperty("noblur") != null

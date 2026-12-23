@@ -165,7 +165,9 @@ class NojumApp(val host: UiHost) : UiSurface {
                 else -> SettingsScreen.build(this) } }
                 catch (t: Throwable) { onError?.invoke("section $i", t); mutableListOf<Node>(Header(sections[i].second, "این بخش فعلاً در دسترس نیست")) }
             val navBand = bottomInset + nav.h + nav.clipGap   // «سبک منوی پایین»: cut by a flat bar's hairline, 16 dp above a floating look
-            screens[i] = ScrollView(Column(content, gap = 12f, pad = 16f, padTop = 8f, padBottom = 8f).also { if (Motion.on("enter")) it.enterAt = Ui.now }, topInset = topInset, bottomInset = navBand + 6f, clipBottom = navBand)   // v13.1: 16 dp margins, 12 dp gutters (one grid)
+            // glass looks: the page runs under the bar (not clipped — the glass shows it blurred); its padding still ends 16 dp above
+            // the bar's highest point (hump / circle), so the last card can always be scrolled clear of it
+            screens[i] = ScrollView(Column(content, gap = 12f, pad = 16f, padTop = 8f, padBottom = 8f).also { if (Motion.on("enter")) it.enterAt = Ui.now }, topInset = topInset, bottomInset = navBand + 6f, clipBottom = if (nav.seeThrough) 0f else navBand)   // v13.1: 16 dp margins, 12 dp gutters (one grid)
             if (i == 0) screens[i]!!.let { sv -> sv.onRefresh = { Home13.refreshWeather(this); Ui.cacheGen++; rebuild() }; sv.refreshing = { Home13.wxBusy } }
         }
         val sv = screens[i]!!; sv.viewportH = h; sv.measure(w)
@@ -198,6 +200,11 @@ class NojumApp(val host: UiHost) : UiSurface {
         if (topP != null && closing == null && topP.anim.value >= .999f && kotlin.math.abs(topP.anim.vel) < .01f && dialogs.isEmpty()) {
             drawPage(g, topP.sv, 1f, covered = false); drawToast(g); return
         }
+        // «سبک منوی پایین» glass looks: the page (background, section, status scrim) is captured so the bar can blur what is behind it
+        // (Android 12+; elsewhere backdropBegin is false and the bar uses its solid translucent fill)
+        val navShown = pages.isEmpty() || (pages.last().anim.value < 1f)
+        val rec = nav.seeThrough && navShown && g.backdropBegin(); nav.backdrop = rec
+        try {
         g.exact { e -> if (Simple.on) Simple.paintBg(e, w, h) else e.rect(0f, 0f, w, h, Theme.BG or 0xFF000000.toInt()) }   // minimal: flat page colour
         if (!Motion.on("transition")) { trans.snap(1f); pages.forEach { it.anim.snap(it.anim.target) }; closing?.anim?.snap(closing!!.anim.target) }   // v13.1.2 «جابه‌جایی صفحه‌ها» off
         val t = trans.step().coerceIn(0f, 1f)
@@ -209,6 +216,7 @@ class NojumApp(val host: UiHost) : UiSurface {
         } else sv.draw(g)
         // top scrim so content fades under the status bar
         statusScrim(g)
+        } finally { if (rec) g.backdropEnd() }
         val top = pages.lastOrNull()
         val pt = top?.anim?.step()?.coerceIn(0f, 1f) ?: 0f
         if (top == null || pt < 1f) { g.save(); g.translate(nav.x, nav.y); nav.draw(g); g.restore() }

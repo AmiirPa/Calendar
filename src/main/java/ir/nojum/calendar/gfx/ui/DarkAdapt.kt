@@ -60,6 +60,11 @@ class DarkAdapt(val b: G2) : G2 {
     override fun gradStrokeRRect(x: Float, y: Float, w: Float, h: Float, r: Float, sw: Float, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray) =
         b.gradStrokeRRect(x, y, w, h, r, sw, x0, y0, x1, y1, if (pass) colors else IntArray(colors.size) { stroke(colors[it]) })
     override fun radial(cx: Float, cy: Float, r: Float, colors: IntArray, stops: FloatArray?) = b.radial(cx, cy, r, colors, stops)
+    override fun shade(p: Path2, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray, stops: FloatArray?) = b.shade(p, x0, y0, x1, y1, colors, stops)
+    override fun halo(cx: Float, cy: Float, rx: Float, ry: Float, color: Int) = b.halo(cx, cy, rx, ry, color)
+    override fun backdropBegin(): Boolean = b.backdropBegin()
+    override fun backdropEnd() = b.backdropEnd()
+    override fun glass(p: Path2, blur: Float, ox: Float, oy: Float): Boolean = b.glass(p, blur, ox, oy)
     override fun circle(cx: Float, cy: Float, r: Float, color: Int) = b.circle(cx, cy, r, color)
     override fun strokeCircle(cx: Float, cy: Float, r: Float, sw: Float, color: Int) = b.strokeCircle(cx, cy, r, sw, s(color))
     override fun strokeArc(cx: Float, cy: Float, r: Float, startDeg: Float, sweepDeg: Float, sw: Float, color: Int, round: Boolean) = b.strokeArc(cx, cy, r, startDeg, sweepDeg, sw, s(color), round)

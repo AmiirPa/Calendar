@@ -140,6 +140,11 @@ object M3 {
         const val GREEN_L = 0xFF2E7D32.toInt(); const val GREEN_D = 0xFF81C784.toInt()
         const val SUN_L = 0xFFA15C00.toInt(); const val SUN_D = 0xFFF2B866.toInt()
         const val SUN_C_L = 0xFFFFF1DC.toInt(); const val SUN_C_D = 0xFF3A2A12.toInt()
+        // «سبک منوی پایین» glass looks (BottomNav 4–7): tint of the frosted bar (drawn translucent over a real blur, near-opaque
+        // without one) and the warm look's own secondary ink; minimal_gate checks the inks on these tints composited over the page
+        const val GLASS_L = 0xFFF1F2F5.toInt(); const val GLASS_D = 0xFF202124.toInt()
+        const val WARM_L = 0xFFF5EBDD.toInt(); const val WARM_D = 0xFF2B2520.toInt()
+        const val WARM_INK_L = 0xFF5A4E42.toInt(); const val WARM_INK_D = 0xFFC9BBAA.toInt()
     }
 
     /** Every colour role of one scheme, mapped onto [Min]. White is written as [Theme.ON_WHITE] so the light colour adapter never

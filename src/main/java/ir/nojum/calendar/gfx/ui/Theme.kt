@@ -34,8 +34,9 @@ class Settings(val kv: KV) {
         @JvmStatic val last: Settings? get() = primary }
     init { if (primary == null && kv.javaClass.simpleName != "EditKV") primary = this }
     var fontScale: Float get() = kv.float("font.scale", 1f); set(v) = kv.put("font.scale", v)
-    /** «سبک منوی پایین»: 0 floating capsule (default), 1 icons only, 2 underline tabs, 3 dock — see [BottomNav]. */
-    var navStyle: Int get() = kv.int("ui.navStyle", 0).coerceIn(0, 3); set(v) = kv.put("ui.navStyle", v.coerceIn(0, 3))
+    /** «سبک منوی پایین»: 0 floating capsule (default), 1 icons only, 2 underline tabs, 3 dock, 4 glass bump, 5 spotlight,
+     *  6 floating circle, 7 warm frosted glass — see [BottomNav]. */
+    var navStyle: Int get() = kv.int("ui.navStyle", 0).coerceIn(0, BottomNav.COUNT - 1); set(v) = kv.put("ui.navStyle", v.coerceIn(0, BottomNav.COUNT - 1))
     /** -1 lighter, 0 normal, 1 heavier — shifts every weight. */
     var fontWeightShift: Int get() = kv.int("font.weight", 0); set(v) = kv.put("font.weight", v)
     /** File name of the user font inside app storage ("" = Vazirmatn). */

@@ -30,6 +30,24 @@ interface G2 {
     /** Former soft drop shadow / outer glow: the minimal look draws no shadows and no glows, so this paints nothing on every backend
      *  (kept as a no-op so data painters that once asked for a halo need no special case). */
     fun shadowRRect(x: Float, y: Float, w: Float, h: Float, r: Float, blur: Float, color: Int, dy: Float = 0f) {}
+    // >>> nav-glass
+    // ---- «سبک منوی پایین» glass looks (BottomNav styles 5–8) — the ONLY gradient / glow / blur in the app (owner's request, Dec 2026).
+    // minimal_gate checks they are called from BottomNav alone. The defaults are honest and flat: a backend without them draws a
+    // solid shape (shade), no glow (halo) and reports no blur (glass → false), and BottomNav then paints its opaque fallback fill.
+    /** Fills [p] with a linear gradient from (x0, y0) to (x1, y1) (light beam, glow line). Default: one flat colour, the ramp's middle. */
+    fun shade(p: Path2, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray, stops: FloatArray? = null) {
+        if (colors.isNotEmpty()) fillPath(p, Flat.mid(colors, stops)) }
+    /** Soft elliptical glow: [color] at the centre fading to transparent at radii [rx] × [ry]. Default: nothing. */
+    fun halo(cx: Float, cy: Float, rx: Float, ry: Float, color: Int) {}
+    /** Starts capturing everything drawn until [backdropEnd] so [glass] can blur it (Android 12+ hardware canvas: RenderNode).
+     *  false = this backend cannot blur what is behind; the capture is not running and [glass] will return false. */
+    fun backdropBegin(): Boolean = false
+    /** Ends the capture started by [backdropBegin] and draws the captured content onto the real canvas. */
+    fun backdropEnd() {}
+    /** Draws the captured backdrop blurred by [blur] dp, clipped to [p] (local coords; ([ox], [oy]) = the local origin in screen dp,
+     *  with no scale or rotation in between). false when no real blur was drawn — the caller then uses an opaque fill instead. */
+    fun glass(p: Path2, blur: Float, ox: Float, oy: Float): Boolean = false
+    // <<< nav-glass
     fun circle(cx: Float, cy: Float, r: Float, color: Int)
     fun strokeCircle(cx: Float, cy: Float, r: Float, sw: Float, color: Int)
     /** Stroked arc, angles in degrees, 0 = 3 o'clock, clockwise. */
