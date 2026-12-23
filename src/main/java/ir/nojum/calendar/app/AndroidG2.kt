@@ -363,11 +363,20 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
     override fun shade(p: Path2, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray, stops: FloatArray?) {
         if (colors.size < 2) { if (colors.isNotEmpty()) fillPath(p, colors[0]); return }
         shadeP.shader = LinearGradient(x0, y0, x1, y1, caAll(colors), stops, Shader.TileMode.CLAMP); canvas.drawPath(toPath(p), shadeP); shadeP.shader = null }
-    override fun halo(cx: Float, cy: Float, rx: Float, ry: Float, color: Int) {
+    override fun halo(cx: Float, cy: Float, rx: Float, ry: Float, color: Int, core: Float) {
         if (rx <= 0f || ry <= 0f) return
-        shadeP.shader = RadialGradient(0f, 0f, 1f, intArrayOf(ca(color), ca(color and 0xFFFFFF or ((color ushr 24) * 45 / 100 shl 24)), ca(color and 0xFFFFFF)),
+        shadeP.shader = if (core <= 0f) RadialGradient(0f, 0f, 1f, intArrayOf(ca(color), ca(color and 0xFFFFFF or ((color ushr 24) * 45 / 100 shl 24)), ca(color and 0xFFFFFF)),
             floatArrayOf(0f, .45f, 1f), Shader.TileMode.CLAMP)
+            else { val (cs, st) = haloRamp(color, core); RadialGradient(0f, 0f, 1f, caAll(cs), st, Shader.TileMode.CLAMP) }
+        shadeP.isDither = true
         canvas.save(); canvas.translate(cx, cy); canvas.scale(rx, ry); canvas.drawCircle(0f, 0f, 1f, shadeP); canvas.restore(); shadeP.shader = null }
+    /** [color] to [core], then 1 − smoothstep over 12 stops to transparent at 1 (the compact halo's falloff). */
+    private fun haloRamp(color: Int, core: Float): Pair<IntArray, FloatArray> {
+        val k = 12; val c0 = core.coerceIn(0f, .98f); val a0 = color ushr 24; val rgb = color and 0xFFFFFF
+        val st = FloatArray(k + 2); val cs = IntArray(k + 2); st[0] = 0f; cs[0] = color
+        for (i in 0..k) { val s = i / k.toFloat(); val f = 1f - s * s * (3f - 2f * s)
+            st[i + 1] = c0 + (1f - c0) * s; cs[i + 1] = rgb or ((a0 * f + .5f).toInt().coerceIn(0, 255) shl 24) }
+        return cs to st }
     // Real backdrop blur (Android 12+, hardware canvas): the page is recorded into [bdNode] and drawn normally; glass() replays the
     // part behind the bar into [glassNode], which carries a RenderEffect blur, clipped to the bar's outline. Older devices and
     // software canvases (widget bitmaps, screenshots) report false and the bar uses its opaque translucent fill.

@@ -213,11 +213,17 @@ class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
         if (x0 == x1 && y0 == y1) { fillPath(p, colors.last()); return }
         g2.paint = LinearGradientPaint(Point2D.Float(x0, y0), Point2D.Float(x1, y1), fr(colors, stops), Array(colors.size) { c(colors[it]) }, MultipleGradientPaint.CycleMethod.NO_CYCLE)
         g2.fill(path(p)) }
-    override fun halo(cx: Float, cy: Float, rx: Float, ry: Float, color: Int) {
+    override fun halo(cx: Float, cy: Float, rx: Float, ry: Float, color: Int, core: Float) {
         if (rx <= 0f || ry <= 0f) return
         val mid = color and 0xFFFFFF or ((color ushr 24) * 45 / 100 shl 24)
         val sv = g2.transform; g2.translate(cx.toDouble(), cy.toDouble()); g2.scale(rx.toDouble(), ry.toDouble())
-        g2.paint = RadialGradientPaint(Point2D.Float(0f, 0f), 1f, floatArrayOf(0f, .45f, 1f), arrayOf(c(color), c(mid), c(color and 0xFFFFFF)))
+        g2.paint = if (core <= 0f) RadialGradientPaint(Point2D.Float(0f, 0f), 1f, floatArrayOf(0f, .45f, 1f), arrayOf(c(color), c(mid), c(color and 0xFFFFFF)))
+        else {   // same ramp as AndroidG2: [color] to [core], then 1 − smoothstep over 12 stops to transparent
+            val k = 12; val c0 = core.coerceIn(0f, .98f); val a0 = color ushr 24; val rgb = color and 0xFFFFFF
+            val st = FloatArray(k + 2); val cs = IntArray(k + 2); st[0] = 0f; cs[0] = color
+            for (i in 0..k) { val s = i / k.toFloat(); val f = 1f - s * s * (3f - 2f * s)
+                st[i + 1] = c0 + (1f - c0) * s; cs[i + 1] = rgb or ((a0 * f + .5f).toInt().coerceIn(0, 255) shl 24) }
+            RadialGradientPaint(Point2D.Float(0f, 0f), 1f, st, Array(cs.size) { c(cs[it]) }) }
         g2.fill(Ellipse2D.Float(-1f, -1f, 2f, 2f)); g2.transform = sv }
     override fun backdropBegin(): Boolean = !NO_BLUR
     override fun glass(p: Path2, blur: Float, ox: Float, oy: Float): Boolean {

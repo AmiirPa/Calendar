@@ -164,7 +164,7 @@ class NojumApp(val host: UiHost) : UiSurface {
                 3 -> ToolsScreen.build(this)
                 else -> SettingsScreen.build(this) } }
                 catch (t: Throwable) { onError?.invoke("section $i", t); mutableListOf<Node>(Header(sections[i].second, "این بخش فعلاً در دسترس نیست")) }
-            val navBand = bottomInset + nav.h + nav.clipGap   // «سبک منوی پایین»: cut by a flat bar's hairline, 16 dp above a floating look
+            val navBand = bottomInset + nav.h + nav.clipGap   // «سبک منوی پایین»: cut by a flat bar's hairline, 12–16 dp (with the window width) above a floating look
             // glass looks: the page runs under the bar (not clipped — the glass shows it blurred); its padding still ends 16 dp above
             // the bar's highest point (hump / circle), so the last card can always be scrolled clear of it
             screens[i] = ScrollView(Column(content, gap = 12f, pad = 16f, padTop = 8f, padBottom = 8f).also { if (Motion.on("enter")) it.enterAt = Ui.now }, topInset = topInset, bottomInset = navBand + 6f, clipBottom = if (nav.seeThrough) 0f else navBand)   // v13.1: 16 dp margins, 12 dp gutters (one grid)

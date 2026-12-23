@@ -13,7 +13,8 @@ object Shots {
     @JvmStatic fun main(args: Array<String>) {
         val out = File(args.getOrElse(0) { "$NJ/v9shots" }); out.mkdirs()
         Real.install(); Real.warmUp(); ir.nojum.calendar.places.Sql12.backend = ir.nojum.calendar.test.v12.SqlJvm()
-        val pxW = 1080; val pxH = 2340; val dpW = System.getProperty("dp")?.toFloat() ?: 412f; val sc = pxW / dpW
+        val pxW = System.getProperty("pxw")?.toInt() ?: 1080; val pxH = System.getProperty("pxh")?.toInt() ?: 2340;   // -Dpxw/-Dpxh: other screens (tablet, landscape)
+        val dpW = System.getProperty("dp")?.toFloat() ?: 412f; val sc = pxW / dpW
         val kv = MemKV(); kv.put("place.name", "تهران"); kv.put("place.lat", 35.6892f); kv.put("place.lon", 51.3890f); kv.put("place.tz", "Asia/Tehran"); kv.put("n8.wx", "تهران: ۶° قسمتی ابری")
         val host = Host(Settings(kv)); Ui.host = host
         val fixed = 1763506800000L + 2 * 3600_000L  // 2025-11-19 ~ local morning

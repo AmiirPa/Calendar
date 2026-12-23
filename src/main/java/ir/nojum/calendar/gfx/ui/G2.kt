@@ -37,8 +37,10 @@ interface G2 {
     /** Fills [p] with a linear gradient from (x0, y0) to (x1, y1) (light beam, glow line). Default: one flat colour, the ramp's middle. */
     fun shade(p: Path2, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray, stops: FloatArray? = null) {
         if (colors.isNotEmpty()) fillPath(p, Flat.mid(colors, stops)) }
-    /** Soft elliptical glow: [color] at the centre fading to transparent at radii [rx] × [ry]. Default: nothing. */
-    fun halo(cx: Float, cy: Float, rx: Float, ry: Float, color: Int) {}
+    /** Soft elliptical glow: [color] at the centre fading to transparent at radii [rx] × [ry]. [core] > 0 (a fraction of the radii):
+     *  [color] held out to [core], then a smooth smoothstep falloff (many stops, dithered — no banding) to nothing at the radii;
+     *  used for the compact halo round look 6's circle. Default: nothing. */
+    fun halo(cx: Float, cy: Float, rx: Float, ry: Float, color: Int, core: Float = 0f) {}
     /** Starts capturing everything drawn until [backdropEnd] so [glass] can blur it (Android 12+ hardware canvas: RenderNode).
      *  false = this backend cannot blur what is behind; the capture is not running and [glass] will return false. */
     fun backdropBegin(): Boolean = false

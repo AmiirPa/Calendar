@@ -617,7 +617,7 @@ class TabBar(val tabs: List<String>, var selected: Int = 0, val onSelect: (Int) 
 }
 
 /**
- * Bottom navigation, modern minimal. Four real looks chosen by «سبک منوی پایین» (Settings.navStyle, kv "ui.navStyle", applied
+ * Bottom navigation, modern minimal. Eight real looks chosen by «سبک منوی پایین» (Settings.navStyle, kv "ui.navStyle", applied
  * in Theme.load → [style]); same destinations, icons and labels in every look, index 0 at the right (RTL).
  *  0 کپسول شناور — a rounded pill floating above the page with side margins, soft tonal fill; active = filled accent icon,
  *    accent label and a small accent dot under it.
@@ -625,25 +625,31 @@ class TabBar(val tabs: List<String>, var selected: Int = 0, val onSelect: (Int) 
  *    icon and label side by side (the others share the remaining width).
  *  2 خط زیرین — a flat bar with a hairline top, icon + label; active = accent icon and label under a short rounded accent line.
  *  3 داک — a compact centred dock; the active icon sits on an accent circle and only its label is shown.
- * Every look: 24 dp Material Symbols (filled when active), icon + label block centred on the bar's vertical centre, touch slots
- * ≥ 48 dp wide and ≥ 64 dp tall, the label line grows with the font scale (bars grow with it), a pressed slot shows a faint
- * state layer, and selection eases in ~150 ms (critically damped; instant when «نوار پایین» motion / reduce-motion is off).
  * The floating looks (0, 3) stop above the gesture bar and leave the page colour around them; the flat bars (1, 2) run under it.
  *
  * Four glass looks (owner's references «Glassy Navigation Tabs», Dec 2026). Each is a floating rounded bar of frosted glass: on
  * Android 12+ the page really runs under it and is blurred behind it (G2.backdropBegin / glass → RenderNode + RenderEffect); on older
  * phones (and software canvases) the same shape gets a solid translucent fill — no imitation blur. The page is NOT clipped above
- * these looks (that is what the glass shows), and its bottom padding clears the hump / circle by 16 dp.
- *  4 شیشه با برآمدگی — icon + label; the active tab sits in a hump that rises 16 dp above the bar's top edge with smooth S-curved
+ * these looks (that is what the glass shows), and its bottom padding clears the hump / circle.
+ *  4 شیشه با برآمدگی — icon + label; the active tab sits in a hump that rises above the bar's top edge with smooth S-curved
  *    shoulders (at the bar's ends the hump becomes the bar's own rounded end); its icon is lifted into the hump, accent icon + label,
  *    a small accent dot under the label and a thin accent glow line along the bar's bottom edge, brightest under the active tab.
  *  5 نورافکن — icons only; a short bright accent bar on the top edge above the active icon casts a soft light cone down (accent
  *    gradient fading out), and the active icon sits in a faintly tinted rounded square.
- *  6 دایره‌ی شناور — icons only; the active icon is lifted into an accent circle (soft glow) that breaks out above the bar, and the
- *    bar has a smooth concave notch (filleted shoulders) around it.
+ *  6 دایره‌ی شناور — icons only; the active icon is lifted into an accent circle with a compact soft halo (≈ 6 dp beyond its
+ *    edge) that breaks out above the bar; the bar keeps a concave notch (filleted shoulders) around it, drawn as a faint groove in
+ *    the glass: the gap between circle and notch is frosted with the bar (one glass fill, so no seam at the notch edge).
  *  7 شیشه‌ی گرم — light, warm-tinted frosted glass, icon + label on every tab, the active one in accent.
  * Hump, cone and circle slide to the new tab in 220 ms (cubic-bezier .2, 0, 0, 1 — no overshoot), instantly when «نوار پایین»
  * motion or reduce-motion is off; an icon lifts / lights as the hump or circle passes over it.
+ *
+ * Responsive and compact (owner, Dec 2026: "too big; make them responsive"). Every size follows the window width smoothly — no
+ * size is tuned for one phone: u = 0 at 320 dp → 1 at ≥ 412 dp drives the icon (20 → 24 dp), the label (11 → 12 sp, × the
+ * user's font scale), paddings, side margins (8 → 12 dp), corner radii, the hump (11 → 13 dp) and the circle (r 16 → 18 dp).
+ * Width classes: compact < 360 dp, medium 360–600, expanded ≥ 600 (tablets / landscape): the bar (or, for the flat bars, the
+ * row of tabs) is centred and never wider than [MAX_W]. Bars at font 1.0: labelled 52 → 57 dp, icons-only and dock 48 → 52 dp;
+ * a larger font grows the labelled bars instead of cutting the labels. Every tab keeps a ≥ 48 × 48 dp touch slot. A pressed slot
+ * shows a faint state layer; selection eases in ~150 ms (critically damped; instant with «نوار پایین» motion / reduce-motion off).
  */
 class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, val onSelect: (Int) -> Unit) : Node() {
     companion object {
@@ -652,19 +658,22 @@ class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, va
         /** Row titles of «سبک منوی پایین», in [style] order. */
         val STYLES = listOf("کپسول شناور", "فقط نماد", "خط زیرین", "داک", "شیشه با برآمدگی", "نورافکن", "دایره‌ی شناور", "شیشه‌ی گرم")
         const val COUNT = 8
-        const val ICON = 24f
-        private const val GAP_TOP = 6f; private const val GAP_BOTTOM = 12f
-        // glass looks
-        /** Hump height above the bar's top edge (look 4). */
-        const val HUMP = 16f
-        /** Circle radius and how far its centre sits below the bar's top edge (look 6); notch = circle + [NGAP], shoulders [FIL]. */
-        const val CR = 22f; const val DY = 2f; const val NGAP = 4f; const val FIL = 6f
+        /** Icon size range (dp), smallest on a 320 dp window, largest from 412 dp up. */
+        const val ICON = 24f; const val ICON_MIN = 20f
+        /** Widest bar (expanded windows: tablets, landscape, foldables); it is centred. */
+        const val MAX_W = 480f
+        /** Circle centre below the bar's top edge (look 6); notch = circle + [NGAP], shoulders [FIL]. */
+        const val DY = 2f; const val NGAP = 3.5f; const val FIL = 5f
+        /** How far look 6's halo reaches beyond the circle's edge (dp); the node's top leaves room for it. */
+        const val GLOW = 6f
         /** Backdrop blur radius (dp) and the selection slide (s). */
         const val BLUR = 20f; const val SLIDE = .22f
         private const val K = .5523f   // cubic handle of a quarter circle
         /** Glass tint (opaque RGB) and its alpha over a real blur / as the solid fallback; light and dark, neutral and warm. */
         fun glassTint(dark: Boolean, warm: Boolean): Int = when { warm && dark -> M3.Min.WARM_D; warm -> M3.Min.WARM_L; dark -> M3.Min.GLASS_D; else -> M3.Min.GLASS_L }
         fun glassAlpha(dark: Boolean, warm: Boolean, blurred: Boolean): Float = if (!blurred) .95f else if (warm) (if (dark) .74f else .72f) else (if (dark) .66f else .64f)
+        /** Width class of a window [w] dp wide: 0 compact (< 360), 1 medium (360–600), 2 expanded (≥ 600). */
+        fun widthClass(w: Float): Int = if (w < 360f) 0 else if (w < 600f) 1 else 2
     }
     private val n get() = items.size
     private val ind = M3.Motion.fastSpatial(selected.toFloat())
@@ -678,23 +687,51 @@ class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, va
     val seeThrough: Boolean get() = st >= 4
     /** Set by [NojumApp] each frame: the page behind was captured with G2.backdropBegin, so [glassBody] may blur it. */
     var backdrop = false
-    /** Page content is clipped this far above the nav's top: 0 under a flat bar (cut by its hairline), 10 dp above a floating
-     *  look (with its own 6 dp gap that leaves 16 dp of page colour between the last visible content and the capsule / dock). */
-    val clipGap: Float get() = if (st == 0 || st >= 3) 10f else 0f
+
+    // ------------------------------------------------------------------ responsive metrics (set in measure from the width)
+    /** 0 on a 320 dp window → 1 from 412 dp up (linear in between): every size below follows it, so nothing jumps. */
+    private var u = 1f
+    /** Icon size (dp), label size (sp, before the user's font scale), and the window's width class. */
+    var iconSize = ICON; private set
+    var labelSp = M3.T.LABEL_M; private set
+    var widthClass = 1; private set
+    private var padV = 7f; private var gapIL = 3f; private var side = 12f; private var gapTop = 4f; private var gapBot = 10f
+    /** Look 4's hump height above the bar's top edge, and look 6's circle radius (dp). */
+    var humpH = 13f; private set
+    var circleR = 18f; private set
+    /** Look 5's light bar: half its width (dp). */
+    var beamHalf = 12f; private set
+    private fun metrics(width: Float) {
+        u = ((width - 320f) / 92f).coerceIn(0f, 1f); widthClass = widthClass(width)
+        iconSize = ICON_MIN + (ICON - ICON_MIN) * u; labelSp = M3.T.LABEL_M - 1f + u
+        padV = 6f + u; gapIL = 2f + u; side = 8f + 4f * u; gapTop = 3f + u; gapBot = 8f + 2f * u
+        humpH = 11f + 2f * u; circleR = 16f + 2f * u; beamHalf = 10f + 2f * u
+    }
+    /** Page content is clipped this far above the nav's top: 0 under a flat bar (cut by its hairline); above a floating look,
+     *  enough that 12–16 dp of page colour (with the look's own top gap) is left between the last visible content and it. */
+    val clipGap: Float get() = if (st == 1 || st == 2) 0f else 12f + 4f * u - gapTop
     /** One label line at the user's font scale. */
-    private fun lh() = Theme.ts(M3.T.LABEL_M) * 1.34f
-    /** Icon + 4 dp + label: the block every labelled look centres. */
-    private fun block() = ICON + 4f + lh()
-    private fun capH() = maxOf(64f, block() + 24f)                    // look 0: icon + label centred, 12 dp above and below; the dot hangs in the bottom padding
-    private fun barH() = when (st) { 1 -> maxOf(64f, pillH() + 24f); else -> maxOf(64f, block() + 24f) }
-    private fun pillH() = maxOf(40f, Theme.ts(M3.T.LABEL_L) * 1.34f + 18f)
-    private fun dockH() = maxOf(64f, 7f + 36f + lh() + 5f)
+    private fun lh() = Theme.ts(labelSp) * 1.34f
+    /** Icon + gap + label: the block every labelled look centres. */
+    private fun block() = iconSize + gapIL + lh()
+    /** Labelled bars (0, 2, 4, 7): the block with [padV] above and below, at least 52 → 56 dp. */
+    private fun lbH() = maxOf(52f + 4f * u, block() + 2 * padV)
+    /** Icons-only bars (5, 6): 48 → 52 dp. */
+    private fun ioH() = maxOf(48f + 4f * u, iconSize + 28f)
+    private fun pillH() = maxOf(32f + 4f * u, Theme.ts(labelSp + 2f) * 1.34f + 12f)
+    private fun bar1H() = maxOf(ioH(), pillH() + 12f + 4f * u)
+    private fun dockR() = 14f + u
+    private fun dockH() = maxOf(48f + 4f * u, 3f + 2 * dockR() + 1f + lh() + 3f)
+    /** Width of a floating bar: the window minus its side margins, never wider than [MAX_W]. */
+    private fun floatW() = minOf(w - side * 2, MAX_W)
+    /** The row of tabs on a flat bar (1, 2): full width less 8 dp each side, centred and ≤ [MAX_W] on wide windows. */
+    private fun flatRow(): Float = minOf(w - 16f, MAX_W)
     override fun measure(width: Float): Float {
-        w = width
-        h = when (st) { 0 -> GAP_TOP + capH() + GAP_BOTTOM; 3 -> GAP_TOP + dockH() + GAP_BOTTOM
-            4 -> HUMP + 4f + capH() + GAP_BOTTOM; 5 -> GAP_TOP + 64f + GAP_BOTTOM; 6 -> CR - DY + 4f + 64f + GAP_BOTTOM; 7 -> GAP_TOP + capH() + GAP_BOTTOM
-            else -> barH() }
-        if (seeThrough) glassLayout()
+        w = width; metrics(width)
+        h = when (st) { 0 -> gapTop + lbH() + gapBot; 1 -> bar1H(); 2 -> lbH(); 3 -> gapTop + dockH() + gapBot
+            4 -> humpH + 3f + lbH() + gapBot; 5 -> gapTop + ioH() + gapBot; 6 -> circleR - DY + GLOW + 1f + ioH() + gapBot
+            else -> gapTop + lbH() + gapBot }
+        if (seeThrough) glassLayout() else plainLayout()
         return h
     }
     private fun animate() {
@@ -714,80 +751,91 @@ class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, va
     private fun equalSlots(x: Float, width: Float) { val s = width / n; for (i in 0 until n) { sw[i] = s; sx[i] = x + width - (i + 1) * s } }
     private fun icon(g: G2, i: Int, cx: Float, cy: Float, col: Int) {
         val name = items[i].first
-        if (e(i) > .5f && Icons.sym(name, true) != null) Icons.drawFilled(g, name, cx, cy, ICON, col) else Icons.draw(g, name, cx, cy, ICON, col, 1.75f)
+        if (e(i) > .5f && Icons.sym(name, true) != null) Icons.drawFilled(g, name, cx, cy, iconSize, col) else Icons.draw(g, name, cx, cy, iconSize, col, 1.75f)
+    }
+    /** The bar's visible rectangle [left, top, width, height] in local dp (every look; for the glass looks the bar without its
+     *  hump / circle). Read by NavStyleTest. */
+    val barRect: FloatArray get() = if (seeThrough) floatArrayOf(gL, gTop, gW, gH) else floatArrayOf(bandX, bandY, bandW, bandH)
+    /** Where the label row is centred and how wide each slot is (layout probe for NavStyleTest). */
+    fun slotCenter(i: Int): Float = sx[i] + sw[i] / 2
+    fun slotWidth(i: Int): Float = sw[i]
+    /** Lays out the opaque looks' bar and slots (the glass looks use [glassLayout]); measure and draw both call it. */
+    private fun plainLayout() {
+        when (st) {
+            0 -> { val cw = floatW(); bandX = (w - cw) / 2; bandW = cw; bandY = gapTop; bandH = lbH(); equalSlots(bandX + 6f, cw - 12f) }
+            1 -> { bandX = 0f; bandW = w; bandY = 0f; bandH = bar1H() }
+            2 -> { val rw = flatRow(); bandX = 0f; bandW = w; bandY = 0f; bandH = lbH(); equalSlots((w - rw) / 2, rw) }
+            3 -> { val iw = ((minOf(w, MAX_W) - 24f - 12f) / n).coerceIn(48f, 52f + 4f * u); val dw = iw * n + 12f
+                bandX = (w - dw) / 2; bandW = dw; bandY = gapTop; bandH = dockH(); equalSlots(bandX + 6f, dw - 12f) }
+        }
     }
 
     override fun draw(g: G2) {
         animate(); stepPos()
-        val m = M3.c; val dark = !Theme.light
+        val m = M3.c; val dark = !Theme.light; val ic = iconSize
+        if (!seeThrough) plainLayout()
         when (st) {
             0 -> {   // floating capsule
-                val side = if (w < 360f) 12f else 16f; val cw = minOf(w - side * 2, 560f); val cx0 = (w - cw) / 2; val ch = capH(); val cy0 = GAP_TOP
-                bandX = cx0; bandW = cw; bandY = cy0; bandH = ch
-                equalSlots(cx0 + 8f, cw - 16f)
+                val cx0 = bandX; val cw = bandW; val ch = bandH; val cy0 = bandY
                 val fill = if (dark) m.surfaceContainerHighest else m.surfaceContainerHigh
                 // icon + label centred on the capsule (measured: the symbol's empty top ≈ the label's empty bottom, so no optical shift);
-                // the active dot sits 3 dp under the label, 5 dp clear of the capsule edge
-                val top = cy0 + (ch - block()) / 2
+                // the active dot sits in the bottom padding, under the label
+                val top = cy0 + (ch - block()) / 2; val dotY = top + block() + minOf(3f, (ch - block()) / 4 + 1f)
                 g.exact { ee -> ee.rrect(cx0, cy0, cw, ch, ch / 2, fill)
                     for (i in 0 until n) { val p = pk(i); if (p > .01f) ee.rrect(sx[i] + 3f, cy0 + 4f, sw[i] - 6f, ch - 8f, (ch - 8f) / 2, C.a(m.onSurface, .08f * p)) }
                     for (i in 0 until n) { val k = e(i); val c = sx[i] + sw[i] / 2
                         val col = C.mix(m.onSurfaceVariant, m.primary, k)
-                        icon(ee, i, c, top + ICON / 2, col)
-                        ee.textFit(items[i].second, c, top + ICON + 4f + lh() / 2, sw[i] - 6f, M3.T.LABEL_M, col, 0, if (k > .5f) 3 else 0)
-                        if (k > .01f) ee.circle(c, top + block() + 3f + 2f, 2f * k, C.a(m.primary, k)) } }
+                        icon(ee, i, c, top + ic / 2, col)
+                        ee.textFit(items[i].second, c, top + ic + gapIL + lh() / 2, sw[i] - 6f, labelSp, col, 0, if (k > .5f) 3 else 0)
+                        if (k > .01f) ee.circle(c, dotY, 1.75f * k, C.a(m.primary, k)) } }
             }
             1 -> {   // icons only, active expands into a pill with its label
-                val bh = barH(); bandX = 0f; bandW = w; bandY = 0f; bandH = bh
-                val avail = w - 16f; val base = avail / n; val ph = pillH(); val pcy = bh / 2
+                val bh = bandH; val rw = flatRow(); val rx = (w - rw) / 2
+                val base = rw / n; val ph = pillH(); val pcy = bh / 2; val lsp = labelSp + 2f; val ip = 12f + 2f * u
                 g.exact { ee ->
                     ee.rect(0f, 0f, w, bh + 120f, m.surface)   /* runs under the gesture-bar inset */
                     ee.rect(0f, 0f, w, 1f, m.outlineVariant)
-                    val full = FloatArray(n) { minOf(16f + ICON + 8f + ee.textWidth(items[it].second, M3.T.LABEL_L, 3) + 18f, avail - (n - 1) * 48f) }
+                    val full = FloatArray(n) { minOf(ip + ic + 6f + ee.textWidth(items[it].second, lsp, 3) + ip + 2f, rw - (n - 1) * 48f) }
                     val extra = FloatArray(n) { e(it) * maxOf(0f, full[it] - base) }; val tot = extra.sum()
                     val rest = (0 until n).sumOf { (1f - e(it)).toDouble() }.toFloat()
-                    var x = w - 8f
+                    var x = rx + rw
                     for (i in 0 until n) { val wi = base + extra[i] - (if (rest > .001f) tot * (1f - e(i)) / rest else 0f); sw[i] = wi; x -= wi; sx[i] = x }
                     for (i in 0 until n) { val k = e(i); val c = sx[i] + sw[i] / 2; val pw = 48f + k * (minOf(full[i], sw[i] - 4f) - 48f)
                         val pr = c + pw / 2
                         if (k > .01f) ee.rrect(c - pw / 2, pcy - ph / 2, pw, ph, ph / 2, C.a(m.primaryContainer, k))
                         val p = pk(i); if (p > .01f) ee.rrect(c - pw / 2, pcy - ph / 2, pw, ph, ph / 2, C.a(m.onSurface, .08f * p))
                         val col = C.mix(m.onSurfaceVariant, m.onPrimaryContainer, k)
-                        val icx = c + (pr - 16f - ICON / 2 - c) * k
+                        val icx = c + (pr - ip - ic / 2 - c) * k
                         icon(ee, i, icx, pcy, col)
                         if (k > .3f) { val a = (k - .3f) / .7f
-                            ee.textFit(items[i].second, pr - 16f - ICON - 8f, pcy, maxOf(0f, pw - 16f - ICON - 8f - 18f), M3.T.LABEL_L, C.a(col, a), 1, 3) } }
+                            ee.textFit(items[i].second, pr - ip - ic - 6f, pcy, maxOf(0f, pw - ip - ic - 6f - ip), lsp, C.a(col, a), 1, 3) } }
                 }
             }
             2 -> {   // underline tabs
-                val bh = barH(); bandX = 0f; bandW = w; bandY = 0f; bandH = bh
-                equalSlots(8f, w - 16f)
-                val top = (bh - block()) / 2
+                val bh = bandH; val top = (bh - block()) / 2; val rw = flatRow(); val rx = (w - rw) / 2; val lw = 24f + 4f * u
                 g.exact { ee ->
                     ee.rect(0f, 0f, w, bh + 120f, m.surface)   /* runs under the gesture-bar inset */
                     ee.rect(0f, 0f, w, 1f, m.outlineVariant)
-                    val s = sw[0]; val ic = w - 8f - (ind.value + .5f) * s
-                    ee.rrect(ic - 16f, 0f, 32f, 3f, 1.5f, m.primary)   // the short accent line sits on the bar's top edge, over the hairline
+                    val s = sw[0]; val icx = rx + rw - (ind.value + .5f) * s
+                    ee.rrect(icx - lw / 2, 0f, lw, 3f, 1.5f, m.primary)   // the short accent line sits on the bar's top edge, over the hairline
                     for (i in 0 until n) { val p = pk(i); val c = sx[i] + sw[i] / 2
-                        if (p > .01f) ee.rrect(c - minOf(32f, sw[i] / 2 - 2f), top - 4f, minOf(64f, sw[i] - 4f), block() + 8f, 14f, C.a(m.onSurface, .08f * p)) }
+                        if (p > .01f) ee.rrect(c - minOf(32f, sw[i] / 2 - 2f), top - 3f, minOf(64f, sw[i] - 4f), block() + 6f, 12f, C.a(m.onSurface, .08f * p)) }
                     for (i in 0 until n) { val k = e(i); val c = sx[i] + sw[i] / 2
                         val col = C.mix(m.onSurfaceVariant, m.primary, k)
-                        icon(ee, i, c, top + ICON / 2, col)
-                        ee.textFit(items[i].second, c, top + ICON + 4f + lh() / 2, sw[i] - 6f, M3.T.LABEL_M, col, 0, if (k > .5f) 3 else 0) } }
+                        icon(ee, i, c, top + ic / 2, col)
+                        ee.textFit(items[i].second, c, top + ic + gapIL + lh() / 2, sw[i] - 6f, labelSp, col, 0, if (k > .5f) 3 else 0) } }
             }
             3 -> {   // dock
-                val iw = ((w - 24f - 12f) / n).coerceIn(48f, 56f); val dw = iw * n + 12f; val dx = (w - dw) / 2; val dh = dockH(); val dy = GAP_TOP
-                bandX = dx; bandW = dw; bandY = dy; bandH = dh
-                equalSlots(dx + 6f, dw - 12f)
+                val dx = bandX; val dw = bandW; val dh = bandH; val dy = bandY; val iw = (dw - 12f) / n; val r = dockR()
                 val fill = if (dark) m.surfaceContainerHighest else m.surfaceContainerHigh
-                val ccy = dy + 7f + 18f
-                g.exact { ee -> ee.rrect(dx, dy, dw, dh, 28f, fill)
+                val ccy = dy + 3f + r
+                g.exact { ee -> ee.rrect(dx, dy, dw, dh, minOf(dh / 2, 18f + 2f * u), fill)
                     val icx = dx + dw - 6f - (ind.value + .5f) * iw
-                    ee.circle(icx, ccy, 18f, m.primary)
-                    for (i in 0 until n) { val p = pk(i); if (p > .01f) ee.circle(sx[i] + sw[i] / 2, ccy, 22f, C.a(m.onSurface, .08f * p)) }
+                    ee.circle(icx, ccy, r, m.primary)
+                    for (i in 0 until n) { val p = pk(i); if (p > .01f) ee.circle(sx[i] + sw[i] / 2, ccy, r + 4f, C.a(m.onSurface, .08f * p)) }
                     for (i in 0 until n) { val k = e(i); val c = sx[i] + sw[i] / 2
                         icon(ee, i, c, ccy, C.mix(m.onSurfaceVariant, m.onPrimary, k))
-                        if (k > .01f) ee.textFit(items[i].second, c, ccy + 18f + lh() / 2, iw + 20f, M3.T.LABEL_M, C.a(m.onSurface, k), 0, 3) } }
+                        if (k > .01f) ee.textFit(items[i].second, c, ccy + r + 1f + lh() / 2, iw + 20f, labelSp, C.a(m.onSurface, k), 0, 3) } }
             }
             else -> drawGlass(g)
         }
@@ -796,22 +844,24 @@ class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, va
     // ------------------------------------------------------------------ glass looks (4–7)
     // bar geometry, laid out in measure (touch needs it before the first draw)
     private var gL = 0f; private var gW = 0f; private var gTop = 0f; private var gH = 0f; private var gRad = 0f; private var gIns = 8f; private var gSw = 0f
-    private fun notchR() = CR + NGAP
+    /** Corner radius of the glass bar now (dp; read by NavStyleTest). */
+    val cornerR: Float get() = gRad
+    private fun notchR() = circleR + NGAP
     /** Horizontal distance from the circle's centre to where the notch's shoulder meets the bar's top edge. */
     private fun notchDx(): Float { val a = notchR() + FIL; val b = FIL - DY; return kotlin.math.sqrt(a * a - b * b) }
     private fun glassLayout() {
-        val side = if (w < 360f) 12f else 16f; gW = minOf(w - side * 2, 560f); gL = (w - gW) / 2
+        gW = floatW(); gL = (w - gW) / 2
         when (st) {
-            4 -> { gTop = HUMP + 4f; gH = capH(); gRad = 26f; gIns = 8f }
-            // the light bar (28 dp) on the top edge must stay on the straight part even above the end tabs: the slots are inset so
-            // the end slot's centre is ≥ corner radius + 14 + 4 dp from the bar's end (320 dp, 5 tabs → slots 49 dp)
-            5 -> { gTop = GAP_TOP; gH = 64f; gRad = 28f; val need = gRad + 18f
-                gIns = if (n > 1) maxOf(12f, (need - gW / (2 * n)) / (1f - 1f / n)) else 12f }
+            4 -> { gTop = humpH + 3f; gH = lbH(); gRad = 18f + 4f * u; gIns = 6f + 2f * u }
+            // the light bar on the top edge must stay on the straight part even above the end tabs: the slots are inset so the
+            // end slot's centre is ≥ corner radius + half the light bar + 4 dp from the bar's end
+            5 -> { gTop = gapTop; gH = ioH(); gRad = 18f + 4f * u; val need = gRad + beamHalf + 4f; val min = 8f + 4f * u
+                gIns = if (n > 1) maxOf(min, (need - gW / (2 * n)) / (1f - 1f / n)) else min }
             // the notch (with its shoulders) must stay on the straight top edge even under the end tabs: the slots are inset so
-            // that end slot's centre is ≥ notchDx + corner radius from the bar's end (320 dp, 5 tabs → slots 48 dp)
-            6 -> { gTop = CR - DY + 4f; gH = 64f; gRad = 20f; val need = notchDx() + gRad
-                gIns = if (n > 1) maxOf(8f, (need - gW / (2 * n)) / (1f - 1f / n)) else 8f }
-            else -> { gTop = GAP_TOP; gH = capH(); gRad = 24f; gIns = 8f }
+            // that end slot's centre is ≥ notchDx + corner radius from the bar's end
+            6 -> { gTop = circleR - DY + GLOW + 1f; gH = ioH(); gRad = 16f + 2f * u; val need = notchDx() + gRad; val min = 6f + 2f * u
+                gIns = if (n > 1) maxOf(min, (need - gW / (2 * n)) / (1f - 1f / n)) else min }
+            else -> { gTop = gapTop; gH = lbH(); gRad = 18f + 2f * u; gIns = 6f + 2f * u }
         }
         gSw = (gW - 2 * gIns) / n
         for (i in 0 until n) { sw[i] = gSw; sx[i] = gL + gW - gIns - (i + 1) * gSw }
@@ -824,10 +874,7 @@ class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, va
     private var pFrom = selected.toFloat(); private var pTo = selected.toFloat(); private var pT = 1f
     /** Where the hump / cone / circle is now, in slot units. */
     var pos = selected.toFloat(); private set
-    /** Layout probes of the glass looks (read by NavStyleTest): the bar's [left, top, width, height] in local dp, the centre x of
-     *  slot [i], and the centre x of the hump / cone / circle now. */
-    val barRect: FloatArray get() = floatArrayOf(gL, gTop, gW, gH)
-    fun slotCenter(i: Int): Float = sx[i] + sw[i] / 2
+    /** Centre x of the hump / cone / circle now (layout probe for NavStyleTest). */
     val activeCx: Float get() = cAt(pos)
     private fun stepPos() {
         val tgt = selected.coerceIn(0, maxOf(0, n - 1)).toFloat()
@@ -865,13 +912,13 @@ class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, va
         .cubicTo(L + r - r * K, bot, L, bot - r + r * K, L, bot - r).close()
     /** Base width of the hump: on the straight top edge at the end tabs when it fits there; otherwise wide enough that the end
      *  tab's hump always becomes the bar's rounded end (so every resting state is one of the two clean shapes, never a blend). */
-    private fun humpBase(): Float { val fit = gSw + 2 * gIns - 2 * gRad
-        return if (fit >= 72f) minOf((gSw * 1.4f).coerceIn(72f, 104f), fit) else maxOf((gSw * 1.5f).coerceIn(72f, 104f), fit + 32f) }
+    private fun humpBase(): Float { val fit = gSw + 2 * gIns - 2 * gRad; val q = humpH / 16f   // sizes scale with the hump
+        return if (fit >= 72f * q) minOf((gSw * 1.4f).coerceIn(72f * q, 104f * q), fit) else maxOf((gSw * 1.5f).coerceIn(72f * q, 104f * q), fit + 32f * q) }
     /** Look 4: the bar with a hump centred on [c]. Each side of the hump is a smooth S (horizontal tangents at the foot and on the
      *  plateau); where the foot would run into the bar's corner, that side becomes a wall: the bar's end rises to the plateau
      *  with its own rounded corner. [e] blends the two forms continuously while the hump slides. */
     private fun humpPath(L: Float, R: Float, top: Float, bot: Float, r: Float, c: Float): Path2 {
-        val hh = HUMP; val rt = minOf(r, 18f); val wb = humpBase(); val wt = wb * .34f
+        val hh = humpH; val rt = minOf(r, 14f); val wb = humpBase(); val wt = wb * .34f
         fun lp(a: Float, b: Float, e: Float) = a + (b - a) * e
         val eL = (((L + r) - (c - wb / 2)) / 16f).coerceIn(0f, 1f); val eR = (((c + wb / 2) - (R - r)) / 16f).coerceIn(0f, 1f)
         val fA = maxOf(c - wb / 2, L + r); val pA = maxOf(c - wt / 2, fA + 2f); val sA = pA - fA
@@ -910,17 +957,16 @@ class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, va
         p.lineTo(R, top + r)
         return closeBottom(p, L, R, top, bot, r)
     }
-    /** Look 6: the bar with a concave notch of radius [notchR] around the circle at ([c], top + DY), its two shoulders rounded
-     *  with radius [FIL] (each fillet tangent to the top edge and to the notch). */
-    private fun notchPath(L: Float, R: Float, top: Float, bot: Float, r: Float, c: Float): Path2 {
+    /** Look 6: the notch's outline alone (shoulder fillet, the arc around the circle, the other fillet), open at both ends on the
+     *  top edge — stroked faintly as a groove in the glass (the glass itself is one fill, the gap included). */
+    private fun notchGroove(top: Float, c: Float): Path2 {
         val rn = notchR(); val f = FIL; val cy = top + DY; val dx = notchDx()
         fun deg(y: Float, x: Float) = Math.toDegrees(kotlin.math.atan2(y.toDouble(), x.toDouble())).toFloat()
-        val p = Path2().moveTo(L, top + r).cubicTo(L, top + r - r * K, L + r - r * K, top, L + r, top).lineTo(c - dx, top)
+        val p = Path2().moveTo(c - dx, top)
         val aL = deg(cy - (top + f), dx); arc(p, c - dx, top + f, f, -90f, aL + 90f)
         val n0 = deg(f - DY, -dx); val n1 = deg(f - DY, dx); arc(p, c, cy, rn, n0, n1 - n0)
         val aR = deg(cy - (top + f), -dx); arc(p, c + dx, top + f, f, aR, -90f - aR)
-        p.lineTo(R - r, top).cubicTo(R - r + r * K, top, R, top + r - r * K, R, top + r)
-        return closeBottom(p, L, R, top, bot, r)
+        return p
     }
 
     /** Frosted glass: the real blur of the page behind (when the backdrop was captured and the platform blurs), then the tint at its
@@ -931,27 +977,28 @@ class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, va
         ee.fillPath(p, C.a(glassTint(dark, warm), glassAlpha(dark, warm, blurred)))
         val wht = 0xFFFFFFFF.toInt()
         ee.shade(p, 0f, sheenTop, 0f, gTop + gH, intArrayOf(C.a(wht, if (dark) .07f else if (warm) .30f else .45f), C.a(wht, 0f)), floatArrayOf(0f, .7f))
-        ee.strokePath(p, 1f, if (dark) C.a(wht, .13f) else C.a(0xFF000000.toInt(), if (warm) .10f else .09f))
+        ee.strokePath(p, 1f, hairline(dark, warm))
     }
+    private fun hairline(dark: Boolean, warm: Boolean) = if (dark) C.a(0xFFFFFFFF.toInt(), .13f) else C.a(0xFF000000.toInt(), if (warm) .10f else .09f)
     private fun iconK(g: G2, i: Int, cx: Float, cy: Float, col: Int, filled: Boolean) {
         val name = items[i].first
-        if (filled && Icons.sym(name, true) != null) Icons.drawFilled(g, name, cx, cy, ICON, col) else Icons.draw(g, name, cx, cy, ICON, col, 1.75f)
+        if (filled && Icons.sym(name, true) != null) Icons.drawFilled(g, name, cx, cy, iconSize, col) else Icons.draw(g, name, cx, cy, iconSize, col, 1.75f)
     }
     private fun pressLayer(ee: G2, m: M3.Scheme) { for (i in 0 until n) { val p = pk(i); if (p > .01f) {
-        val hh = gH - 8f; ee.rrect(sx[i] + 3f, gTop + 4f, sw[i] - 6f, hh, minOf(hh / 2, 20f), C.a(m.onSurface, .08f * p)) } } }
+        val hh = gH - 8f; ee.rrect(sx[i] + 3f, gTop + 4f, sw[i] - 6f, hh, minOf(hh / 2, 18f), C.a(m.onSurface, .08f * p)) } } }
 
     private fun drawGlass(g: G2) {
         glassLayout()
         val m = M3.c; val dark = !Theme.light; val L = gL; val R = gL + gW; val top = gTop; val bot = gTop + gH; val c = cAt(pos)
-        val wht = 0xFFFFFFFF.toInt()
+        val wht = 0xFFFFFFFF.toInt(); val ic = iconSize
         g.exact { ee -> when (st) {
             4 -> {   // glass bump
-                glassBody(ee, humpPath(L, R, top, bot, gRad, c), false, top - HUMP)
+                glassBody(ee, humpPath(L, R, top, bot, gRad, c), false, top - humpH)
                 // thin accent glow line on the bar's bottom edge, brightest under the active tab, with a soft glow around it
                 // both stay on the bar's straight bottom edge: the glow shrinks near an end tab instead of spilling past the bar,
                 // and the line fades out over its last 20 dp instead of stopping while still bright
-                val spread = (gW * .30f).coerceIn(70f, 150f); val x0 = L + gRad; val x1 = R - gRad
-                ee.halo(c, bot, minOf(spread * .75f, minOf(c - x0, x1 - c) + 12f), 6f, C.a(m.primary, if (dark) .42f else .26f))
+                val spread = (gW * .30f).coerceIn(60f, 130f); val x0 = L + gRad; val x1 = R - gRad
+                ee.halo(c, bot, minOf(spread * .75f, minOf(c - x0, x1 - c) + 12f), 5f, C.a(m.primary, if (dark) .42f else .26f))
                 val lp = Path2().moveTo(x0, bot - 1.25f).lineTo(x1, bot - 1.25f).lineTo(x1, bot + .25f).lineTo(x0, bot + .25f).close()
                 val ns = 25; val cols = IntArray(ns); val stops = FloatArray(ns)
                 for (k in 0 until ns) { val t = k / (ns - 1f); val xx = x0 + (x1 - x0) * t; stops[k] = t
@@ -959,32 +1006,42 @@ class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, va
                     cols[k] = C.a(m.primary, a) }
                 ee.shade(lp, x0, bot, x1, bot, cols, stops)
                 pressLayer(ee, m)
-                val bt = top + (gH - block()) / 2; val lift = (gH - block()) / 2 + 6f   // the active icon's centre rises to 6 dp below the top edge
+                // the active icon rises into the hump (its centre ≈ 3/8 of the hump height below the bar's top edge)
+                val bt = top + (gH - block()) / 2; val lift = (gH - block()) / 2 + humpH * .375f
+                // the dot hangs under the label but stays ≥ 2.5 dp clear of the accent line on the bottom edge (font 1.3 at 320 dp)
+                val dotY = minOf(bt + block() + 2.75f, bot - 2.5f - 1.5f)
                 for (i in 0 until n) { val k = near(i); val cx = sx[i] + sw[i] / 2; val col = C.mix(m.onSurfaceVariant, m.primary, k)
-                    iconK(ee, i, cx, bt + ICON / 2 - lift * k, col, k > .5f)
-                    ee.textFit(items[i].second, cx, bt + ICON + 4f + lh() / 2, sw[i] - 6f, M3.T.LABEL_M, col, 0, if (k > .5f) 3 else 0)
-                    if (k > .01f) ee.circle(cx, bt + block() + 3f + 2f, 2f * k, C.a(m.primary, k)) }
+                    iconK(ee, i, cx, bt + ic / 2 - lift * k, col, k > .5f)
+                    ee.textFit(items[i].second, cx, bt + ic + gapIL + lh() / 2, sw[i] - 6f, labelSp, col, 0, if (k > .5f) 3 else 0)
+                    if (k > .01f) ee.circle(cx, dotY, 1.5f * k, C.a(m.primary, k)) }
             }
             5 -> {   // spotlight
                 glassBody(ee, rrPath(L, top, gW, gH, gRad), false, top)
-                val cy = top + gH / 2; val hb = minOf(64f, gSw + 8f) / 2; val cb = top + gH * .8f
-                val cone = Path2().moveTo(c - 14f, top + 1f).lineTo(c + 14f, top + 1f).lineTo(c + hb, cb).lineTo(c - hb, cb).close()
+                val cy = top + gH / 2; val hb = minOf(56f, gSw + 8f) / 2; val cb = top + gH * .8f; val bh = beamHalf
+                val cone = Path2().moveTo(c - bh, top + 1f).lineTo(c + bh, top + 1f).lineTo(c + hb, cb).lineTo(c - hb, cb).close()
                 ee.shade(cone, c, top + 1f, c, cb, intArrayOf(C.a(m.primary, if (dark) .34f else .24f), C.a(m.primary, if (dark) .10f else .07f), C.a(m.primary, 0f)), floatArrayOf(0f, .45f, 1f))
-                ee.rrect(c - 22f, cy - 22f, 44f, 44f, 14f, C.a(m.primary, if (dark) .18f else .11f))
+                val sq = minOf(gH - 12f, 36f + 4f * u); ee.rrect(c - sq / 2, cy - sq / 2, sq, sq, 12f + 2f * u, C.a(m.primary, if (dark) .18f else .11f))
                 pressLayer(ee, m)
-                ee.halo(c, top, 30f, 7f, C.a(m.primary, if (dark) .55f else .38f))
-                ee.rrect(c - 14f, top - 1.5f, 28f, 3f, 1.5f, if (dark) C.mix(m.primary, wht, .35f) else m.primary)
+                ee.halo(c, top, bh + 14f, 6f, C.a(m.primary, if (dark) .55f else .38f))
+                ee.rrect(c - bh, top - 1.5f, bh * 2, 3f, 1.5f, if (dark) C.mix(m.primary, wht, .35f) else m.primary)
                 val act = if (dark) m.onPrimaryContainer else m.primary
                 for (i in 0 until n) { val k = near(i); iconK(ee, i, sx[i] + sw[i] / 2, cy, C.mix(m.onSurfaceVariant, act, k), k > .5f) }
             }
             6 -> {   // floating circle in a notch
-                glassBody(ee, notchPath(L, R, top, bot, gRad, c), false, top)
+                // one glass fill for the bar AND the gap between the circle and the notch (the plain rounded bar: the circle covers
+                // its own part), so the notch region is frosted like the rest — real blur where the platform blurs, the 95 % fill
+                // elsewhere — with no second fill meeting the first (no seam); the bar's hairline keeps its straight top edge, and
+                // the notch stays visible as a faint groove line in the glass
+                val bar = rrPath(L, top, gW, gH, gRad)
+                glassBody(ee, bar, false, top)
+                ee.strokePath(notchGroove(top, c), 1f, C.a(hairline(dark, false), .7f))
                 pressLayer(ee, m)
-                val cy = top + DY
-                ee.halo(c, cy + 3f, CR + 16f, CR + 16f, C.a(m.primary, if (dark) .40f else .28f))
-                ee.circle(c, cy, CR, m.primary)
-                ee.shade(circlePath(c, cy, CR), c, cy - CR, c, cy + CR, intArrayOf(C.a(wht, if (dark) .22f else .20f), C.a(wht, 0f)), floatArrayOf(0f, .6f))
-                ee.strokeCircle(c, cy, CR - .5f, 1f, C.a(wht, if (dark) .30f else .28f))
+                val cy = top + DY; val cr = circleR
+                // compact halo: full strength at the circle's edge, smooth (smoothstep) falloff to nothing 6 dp beyond it
+                ee.halo(c, cy, cr + GLOW, cr + GLOW, C.a(m.primary, if (dark) .36f else .22f), cr / (cr + GLOW))
+                ee.circle(c, cy, cr, m.primary)
+                ee.shade(circlePath(c, cy, cr), c, cy - cr, c, cy + cr, intArrayOf(C.a(wht, if (dark) .22f else .20f), C.a(wht, 0f)), floatArrayOf(0f, .6f))
+                ee.strokeCircle(c, cy, cr - .5f, 1f, C.a(wht, if (dark) .30f else .28f))
                 val rest = top + gH / 2
                 for (i in 0 until n) { val k = near(i, 1.6f); iconK(ee, i, sx[i] + sw[i] / 2, rest + (cy - rest) * k, C.mix(m.onSurfaceVariant, m.onPrimary, k), k > .5f) }
             }
@@ -994,24 +1051,31 @@ class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, va
                 val ink = if (dark) M3.Min.WARM_INK_D else M3.Min.WARM_INK_L
                 val bt = top + (gH - block()) / 2
                 for (i in 0 until n) { val k = near(i); val cx = sx[i] + sw[i] / 2; val col = C.mix(ink, m.primary, k)
-                    iconK(ee, i, cx, bt + ICON / 2, col, k > .5f)
-                    ee.textFit(items[i].second, cx, bt + ICON + 4f + lh() / 2, sw[i] - 6f, M3.T.LABEL_M, col, 0, if (k > .5f) 3 else 0) }
+                    iconK(ee, i, cx, bt + ic / 2, col, k > .5f)
+                    ee.textFit(items[i].second, cx, bt + ic + gapIL + lh() / 2, sw[i] - 6f, labelSp, col, 0, if (k > .5f) 3 else 0) }
             }
         } }
     }
     private fun slotAt(x: Float): Int { for (i in 0 until n) if (x >= sx[i] && x < sx[i] + sw[i]) return i
-        // inside the bar but beside the slots (the glass looks' end insets): the nearest end slot
-        return if (n == 0) -1 else if (x >= sx[0] + sw[0]) 0 else if (x < sx[n - 1]) n - 1 else -1 }
+        if (n == 0) return -1
+        // inside the bar but beside the slots (the floating / glass looks' end insets): the nearest end slot; on a flat bar only
+        // within 16 dp of the row (on a wide window the empty bar beside the centred row selects nothing)
+        val lim = if (st == 1 || st == 2) 16f else Float.MAX_VALUE
+        return if (x >= sx[0] + sw[0] && x - (sx[0] + sw[0]) <= lim) 0 else if (x < sx[n - 1] && sx[n - 1] - x <= lim) n - 1 else -1 }
     private fun inBand(x: Float, y: Float): Boolean {
-        if (x >= bandX && x <= bandX + bandW && y >= bandY - 4f && y <= bandY + bandH + 8f) return true
+        // a little slack above (4 dp) and below (8 dp) the bar; on the glass looks never the node's own top / bottom edge rows,
+        // which belong to the page running under them
+        val up = if (seeThrough) minOf(4f, maxOf(0f, bandY - 1.5f)) else 4f; val dn = if (seeThrough) minOf(8f, maxOf(0f, h - bandY - bandH - 1.5f)) else 8f
+        if (x >= bandX && x <= bandX + bandW && y >= bandY - up && y <= bandY + bandH + dn) return true
         if (!seeThrough) return false
         val c = cAt(pos)   // the raised hump / lifted circle of the active tab belongs to it
-        return when (st) { 4 -> abs(x - c) <= gSw / 2 && y >= gTop - HUMP && y <= bandY + bandH; 6 -> kotlin.math.hypot(x - c, y - (gTop + DY)) <= CR + 4f; else -> false }
+        return when (st) { 4 -> abs(x - c) <= gSw / 2 && y >= gTop - humpH && y <= bandY + bandH; 6 -> kotlin.math.hypot(x - c, y - (gTop + DY)) <= circleR + 4f; else -> false }
     }
     /** Glass looks: only the bar (and the active hump / circle) takes touches — the transparent band around it belongs to the page,
      *  which runs under these looks. The opaque looks keep the whole node as before. */
     override fun hit(px: Float, py: Float): Boolean = px >= 0 && py >= 0 && px <= w && py <= h && (!seeThrough || inBand(px, py))
     override fun onTouch(e: TouchEvent): Boolean {
+        if (!seeThrough && w > 0f) plainLayout()
         val inside = inBand(e.x, e.y)
         when (e.type) {
             Ev.DOWN -> { if (!inside) return false; pressIdx = slotAt(e.x) }
