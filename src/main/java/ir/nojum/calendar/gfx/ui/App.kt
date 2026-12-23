@@ -85,6 +85,7 @@ class NojumApp(val host: UiHost) : UiSurface {
     }
     private val pages = ArrayList<Page>()
     private var closing: Page? = null
+    private var primedTab = -1
     /** v13.1.6 perf: a page (opening, open or closing) or a dialog / sheet is over the sections — the home scene holds a still frame. */
     val sectionCovered: Boolean get() = pages.isNotEmpty() || closing != null || dialogs.isNotEmpty()
     /** Id of the feature page on top, or null when a section is showing. */
@@ -218,6 +219,9 @@ class NojumApp(val host: UiHost) : UiSurface {
             // v13.1.6 tab fade-through (M3): the outgoing tab fades out over the first 35 %, then the incoming tab fades in IN PLACE
             // (no translation, no scale → nothing on it moves after it appears). perf: one tab per frame, drawn 1:1 — the earlier
             // overlapping crossfade with a 96 % scale on the outgoing tab drew two whole tabs per frame, one of them resampled.
+            // the incoming tab is drawn once (invisible) on the transition's first frame, so its first-render work (lazy layers,
+            // textures) happens at the tap — as before — and not in the middle of the fade
+            if (primedTab != current) { primedTab = current; g.save(); g.alphaLayer(0f); sv.draw(g); g.restore() }
             if (t < .35f) screens[prev]?.let { p -> g.save(); g.alphaLayer(1f - t / .35f); p.draw(g); g.restore() }
             else { val inA = ((t - .35f) / .65f).coerceIn(0f, 1f); g.save(); g.alphaLayer(inA * (2f - inA)); sv.draw(g); g.restore() }
         } else sv.draw(g)
