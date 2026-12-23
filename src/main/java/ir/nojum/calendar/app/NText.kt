@@ -91,7 +91,7 @@ object NText {
         val iT = id(ctx, "s_title"); val iS = id(ctx, "s_sub")
         small.setTextViewText(iT, NFont.dig(P, nb(title))); small.setTextViewText(iS, NFont.dig(P, o.body.firstOrNull()?.let { nb(it) } ?: o.fields.joinToString(" ${o.sep} ") { ir.nojum.calendar.gfx.ui.NoBreak.unit(it) }))
         st(small, iT, TITLE_SP); st(small, iS, BODY_SP)
-        if (f != 2 && kv.int("notif.render", 0) == 1) try {   // v13.1.2: picture body only on request — default = system text colours
+        if (f != 2 && ir.nojum.calendar.gfx.ui.Notif13.render(kv) == 1) try {   // v13.1.2: picture body only on request — default = system text colours
             val bmp = alertBitmap(ctx, o, f, k, gr, acc, ty.glyph)
             val lay = when (ir.nojum.calendar.gfx.ui.NotifTypes.align(kv, m.type)) { 1 -> "n14_img_c"; 2 -> "n14_img_l"; else -> "n14_img_r" }
             val img = RemoteViews(ctx.packageName, ctx.resources.getIdentifier(lay, "layout", ctx.packageName))

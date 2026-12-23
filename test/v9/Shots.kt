@@ -57,6 +57,22 @@ object Shots {
                 "ptap" -> { val x = a[1].toFloat(); val y = a[2].toFloat(); app.touch(TouchEvent(Ev.DOWN, x, y, Ui.now)); frame(50)
                     val t0 = System.nanoTime(); app.touch(TouchEvent(Ev.UP, x, y, Ui.now)); Ui.now += 16; Ui.dt = .016f; val gg = g(); app.draw(gg); gg.g2.dispose()
                     println("perf tap ${a.getOrElse(3) { "$x,$y" }} ui=${"%.2f".format((System.nanoTime() - t0) / 1e6)}ms") }
+                // v13.1.6 perf: per-frame cost DURING an animation. args: kind arg [label]; kinds: tab <i> (crossfade+scale), open <id> (container
+                // transform from a card's bounds), tap <x,y> (tap + whatever animates after it: day sheet spring, press feedback), press <x,y>
+                // (finger held: 0.97 press scale), roll (clock +60 s: countdown roll / progress glide). Times 40 frames from the trigger.
+                "panim" -> { val kind = a[1]; val arg = a.getOrElse(2) { "" }; val n = 40; val ts = LongArray(n)
+                    fun xy() = arg.split(',').let { it[0].toFloat() to it[1].toFloat() }
+                    var held: Pair<Float, Float>? = null
+                    when (kind) {
+                        "tab" -> app.select(arg.toInt())
+                        "open" -> { Ui.tapRect[0] = 16f; Ui.tapRect[1] = 260f; Ui.tapRect[2] = app.w - 32f; Ui.tapRect[3] = 120f; Ui.tapAt = Ui.now; app.openFeature(arg) }
+                        "tap" -> { val (x, y) = xy(); app.touch(TouchEvent(Ev.DOWN, x, y, Ui.now)); app.touch(TouchEvent(Ev.UP, x, y, Ui.now + 60)) }
+                        "press" -> { val (x, y) = xy(); held = x to y; app.touch(TouchEvent(Ev.DOWN, x, y, Ui.now)) }
+                        "roll" -> { Ui.now += 60_000L }
+                    }
+                    for (i in 0 until n) { val t0 = System.nanoTime(); Ui.now += 16; Ui.dt = .016f; val gg = g(); app.draw(gg); gg.g2.dispose(); ts[i] = System.nanoTime() - t0 }
+                    held?.let { (x, y) -> app.touch(TouchEvent(Ev.CANCEL, x, y, Ui.now)) }
+                    val r = ts.copyOf(); r.sort(); println("perf anim ${a.getOrElse(3) { kind }} frames=$n avg=${"%.2f".format(r.average() / 1e6)}ms p50=${"%.2f".format(r[n / 2] / 1e6)}ms p95=${"%.2f".format(r[(n * 95) / 100] / 1e6)}ms max=${"%.2f".format(r[n - 1] / 1e6)}ms (JVM/AWT software render)") }
                 "placekb" -> { ir.nojum.calendar.gfx.ui.feat.FPick.place(app) {}; frame(500) }   // v12.3 #136: in-app keyboard place dialog
                 "open" -> app.openFeature(a[1])
                 "setgroup" -> SettingsScreen.openGroup(app, a[1])   // v13.1.6: a settings group page

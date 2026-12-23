@@ -275,7 +275,7 @@ object Theme {
         seasonClean = clean && kv.bool("theme.seasonAuto", false)
         // v13: the clean (M3) scheme is generated from one seed — the theme studio's accent, else the season's accent, else the
         // wallpaper (dynamic colour) or the fallback seed
-        M3.userSeed = if (!clean) 0 else if (customAccent != 0) customAccent else if (seasonClean) preset.accent else 0
+        M3.userSeed = if (!clean) 0 else if (customAccent != 0) customAccent else if (seasonClean || presetIdx != 0) preset.accent else 0   // v13.1.6 settings gate: «پوسته» (preset) now seeds the M3 scheme too (it did nothing in the default style)
         SeasonFx.configure(kv)
         try { ir.nojum.calendar.gfx.ui.occasion.OccasionFx.configure(kv) } catch (_: Throwable) {}
     }

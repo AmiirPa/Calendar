@@ -176,7 +176,7 @@ object Notifier {
         // v13.1.2 (owner, top priority): the date notification is drawn with SYSTEM text (TextAppearance.Material.Notification.*, no
         // hard-coded ink) so it is readable on every shade — light, dark, translucent/blurred. The picture card (Notif13A, own colours
         // on an opaque card) runs only when the user picks «نمایش تصویری» (notif.render = 1).
-        try { if (kv.int("notif.render", 0) == 1 && Notif13A.post(ctx, s, force)) { StatusItems.post(ctx, s, Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id), System.currentTimeMillis()); return } }
+        try { if (ir.nojum.calendar.gfx.ui.Notif13.render(kv) == 1 && Notif13A.post(ctx, s, force)) { StatusItems.post(ctx, s, Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id), System.currentTimeMillis()); return } }
         catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "notif13", t) }
         val now = System.currentTimeMillis()
         val t = Providers.today.today(now, s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id)
@@ -228,7 +228,7 @@ object Notifier {
         // ---- v12 (default): STANDARD notification. Collapsed = the system's own title/text row; expanded = notif12_big.xml
         // (system text appearances, wrap_content rows, autosizing prayer cells, a system-ticked Chronometer). No bitmaps, so
         // nothing is cropped or scaled by One UI and the phone's font size / light-dark shade are respected.
-        if (kv.int("notif.render", 0) == 0 || kv.int("n12.style", 0) == 0) try {
+        if (ir.nojum.calendar.gfx.ui.Notif13.render(kv) == 0 || kv.int("n12.style", 0) == 0) try {
             val z = AppZone.of(s); val d0 = java.time.Instant.ofEpochMilli(now).atZone(z).toLocalDate()
             val pts = try { PrayerPlan.times(s, now).filter { java.time.Instant.ofEpochMilli(it.second).atZone(z).toLocalDate() == d0 && it.first.name in setOf("FAJR", "SUNRISE", "DHUHR", "SUNSET", "MAGHRIB", "ISHA", "MIDNIGHT") }   // #70: «غروب» added
                 .map { Triple(NotifV8.SHORT[it.first.name] ?: it.first.titleFa, DateFmt.digits(Alerts.fmt(it.second)), it.second) } } catch (_: Throwable) { emptyList() }

@@ -320,7 +320,7 @@ object Notif6Page : FPage() {
         out += FW.hero("اعلان تاریخ", "هر تغییر همان لحظه روی اعلان اعمال می‌شود", "bell", Theme.accent)
         // v13.1.2: system text (default) reads on every shade; the picture card is an option with its own opaque background
         out += FW.card(FW.title("شیوه‌ی نمایش اعلان‌ها", "«متن سیستمی» رنگ نوشته را خود گوشی تعیین می‌کند و در سایه‌ی روشن، تیره و شیشه‌ای همیشه خواناست"),
-            Seg(listOf("متن سیستمی (خوانا)", "نمایش تصویری"), kv.int("notif.render", 0)) { ch("notif.render", it); app.host.rescheduleAlerts() })
+            Seg(listOf("متن سیستمی (خوانا)", "نمایش تصویری"), ir.nojum.calendar.gfx.ui.Notif13.render(kv)) { ch("notif.render", it); app.host.rescheduleAlerts() })
         if (m != null) {
             out += FW.title("پیش‌نمایش زنده", "بسته و باز — همان تصویری که روی گوشی رسم می‌شود")
             for (exp in listOf(false, true)) out += object : Node() {

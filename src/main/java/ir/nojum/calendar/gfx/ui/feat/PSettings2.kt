@@ -72,7 +72,9 @@ object NotifCenterPage : FPage() {
         this.app = app; val s = app.s
         val out = ArrayList<Node>()
         val kv = s.kv
-        fun ch(k: String, items: List<String>, def: Int) = SelChips(items, kv.int(k, def), Theme.accent, 12.5f) { kv.put(k, it); app.host.rescheduleAlerts(); refresh() }
+        // v13.1.6 settings gate: these rows set the current renderer — the newer per-renderer value is cleared so this choice applies
+        val newer = mapOf("notif.align" to "n12.align", "notif.size" to "n12.size", "notif.mode2" to "notif.render", "notif.bg" to "nt.bg")
+        fun ch(k: String, items: List<String>, def: Int) = SelChips(items, kv.int(k, def), Theme.accent, 12.5f) { kv.put(k, it); newer[k]?.let { n -> kv.put(n, null) }; app.host.rescheduleAlerts(); refresh() }
         out += FW.card(FW.title("اعلان‌بار (اعلان دائمی تاریخ)"),
             ListItem("نمایش در نوار اعلان و صفحه‌ی قفل", null, "bell", trailing = Switch(s.ongoingNotification) { s.ongoingNotification = it; app.host.rescheduleAlerts() }),
             FW.title("تقویم‌های نمایش‌داده‌شده"),

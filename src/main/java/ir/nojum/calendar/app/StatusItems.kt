@@ -37,13 +37,16 @@ object StatusItems {
     private fun glyphText(kind: Int, t: TodayInfo): String = when (kind) { 3 -> StatusBar.weekdayShort(t.weekday); 1 -> "${t.hijri.d}"; 2 -> "${t.gregorian.d}"; else -> "${t.jalali.d}" }
     fun icon(ctx: Context, kv: KV, kind: Int, t: TodayInfo): Icon = when (kind) {
         3 -> StatusBmp.textIcon(ctx, StatusBar.weekdayShort(t.weekday))
-        1 -> StatusBmp.icon(ctx, t.hijri.d, fa(kv), weight(kv))
-        2 -> StatusBmp.icon(ctx, t.gregorian.d, fa(kv), weight(kv))
-        else -> StatusBmp.icon(ctx, t.jalali.d, fa(kv), weight(kv))
+        1 -> mainShape(ctx, kv, t.hijri.d, t.hijri.m) ?: StatusBmp.icon(ctx, t.hijri.d, fa(kv), weight(kv))
+        2 -> mainShape(ctx, kv, t.gregorian.d, t.gregorian.m) ?: StatusBmp.icon(ctx, t.gregorian.d, fa(kv), weight(kv))
+        else -> mainShape(ctx, kv, t.jalali.d, t.jalali.m) ?: StatusBmp.icon(ctx, t.jalali.d, fa(kv), weight(kv))
     }
-    fun mainIcon(ctx: Context, s: Settings, t: TodayInfo): Icon = icon(ctx, s.kv, enabled(s.kv).first(), t)
+    /** v13.1.6: shaped / app-symbol day icon when the user picked one (StatusIcon.shapeFor), else null (packaged digits). */
+    fun mainShape(ctx: Context, kv: KV, day: Int, month: Int): Icon? = try { when (val sh = ir.nojum.calendar.gfx.ui.StatusIcon.shapeFor(kv)) {
+        null -> null; -1 -> Notifier.appIcon(ctx); else -> Icon.createWithBitmap(Notifier.dayIconBitmap(ctx, day, month, sh)) } } catch (t: Throwable) { null }
+    fun mainIcon(ctx: Context, s: Settings, t: TodayInfo): Icon = icon(ctx, s.kv, ir.nojum.calendar.gfx.ui.StatusBar.mainKind(s.kv), t)
     /** Part of the main notification's signature that depends on its icon. */
-    fun mainSig(kv: KV, t: TodayInfo): String { val k = enabled(kv).first(); return "i$k:${glyphText(k, t)}:${fa(kv)}:${weight(kv)}" }
+    fun mainSig(kv: KV, t: TodayInfo): String { val k = ir.nojum.calendar.gfx.ui.StatusBar.mainKind(kv); return "i$k:${glyphText(k, t)}:${fa(kv)}:${weight(kv)}:${ir.nojum.calendar.gfx.ui.StatusIcon.shapeFor(kv)}" }
 
     fun post(ctx: Context, s: Settings, t: TodayInfo, now: Long) {
         val kv = s.kv; val nm = ctx.getSystemService(NotificationManager::class.java)

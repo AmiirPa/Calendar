@@ -172,7 +172,7 @@ class DateService : Service() {
         val jdn = ir.nojum.calendar.cal.CalMath.jdnOfMillis(System.currentTimeMillis(), off); val j = ir.nojum.calendar.cal.Jalali.fromJdn(jdn)
         val fa = when (kv.int("notif.iconDigits", 0)) { 1 -> true; 2 -> false; else -> Fa.persian }
         return (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, Notifier.CH_TODAY) else @Suppress("DEPRECATION") Notification.Builder(this))
-            .setSmallIcon(StatusBmp.icon(this, j.day, fa, kv.int("notif.iconStyle", 1).let { if (it == 6) 1 else it }))
+            .setSmallIcon(StatusItems.mainShape(this, kv, j.day, j.month) ?: StatusBmp.icon(this, j.day, fa, kv.int("notif.iconStyle", 1).let { if (it == 6) 1 else it }))
             .setContentTitle("${Fa.weekdays[ir.nojum.calendar.cal.CalMath.weekdaySat0(jdn)]} ${Fa.d(j.day)} ${Fa.months[j.month - 1]} ${Fa.d(j.year)}")
             .setOngoing(true).setShowWhen(false).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_STATUS).setSortKey("0nojum.date")
             .also { b -> NFont.plain(this, b, "${Fa.weekdays[ir.nojum.calendar.cal.CalMath.weekdaySat0(jdn)]} ${Fa.d(j.day)} ${Fa.months[j.month - 1]} ${Fa.d(j.year)}", "") }.build()

@@ -81,7 +81,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         // review 1-H1 (ui.startPage): a cold start without a deep link opens the chosen start page
         val deep = intent?.hasExtra("open") == true || intent?.hasExtra("fullText") == true
         handleOpen(intent)
-        if (savedInstanceState == null && !deep) kv.str("ui.startPage", "").takeIf { it.isNotEmpty() }?.let { p -> try { if (app?.hasFeature(p) == true) app?.openFeature(p); Unit } catch (t: Throwable) { Log.w(NjApp.TAG, "start page", t) } }
+        if (savedInstanceState == null && !deep) try { app?.openStartPage() } catch (t: Throwable) { Log.w(NjApp.TAG, "start page", t) }   // v13.1.6: logic in NojumApp (settings gate runs it)
         applyNightFilter()
         if (ir.nojum.calendar.gfx.ui.Simple.on) initTts()
         // v13.1.2: a cold start opens NO dialog or sheet (fresh install and upgrades alike) — see LaunchPolicy

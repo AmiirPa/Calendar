@@ -27,9 +27,25 @@ object Notif13 {
     val BGS = intArrayOf(0, 0xFF1F2152.toInt(), 0xFF14213D.toInt(), 0xFF0F3D3A.toInt(), 0xFF4A1D2F.toInt(), 0xFF1E1E22.toInt(), 0xFFF4ECD8.toInt(), 0xFFE9EEF8.toInt(), -1)
     /** #109: default = «پیش‌فرض گوشی» (0: no custom background, the shade's own surface + text colours). The old default 1 «نیلی شب»
      *  (the navy card) stays selectable; users still on it from the old default are migrated once (nt.bg.m109). */
+    /** v13.1.6 settings gate: the «اعلان‌بار» page's older rows (text size / alignment / style) drive the current renderer unless the
+     *  newer per-renderer setting was chosen (they used to feed only the retired artwork paths, so they did nothing). */
+    fun legacySize(kv: KV): Float = when (kv.int("notif.size", 1)) { 0 -> .9f; 2 -> 1.15f; 3 -> 1.3f; else -> 1f }
+    /** 0 system text (default), 1 picture — «سبک اعلان» «طرح گرافیکی» (notif.mode2 = 2) selects the picture renderer when notif.render is unset. */
+    @JvmStatic fun render(kv: KV): Int = kv.int("notif.render", if (kv.int("notif.mode2", 1) == 2) 1 else 0)
+    /** v8 merged card: everything lives in the date notification (n12.style 0 = standard renderer, or n8.mode 1 = merged). */
+    @JvmStatic fun mergedCard(kv: KV): Boolean = kv.int("n12.style", 0) == 0 || kv.int("n8.mode", 1) == 1
+    /** The user's own salawat recording (sal.file), or null when none is chosen / the file is gone (then only the text is posted). */
+    @JvmStatic fun salawatFile(kv: KV): String? = kv.str("sal.file", "").takeIf { it.isNotEmpty() && java.io.File(it).exists() && kv.bool("sal.play", true) }
+    /** Snoozed alerts «snooze.items»: one per line «atMs|nid|key|f0..f7» (fields %-escaped); parsed here so it is testable off-device. */
+    class Snooze(val at: Long, val nid: Int, val key: String, val f: List<String>)
+    private fun su(x: String) = x.replace("%0A", "\n").replace("%7C", "|").replace("%25", "%")
+    @JvmStatic fun snoozes(kv: KV): List<Snooze> = kv.str("snooze.items", "").split('\n').filter { it.isNotBlank() }.mapNotNull { l -> val p = l.split('|')
+        if (p.size < 11) null else Snooze(p[0].toLongOrNull() ?: return@mapNotNull null, p[1].toIntOrNull() ?: 0, su(p[2]), p.drop(3).map { su(it) }) }
     fun bgSetting(kv: KV): Int {
-        if (!kv.bool("nt.bg.m109", false)) { if (kv.int("nt.bg", 1) == 1) kv.put("nt.bg", 0); kv.put("nt.bg.m109", true) }
-        return kv.int("nt.bg", 0).coerceIn(0, BGS.size - 1)
+        if (!kv.bool("nt.bg.m109", false)) { if (kv.int("nt.bg", -1) == 1) kv.put("nt.bg", 0); kv.put("nt.bg.m109", true) }
+        // v13.1.6 settings gate: «پس‌زمینه» of the «اعلان‌بار» page (notif.bg: 0 system · 1 dark · 2 theme colour · 3 starry night) applies when nt.bg is unset
+        val legacy = when (kv.int("notif.bg", -1)) { 1 -> 5; 2 -> BGS.size - 1; 3 -> 1; else -> 0 }
+        return kv.int("nt.bg", legacy).coerceIn(0, BGS.size - 1)
     }
     val BG_NAMES = listOf("پیش‌فرض گوشی", "نیلی شب", "سرمه‌ای", "زمردی", "شرابی", "زغالی", "کرم روشن", "مه‌آبی روشن", "رنگ برنامه")
 
@@ -39,15 +55,15 @@ object Notif13 {
               val src: Boolean = false, val nextLine: Boolean = false)
 
     fun cfg(kv: KV): Cfg = Cfg(
-        kv.int("nt.layout", 1).coerceIn(0, 2), kv.int("n12.font", 0).coerceIn(0, 2), kv.float("n12.size", 1f).coerceIn(.8f, 1.4f),
-        kv.int("n12.align", 0).coerceIn(0, 2), bgSetting(kv), kv.bool("nt.chrono", false), kv.bool("nt.vcolors", true),
+        kv.int("nt.layout", 1).coerceIn(0, 2), kv.int("n12.font", 0).coerceIn(0, 2), kv.float("n12.size", legacySize(kv)).coerceIn(.8f, 1.4f),
+        kv.int("n12.align", kv.int("notif.align", 0)).coerceIn(0, 2), bgSetting(kv), kv.bool("nt.chrono", false), kv.bool("nt.vcolors", true),
         kv.bool("nt.verdict", false), kv.bool("notif.prayerRow", true), kv.bool("notif.moon", false), kv.bool("notif.occasion", true),
         kv.bool("notif.sun", false), kv.bool("notif.countdown", true), kv.bool("notif.weekday", true),
         kv.bool("notif.cal.j", true), kv.bool("notif.cal.h", true), kv.bool("notif.cal.g", true), kv.int("notif.primary", 0).coerceIn(0, 2),
         kv.bool("notif.holidayRed", true), kv.bool("nt.fgs", false), Sources.on(kv, "notif"), kv.bool("notif.nextLine", false))
 
     /** Every key that changes what is posted. Part of the post signature → a changed setting can never be skipped as «same». */
-    val KEYS = listOf("nt.layout", "n12.font", "n12.size", "n12.align", "nt.bg", "nt.chrono", "nt.vcolors", "nt.verdict", "notif.prayerRow", "notif.moon",
+    val KEYS = listOf("notif.align", "notif.size", "notif.bg", "notif.mode2", "notif.render", "nt.layout", "n12.font", "n12.size", "n12.align", "nt.bg", "nt.chrono", "nt.vcolors", "nt.verdict", "notif.prayerRow", "notif.moon",
         "notif.occasion", "notif.sun", "notif.countdown", "notif.weekday", "notif.cal.j", "notif.cal.h", "notif.cal.g", "notif.primary", "notif.holidayRed",
         "nt.fgs", "ui.faDigits", "ui.digits", "terms.plain", "fmt.h12", "fmt.j", "fmt.h", "fmt.g", "fmt.wd", "notif.iconStyle", "notif.iconDigits", "notif.iconCal", "fmt.wdigits", "font.custom", "notif.tmrw", "notif.tmrwHour", "src.show", "src.notif", "notif.nextLine", "ui.simple")   // #103: app font / notif digits re-post live
     fun sig(kv: KV): String = KEYS.joinToString(",") { it + "=" + (kv.raw(it) ?: "") }

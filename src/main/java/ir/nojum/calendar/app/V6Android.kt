@@ -76,7 +76,7 @@ object Notif6 {
         V6Android.bindNight(ctx)
         // v12.0.3: at most ONE persistent Nojum notification — with the standard date notification (default) or the merged card, the
         // separate v6 cards (prayer columns / events / qamar) are never posted
-        if (kv.int("n12.style", 0) == 0 || kv.int("n8.mode", 1) == 1) {   // v8 merged card: everything lives in the date notification
+        if (ir.nojum.calendar.gfx.ui.Notif13.mergedCard(kv)) {   // v8 merged card: everything lives in the date notification
             nm.cancel(ID_PRAYER); nm.cancel(ID_EVENTS); nm.cancel(ID_QAMAR); feat(); V6Hooks.prepare?.invoke(s); scheduleNext(ctx, kv, true); return }
         channels(ctx); feat(); V6Hooks.prepare?.invoke(s); V6Android.install(ctx)
         val st = V6Android.style(kv); val d = ctx.resources.displayMetrics.density

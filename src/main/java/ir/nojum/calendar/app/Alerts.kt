@@ -296,8 +296,7 @@ object Alerts {
     private fun e(x: String) = x.replace("%", "%25").replace("|", "%7C").replace("\n", "%0A")
     private fun u(x: String) = x.replace("%0A", "\n").replace("%7C", "|").replace("%25", "%")
     class Snz(val at: Long, val nid: Int, val key: String, val f: List<String>)
-    fun snoozes(kv: ir.nojum.calendar.gfx.ui.KV): List<Snz> = kv.str("snooze.items", "").split('\n').filter { it.isNotBlank() }.mapNotNull { l -> val p = l.split('|')
-        if (p.size < 11) null else Snz(p[0].toLongOrNull() ?: return@mapNotNull null, p[1].toIntOrNull() ?: 0, u(p[2]), p.drop(3).map { u(it) }) }
+    fun snoozes(kv: ir.nojum.calendar.gfx.ui.KV): List<Snz> = ir.nojum.calendar.gfx.ui.Notif13.snoozes(kv).map { Snz(it.at, it.nid, it.key, it.f) }
     private fun saveSnoozes(kv: ir.nojum.calendar.gfx.ui.KV, l: List<Snz>) = kv.put("snooze.items", l.joinToString("\n") { z -> (listOf(z.at.toString(), z.nid.toString(), e(z.key)) + z.f.map { e(it) }).joinToString("|") })
     /** Handles a tap on a notification action (runs in the receiver; no ephemerides needed). */
     fun onAction(ctx: Context, it: Intent) {

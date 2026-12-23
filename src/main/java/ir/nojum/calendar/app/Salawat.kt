@@ -27,7 +27,7 @@ object Salawat {
     fun fire(ctx: Context, s: Settings, at: Long, slot: Int) {
         if (!s.kv.bool("sal.on", false)) return
         Alerts.postT(ctx, Alerts.ID_SAL, NotifTypes.Msg("salawat", SalawatText.TITLE, "صلوات", "", SalawatText.ARABIC, "", SalawatText.SOURCE_SHORT, at))
-        val f = s.kv.str("sal.file", "")
-        if (s.kv.bool("sal.play", true) && f.isNotEmpty() && java.io.File(f).exists()) AdhanService.startFile(ctx, SalawatText.TITLE, "پخش صوت انتخابی شما", f)
+        val f = ir.nojum.calendar.gfx.ui.Notif13.salawatFile(s.kv)
+        if (f != null) AdhanService.startFile(ctx, SalawatText.TITLE, "پخش صوت انتخابی شما", f)
     }
 }

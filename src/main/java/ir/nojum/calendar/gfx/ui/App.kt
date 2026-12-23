@@ -145,6 +145,8 @@ class NojumApp(val host: UiHost) : UiSurface {
     /** Applies every persisted preference to the theme and the data layer. */
     /** v13.1 instant apply: called (debounced) after any appearance / calendar / format setting is written. */
     fun liveApply() { Ui.cacheGen++; restyle() }
+    /** review 1-H1 (ui.startPage): a cold start without a deep link opens the chosen start page. Returns the page opened, or null. */
+    fun openStartPage(): String? { val p = s.kv.str("ui.startPage", ""); if (p.isEmpty() || !hasFeature(p)) return null; openFeature(p); return p }
     fun applyPrefs() {
         Sources.kv = s.kv
         Theme.load(s); bg.animate = s.particles && s.animIntensity > 0.01f

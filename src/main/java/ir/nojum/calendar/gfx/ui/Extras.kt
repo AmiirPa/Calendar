@@ -27,6 +27,13 @@ object StatusIcon {
     val NAMES = listOf("دایره توخالی", "دایره توپر", "مربع توخالی", "مربع توپر", "مربع گرد توخالی", "مربع گرد توپر",
         "شش‌ضلعی توخالی", "شش‌ضلعی توپر", "لوزی توپر", "شمسه‌ی هشت‌پر", "فقط عدد درشت", "عدد با خط زیر", "برگ تقویم", "روز و ماه")
     fun filled(shape: Int) = shape in setOf(1, 3, 5, 7, 8, 9)
+    /** v13.1.6 settings gate: the status-bar day icon the «سبک نماد» / «شکل‌های پویا» / «منبع نماد» rows ask for. null = packaged digits
+     *  (styles 0–2, vector source: the One UI-safe default); -1 = the app symbol only (style 7); else a [path] shape drawn as a bitmap
+     *  (3 ring, 4 filled circle, 5 filled rounded square, 6 the chosen dynamic shape, or «رسم پویا» with plain digits). Styles 3–7 and
+     *  the dynamic shapes used to fall back to bold digits, so those choices did nothing. */
+    fun shapeFor(kv: KV): Int? = when (kv.int("notif.iconStyle", 1)) {
+        3 -> 0; 4 -> 1; 5 -> 5; 6 -> kv.int("notif.iconShape", 10).coerceIn(0, NAMES.size - 1); 7 -> -1
+        else -> if (kv.int("notif.iconSrc", 0) == 1) 10 else null }
     fun outline(shape: Int) = shape in setOf(0, 2, 4, 6, 12)
     /** Shape outline in an s×s box (null = no frame). */
     fun path(shape: Int, s: Float): Path2? {
