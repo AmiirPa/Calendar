@@ -471,7 +471,7 @@ object Home13 {
             if (Ui.lite && !isOcc) { val key = "occlite|${DayCache.todayJdn(s, nowE)}|${w.toInt()}x${h.toInt()}|${Theme.paletteKey}|${Theme.isLight}|${java.time.Instant.ofEpochMilli(nowE).atZone(zoneNow).hour}"
                 g.exact { e -> e.cached(key, 0f, 0f, w, h) { c -> O.draw(c, 0f, 0f, w, h, 12f, 0f) } } }
             else g.exact { e -> if (O.draw(e, 0f, 0f, w, h, HomeClock.sec(), 0f)) { if (O.animating && Motion.on("occasion")) { if (isOcc) Ui.scene() else Ui.ambient() } } }
-        }
+        }.also { it.capColor = Corners::solidBackdrop }
     }
 }
 

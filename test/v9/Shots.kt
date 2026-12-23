@@ -40,7 +40,8 @@ object Shots {
                 "shot" -> shot(a[1])
                 "nav" -> app.select(a[1].toInt())
                 "perf" -> { val n = a[1].toInt(); val ts = LongArray(n); ir.nojum.calendar.test.f.PERF_MISS = 0; ir.nojum.calendar.test.f.PERF_BLIT = 0L; for (i in 0 until n) { val t0 = System.nanoTime(); Ui.now += 16; Ui.dt = .016f; val gg = g(); app.draw(gg); gg.g2.dispose(); ts[i] = System.nanoTime() - t0 }
-                    ts.sort(); println("perf ${a.getOrElse(2) { "-" }} frames=$n avg=${"%.2f".format(ts.average() / 1e6)}ms p50=${"%.2f".format(ts[n / 2] / 1e6)}ms p95=${"%.2f".format(ts[(n * 95) / 100] / 1e6)}ms (JVM/AWT software render) cacheMiss=${ir.nojum.calendar.test.f.PERF_MISS} blit=${"%.2f".format(ir.nojum.calendar.test.f.PERF_BLIT / 1e6 / n)}ms/f") }
+                    ts.sort(); println("perf ${a.getOrElse(2) { "-" }} frames=$n avg=${"%.2f".format(ts.average() / 1e6)}ms p50=${"%.2f".format(ts[n / 2] / 1e6)}ms p95=${"%.2f".format(ts[(n * 95) / 100] / 1e6)}ms (JVM/AWT software render) cacheMiss=${ir.nojum.calendar.test.f.PERF_MISS} blit=${"%.2f".format(ir.nojum.calendar.test.f.PERF_BLIT / 1e6 / n)}ms/f")
+                    if (ir.nojum.calendar.test.f.BLITLOG) { for ((k, v) in ir.nojum.calendar.test.f.PERF_BLITK.entries.sortedByDescending { it.value[0] }.take(12)) println("perf   blit ${"%.3f".format(v[0] / 1e6 / n)}ms/f x${v[1] / n} $k"); ir.nojum.calendar.test.f.PERF_BLITK.clear() } }
                 // v13.1 perf: horizontal swipe (month pager) per-frame timing; args: dx frames [label]
                 "pswipe" -> { val dx = a[1].toFloat(); val n = a.getOrElse(2) { "30" }.toInt(); val ts = LongArray(n + 40); var k = 0; val y = 420f; var x = 300f
                     fun tf(f: () -> Unit) { val t0 = System.nanoTime(); f(); Ui.now += 16; Ui.dt = .016f; val gg = g(); app.draw(gg); gg.g2.dispose(); ts[k++] = System.nanoTime() - t0 }

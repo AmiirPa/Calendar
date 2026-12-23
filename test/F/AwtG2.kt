@@ -27,6 +27,9 @@ private val TL_CACHE = object : java.util.LinkedHashMap<Any, java.awt.font.TextL
 fun tlay(s: String, f: Font, frc: java.awt.font.FontRenderContext): java.awt.font.TextLayout = TL_CACHE.getOrPut(Triple(s, f, frc)) { java.awt.font.TextLayout(s, f, frc) }
 @JvmField var PERF_MISS = 0
 @JvmField var PERF_BLIT = 0L
+/** perf harness (-Dblitlog): blit time per layer-key prefix, to find which cached layer is drawn off the 1:1 fast path */
+@JvmField val PERF_BLITK = HashMap<String, LongArray>()
+val BLITLOG = System.getProperty("blitlog") != null
 val EXP_NOCLIP = System.getProperty("exp") == "noclip"
 class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
     var g2: Graphics2D = img.createGraphics()
@@ -220,6 +223,7 @@ class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
             val t0 = g2.transform; g2.transform = AffineTransform(); g2.drawImage(im, Math.round(at.translateX).toInt(), Math.round(at.translateY).toInt(), null); g2.transform = t0 }
         else g2.drawImage(im, AffineTransform(1 / dpScale, 0f, 0f, 1 / dpScale, x, y), null)
         PERF_BLIT += System.nanoTime() - tq; g2.composite = old
+        if (BLITLOG) { val a = PERF_BLITK.getOrPut(key.substringBefore('|').take(24) + (if (Math.abs(at.scaleX - 1.0) < 2e-3 && Math.abs(at.shearX) < 1e-6) "" else " (resampled)")) { LongArray(2) }; a[0] += System.nanoTime() - tq; a[1]++ }
     }
     override fun save() { stack += St(g2.transform, g2.clip, alpha, fitL, fitR) }
     override fun restore() { val s = stack.removeAt(stack.size - 1); g2.transform = s.at; g2.clip = s.clip; alpha = s.alpha; fitL = s.fl; fitR = s.fr }

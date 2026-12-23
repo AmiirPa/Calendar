@@ -134,6 +134,11 @@ class PaintedScene(private val sp: ShrineSpec) : SceneBase("shrine-" + sp.key) {
         if (y0 > 0f) OA.vgrad(g, 0f, 0f, W, y0 + 2f, intArrayOf(C.mix(row, 0xFF000000.toInt(), if (night) .3f else .06f), row))
         g.image(if (night) sp.night else sp.day!!, 0f, y0, W, ih)
         if (y0 > 0f) OA.vgrad(g, 0f, y0 - .5f, W, 16f, intArrayOf(row, C.a(row, 0f)))
+        // v13.1.6 perf: the dome's large soft glow is part of the static layer (at its mean brightness) — breathing it meant blending
+        // ~0.5 M px per frame; the dome still lives through the light sweep, the sparkles and the minaret lights
+        if (sp.shrine) { val dcx = px((domeL + domeR) / 2f); val dcy = py((sp.dT + sp.dB) / 2f); val dw = px(domeR) - px(domeL)
+            if (sp.mourning) OA.glow(g, dcx, dcy, dw * .95f, C.a(sp.domeTint, .22f), .5f)
+            else OA.glow(g, dcx, dcy, dw * 1.05f, C.a(sp.domeTint, if (night) .4f else .33f), .55f) }
     }
 
     private val dome = Path2(); private var domeKey = -1f
@@ -194,15 +199,14 @@ class PaintedScene(private val sp: ShrineSpec) : SceneBase("shrine-" + sp.key) {
     }
     /** v13.1.6 perf: soft point light from three flat discs (no gradient shader). */
     private fun halo(g: G2, x: Float, y: Float, r: Float, c: Int, a: Float) { if (a <= .01f) return
-        g.circle(x, y, r, C.a(c, .16f * a)); g.circle(x, y, r * .55f, C.a(c, .38f * a)); g.circle(x, y, r * .25f, C.a(c, .8f * a)) }
+        OA.sprite(g, 1, x, y, r, c, a) }   // v13.1.6 perf: cached 1:1 sprite (same three discs)
     private fun festiveShrine(g: G2, t: Float) {
         val dcx = px((domeL + domeR) / 2f); val dcy = py((sp.dT + sp.dB) / 2f); val dw = px(domeR) - px(domeL)
-        OA.glow(g, dcx, dcy, dw * 1.05f, C.a(sp.domeTint, if (night) .4f else .33f), .55f + .25f * sin(t * 1.4f))
         sweep(g, t, 4.2f, if (night) 0x88 else 0x99)
         for (i in 0 until 5) { val tw = sin(t * 2.1f + i * 2.3f); if (tw < .55f) continue
             val a = (tw - .55f) / .45f; sparkle(g, px(sp.dL + 30f + OA.hash(i + 70) * (sp.dR - sp.dL - 60f)), py(sp.dT + 25f + OA.hash(i + 80) * (sp.dB - sp.dT - 45f)), 2.2f + 2.4f * a, C.a(-1, a)) }
         for (u in floatArrayOf(sp.minU0, sp.minU1)) { val k = .5f + .5f * sin(t * 2f + u)
-            OA.glow(g, px(u), py(sp.balV), 13f, 0xAAFFE28A.toInt(), .45f + .4f * k); halo(g, px(u), py(sp.tipV), 5f, 0xFFFFF0C0.toInt(), .5f + .5f * k) }
+            OA.glowS(g, px(u), py(sp.balV), 13f, 0xAAFFE28A.toInt(), .45f + .4f * k); halo(g, px(u), py(sp.tipV), 5f, 0xFFFFF0C0.toInt(), .5f + .5f * k) }
         bulbs(g, t, 0f, py(300f), px(sp.minU0 - 15f), py(sp.balV - 10f), 0)
         bulbs(g, t, W, py(300f), px(sp.minU1 + 15f), py(sp.balV - 10f), 1)
     }
@@ -240,9 +244,11 @@ class PaintedScene(private val sp: ShrineSpec) : SceneBase("shrine-" + sp.key) {
     private fun lantern(g: G2, t: Float, x: Float, len: Float, i: Int) {
         val sw = sin(t * (1.1f + i * .13f) + i * 1.9f) * 7f; val body = if (night) 0xFF8A6A1E.toInt() else 0xFF7A5A18.toInt()
         val glass = if (i % 2 == 0) 0xFF34C77B.toInt() else 0xFFFFC94A.toInt()
-        g.save(); g.translate(x, -2f); g.rotate(sw); g.line(0f, 0f, 0f, len, .7f, if (night) 0xAAE8D29A.toInt() else 0xAA6A5420.toInt()); g.translate(0f, len)
         val fl = .75f + .25f * sin(t * 9f + i * 2f) * sin(t * 5.3f + i)
-        OA.glow(g, 0f, 9f, 17f, C.a(glass, .85f), (if (night) .7f else .4f) * fl)
+        // the glow is round: drawn UNrotated at the swung lantern's centre (a rotated sprite is resampled every frame)
+        run { val th = Math.toRadians(sw.toDouble()); val d = len + 9f
+            OA.glowS(g, x - d * kotlin.math.sin(th).toFloat(), -2f + d * kotlin.math.cos(th).toFloat(), 17f, C.a(glass, .85f), (if (night) .7f else .4f) * fl) }
+        g.save(); g.translate(x, -2f); g.rotate(sw); g.line(0f, 0f, 0f, len, .7f, if (night) 0xAAE8D29A.toInt() else 0xAA6A5420.toInt()); g.translate(0f, len)
         g.fillPath(cap, body); g.fillPath(gl, C.a(glass, .9f)); g.strokePath(gl, .6f, body); g.line(0f, 2.5f, 0f, 15f, .5f, C.a(body, .8f))
         g.circle(0f, 9.5f, 2.2f * fl, 0xEEFFF6D0.toInt())
         g.rect(-3.5f, 15f, 7f, 1.6f, body); g.line(0f, 16.6f, 0f, 20f, .8f, body); g.circle(0f, 20.5f, 1f, body); g.restore()
@@ -253,7 +259,6 @@ class PaintedScene(private val sp: ShrineSpec) : SceneBase("shrine-" + sp.key) {
     private fun mourn(g: G2, t: Float) {
         stars(g, t, 26, .55f)
         if (sp.shrine) { val dcx = px((domeL + domeR) / 2f); val dcy = py((sp.dT + sp.dB) / 2f); val dw = px(domeR) - px(domeL)
-        OA.glow(g, dcx, dcy, dw * .95f, C.a(sp.domeTint, .22f), .5f + .3f * sin(t * .7f))
         sweep(g, t, 7.5f, 0x40)
         // black pennants waving from each minaret balcony
         for ((k, u) in floatArrayOf(sp.minU0, sp.minU1).withIndex()) { val dir = if (k == 0) -1f else 1f
@@ -277,7 +282,7 @@ class PaintedScene(private val sp: ShrineSpec) : SceneBase("shrine-" + sp.key) {
     private fun extras(g: G2, t: Float) {
         val fx = sp.fx
         sp.lights?.let { l -> var i = 0; while (i + 2 < l.size) { val f = .6f + .4f * sin(t * (6f + i) + i) * sin(t * 2.7f + i * .7f)
-            OA.glow(g, px(l[i]), py(l[i + 1]), l[i + 2] * W / 360f, 0xCCFFB040.toInt(), .5f + .5f * f); i += 3 } }
+            OA.glowS(g, px(l[i]), py(l[i + 1]), l[i + 2] * W / 360f, 0xCCFFB040.toInt(), .5f + .5f * f); i += 3 } }
         if (fx and FX_WATER != 0) sp.water?.let { wv -> // glints sliding along the water channel, narrowing toward the shrine
             for (i in 0 until n(18)) { val v = OA.hash(i + 1200); val p = OA.wrap(OA.hash(i + 1201) + t * (.05f + .04f * OA.hash(i + 1202)), 1f)
                 val vv = sp.floorV0 + v * (IH - sp.floorV0); val k = (vv - sp.floorV0) / (IH - sp.floorV0)
@@ -288,7 +293,7 @@ class PaintedScene(private val sp: ShrineSpec) : SceneBase("shrine-" + sp.key) {
             for (i in 0 until 9) { val ang = i * 40f + t * 4f; val a = .10f + .07f * sin(t * .9f + i * 1.7f); val r = H * 1.2f
                 val x1 = cx + cos(Math.toRadians(ang.toDouble()).toFloat()) * r; val y1 = cy + sin(Math.toRadians(ang.toDouble()).toFloat()) * r
                 g.line(cx, cy, x1, y1, 10f, C.a(0xFFFFF4C8.toInt(), a)) }
-            OA.glow(g, cx, cy, 46f, 0xFFFFF6D8.toInt(), .45f + .2f * sin(t * 1.2f)) }
+            OA.glowS(g, cx, cy, 46f, 0xFFFFF6D8.toInt(), .45f + .2f * sin(t * 1.2f)) }
         if (fx and FX_DOVES != 0) for (i in 0 until 4) { val per = 11f + i * 2.3f; val p = OA.wrap(t / per + OA.hash(i + 1300), 1f)
             val dir = if (i % 2 == 0) 1f else -1f; val x = if (dir > 0) -20f + p * (W + 40f) else W + 20f - p * (W + 40f)
             val y = 30f + OA.hash(i + 1301) * (y0 + 40f) + sin(t * 1.3f + i) * 6f; dove(g, x, y, dir, t * 9f + i, 1f - .25f * (i % 2)) }
@@ -315,23 +320,45 @@ class PaintedScene(private val sp: ShrineSpec) : SceneBase("shrine-" + sp.key) {
         g.restore()
     }
 
-    private fun title(g: G2, t: Float) {
-        val avail = (y0 + 28f).coerceAtLeast(52f); val ty = avail * .36f; val sy = avail * .74f
-        val s1 = sp.title(cx); val s2 = sp.sub(cx)
-        val size = (17f * ((W - 44f) / g.textWidth(s1, 17f, 2).coerceAtLeast(1f))).coerceIn(12.5f, 17f)
+    // v13.1.6 perf: the title block is two cached 1:1 layers — text + pill (static) and the glowing title line — and the glow's
+    // breathing is that layer's alpha (text over identical text, so only the glow brightens and dims), instead of re-rasterising a
+    // glow text every frame.
+    private var tS1 = ""; private var tS2 = ""; private var tSize = 0f; private var tTy = 0f; private var tSy = 0f; private var tH = 0f
+    private var tKeyP = ""; private var tKeyG = ""; private var tW1 = 0f; private var tW2 = 0f; private var tK = 0f; private var tN = false
+    private val tPlain: (G2) -> Unit = { c -> titleDraw(c, false) }
+    private val tGlow: (G2) -> Unit = { c -> titleDraw(c, true) }
+    private fun titleDraw(g: G2, glow: Boolean) {
         if (sp.mourning) {
-            val pulse = .75f + .25f * sin(t * .9f)
-            g.glowText(s1, W / 2, ty, size, 0xFFF2EEE8.toInt(), C.a(0xCC000000.toInt(), pulse), 6f, 0, 2)
-            val sw = g.textWidth(s2, 12f, 1) + 22f
-            g.rrect(W / 2 - sw / 2, sy - 10f, sw, 20f, 10f, 0xB0101010.toInt()); g.strokeRRect(W / 2 - sw / 2, sy - 10f, sw, 20f, 10f, .6f, 0x80B0A090.toInt())
-            g.text(s2, W / 2, sy, 12f, 0xFFE8E0D0.toInt(), 0, 1)
+            if (glow) { g.glowText(tS1, W / 2, tTy, tSize, 0xFFF2EEE8.toInt(), C.a(0xCC000000.toInt(), 1f), 6f, 0, 2); return }
+            g.text(tS1, W / 2, tTy, tSize, 0xFFF2EEE8.toInt(), 0, 2)
+            val sw = g.textWidth(tS2, 12f, 1) + 22f
+            g.rrect(W / 2 - sw / 2, tSy - 10f, sw, 20f, 10f, 0xB0101010.toInt()); g.strokeRRect(W / 2 - sw / 2, tSy - 10f, sw, 20f, 10f, .6f, 0x80B0A090.toInt())
+            g.text(tS2, W / 2, tSy, 12f, 0xFFE8E0D0.toInt(), 0, 1)
         } else {
-            val tc = if (night) 0xFFFFE6A0.toInt() else 0xFF0B4A32.toInt(); val glow = if (night) 0xCCB8860B.toInt() else 0xEEFFFFFF.toInt()
-            g.glowText(s1, W / 2, ty, size, tc, C.a(glow, .85f + .15f * sin(t * 1.6f)), 6f, 0, 2)
-            val sw = g.textWidth(s2, 12f, 1) + 22f
-            g.rrect(W / 2 - sw / 2, sy - 10f, sw, 20f, 10f, if (night) 0x8C0B3D2A.toInt() else 0xCCFFFFFF.toInt())
-            g.strokeRRect(W / 2 - sw / 2, sy - 10f, sw, 20f, 10f, .6f, if (night) 0x99FFD979.toInt() else 0x990B4A32.toInt())
-            g.text(s2, W / 2, sy, 12f, if (night) 0xFFFFF1C8.toInt() else 0xFF0B4A32.toInt(), 0, 1)
+            val tc = if (night) 0xFFFFE6A0.toInt() else 0xFF0B4A32.toInt(); val gc = if (night) 0xCCB8860B.toInt() else 0xEEFFFFFF.toInt()
+            if (glow) { g.glowText(tS1, W / 2, tTy, tSize, tc, C.a(gc, 1f), 6f, 0, 2); return }
+            g.text(tS1, W / 2, tTy, tSize, tc, 0, 2)
+            val sw = g.textWidth(tS2, 12f, 1) + 22f
+            g.rrect(W / 2 - sw / 2, tSy - 10f, sw, 20f, 10f, if (night) 0x8C0B3D2A.toInt() else 0xCCFFFFFF.toInt())
+            g.strokeRRect(W / 2 - sw / 2, tSy - 10f, sw, 20f, 10f, .6f, if (night) 0x99FFD979.toInt() else 0x990B4A32.toInt())
+            g.text(tS2, W / 2, tSy, 12f, if (night) 0xFFFFF1C8.toInt() else 0xFF0B4A32.toInt(), 0, 1)
         }
+    }
+    private fun title(g: G2, t: Float) {
+        val avail = (y0 + 28f).coerceAtLeast(52f)
+        val s1 = sp.title(cx); val s2 = sp.sub(cx)
+        val k = OccasionFx.drawK
+        if (s1 != tS1 || s2 != tS2 || tTy != avail * .36f || tH != H || tK != k || tN != night) {
+            tS1 = s1; tS2 = s2; tTy = avail * .36f; tSy = avail * .74f; tH = H
+            tSize = (17f * ((W - 44f) / g.textWidth(s1, 17f, 2).coerceAtLeast(1f))).coerceIn(12.5f, 17f)
+            tW1 = g.textWidth(s1, tSize, 2); tW2 = g.textWidth(s2, 12f, 1)
+            tK = k; tN = night
+            val base = "occT|${sp.key}|${s1.hashCode()}|${s2.hashCode()}|${tTy.toInt()}|${H.toInt()}|$night|${(k * 10000f).toInt()}"; tKeyP = "$base|p"; tKeyG = "$base|g" }
+        val pulse = if (sp.mourning) .75f + .25f * sin(t * .9f) else .85f + .15f * sin(t * 1.6f)
+        // layers only as large as the text they hold (a full-width layer cost more to blend than it saved)
+        val gw = (tW1 + 28f).coerceAtMost(W); val gy = (tTy - tSize - 10f).coerceAtLeast(0f); val gh = tSize * 2.2f + 20f
+        val pw = (maxOf(tW1, tW2 + 22f) + 28f).coerceAtMost(W)
+        layer(g, tKeyP, (W - pw) / 2f, gy, pw, tSy + 12f - gy, tPlain)
+        g.save(); g.alphaLayer(pulse); layer(g, tKeyG, (W - gw) / 2f, gy, gw, gh, tGlow); g.restore()
     }
 }

@@ -213,12 +213,11 @@ class NojumApp(val host: UiHost) : UiSurface {
         if (!Motion.on("transition")) { trans.snap(1f); pages.forEach { it.anim.snap(it.anim.target) }; closing?.anim?.snap(closing!!.anim.target) }   // v13.1.2 «جابه‌جایی صفحه‌ها» off
         val t = trans.step().coerceIn(0f, 1f)
         if ((t < 1f || kotlin.math.abs(trans.value - 1f) > .003f || kotlin.math.abs(trans.vel) > .01f) && prev >= 0) { Ui.frame()
-            // v13.1.6 tab crossfade + scale: the outgoing tab fades out over the first 35 % while shrinking to 96 % (about the screen
-            // centre); the incoming tab fades in IN PLACE (no translation, no scale → nothing on it moves after it appears)
-            val outA = (1f - t / .35f).coerceIn(0f, 1f); val inA = ((t - .2f) / .8f).coerceIn(0f, 1f)
-            if (outA > 0f) screens[prev]?.let { p -> g.save(); g.alphaLayer(outA); val k = 1f - .04f * (t / .35f).coerceIn(0f, 1f)
-                g.translate(w / 2, h / 2); g.scale(k, k); g.translate(-w / 2, -h / 2); p.draw(g); g.restore() }
-            g.save(); g.alphaLayer(inA); sv.draw(g); g.restore()
+            // v13.1.6 tab fade-through (M3): the outgoing tab fades out over the first 35 %, then the incoming tab fades in IN PLACE
+            // (no translation, no scale → nothing on it moves after it appears). perf: one tab per frame, drawn 1:1 — the earlier
+            // overlapping crossfade with a 96 % scale on the outgoing tab drew two whole tabs per frame, one of them resampled.
+            if (t < .35f) screens[prev]?.let { p -> g.save(); g.alphaLayer(1f - t / .35f); p.draw(g); g.restore() }
+            else { val inA = ((t - .35f) / .65f).coerceIn(0f, 1f); g.save(); g.alphaLayer(inA * (2f - inA)); sv.draw(g); g.restore() }
         } else sv.draw(g)
         // top scrim so content fades under the status bar
         statusScrim(g)
@@ -276,7 +275,8 @@ class NojumApp(val host: UiHost) : UiSurface {
         if (origin != null && t < .999f) { val e = t.coerceIn(0f, 1f)
             val x0 = origin[0] * (1f - e); val y0 = origin[1] * (1f - e)
             val x1 = (origin[0] + origin[2]) + (w - origin[0] - origin[2]) * e; val y1 = (origin[1] + origin[3]) + (h - origin[1] - origin[3]) * e
-            g.clipRRect(x0, y0, x1 - x0, y1 - y0, 24f * (1f - e))
+            // perf: a rectangular reveal (the corner radius used to morph 24 → 0 dp through a shape clip on every primitive of the page)
+            g.clipRect(x0, y0, x1 - x0, y1 - y0)
             g.alphaLayer((e / .35f).coerceIn(0f, 1f))   // the container is opaque early; the content fades in under it
         } else g.alphaLayer(((t - .05f) / .6f).coerceIn(0f, 1f))
         // v10: with the render-thread backdrop the page is transparent once nothing else is drawn beneath it (the

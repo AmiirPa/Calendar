@@ -82,12 +82,14 @@ object OccasionFx {
         drawScene(g, s, ctx, x, y, w, h, if (frameIntervalMs == 0L) 2.5f else if (intensity == 1) tSec * .55f else tSec, radius)
         return true
     }
+    /** v13.1.6 perf: the scale [drawScene] applies (scene units → dp); [SceneBase] folds it into its cached static layer. */
+    @JvmStatic var drawK = 1f
     fun drawScene(g: G2, s: OccScene, c: DayCtx, x: Float, y: Float, w: Float, h: Float, tSec: Float, radius: Float = 0f) {
-        val k = w / 360f
+        val k = w / 360f; drawK = k
         g.save(); g.translate(x, y)
         if (radius > 0f) g.clipRRect(0f, 0f, w, h, radius) else g.clipRect(0f, 0f, w, h)
         g.scale(k, k)
-        s.draw(g, 360f, h / k, tSec, c)
+        try { s.draw(g, 360f, h / k, tSec, c) } finally { drawK = 1f }
         g.restore()
     }
 }

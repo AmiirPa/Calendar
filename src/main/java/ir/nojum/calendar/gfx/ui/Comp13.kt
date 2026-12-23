@@ -59,13 +59,22 @@ class Tile(fixedH: Float, val fill: (() -> Int)? = null, val onTap: (() -> Unit)
         val bg = fill?.invoke() ?: Theme.CARD
         // v13.1.6 press feedback: the pressed tile settles at 97 % (fast spatial spring, ~200 ms, follows the finger both ways);
         // none with reduce motion / battery saver / motion off (the state layer and corner morph still show the press)
-        val ps = if (p > .001f && Motion.effective() != Motion.OFF) 1f - .03f * p.coerceIn(0f, 1.15f) else 1f
+        // perf: not for a tile that repaints every frame (the occasion scene): scaling it resamples its whole scene each frame — it
+        // shows the press with the corner morph and the state layer only
+        val ps = if (p > .001f && capColor == null && Motion.effective() != Motion.OFF) 1f - .03f * p.coerceIn(0f, 1.15f) else 1f
         g.save(); if (ps != 1f) { g.translate(w / 2, h / 2); g.scale(ps, ps); g.translate(-w / 2, -h / 2) }
         g.exact { e -> e.rrect(0f, 0f, w, h, r, bg) }
-        g.save(); g.clipRRect(0f, 0f, w, h, r); paint(g, w, h); live?.invoke(g, w, h)
+        // v13.1.6 perf: a tile whose content animates every frame (the occasion scene) over a known solid backdrop clips to its
+        // rectangle and paints the four rounded corners back in the backdrop colour (anti-aliased caps) — a rounded clip path made
+        // every primitive of the scene go through a shape mask. Elsewhere (astral backdrop, render-thread backdrop) it keeps the clip.
+        val cap = capColor?.invoke()
+        g.save(); if (cap == null) g.clipRRect(0f, 0f, w, h, r) else g.clipRect(0f, 0f, w, h); paint(g, w, h); live?.invoke(g, w, h)
         if (p > .01f) g.exact { e -> e.rect(0f, 0f, w, h, C.a(if (C.lum(bg) > .4) 0xFF000000.toInt() else -1, .08f * p.coerceIn(0f, 1f))) }
+        if (cap != null && r > .5f) g.exact { e -> e.fillPath(Corners.path(r, w, h), cap) }
         g.restore(); g.restore()
     }
+    /** Backdrop colour for corner caps (see [draw]); null = clip to the rounded shape. */
+    var capColor: (() -> Int?)? = null
     override fun onTouch(e: TouchEvent): Boolean {
         if (onTap == null && tapAt == null) return false
         when (e.type) { Ev.DOWN -> down = onTap != null; Ev.UP -> { if (hit(e.x, e.y)) { if (onTap != null && down) { Ui.haptic(); onTap.invoke() } else tapAt?.invoke(e.x, e.y) }; down = false }; Ev.CANCEL -> down = false; else -> {} }
@@ -86,6 +95,22 @@ fun cachedTile(name: String, h: Float, fill: (() -> Int)? = null, onTap: (() -> 
     }
 
 /** Two (or more) tiles side by side with fixed weights, all as tall as the tallest. */
+/** v13.1.6: the four "outside the rounded corner" pieces of a w×h rounded rectangle, as one path (cached per size and radius). */
+object Corners {
+    private var kr = -1f; private var kw = -1f; private var kh = -1f; private var p = Path2()
+    fun path(r: Float, w: Float, h: Float): Path2 {
+        if (r == kr && w == kw && h == kh) return p
+        kr = r; kw = w; kh = h; val c = r * .5523f; val q = Path2()
+        q.moveTo(0f, 0f).lineTo(r, 0f).cubicTo(r - c, 0f, 0f, r - c, 0f, r).close()
+        q.moveTo(w, 0f).lineTo(w, r).cubicTo(w, r - c, w - r + c, 0f, w - r, 0f).close()
+        q.moveTo(w, h).lineTo(w - r, h).cubicTo(w - r + c, h, w, h - r + c, w, h - r).close()
+        q.moveTo(0f, h).lineTo(0f, h - r).cubicTo(0f, h - r + c, r - c, h, r, h).close()
+        p = q; return q
+    }
+    /** The section backdrop is a plain [Theme.BG] fill (default M3 style, drawn in the frame, not on the render thread). */
+    fun solidBackdrop(): Int? = if (Theme.clean && !SeasonFx.external && !Simple.on) Theme.BG else null
+}
+
 class TileRow(val tiles: List<Node>, val weights: FloatArray? = null, val gap: Float = 12f) : Node() {
     override val kids: List<Node> get() = tiles
     override fun measure(width: Float): Float {

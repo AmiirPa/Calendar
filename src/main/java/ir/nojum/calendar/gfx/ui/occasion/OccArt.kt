@@ -106,6 +106,34 @@ internal object OA {
         if (g3N < 64) { g3Cache[g3N] = col; g3Arr[g3N] = a; g3N++ }
         return a
     }
+    // ---------- v13.1.6 perf: sprite layers ----------
+    // A glow / point light of a fixed size and colour is rasterised once into a cached layer at the FINAL device scale (the scene's
+    // 360-unit scale [OccasionFx.drawK] folded in) and blitted back 1:1 with its brightness as the layer alpha, instead of a radial
+    // gradient (or three anti-aliased discs) filled per pixel every frame. Keys come from a small fixed table: nothing is allocated
+    // per frame.
+    private val sprId = LongArray(256); private val sprKey = arrayOfNulls<String>(256)
+    private fun spriteKey(kind: Int, col: Int, rq: Int): String {
+        val id = (kind.toLong() shl 56) or ((rq.toLong() and 0xFFFFFFL) shl 32) or (col.toLong() and 0xFFFFFFFFL)
+        var i = ((id xor (id ushr 29)) * -0x61c8864680b583ebL ushr 56).toInt() and 255
+        for (n in 0 until 256) { val k = sprKey[i]; if (k == null) { sprId[i] = id; return "oas$kind|$col|$rq".also { sprKey[i] = it } }; if (sprId[i] == id) return k; i = (i + 1) and 255 }
+        return "oas$kind|$col|$rq"
+    }
+    private var sprCol = 0; private var sprR = 0f
+    private val sprGlow: (G2) -> Unit = { c -> c.radial(sprR, sprR, sprR, ramp3(sprCol), glow3Stops) }
+    private val sprHalo: (G2) -> Unit = { c -> val r = sprR / 1.0f; c.circle(r, r, r, C.a(sprCol, .16f)); c.circle(r, r, r * .55f, C.a(sprCol, .38f)); c.circle(r, r, r * .25f, C.a(sprCol, .8f)) }
+    /** kind 0 = soft radial glow (as [glow]), 1 = three-disc point light (halo). */
+    fun sprite(g: G2, kind: Int, cx: Float, cy: Float, r: Float, col: Int, a: Float) {
+        if (a <= .003f || r <= 0f) return
+        val k = OccasionFx.drawK; val rq = (r * k * 4f + .5f).toInt().coerceAtLeast(1); val R = rq / 4f
+        val key = spriteKey(kind, col, rq)
+        g.save(); g.translate(cx, cy); if (k != 1f) g.scale(1f / k, 1f / k); if (a < .999f) g.alphaLayer(a.coerceAtMost(1f))
+        sprCol = col; sprR = R
+        g.cached(key, -R, -R, 2f * R, 2f * R, if (kind == 0) sprGlow else sprHalo)
+        g.restore()
+    }
+    /** [glow] of a fixed radius and colour (most scene lights): drawn from a cached sprite. */
+    fun glowS(g: G2, cx: Float, cy: Float, r: Float, col: Int, a: Float = 1f) = sprite(g, 0, cx, cy, r, col, a)
+
     /** soft glow: constant ramp, brightness through alphaLayer. */
     fun glow(g: G2, cx: Float, cy: Float, r: Float, col: Int, a: Float = 1f) {
         if (a <= .003f || r <= 0f) return
