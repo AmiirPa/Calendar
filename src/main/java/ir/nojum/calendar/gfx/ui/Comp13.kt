@@ -8,20 +8,20 @@ import kotlin.math.*
  * an M3 role is drawn with exact colours (bypassing the legacy Light/Dark adapters).
  */
 object SegPaint {
-    /** M3E connected button group: segments 2 dp apart, outer corners fully round, inner corners 8 dp; the selected segment fills
-     *  with primary and its inner corners morph to fully round (expressive spring driven by [p]). */
+    /** Minimal segmented control: one hairline-outlined group (10 dp corners) split by hairlines; the selected segment is the accent
+     *  tint with accent ink. [p] (fractional while it moves) only cross-fades the colours — nothing morphs or bounces. */
     fun draw(g: G2, w: Float, h: Float, tabs: List<String>, p: Float, size: Float) {
-        val m = M3.c; val n = tabs.size; val gap = 2f; val tw = (w - gap * (n - 1)) / n; val full = h / 2; val inner = 8f
+        val m = M3.c; val n = tabs.size; val tw = w / n; val r = DS.R_CONTROL
         g.exact { e ->
             for ((i, t) in tabs.withIndex()) {
-                val x = w - (i + 1) * tw - i * gap; val d = (1f - abs(p - i)).coerceIn(0f, 1f)
-                val rIn = inner + (full - inner) * d
-                val rR = if (i == 0) full else rIn; val rL = if (i == n - 1) full else rIn
-                e.fillPath(rr4(x, 0f, tw, h, rL, rR, rR, rL), C.mix(m.surfaceContainerHigh, m.primary, d))
-                val cx = x + tw / 2
+                val x = w - (i + 1) * tw; val d = (1f - abs(p - i)).coerceIn(0f, 1f)
+                if (d > .01f) { val rR = if (i == 0) r else 0f; val rL = if (i == n - 1) r else 0f
+                    e.fillPath(rr4(x, 0f, tw, h, rL, rR, rR, rL), C.a(m.primaryContainer, d)) }
+                if (i > 0) e.rect(x + tw - .5f, 8f, 1f, h - 16f, m.outlineVariant)
                 var sz = size; while (sz > 9f && e.textWidth(t, sz, 3) > tw - 12f) sz -= .5f
-                e.text(t, cx, h / 2, sz, C.mix(m.onSurfaceVariant, m.onPrimary, d), 0, if (d > .5f) 1 else 3)
+                e.text(t, x + tw / 2, h / 2, sz, C.mix(m.onSurfaceVariant, m.onPrimaryContainer, d), 0, if (d > .5f) 3 else 0)
             }
+            e.strokeRRect(.5f, .5f, w - 1f, h - 1f, r, 1f, m.outlineVariant)
         }
     }
 }
@@ -42,8 +42,8 @@ class Tile(fixedH: Float, val fill: (() -> Int)? = null, val onTap: (() -> Unit)
     private val hh = fixedH
     private var down = false
     private val press = M3.Motion.fastSpatial(0f)
-    /** v13.1 (real-phone review): cards 24 dp everywhere — no user corner multiplier in the M3 style. */
-    var radius = 24f
+    /** Minimal: 12 dp corners everywhere (values above are capped). */
+    var radius = DS.R_CARD
     /** Optional position-aware tap (used when [onTap] is null). */
     var tapAt: ((Float, Float) -> Unit)? = null
     /** v13.1.2: uncached painter drawn over the (cached) content every frame — the tile's motion layer (see [Motion]). */
@@ -51,11 +51,11 @@ class Tile(fixedH: Float, val fill: (() -> Int)? = null, val onTap: (() -> Unit)
     override fun measure(width: Float): Float { w = width; h = hh; return h }
     override fun draw(g: G2) {
         press.target = if (down) 1f else 0f; val p = if (Ui.lite && !down) { press.snap(press.target); press.target } else press.step()
-        val r = radius * (1f - .3f * p.coerceIn(0f, 1.2f))
+        val r = minOf(radius, DS.R_CARD)
         val bg = fill?.invoke() ?: Theme.CARD
-        g.exact { e -> e.rrect(0f, 0f, w, h, r, bg) }
+        GlassCard.clean(g, 0f, 0f, w, h, r, bg)   // minimal: flat surface + hairline (no corner morph)
         g.save(); g.clipRRect(0f, 0f, w, h, r); paint(g, w, h); live?.invoke(g, w, h)
-        if (p > .01f) g.exact { e -> e.rect(0f, 0f, w, h, C.a(if (C.lum(bg) > .4) 0xFF000000.toInt() else -1, .08f * p.coerceIn(0f, 1f))) }
+        if (p > .01f) g.exact { e -> e.rect(0f, 0f, w, h, C.a(if (C.lum(bg) > .4) 0xFF000000.toInt() else -1, .06f * p.coerceIn(0f, 1f))) }
         g.restore()
     }
     override fun onTouch(e: TouchEvent): Boolean {
@@ -95,11 +95,11 @@ class TopTitle(val title: String, val chip: String? = null, val chipIcon: String
     override fun draw(g: G2) {
         val m = M3.c
         g.exact { e ->
-            e.textFit(title, w - 4f, h / 2 + 2f, w * .62f, M3.T.HEADLINE_M, m.onSurface, 1, 2)
-            if (chip != null) { val cw = minOf(w * .4f, e.textWidth(chip, M3.T.LABEL_L, 1) + 48f)
-                e.rrect(0f, h / 2 - 20f, cw, 40f, 20f, m.surfaceContainerHigh)
-                Icons.draw(e, chipIcon, cw - 22f, h / 2, 19f, m.primary, 2f)
-                e.textFit(chip, cw - 38f, h / 2, cw - 50f, M3.T.LABEL_L, m.onSurface, 1, 1) }
+            e.textFit(title, w - 4f, h / 2 + 2f, w * .62f, M3.T.HEADLINE_M, m.onSurface, 1, 3)
+            if (chip != null) { val cw = minOf(w * .4f, e.textWidth(chip, M3.T.LABEL_L, 3) + 44f)   // minimal: hairline-outlined chip
+                e.strokeRRect(.5f, h / 2 - 17.5f, cw - 1f, 35f, 17.5f, 1f, m.outlineVariant)
+                Icons.draw(e, chipIcon, cw - 20f, h / 2, 18f, m.onSurfaceVariant, 1.6f)
+                e.textFit(chip, cw - 34f, h / 2, cw - 42f, M3.T.LABEL_L, m.onSurface, 1, 3) }
         }
     }
     override fun onTouch(e: TouchEvent): Boolean { if (onChip != null && e.x < w * .45f) { if (e.type == Ev.UP) { Ui.haptic(); onChip.invoke() }; return true }; return false }
@@ -107,40 +107,28 @@ class TopTitle(val title: String, val chip: String? = null, val chipIcon: String
 
 /** M3E icon + shape helpers used by the bento tiles. */
 object Paint13 {
-    private val LI = listOf("softburst", "cookie9", "pentagon", "pill", "sunny", "cookie4", "oval")
-    /** M3E loading indicator: a shape that morphs through the expressive set while rotating (≈ 650 ms per shape). */
-    fun loading(g: G2, cx: Float, cy: Float, r: Float, color: Int, container: Int = 0) {
-        val t = abs(Ui.sec()) / .65f; val i = Math.floorMod(t.toInt(), LI.size); val f = (t - t.toInt()).coerceIn(0f, 1f); val e0 = f * f * (3f - 2f * f)
-        g.exact { e -> if (container != 0) e.circle(cx, cy, r * 1.25f, container)
-            e.fillPath(Shapes.morph(LI[i % LI.size], LI[(i + 1) % LI.size], e0, cx, cy, r * .78f, (Ui.sec() * 140f) % 360f), color) }
+    /** Minimal loading indicator: a thin arc turning around its centre (functional motion only). */
+    fun loading(g: G2, cx: Float, cy: Float, r: Float, color: Int, @Suppress("UNUSED_PARAMETER") container: Int = 0) {
+        val a = (Ui.sec() * 300f) % 360f
+        g.exact { e -> e.strokeArc(cx, cy, r * .8f, a, 270f, 2.5f, color) }
         Ui.frame()
     }
-    /** M3E wavy linear progress (RTL: fills from the right): wavy active part, flat inactive track with a 4 dp gap and stop dot. */
-    fun wavy(g: G2, x: Float, y: Float, w: Float, f: Float, active: Int, track: Int, amp: Float = 3f, wl: Float = 20f, phase: Float = 0f) {
+    /** Linear progress (RTL: fills from the right): flat 4 dp active line on a hairline track (the old wave is gone). */
+    fun wavy(g: G2, x: Float, y: Float, w: Float, f: Float, active: Int, track: Int, @Suppress("UNUSED_PARAMETER") amp: Float = 3f, @Suppress("UNUSED_PARAMETER") wl: Float = 20f, @Suppress("UNUSED_PARAMETER") phase: Float = 0f) {
         g.exact { e ->
             val ax = x + w * (1f - f.coerceIn(0f, 1f))
-            if (ax - x > 6f) { e.line(x, y, ax - 6f, y, 4f, track); e.circle(x + 2f, y, 2f, active) }
-            if (x + w - ax > 2f) { val p = Path2(); var px = x + w; p.moveTo(px, y)
-                while (px > ax) { px -= 2f; val xx = maxOf(px, ax); p.lineTo(xx, y + amp * sin((x + w - xx) / wl * 2f * PI.toFloat() + phase)) }
-                e.strokePath(p, 4f, active) }
+            e.line(x, y, x + w, y, 2f, track)
+            if (x + w - ax > 1f) e.line(ax, y, x + w, y, 3f, active)
         }
     }
-    /** M3E skeleton block with a travelling shimmer (requests frames only while drawn). */
+    /** Skeleton block while data loads: a flat placeholder in the container tone (no travelling shimmer). */
     fun shimmer(g: G2, x: Float, y: Float, w: Float, h: Float, r: Float) {
-        val m = M3.c; val ph = (Ui.sec() % 1.3f) / 1.3f
-        g.exact { e -> e.rrect(x, y, w, h, r, m.surfaceContainerHigh)
-            val sx = x + w * (1.3f * (1f - ph) - .15f)
-            e.save(); e.clipRRect(x, y, w, h, r); e.gradRRect(sx - 40f, y, 80f, h, 0f, sx - 40f, 0f, sx + 40f, 0f, intArrayOf(C.a(m.onSurface, 0f), C.a(m.onSurface, .07f), C.a(m.onSurface, 0f))); e.restore() }
-        // v13.1.2: the shimmer is ambient motion (≤ 30 fps, stops when idle / reduce-motion) — was Ui.frame() = display rate for as long
-        // as the data took (seconds on the sky tab), competing with the background job that produces the data
-        if (!Ui.reduceMotion) Ui.ambient()
+        val m = M3.c
+        g.exact { e -> e.rrect(x, y, w, h, minOf(r, DS.R_CONTROL), m.surfaceContainer) }
     }
-    /** Small leading badge: icon on a tonal shape (cookie / clover / circle) — used as tile headers. */
-    fun badge(g: G2, cx: Float, cy: Float, r: Float, icon: String, shape: Int, bg: Int, fg: Int) {
-        g.exact { e ->
-            when (shape) { 1 -> e.fillPath(Shapes.cookie(cx, cy, r), bg); 2 -> e.fillPath(Shapes.clover(cx, cy, r), bg); 3 -> e.fillPath(Shapes.sunny(cx, cy, r), bg); else -> e.circle(cx, cy, r, bg) }
-            Icons.draw(e, icon, cx, cy, r * 1.05f, fg, 2f)
-        }
+    /** Small leading badge (minimal): the line icon alone, in [fg] when it is the accent, else secondary ink — no shape behind it. */
+    fun badge(g: G2, cx: Float, cy: Float, r: Float, icon: String, @Suppress("UNUSED_PARAMETER") shape: Int, @Suppress("UNUSED_PARAMETER") bg: Int, fg: Int) {
+        g.exact { e -> Icons.draw(e, icon, cx, cy, r * 1.05f, if (fg == M3.c.onPrimary) M3.c.primary else fg, 1.8f) }
     }
     /** Tile header line: label in onSurfaceVariant at the start edge (RTL right). */
     fun label(g: G2, s: String, x: Float, y: Float, maxW: Float, color: Int = M3.c.onSurfaceVariant) { g.exact { e -> e.textFit(s, x, y, maxW, M3.T.LABEL_L, color, 1, 1) } }
@@ -164,11 +152,10 @@ object Paint13 {
 }
 
 /** v13.1.2: the Sun on its arc (glow breathes with [phase] seconds; 0 = still). Same geometry as [Paint13.sunArc]. */
-fun sunDisc(e: G2, x: Float, y: Float, w: Float, h: Float, f: Float, dark: Boolean, phase: Float) {
+fun sunDisc(e: G2, x: Float, y: Float, w: Float, h: Float, f: Float, @Suppress("UNUSED_PARAMETER") dark: Boolean, @Suppress("UNUSED_PARAMETER") phase: Float) {
     val m = M3.c; val cx = x + w / 2; val base = y + h; val a = PI.toFloat() * f.coerceIn(0f, 1f); val sx = cx + w / 2 * cos(a); val sy = base - h * sin(a)
-    val br = if (phase == 0f) 1f else 1f + .18f * Motion.amp() * sin(phase * 2.4f)
-    if (!Ui.lite) e.radial(sx, sy, 22f * br, intArrayOf(C.a(m.sunGlow, if (dark) .55f else .45f), C.a(m.sunGlow, 0f)))
-    e.circle(sx, sy, 8f, m.sunGlow); e.circle(sx, sy, 5f, 0xFFFFE6A8.toInt())
+    // minimal: a plain Sun dot on the arc (no glow, no breathing)
+    e.circle(sx, sy, 6f, m.sun)
 }
 
 /** Material Symbols «notifications» bell, filled when [on] (outlined + slash when off). */

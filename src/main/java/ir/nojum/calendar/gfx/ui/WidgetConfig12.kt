@@ -50,8 +50,7 @@ class WidgetConfigUi(val title: String, val defW: Float, val defH: Float, base: 
                 val cs = 5f; for (i in 0 until 4) for (j in 0 until 4) g.rect(w - 22f + i * cs, h / 2 - 10f + j * cs, cs, cs, if ((i + j) % 2 == 0) 0xFFBDBDBD.toInt() else -1)
                 g.strokeRRect(w - 22.5f, h / 2 - 10.5f, 21f, 21f, 3f, 1f, Theme.HAIRLINE)
                 g.circle(14f, h / 2, 10f, Theme.TEXT2) },
-            Slider(WStyle.alpha(s) * 100f, 0f, 100f, 25f, format = { Fa.d(it.toInt()) + "٪" }) { kv.put("widget.alpha", it.toInt()) },
-            ListItem("جلوه‌ی شیشه‌ای", "درخشش ملایم بالای کارت", "sun", trailing = Switch(WStyle.glass(s)) { kv.put("widget.glass", if (it) 1 else 0) }))
+            Slider(WStyle.alpha(s) * 100f, 0f, 100f, 25f, format = { Fa.d(it.toInt()) + "٪" }) { kv.put("widget.alpha", it.toInt()) })
         body.items += card(SectionTitle("رنگ‌ها"), SelChipsW(WStyle.COLORS, WStyle.colors(s, v9)) { kv.put("widget.colors", it); rebuild() },
             *(if (WStyle.colors(s, v9) == 4) arrayOf<Node>(Swatches(WStyle.SWATCHES, WStyle.custom(s)) { kv.put("widget.custom", it) }) else emptyArray()))
         body.items += card(SectionTitle("شکل"), ShapePicker(WStyle.shape(s)) { kv.put("widget.shape", it); rebuild() })

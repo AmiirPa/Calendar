@@ -11,8 +11,9 @@ object NotifStd {
     fun weights(font: Int): Pair<Int, Int> = when (font) { 1 -> 11 to 11; 2 -> 12 to 12; else -> 1 to 0 }
     /** Draws the expanded card at (0,0) with width [w]; returns its height. [draw] = false only measures. */
     fun paint(g: G2, w: Float, font: Int, k: Float, align: Int, dark: Boolean, d: Data, draw: Boolean = true): Float {
-        val bg = if (dark) 0xFF2B2A33.toInt() else 0xFFF5F3FA.toInt(); val fg = if (dark) 0xFFEDEBF5.toInt() else 0xFF1C1B22.toInt(); val fg2 = if (dark) 0xFFB9B6C6.toInt() else 0xFF5A5866.toInt()
-        val acc = if (dark) Theme.CLEAN_INDIGO_DARK else Theme.CLEAN_INDIGO
+        // minimal palette (same tokens as the app): neutral greys, one accent
+        val bg = if (dark) 0xFF1F1F1F.toInt() else 0xFFF4F4F4.toInt(); val fg = if (dark) M3.Min.INK_D else M3.Min.INK_L; val fg2 = if (dark) M3.Min.INK2_D else M3.Min.INK2_L
+        val acc = if (dark) M3.Min.ACCENT_D else M3.Min.ACCENT_L
         val (wb, wr) = weights(font); val pad = 16f; val inner = w - pad * 2
         val tS = 15f * k; val bS = 13.5f * k
         fun lh(sz: Float) = Theme.ts(sz) * 1.42f

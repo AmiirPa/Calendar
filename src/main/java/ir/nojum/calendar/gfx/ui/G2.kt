@@ -22,8 +22,9 @@ interface G2 {
     fun gradStrokeRRect(x: Float, y: Float, w: Float, h: Float, r: Float, sw: Float, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray)
     /** Radial gradient filled circle centred at (cx,cy). */
     fun radial(cx: Float, cy: Float, r: Float, colors: IntArray, stops: FloatArray? = null)
-    /** Soft drop shadow / outer glow behind a rounded rect. */
-    fun shadowRRect(x: Float, y: Float, w: Float, h: Float, r: Float, blur: Float, color: Int, dy: Float = 0f)
+    /** Former soft drop shadow / outer glow: the minimal look draws no shadows and no glows, so this paints nothing on every backend
+     *  (kept as a no-op so data painters that once asked for a halo need no special case). */
+    fun shadowRRect(x: Float, y: Float, w: Float, h: Float, r: Float, blur: Float, color: Int, dy: Float = 0f) {}
     fun circle(cx: Float, cy: Float, r: Float, color: Int)
     fun strokeCircle(cx: Float, cy: Float, r: Float, sw: Float, color: Int)
     /** Stroked arc, angles in degrees, 0 = 3 o'clock, clockwise. */
@@ -35,8 +36,8 @@ interface G2 {
     /** align: -1 left, 0 centre, 1 right; weight 0 regular, 1 bold, 2 black. */
     fun text(s: String, x: Float, y: Float, size: Float, color: Int, align: Int = 0, weight: Int = 0)
     fun textWidth(s: String, size: Float, weight: Int = 0): Float
-    /** Text with a soft glow halo (gold numerals etc.). */
-    fun glowText(s: String, x: Float, y: Float, size: Float, color: Int, glow: Int, radius: Float, align: Int = 0, weight: Int = 2)
+    /** Former glowing text: minimal look → plain text in the same colour and weight (no halo on any backend). */
+    fun glowText(s: String, x: Float, y: Float, size: Float, color: Int, glow: Int, radius: Float, align: Int = 0, weight: Int = 2) = text(s, x, y, size, color, align, weight)
     /** Arabic with diacritics coloured separately in a single shaping pass (Android: spans). Fallback: plain text. */
     fun tashkeel(s: String, x: Float, y: Float, size: Float, color: Int, harakat: Int, align: Int = 1, weight: Int = 10) = text(s, x, y, size, color, align, weight)
     /**

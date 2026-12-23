@@ -33,10 +33,6 @@ class Settings(val kv: KV) {
     companion object { @Volatile @JvmStatic var primary: Settings? = null
         @JvmStatic val last: Settings? get() = primary }
     init { if (primary == null && kv.javaClass.simpleName != "EditKV") primary = this }
-    var themePreset: Int get() = kv.int("theme.preset", 0); set(v) = kv.put("theme.preset", v)
-    /** 0 = use preset accent. */
-    var accent: Int get() = kv.int("theme.accent", 0); set(v) = kv.put("theme.accent", v)
-    var particles: Boolean get() = kv.bool("theme.particles", true); set(v) = kv.put("theme.particles", v)
     var fontScale: Float get() = kv.float("font.scale", 1f); set(v) = kv.put("font.scale", v)
     /** -1 lighter, 0 normal, 1 heavier — shifts every weight. */
     var fontWeightShift: Int get() = kv.int("font.weight", 0); set(v) = kv.put("font.weight", v)
@@ -56,17 +52,6 @@ class Settings(val kv: KV) {
     var lon: Float get() = kv.float("place.lon", 51.3890f); set(v) = kv.put("place.lon", v)
 
     // ---- appearance (additive)
-    /** Material You: use the Android 12+ system palette instead of the preset colours. */
-    var dynamicColor: Boolean get() = kv.bool("theme.dynamic", true)   /* v13: Material You on by default (Android 12+; fallback seed elsewhere) */; set(v) = kv.put("theme.dynamic", v)
-    /** 0 = preset; custom palette set by the theme studio (Theme.setCustomColors). */
-    var accent2: Int get() = kv.int("theme.accent2", 0); set(v) = kv.put("theme.accent2", v)
-    /** Comma-separated ARGB ints ("" = preset nebula). */
-    var nebulaCsv: String get() = kv.str("theme.nebula", ""); set(v) = kv.put("theme.nebula", v)
-    /** 0 = pure black AMOLED. */
-    var bgColor: Int get() = kv.int("theme.bg", 0); set(v) = kv.put("theme.bg", v)
-    /** 0..2 star density multiplier, 0..1 animation intensity (0 = static). */
-    var starDensity: Float get() = kv.float("theme.stars", 1f); set(v) = kv.put("theme.stars", v)
-    var animIntensity: Float get() = kv.float("theme.anim", 1f); set(v) = kv.put("theme.anim", v)
     /** 0 low, 1 medium, 2 high, 3 ultra. */
     var quality3d: Int get() = kv.int("gl.quality", 2); set(v) = kv.put("gl.quality", v)
     // ---- calendar
@@ -97,69 +82,25 @@ class Settings(val kv: KV) {
     var notifCustomFont: Boolean get() = kv.bool("notif.font", true); set(v) = kv.put("notif.font", v)
     /** 0 moon + dates, 1 compact text, 2 transparent. */
     var widgetStyle: Int get() = kv.int("widget.style", 0); set(v) = kv.put("widget.style", v)
-    // ---- home
-    /** Comma-separated Today card ids in display order. */
-    var homeOrder: String get() = kv.str("home.order", TodayCards.DEFAULT.joinToString(",")); set(v) = kv.put("home.order", v)
-    var homeHidden: String get() = kv.str("home.hidden", ""); set(v) = kv.put("home.hidden", v)
 }
 
-/** Ids + Persian names of the Today screen cards (order/visibility configurable). */
 /** Hooks the feature module (compiled after ui) fills in at load time. */
 object HomeHooks { @JvmStatic var liveSky: ((NojumApp) -> Node)? = null
-    /** v6 home cards contributed by the feature module, by TodayCards id. */
+    /** Extra home cards contributed by the feature module (Settings › «کارت‌های بیشتر صفحه‌ی امروز», key home.v9extra). */
     @JvmStatic val extra = HashMap<String, (NojumApp) -> Node>()
     /** Rich AOD painter (feature module). */
     @JvmStatic var aod: ((G2, Float, Float, KV) -> Unit)? = null
     /** v13.1: blocking weather fetch (feature module) — home tile refresh / pull-to-refresh. */
     @JvmStatic var weatherRefresh: ((Settings) -> Boolean)? = null }
 
-object TodayCards {
-    val DEFAULT = listOf("livesky", "hero", "season", "clock6", "sun", "prayer", "hourring", "qamar6", "moonikh", "remain", "events", "planets", "sky")
-    val names = mapOf("livesky" to "آسمان زنده (افلاک‌نما)", "hero" to "تاریخ و ماه", "sun" to "مسیر خورشید", "prayer" to "اوقات شرعی", "moonikh" to "ماه و اختیارات",
-        "events" to "مناسبت‌ها", "planets" to "سیارات امشب", "sky" to "دکمه‌ی آسمان سه‌بعدی", "season" to "منظره‌ی فصل (متحرک)", "clock6" to "ساعت عقربه‌ای زنده",
-        "hourring" to "حلقه‌ی ساعات کواکب (متحرک)", "qamar6" to "قمر در عقرب و سعد و نحس", "remain" to "مانده‌ی روز، هفته، ماه و سال")
-    fun order(s: Settings): List<String> { val o = s.homeOrder.split(',').filter { it in DEFAULT }.distinct(); val head = if ("livesky" !in o) listOf("livesky") else emptyList(); return head + o + DEFAULT.filter { it !in o && it !in head } }
-    fun hidden(s: Settings) = s.homeHidden.split(',').filter { it.isNotEmpty() }.toSet()
-}
 
-class Preset(val name: String, val accent: Int, val accent2: Int, val nebula: IntArray)
-
-/** Deep-space AMOLED palette. All UI colours come from here so presets / accent picker recolour everything. */
+/** The app's one look (minimal pass, v13.1.4): every UI colour comes from [M3.Min] through the role scheme [M3.c]; light and dark
+ *  are the only two variants. The old styles (classic astral, Persian classic, deep-space presets, Material You wallpaper colour,
+ *  seasonal palettes, user accents, nebula / star backgrounds) were removed with their settings. */
 object Theme {
-    val presets = listOf(
-        Preset("کهکشان", 0xFFF5C451.toInt(), 0xFF39E0F0.toInt(), intArrayOf(0xFF3B1E8C.toInt(), 0xFF0E4A7A.toInt(), 0xFF7A1E5C.toInt())),
-        Preset("سحابی", 0xFFE47CFF.toInt(), 0xFF7C9CFF.toInt(), intArrayOf(0xFF5A1C8C.toInt(), 0xFF8C1C6A.toInt(), 0xFF1C2E8C.toInt())),
-        Preset("شفق قطبی", 0xFF5CF2B0.toInt(), 0xFF39C4F0.toInt(), intArrayOf(0xFF0B5A4A.toInt(), 0xFF0B3A6A.toInt(), 0xFF3A1A6A.toInt())),
-        Preset("خورشیدی", 0xFFFFA43A.toInt(), 0xFFFFD86B.toInt(), intArrayOf(0xFF7A2E0B.toInt(), 0xFF5A0B2E.toInt(), 0xFF2E1A5A.toInt())),
-        Preset("یاقوت", 0xFFFF5C7A.toInt(), 0xFFFFB86B.toInt(), intArrayOf(0xFF6A0B2A.toInt(), 0xFF2A0B5A.toInt(), 0xFF5A2A0B.toInt())),
-        Preset("یخ", 0xFF9FE8FF.toInt(), 0xFFFFFFFF.toInt(), intArrayOf(0xFF0B3A6A.toInt(), 0xFF0B5A7A.toInt(), 0xFF2A2A6A.toInt())),
-        // v6 seasonal themes (index 6..9 = spring, summer, autumn, winter)
-        Preset("بهار", 0xFFFF9EC8.toInt(), 0xFF8FE39A.toInt(), intArrayOf(0xFF6A2A5A.toInt(), 0xFF1F5A3A.toInt(), 0xFF3A2A7A.toInt())),
-        Preset("تابستان", 0xFFFFC94A.toInt(), 0xFF4FD8F0.toInt(), intArrayOf(0xFF7A4A0B.toInt(), 0xFF0B4A6A.toInt(), 0xFF6A2A0B.toInt())),
-        Preset("پاییز", 0xFFFF8A3D.toInt(), 0xFFE8C26B.toInt(), intArrayOf(0xFF6A2A0B.toInt(), 0xFF4A1A0B.toInt(), 0xFF3A2A1A.toInt())),
-        Preset("زمستان", 0xFFBFE6FF.toInt(), 0xFFFFFFFF.toInt(), intArrayOf(0xFF1A3A6A.toInt(), 0xFF2A4A7A.toInt(), 0xFF1A1A4A.toInt())),
-    )
-    /** v6 unified graphics customization (Settings › گرافیک). */
-    @JvmStatic var radiusK = 1f
+    /** Spacing multiplier from «تراکم» (ui.density: compact / normal / roomy) — layout only, not a look. */
     @JvmStatic var gapK = 1f
-    @JvmStatic var cardFill = 0f
-    @JvmStatic var meteorRate = 1f
-    val accentSwatches = intArrayOf(0xFFF5C451.toInt(), 0xFF39E0F0.toInt(), 0xFFE47CFF.toInt(), 0xFF5CF2B0.toInt(), 0xFFFFA43A.toInt(),
-        0xFFFF5C7A.toInt(), 0xFF7C9CFF.toInt(), 0xFF9FE8FF.toInt(), 0xFFB4FF5C.toInt(), 0xFFFFFFFF.toInt())
-
-    // ---- v9 clean design system: "clean" (default, light/dark lavender + indigo) or the classic "astral" deep-space look
-    /** true = v9 clean style (ui.style 0); false = classic astral glass. */
-    @JvmStatic var clean = true
-    /** v12.0.6 item 10: classic astral ornaments (parchment / night texture, astrolabe ring, gold card borders); setting «astral.ornate», default on. */
-    @JvmStatic var ornate = true
-    /** v13.1.2: classic style palette — false/0 = new classic Persian (night-blue/indigo, antique gold, ivory, lapis & turquoise,
-     *  terracotta holidays; parchment + lapis/gold in light), 1 = «کلاسیک قدیمی» (the earlier deep-space presets). Setting «astral.palette». */
-    @JvmStatic var oldClassic = false
-    val persian: Boolean get() = !clean && !oldClassic
-    const val P_BG_D = 0xFF0F1A33.toInt()
-    const val P_BG_L = 0xFFF4ECD8.toInt()
-    val kvOrnate: Boolean get() = !clean && ornate
-    /** Resolved light/dark for the clean style (ui.mode 0 auto/1 light/2 dark; auto follows [systemDark]). */
+    /** Resolved light/dark (ui.mode 0 auto/1 light/2 dark; auto follows [systemDark]). */
     @JvmStatic var light: Boolean get() = lightTl.get() ?: lightBase; set(v) { lightBase = v }
     @Volatile private var lightBase = true
     /** v12: per-thread override (widget bitmaps are drawn on worker threads with their own light/dark choice). */
@@ -167,68 +108,45 @@ object Theme {
     fun <T> withLight(v: Boolean, block: () -> T): T { val was = lightTl.get(); lightTl.set(v); try { return block() } finally { lightTl.set(was) } }
     /** Set by the host from the phone's night mode. */
     @JvmStatic var systemDark = false
-    /** v12: light mode works in BOTH styles (it was ignored in the classic astral style). */
     val isLight get() = light
-    // v12.0.12 (bug 19): with Material You on, surfaces take the system neutral/accent tones too, so accent, background,
-    // cards and chips read as one palette (before only the accent changed → pastel accent on unrelated lavender/indigo surfaces).
-    private val dynS: IntArray? get() = if (useDynamic) dynamicPalette?.takeIf { it.size > 6 } else null
-    // v13 (Material 3 Expressive): in the clean style every legacy token is an M3 colour role (M3.kt) — light/dark tonal schemes,
-    // dynamic colour from the wallpaper (Android 12+) or the fallback seed. The classic astral style keeps its own palette.
     private val m get() = M3.c
-    val BG: Int get() = if (clean) m.background else if (persian) (if (light) P_BG_L else P_BG_D) else if (light) 0xFFF4F3FB.toInt() else 0xFF000000.toInt()
-    val TEXT: Int get() = if (clean) m.onSurface else if (persian) (if (isLight) 0xFF1E2440.toInt() else 0xFFF3EAD3.toInt()) else if (isLight) 0xFF1A1D3D.toInt() else 0xFFF1F0FA.toInt()
+    val BG: Int get() = m.background
+    val TEXT: Int get() = m.onSurface
     /** review 1-H1 (ui.hiContrast): secondary text takes the primary text colour, captions the secondary one. */
     @JvmStatic @Volatile var hiContrast = false
-    val TEXT2: Int get() = if (hiContrast) TEXT0 else if (clean) m.onSurfaceVariant else if (persian) (if (isLight) 0xFF3E4566.toInt() else 0xFFD9CFB4.toInt()) else if (isLight) 0xFF4B4F72.toInt() else 0xB8E6E3F5.toInt()
-    /** Captions / hints: neutral-variant tone 45 (light) / 70 (dark) — AA (≥ 4.5:1) on tiles and on the backdrop. */
-    private val TEXT0: Int get() = if (clean) m.onSurface else if (persian) (if (isLight) 0xFF1E2440.toInt() else 0xFFF3EAD3.toInt()) else if (isLight) 0xFF1A1D3D.toInt() else 0xFFF1F0FA.toInt()
-    val TEXT3: Int get() = if (hiContrast) (if (clean) m.onSurfaceVariant else if (isLight) 0xFF33364F.toInt() else 0xFFE6E3F5.toInt()) else if (clean) m.nv.t(if (isLight) 42 else 72) else if (persian) (if (isLight) 0xFF555A78.toInt() else 0xFFB8AF96.toInt()) else if (isLight) 0xFF7E82A3.toInt() else 0x73D9D2EE
-    val GLASS_TOP: Int get() = if (isLight) 0x0F3A3F8F else 0x1FFFFFFF
-    val GLASS_BOTTOM: Int get() = if (isLight) 0x063A3F8F else 0x0AFFFFFF
-    val HAIRLINE: Int get() = if (clean) m.outlineVariant else if (persian) (if (isLight) 0x337A5A1A else 0x33C9A45C) else if (isLight) 0x1C2A2F7A else 0x24FFFFFF
-    val RED: Int get() = if (clean) m.holiday else if (persian) (if (isLight) 0xFFA8452F.toInt() else 0xFFE08A6E.toInt()) else if (isLight) 0xFFE0323F.toInt() else 0xFFFF5C6E.toInt()
-    val GREEN: Int get() = if (clean) m.success else if (persian) (if (isLight) 0xFF2E7D5B.toInt() else 0xFF7FC8A0.toInt()) else if (isLight) 0xFF1E9E5A.toInt() else 0xFF5CF29A.toInt()
-    /** Text/icon colour on an accent-filled surface (M3 onPrimary in the clean style). */
-    val ON_ACCENT: Int get() = if (clean) m.onPrimary else if (C.lum(accent) > 0.42) 0xFF0E0F1A.toInt() else if (light) ON_WHITE else 0xFFFFFFFF.toInt()
+    val TEXT2: Int get() = m.onSurfaceVariant
+    val TEXT3: Int get() = m.caption
+    /** Former glass gradient stops: the minimal look has no glass — both are transparent (kept so painters compile unchanged). */
+    val GLASS_TOP: Int get() = 0
+    val GLASS_BOTTOM: Int get() = 0
+    val HAIRLINE: Int get() = m.outlineVariant
+    val RED: Int get() = m.holiday
+    val GREEN: Int get() = m.success
+    /** Text/icon colour on an accent-filled surface. */
+    val ON_ACCENT: Int get() = m.onPrimary
     /** White that the light-theme colour adapter must not darken (text on accent fills). */
     const val ON_WHITE = 0xFFFFFFFE.toInt()
-    /** Card (bento tile) and tinted chip fill. */
-    val CARD: Int get() = if (clean) m.tile else if (persian) (if (isLight) 0xFFFBF6EA.toInt() else 0xFF1B2A4A.toInt()) else if (isLight) 0xFFFFFFFF.toInt() else 0xFF1A1C2D.toInt()
-    val CHIP: Int get() = if (clean) (if (isLight) m.surfaceContainerHigh else m.tileHigh) else if (persian) (if (isLight) 0xFFEFE4C9.toInt() else 0xFF243659.toInt()) else if (isLight) 0xFFF1F0FA.toInt() else 0xFF24273B.toInt()
-    /** #97/#93: نحس / بدیمن → red, ممتزج → amber, سعد / خوش‌یمن → green (checked in that order: «نحس (بدیمن)» never turns green). */
+    /** Card fill (= the page colour: cards are flat, outlined by [HAIRLINE]) and chip / input fill. */
+    val CARD: Int get() = m.tile
+    val CHIP: Int get() = m.surfaceContainerHigh
     fun saadColor(@Suppress("UNUSED_PARAMETER") s: String): Int = TEXT2   // v12.2: no sa'd/nahs colours (no sourced colour scale)
-    val SHADOW: Int get() = if (persian) (if (isLight) 0x1E5A4320 else 0x80050A18.toInt()) else if (isLight) 0x14202840 else 0x66000000
-    const val CLEAN_INDIGO = 0xFF3446B4.toInt()
-    const val CLEAN_INDIGO_DARK = 0xFF8E9CFF.toInt()
-
-    var presetIdx = 0
-    var customAccent = 0
-    var customAccent2 = 0
-    var customNebula: IntArray? = null
-    /** Screen background (pure black by default for AMOLED). */
-    var bg = BG
-    /** Android 12+ system palette [accent, accent2, neb0, neb1, neb2], set by the Android host; used when [useDynamic]. */
-    var dynamicPalette: IntArray? = null
-    var useDynamic = false
-    var starDensity = 1f
-    var animIntensity = 1f
-    private val dyn get() = if (useDynamic) dynamicPalette else null
-    val preset get() = presets[presetIdx.coerceIn(0, presets.size - 1)]
-    val accent: Int get() = if (clean) M3.c.primary else if (persian && customAccent == 0 && dyn == null) (if (light) 0xFF7A5A1A.toInt() else 0xFFC9A45C.toInt()) else if (customAccent != 0) customAccent else dyn?.let { d -> if (light && d.size > 8) d[7] else d[0] } ?: if (clean) (if (seasonClean) seasonCleanAccent() else if (light) CLEAN_INDIGO else CLEAN_INDIGO_DARK) else preset.accent
-    /** v12.0.11 (bug 25): «پوسته‌ی فصلی خودکار» also in the Minimal style — the season's accent (deepened on light backgrounds for
-     *  contrast) plus a faint seasonal tint of the background wash (Starfield); the seasonal particles already run in Minimal. */
-    @JvmStatic var seasonClean = false
-    private fun seasonCleanAccent(): Int = if (light) C.mix(preset.accent, 0xFF1A1D3D.toInt(), .38f) else preset.accent
-    val accent2: Int get() = if (clean) M3.c.tertiary else if (persian && customAccent2 == 0 && dyn == null) (if (light) 0xFF1F4E9A.toInt() else 0xFF45C2B8.toInt()) else if (customAccent2 != 0) customAccent2 else dyn?.let { d -> if (light && d.size > 8) d[8] else d[1] } ?: if (clean) (if (light) 0xFF0F8F8A.toInt() else 0xFF4FD1C5.toInt()) else preset.accent2
-    val nebula: IntArray get() = customNebula ?: dyn?.let { intArrayOf(it[2], it[3], it[4]) } ?: if (persian) intArrayOf(0xFF1F3A78.toInt(), 0xFF0E5A66.toInt(), 0xFF3A2A5A.toInt()) else preset.nebula
+    /** No shadows in the minimal look. */
+    val SHADOW: Int get() = 0
+    /** Screen background. */
+    val bg: Int get() = BG
+    /** The one accent. [accent2] is the same colour (one accent); kept as a name for data painters. */
+    val accent: Int get() = m.primary
+    val accent2: Int get() = m.primary
     /** Key that changes whenever the palette changes (cache keys for pre-rendered layers). */
-    val paletteKey get() = "$presetIdx-${accent}-${nebula.contentHashCode()}-$bg-$useDynamic-$clean$light$ornate$persian$hiContrast-${M3.userSeed}-${M3.wallpaper?.contentHashCode()}"
+    val paletteKey get() = "min-$light-$hiContrast"
 
     /** Typography scale (dp before user font scale). */
     var fontScale = 1f
     var weightShift = 0
     fun ts(s: Float) = s * fontScale
-    fun w(weight: Int) = if (weight == 3) (if (weightShift == 0) 3 else if (weightShift > 0) 1 else 0) else (weight + weightShift).coerceIn(0, 2)   // 3 = medium
+    /** Weight codes: 0 regular, 3 medium, 1 bold, 2 black. Minimal type uses three weights only: black is drawn as bold. */
+    fun w(weight: Int): Int { val b = if (weight == 2) 1 else weight
+        return if (b == 3) (if (weightShift == 0) 3 else if (weightShift > 0) 1 else 0) else (b + weightShift).coerceIn(0, 1) }
 
     /** v12.0.3 one-time upgrade: standard (non-bitmap) date notification, plain-Persian terms ON, a digits-only status icon
      *  (the ring / disc / square / app-symbol styles are gone), the old separate graphic cards (n8.mode 0) merged. */
@@ -238,23 +156,28 @@ object Theme {
         val st = kv.int("notif.iconStyle", 1); if (st !in 0..2) kv.put("notif.iconStyle", 1)
         kv.put("mig.v", 1203)
     }
+    /** Keys of the removed look settings (old styles, presets, accents, scenes, particles, backgrounds); dropped once on upgrade so
+     *  a backup never carries them and nothing can read them. */
+    val REMOVED_KEYS = listOf("ui.style", "astral.ornate", "astral.palette", "theme.preset", "theme.accent", "theme.accent2", "theme.nebula",
+        "theme.bg", "theme.dynamic", "theme.stars", "theme.anim", "theme.particles", "theme.seasonAuto", "gfx.radius", "gfx.cardFill",
+        "gfx.meteors", "gfx.glass", "gfx.frost", "fx.mode", "fx.season", "fx.density", "fx.rain", "fx.speed", "fx.occasion",
+        "fx.occasion.daily", "fx.occasion.scale", "motion.occasion", "home.scene", "mig.v9")
+    fun migrateMinimal(kv: KV) {
+        if (kv.int("mig.min", 0) >= 1) return
+        for (k in REMOVED_KEYS) kv.put(k, null)
+        // the old home "scene" section is gone: drop it from a saved order
+        val o = kv.str("home13.order", ""); if (o.isNotEmpty()) kv.put("home13.order", o.split(',').filter { it != "scene" }.joinToString(","))
+        kv.put("mig.min", 1)
+    }
     fun load(s: Settings) {
-        presetIdx = s.themePreset; customAccent = s.accent; fontScale = s.fontScale; weightShift = s.fontWeightShift
-        migrate1203(s.kv)
-        if (!s.kv.bool("mig.v9", false)) { s.kv.put("mig.v9", true); if (s.kv.int("ui.style", 0) == 0) { s.accent = 0; s.accent2 = 0; s.nebulaCsv = ""; s.bgColor = 0 } }
-        clean = s.kv.int("ui.style", 0) == 0
-        ornate = s.kv.bool("astral.ornate", true)
-        oldClassic = s.kv.int("astral.palette", 0) == 1
+        fontScale = s.fontScale; weightShift = s.fontWeightShift
+        migrate1203(s.kv); migrateMinimal(s.kv)
         light = when (s.kv.int("ui.mode", 0)) { 1 -> true; 2 -> false; else -> !systemDark }
-        customAccent2 = s.accent2; useDynamic = s.dynamicColor; bg = if (clean || light) BG else if (s.bgColor != 0) s.bgColor else dynamicPalette?.takeIf { useDynamic && it.size > 5 }?.let { C.mix(BG, it[5], .55f) } ?: BG
-        customNebula = s.nebulaCsv.split(',').mapNotNull { it.trim().toLongOrNull()?.toInt() }.takeIf { it.size >= 3 }?.toIntArray()
-        starDensity = s.starDensity; animIntensity = s.animIntensity
         Fa.persian = s.persianDigits
         try { ir.nojum.calendar.gfx.gl.glZone = WLegacy.zone(s) } catch (_: Throwable) {}
         ir.nojum.calendar.gfx.gl.glPersianDigits = s.persianDigits   // v12.0.12 (bug 21): 3D scene HUD/labels follow the digit setting
         Ui.lite = s.kv.bool("ui.lite", true)
         Ui.saver = when (s.kv.int("ui.saver", 0)) { 1 -> true; 2 -> false; else -> Ui.systemPowerSave }
-        try { ir.nojum.calendar.gfx.ui.occasion.OccasionFx.powerSave = Ui.saver } catch (_: Throwable) {}
         val motion = if (!s.kv.bool("motion.master", true)) 2 else s.kv.int("ui.motion", 0)   // review 1-H1 (#124): 0 full · 1 low (15 fps ambient) · 2 off; v13.1.2 «پویانمایی» master off = off
         Ui.ambientFps = if (motion == 1) 15 else 30
         Simple.on = s.kv.bool("ui.simple", false)   // v13.1.2 «حالت ساده»: gentle fades allowed (owner), reduce-motion still honoured
@@ -262,48 +185,25 @@ object Theme {
         Motion.configure(s.kv)   // v13.1.2 app-wide motion system (per-area switches)
         ir.nojum.calendar.gfx.data.Terms.on = s.kv.bool("ui.plainTerms", true)
         val kv = s.kv
-        radiusK = kv.float("gfx.radius", 1f); gapK = kv.float("gfx.gap", 1f) * floatArrayOf(.78f, 1f, 1.28f)[kv.int("ui.density", 1).coerceIn(0, 2)]   /* review 1-H1: ui.density */; hiContrast = kv.bool("ui.hiContrast", false); Ui.paraAlign = kv.int("ui.align", 0); cardFill = kv.float("gfx.cardFill", 0f); meteorRate = kv.float("gfx.meteors", 1f)
+        gapK = floatArrayOf(.78f, 1f, 1.28f)[kv.int("ui.density", 1).coerceIn(0, 2)]   /* review 1-H1: ui.density */; hiContrast = kv.bool("ui.hiContrast", false); Ui.paraAlign = kv.int("ui.align", 0)
         Ui.renderCache = kv.bool("perf.cache", true)
         Ui.scrollFx = kv.int("ui.scrollFx", 0).coerceIn(0, 5)   // v12.0.11 item 40b
-        if (kv.bool("theme.seasonAuto", false)) presetIdx = 6 + SeasonFx.currentSeason()
-        seasonClean = clean && kv.bool("theme.seasonAuto", false)
-        // v13: the clean (M3) scheme is generated from one seed — the theme studio's accent, else the season's accent, else the
-        // wallpaper (dynamic colour) or the fallback seed
-        M3.userSeed = if (!clean) 0 else if (customAccent != 0) customAccent else if (seasonClean) preset.accent else 0
-        SeasonFx.configure(kv)
-        try { ir.nojum.calendar.gfx.ui.occasion.OccasionFx.configure(kv) } catch (_: Throwable) {}
     }
-
-    /**
-     * Runtime palette API for the theme studio (feat "theme"). Any null argument keeps the current value; 0 resets that
-     * colour to the preset. Persists to [s] and applies immediately; call app.restyle() afterwards to rebuild screens.
-     */
-    fun setCustomColors(s: Settings, accent: Int? = null, accent2: Int? = null, nebula: IntArray? = null, background: Int? = null) {
-        if (accent != null) s.accent = accent
-        if (accent2 != null) s.accent2 = accent2
-        if (nebula != null) s.nebulaCsv = if (nebula.isEmpty()) "" else nebula.joinToString(",")
-        if (background != null) s.bgColor = background
-        load(s)
-    }
-    /** Back to the preset's own colours (keeps preset index). */
-    fun resetCustomColors(s: Settings) { s.accent = 0; s.accent2 = 0; s.nebulaCsv = ""; s.bgColor = 0; load(s) }
-    /** Turns Material You on/off (only effective when the host supplied [dynamicPalette]). */
-    fun setDynamic(s: Settings, on: Boolean) { s.dynamicColor = on; load(s) }
-    val dynamicAvailable get() = dynamicPalette != null
 }
 
 /**
- * v12.3 design system tokens (docs/ui_redesign_plan.md §2). One spacing scale, one type scale and one radius scale; user
- * adjustments still apply on top (Theme.radiusK, Theme.gapK, font scale via Theme.ts).
+ * Minimal design tokens (v13.1.4 minimal pass). One spacing scale (4/8 grid), one type scale (7 sizes, 3 weights) and one small
+ * radius scale; the user's density and font size still apply on top (Theme.gapK, Theme.ts). [M3.T] / [M3.R] carry the same values
+ * under their role names.
  */
 object DS {
-    // spacing (dp): 4-pt grid
+    // spacing (dp): 4/8 grid
     const val S1 = 4f; const val S2 = 8f; const val S3 = 12f; const val S4 = 16f; const val S5 = 24f; const val S6 = 32f
     // type (sp before the user's font scale): caption, label, body, title, headline, display
-    const val T_CAPTION = 11f; const val T_LABEL = 12.5f; const val T_BODY = 14f; const val T_TITLE = 16f; const val T_HEADLINE = 19f; const val T_DISPLAY = 24f
-    // radius (dp) before Theme.radiusK: chip, control, card, sheet
-    const val R_CHIP = 12f; const val R_CONTROL = 18f; const val R_CARD = 24f; const val R_SHEET = 28f
+    const val T_CAPTION = 12f; const val T_LABEL = 12f; const val T_BODY = 14f; const val T_TITLE = 16f; const val T_HEADLINE = 20f; const val T_DISPLAY = 24f
+    // radius (dp): chip, control, card, sheet — small and quiet
+    const val R_CHIP = 8f; const val R_CONTROL = 10f; const val R_CARD = 12f; const val R_SHEET = 16f
     fun gap(v: Float) = v * Theme.gapK
-    fun radius(v: Float) = v * Theme.radiusK
+    fun radius(v: Float) = v
     fun type(v: Float) = Theme.ts(v)
 }

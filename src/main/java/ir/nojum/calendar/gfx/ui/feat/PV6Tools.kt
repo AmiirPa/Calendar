@@ -154,7 +154,7 @@ object TimetablePage : FPage() {
             for ((d, dn) in DAYS.withIndex()) { val yy = 28f + d * 56f
                 g.text(dn, w, yy + 26f, 12f, if (d == today) Theme.accent else Theme.TEXT2, 1, if (d == today) 2 else 0)
                 for (p in 0 until periods) { val t = kv.str("tt.$d.$p", ""); val x = w - lw - cw * (p + 1)
-                    val col = if (t.isEmpty()) 0x0CFFFFFF else C.a(Theme.presets[(t.hashCode() and 0xFFFF) % Theme.presets.size].accent, .28f)
+                    val col = if (t.isEmpty()) 0x0CFFFFFF else C.a(Theme.accent, .16f)
                     g.rrect(x + 2f, yy + 2f, cw - 4f, 50f, 10f, col); if (d == today) g.strokeRRect(x + 2f, yy + 2f, cw - 4f, 50f, 10f, 1f, C.a(Theme.accent, .5f))
                     if (t.isNotEmpty()) { val lines = g.wrap(t, cw - 8f, 10.5f); var ly = yy + 27f - (min(lines.size, 2) - 1) * 7f; for (l in lines.take(2)) { g.text(l, x + cw / 2, ly, 10.5f, Theme.TEXT, 0, 1); ly += 14f } } } }
         }.also { n -> n.onTapAt = { tx, ty -> val lw = 62f; val cw = (n.w - lw) / periods; val d = ((ty - 28f) / 56f).toInt(); val p = ((n.w - lw - tx) / cw).toInt()

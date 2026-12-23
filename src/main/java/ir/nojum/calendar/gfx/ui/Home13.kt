@@ -25,9 +25,10 @@ object Home13 {
         }
     }
 
-    /** v13.1 home order, like a real calendar app (user-reorderable in Settings › «چیدمان صفحه‌ی امروز»):
-     *  occasion hero → today header → month → today's occasions → prayer times → sun & Moon → weather & hour → zikr. */
-    val SECTIONS = listOf("scene" to "صحنه‌ی مناسبت", "today" to "تاریخ امروز", "month" to "تقویم ماه", "events" to "مناسبت‌های امروز",
+    /** Home order, like a real calendar app (user-reorderable in Settings › «چیدمان صفحه‌ی امروز»): today's date block → month →
+     *  today's occasions → prayer times → sun & Moon → weather & hour → zikr. (The decorative occasion scene was removed with the
+     *  old designs; the date block is the header now.) */
+    val SECTIONS = listOf("today" to "تاریخ امروز", "month" to "تقویم ماه", "events" to "مناسبت‌های امروز",
         "prayer" to "اوقات شرعی", "sunmoon" to "خورشید و ماه", "weather" to "آب‌وهوا و ساعت کوکب", "zikr" to "ذکر روز", "sky" to "زمین و ماه (تصویر)")
     fun order(s: Settings): List<String> { val ids = SECTIONS.map { it.first }; val o = s.kv.str("home13.order", "").split(',').filter { it in ids }.distinct(); return o + ids.filter { it !in o } }
     fun hidden(s: Settings): Set<String> = s.kv.str("home13.hidden", "sky").split(',').filter { it.isNotEmpty() }.toSet()
@@ -35,7 +36,6 @@ object Home13 {
     fun build(app: NojumApp): MutableList<Node> {
         tileSeq = 0
         val s = app.s
-        try { ir.nojum.calendar.gfx.ui.occasion.OccMap.hijriMode = Tri.hmode(s) } catch (_: Throwable) {}
         val t = app.today
         val today = DayCache.todayJdn(s, app.nowMs())
         if (CleanHome.cal < 0) CleanHome.cal = s.calPrimary.coerceIn(0, 2)
@@ -50,7 +50,6 @@ object Home13 {
         for (id in order(s)) {
             if (id in hid) continue
             try { when (id) {
-                "scene" -> if (s.kv.bool("fx.occasion", true)) out += sceneTile(app)
                 "today" -> out += todayTile(app, today)
                 "month" -> out += monthTile(app, today)
                 "events" -> out += eventsCard(app, today)
@@ -69,22 +68,21 @@ object Home13 {
 
     // ------------------------------------------------------------------ v13.1 today header (full width, 3 calendars)
     private fun todayTile(app: NojumApp, jdn: Int): Node = tile(128f, onTap = { Cal13.openDay(app, jdn) }) { g, w, h ->
+        // minimal date block: the day number large (holiday red, else ink), weekday · month · year beside it, the other two calendars
+        // in secondary ink; a holiday is named in red text (no badge)
         val m = M3.c; val s = app.s; val c = s.calPrimary.coerceIn(0, 2)
         val d = Tri.ymd(s, c, jdn); val hol = Tri.holidayIn(0, jdn)
         g.exact { e ->
-            val big = Fa.d(d[2]); val bw = minOf(96f, e.textWidth(big, M3.T.DISPLAY_L, 1) + 8f)   // the number itself is drawn by the live layer (count-up)
-            val x = w - 16f - bw - 12f; val tw = x - 16f
-            e.textFit("${Fa.weekdays[CalMath.weekdaySat0(jdn)]} ${Tri.monthName(c, d[1])} ${Fa.d(d[0])}", x, 36f, tw, M3.T.TITLE_L, m.onSurface, 1, 1, .7f)
+            val big = Fa.d(d[2]); val bw = minOf(96f, e.textWidth(big, M3.T.DISPLAY_L, 3) + 8f)
+            e.textFit(big, w - 16f, h / 2 + 2f, bw, M3.T.DISPLAY_L, if (hol) m.holiday else m.onSurface, 1, 3)
+            val x = w - 16f - bw - 16f; val tw = x - 16f
+            e.textFit("${Fa.weekdays[CalMath.weekdaySat0(jdn)]} ${Tri.monthName(c, d[1])} ${Fa.d(d[0])}", x, 36f, tw, M3.T.TITLE_L, m.onSurface, 1, 3, .7f)
             val o1 = (c + 1) % 3; val o2 = (c + 2) % 3
-            e.textFit(Tri.fmt(s, o1, jdn), x, 68f, tw, M3.T.BODY_M, m.onSurfaceVariant, 1, 0, .7f)
-            e.textFit(Tri.fmt(s, o2, jdn), x, 92f, tw, M3.T.BODY_M, m.onSurfaceVariant, 1, 0, .7f)
-            if (hol) { val lb = Tri.offLabel(0, jdn); val pw = e.textWidth(lb, M3.T.LABEL_M, 3) + 20f
-                e.rrect(16f, 16f, pw, 24f, 12f, m.errorContainer); e.text(lb, 16f + pw / 2, 28f, M3.T.LABEL_M, m.onErrorContainer, 0, 3) }
+            e.textFit(Tri.fmt(s, o1, jdn), x, 66f, tw, M3.T.BODY_M, m.onSurfaceVariant, 1, 0, .7f)
+            e.textFit(Tri.fmt(s, o2, jdn), x, 90f, tw, M3.T.BODY_M, m.onSurfaceVariant, 1, 0, .7f)
+            if (hol) e.textFit(Tri.offLabel(0, jdn), 16f, 28f, x - 40f, M3.T.LABEL_M, m.holiday, -1, 3)
         }
-    }.also { t -> t.live = { g, w, h ->   // v13.1.2 motion: the day number counts up the first time the home shows it
-        val m = M3.c; val s = app.s; val c = s.calPrimary.coerceIn(0, 2); val d = Tri.ymd(s, c, jdn); val col = if (Tri.holidayIn(0, jdn)) m.holiday else m.primary
-        g.exact { e -> val big = Fa.d(d[2]); val bw = minOf(96f, e.textWidth(big, M3.T.DISPLAY_L, 1) + 8f)
-            e.textFit(Fa.d(Motion.countUp("today$jdn", d[2], from = 1)), w - 16f, h / 2 + 2f, bw, M3.T.DISPLAY_L, col, 1, 1) } } }
+    }
 
     // ------------------------------------------------------------------ v13.1 today's occasions (real list, every row opens)
     private fun eventsCard(app: NojumApp, jdn: Int): Node {
@@ -125,20 +123,19 @@ object Home13 {
             wf = frac   // M3E wavy linear progress toward the next time: drawn by the live layer (flows while motion is on)
             val n = 7; val cw = (w - 16f) / n
             for (i in 0 until n) { val cx = w - 8f - cw * (i + .5f); val hot = i == ni
-                if (hot) e.rrect(cx - cw / 2 + 2f, 72f, cw - 4f, 64f, 16f, m.primaryContainer)
+                if (hot) e.rrect(cx - cw / 2 + 2f, 72f, cw - 4f, 64f, DS.R_CONTROL, m.primaryContainer)
                 e.textFit(CleanHome.shortPrayer7[i], cx, 92f, cw - 6f, M3.T.LABEL_M, if (hot) m.onPrimaryContainer else m.onSurfaceVariant, 0, 3, .7f)
                 e.textFit(minToFa(cells[i]), cx, 118f, cw - 6f, M3.T.TITLE_S, if (hot) m.onPrimaryContainer else m.onSurface, 0, if (hot) 1 else 3, .7f) }
         }
-    }.also { tl -> tl.live = { g, w, _ -> val ph = Motion.tick("home"); Paint13.wavy(g, 16f, 54f, w - 32f, wf, M3.c.primary, M3.c.secondaryContainer, phase = -ph * 3.2f * Motion.amp()) } } }
+    }.also { tl -> tl.live = { g, w, _ -> Paint13.wavy(g, 16f, 54f, w - 32f, wf, M3.c.primary, M3.c.outlineVariant) } } }
 
     // ------------------------------------------------------------------ v13.1 Moon (photoreal, true phase)
     private fun moonTile(app: NojumApp, t: TodayInfo): Node = cachedTile("hmoon", 164f, { 0xFF0A0D14.toInt() }, { openOr(app, "moonring", "ماه") }) { g, w, h ->   // v13.1 perf: rasterised once a minute, not every frame
-        val now = app.nowMs(); SkyArt.starfield(g, w, h, 5, .7f)
-        SkyArt.moon(g, w / 2, 66f, 40f, now, t.moonIllum, t.moonWaxing, glow = true, slot = "h")
+        val now = app.nowMs()
+        SkyArt.moon(g, w / 2, 66f, 40f, now, t.moonIllum, t.moonWaxing, glow = false, slot = "h")
         g.exact { e -> e.textFit(t.moonPhaseName.substringBefore(" ("), w / 2, 128f, w - 24f, M3.T.TITLE_S, 0xFFE8EAF2.toInt(), 0, 3, .7f)
             e.textFit("${Fa.d((t.moonIllum * 100).roundToInt())}٪ روشن", w / 2, 148f, w - 24f, M3.T.LABEL_M, 0xFFB9C0D4.toInt(), 0, 0) }
-    }.also { tl -> tl.live = { g, w, _ -> val ph = Motion.tick("home")   // v13.1.2: a few stars twinkle on both sides of the Moon (never over it or the text)
-        Motion.twinkle(g, 8f, 10f, (w / 2 - 58f).coerceAtLeast(0f), 92f, 5, 17, ph, 0xFFE8EEFF.toInt()); Motion.twinkle(g, w / 2 + 50f, 10f, (w / 2 - 58f).coerceAtLeast(0f), 92f, 5, 41, ph, 0xFFE8EEFF.toInt()) } }
+    }
 
     // ------------------------------------------------------------------ v13.1 planetary hour + مکارم (traditional, labelled)
     private fun hourTile(app: NojumApp, t: TodayInfo): Node = tile(150f, onTap = { openOr(app, "saad122", "سعد و نحس") }) { g, w, h ->
@@ -171,8 +168,7 @@ object Home13 {
     private fun skyPair(app: NojumApp, t: TodayInfo): Node = cachedTile("hsky", 184f, { 0xFF06080D.toInt() }, { app.select(2) }) { g, w, h ->
         val now = app.nowMs(); val r = minOf(w / 4.4f, 52f); val cy = h / 2 - 14f
         val mx = w * .73f; val ex = w * .27f
-        SkyArt.starfield(g, w, h, 7)
-        SkyArt.moon(g, mx, cy, r, now, t.moonIllum, t.moonWaxing, glow = true)
+        SkyArt.moon(g, mx, cy, r, now, t.moonIllum, t.moonWaxing, glow = false)
         SkyArt.earth(g, ex, cy, r, now, app.s.lat.toDouble(), app.s.lon.toDouble())
         val dayHere = SkyArt.sunAltitudeSign(app, now) > 0
         g.exact { e ->
@@ -220,7 +216,7 @@ object Home13 {
             e.line(18f, base, w - 18f, base, 1.5f, m.outlineVariant)
             for (i in 0 until 24 step 2) { val a0 = PI.toFloat() * i / 24; val a1 = PI.toFloat() * (i + 1) / 24
                 e.line(cx + rx * cos(a0), base + 40f * sin(a0) * .9f, cx + rx * cos(a1), base + 40f * sin(a1) * .9f, 2f, C.a(m.outline, .5f)) }
-            Icons.draw(e, "moon", cx, 40f, 30f, m.tertiary, fill = true) }
+            Icons.draw(e, "moon", cx, 40f, 28f, m.onSurfaceVariant, 1.8f) }
         g.exact { e ->
             val y = 128f
             // review 2-L7: after sunset the next sunrise is tomorrow's
@@ -265,9 +261,9 @@ object Home13 {
                 e.textFit(desc.ifEmpty { "—" }, w - 16f, 144f, w - 28f, M3.T.BODY_M, m.onSurfaceVariant, 1, 0, .7f) }
         }
     }.also { t -> t.tapAt = { x, y -> if (x < 64f && y < 70f) refreshWeather(app) else openOr(app, "weather", "آب‌وهوا") }
-        t.live = { g, _, _ -> val ph = if (Motion.on("weather")) Motion.tick("home") else 0f; val code = app.s.kv.int("n8.wxcode", -1)
-            val night = SkyArt.sunAltitudeSign(app, app.nowMs()) < 0; val dx = 2.5f * Motion.amp() * sin(ph * 1.1f); val dy = 1.5f * Motion.amp() * sin(ph * 1.7f)
-            WxIcon.draw(g, w0(t) - 40f + dx, 40f + dy, 24f, code, !Theme.isLight, night) } }
+        t.live = { g, _, _ -> val code = app.s.kv.int("n8.wxcode", -1)   // minimal: the condition icon stands still
+            val night = SkyArt.sunAltitudeSign(app, app.nowMs()) < 0
+            WxIcon.draw(g, w0(t) - 40f, 40f, 24f, code, !Theme.isLight, night) } }
 
     // ------------------------------------------------------------------ occasion
     private fun occasionTile(app: NojumApp, jdn: Int): Node = tile(150f, minuteKey = false, onTap = { Cal13.openDay(app, jdn) }) { g, w, h ->
@@ -287,14 +283,14 @@ object Home13 {
     }
 
     // ------------------------------------------------------------------ zikr
-    private fun zikrTile(app: NojumApp, wd: Int): Node = tile(60f, minuteKey = false, fill = { M3.c.secondaryContainer }, onTap = { openOr(app, "tasbih", "ذکر") }) { g, w, h ->
+    private fun zikrTile(app: NojumApp, wd: Int): Node = tile(60f, minuteKey = false, onTap = { openOr(app, "tasbih", "ذکر") }) { g, w, h ->
         val m = M3.c
         g.exact { e ->
-            Icons.draw(e, "zikr", w - 28f, h / 2, 21f, m.onSecondaryContainer, 1.7f)
+            Icons.draw(e, "zikr", w - 28f, h / 2, 21f, m.onSurface, 1.7f)
             val label = "ذکر ${Fa.weekdays[wd]}: "; val z = Zikr.DAYS[wd]; val lw = e.textWidth(label, M3.T.LABEL_L, 1)
             val avail = w - 50f - 24f
-            if (e.textWidth(z, 12f, 2) <= avail - lw) { e.text(label, w - 50f, h / 2, M3.T.LABEL_L, m.onSecondaryContainer, 1, 1); e.textFit(z, w - 50f - lw, h / 2, avail - lw, 15f, m.onSecondaryContainer, 1, 2) }
-            else e.textFit(z, w - 50f, h / 2, avail, 15f, m.onSecondaryContainer, 1, 2, .66f)
+            if (e.textWidth(z, 12f, 2) <= avail - lw) { e.text(label, w - 50f, h / 2, M3.T.LABEL_L, m.onSurface, 1, 1); e.textFit(z, w - 50f - lw, h / 2, avail - lw, 15f, m.onSurface, 1, 2) }
+            else e.textFit(z, w - 50f, h / 2, avail, 15f, m.onSurface, 1, 2, .66f)
         }
     }
 
@@ -306,7 +302,7 @@ object Home13 {
         val c = app.s.calPrimary.coerceIn(0, 2)
         MonthPager.syncHome(app.s, c, today)
         val node = MonthGrid(app, today, 104f, 56f, MonthPager.home, c) { j -> Cal13.openDaySheet(app, j) }
-        return GlassCard(node, pad = 14f, radius = 24f)
+        return GlassCard(node, pad = 14f, radius = DS.R_CARD)
     }
 
     // ------------------------------------------------------------------ quick tiles (moon / مکارم / planetary hour)
@@ -314,7 +310,7 @@ object Home13 {
         // v13.1 (gate 320 dp / 1.3×): badge on its own row, label under it at full tile width, value below — nothing shares a line
         fun q(icon: String, title: String, value: String, id: String, shape: Int) = tile(122f, onTap = { openOr(app, id, title) }) { g, w, h ->
             val m = M3.c
-            Paint13.badge(g, w - 28f, 26f, 17f, icon, shape, m.secondaryContainer, m.onSecondaryContainer)
+            Paint13.badge(g, w - 28f, 26f, 17f, icon, shape, m.secondaryContainer, m.onSurface)
             g.exact { e -> e.textFit(title, w - 12f, 56f, w - 20f, M3.T.LABEL_M, m.onSurfaceVariant, 1, 3, .7f)
                 var sz = M3.T.TITLE_S; var ls = e.wrap(value, w - 20f, sz, 1); while (ls.size > 2 && sz > 10f) { sz -= .5f; ls = e.wrap(value, w - 20f, sz, 1) }
                 val lh = Theme.ts(sz) * 1.3f; var y = 90f - lh * (ls.size.coerceAtMost(2) - 1) / 2f
@@ -326,28 +322,6 @@ object Home13 {
             q("clock", "ساعت کوکب", t.planetaryHourFa.substringBefore('·').trim().ifEmpty { "—" }, "hourwheel", 3)), gap = 10f)
     }
 
-    // ------------------------------------------------------------------ occasion scene
-    private fun sceneTile(app: NojumApp): Node {
-        val s = app.s; val OM = ir.nojum.calendar.gfx.ui.occasion.OccMap
-        OM.lat = s.lat.toDouble(); OM.lon = s.lon.toDouble()
-        OM.realWeather = OM.weatherOf(s.kv.int("n8.wxcode", -1)); OM.realWeatherAt = s.kv.str("n8.wxat", "0").toLongOrNull() ?: 0L
-        val zoneNow = DayCache.zone(s)
-        SeasonFx.zoneOffMin = zoneNow.rules.getOffset(java.time.Instant.ofEpochMilli(app.nowMs())).totalSeconds / 60
-        // v13.1: the occasion scene is the hero at the TOP of home; on an ordinary day it is a compact daily scene
-        val O0 = ir.nojum.calendar.gfx.ui.occasion.OccasionFx
-        val isOcc = try { O0.tick(app.nowMs(), SeasonFx.zoneOffMin, !Theme.isLight); O0.ctx.occ != ir.nojum.calendar.gfx.ui.occasion.Occ.DAILY } catch (_: Throwable) { false }
-        // occasion tap fix: the hero opens today's first occasion (its description page), when the day has one
-        val todayOcc = try { Tri.events(DayCache.todayJdn(s, app.nowMs())).firstOrNull { it.kind != 3 } } catch (_: Throwable) { null }
-        return Tile(if (isOcc) 200f else 128f, onTap = todayOcc?.let { o -> { ExtraOccList.open(app, o) } }) { g, w, h ->
-            val O = ir.nojum.calendar.gfx.ui.occasion.OccasionFx
-            val nowE = app.nowMs(); O.tick(nowE, zoneNow.rules.getOffset(java.time.Instant.ofEpochMilli(nowE)).totalSeconds / 60, !Theme.isLight)
-            // v13.1.4 (owner): the hero is live in lite too (≤ 30 fps, no idle stop — OccasionFx.frameIntervalMs); a cached still only
-            // when motion is really off (remove animations / «پویانمایی» off)
-            if (!O.animating) { val key = "occlite|${DayCache.todayJdn(s, nowE)}|${O.stillKey()}|${w.toInt()}x${h.toInt()}|${Theme.paletteKey}|${Theme.isLight}|${java.time.Instant.ofEpochMilli(nowE).atZone(zoneNow).hour}"
-                g.exact { e -> e.cached(key, 0f, 0f, w, h) { c -> O.draw(c, 0f, 0f, w, h, 12f, 0f) } } }
-            else g.exact { e -> val mo = Motion.on("occasion"); if (O.draw(e, 0f, 0f, w, h, if (mo) HomeClock.sec() else 12f, 0f) && mo) O.requestFrame() }   // hero animates while «حرکت › مناسبت» is on (no idle stop)
-        }
-    }
 }
 
 /** Mosque glyph (dome + two minarets), filled — Material Symbols «mosque»-like silhouette drawn as paths. */

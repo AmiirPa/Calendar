@@ -439,7 +439,7 @@ object Occasions6Page : FPage() {
                 FPick.date(app, "تاریخ رویداد", when (nCal) { 1 -> 2; 2 -> 1; else -> 0 }, if (nY == 0) cur[0] else nY, nM, nD) { y, m, d -> nY = y; nM = m; nD = d; refresh() } },
             ListItem("تکرار هر سال", null, "convert", trailing = Switch(nYearly) { nYearly = it }),
             Button("افزودن به تقویم", "plus") { if (nTitle.isBlank() || nY == 0) { app.toast("عنوان و تاریخ را وارد کنید"); return@Button }
-                V6Events.savePersonal(kv, pl + V6Events.Personal(System.currentTimeMillis(), nTitle.trim(), nCal, nY, nM, nD, nYearly, Theme.presets[pl.size % Theme.presets.size].accent)); nTitle = ""; nY = 0; app.toast("افزوده شد"); refresh() })
+                V6Events.savePersonal(kv, pl + V6Events.Personal(System.currentTimeMillis(), nTitle.trim(), nCal, nY, nM, nD, nYearly, Theme.accent)); nTitle = ""; nY = 0; app.toast("افزوده شد"); refresh() })
         if (pl.isNotEmpty()) out += FW.card(FW.title("رویدادهای من", "برای حذف بزنید"), RowList(pl.map { RowList.Row4(it.title, "${Fa.d(it.d)} ${(when (it.cal) { 1 -> Fa.hMonths; 2 -> Fa.gMonths; else -> Fa.months })[it.m - 1]} ${Fa.d(it.y)}" + if (it.yearly) " · هر سال" else "", null, it.color) }, 56f) { i ->
             Feat.showDialog(app, Dialog("حذف «${pl[i].title}»؟", Label("این رویداد از تقویم شخصی حذف می‌شود.", 13f, Theme.TEXT2), listOf("حذف" to { V6Events.savePersonal(kv, pl.filterIndexed { k, _ -> k != i }); refresh() }, "انصراف" to {}))) })
         out += FW.card(FW.title("تقویم گوشی و گوگل"), FW.note("رویدادهای همه‌ی حساب‌های تقویم گوشی (گوگل، سامسونگ، Outlook…) با اجازه‌ی «خواندن تقویم» در نمای روز، هفته و ماه کنار مناسبت‌ها دیده می‌شوند. برنامه چیزی در تقویم شما نمی‌نویسد.", 1),

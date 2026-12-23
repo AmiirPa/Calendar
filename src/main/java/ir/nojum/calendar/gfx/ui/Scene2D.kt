@@ -13,7 +13,6 @@ import kotlin.math.*
  */
 class Scene2D(val id: String, val s: Settings, val onClose: () -> Unit) : UiSurface {
     private var w = 412f; private var h = 900f; private var top = 24f; private var bottom = 16f
-    private val stars = Starfield(77L)
     private var simMs = System.currentTimeMillis()
     private var downX = 0f; private var downY = 0f; private var lastX = 0f; private var dragging = false
     private val title = when (id) { "moon" -> "ماه"; "earth" -> "زمین"; "sky" -> "آسمان امشب"; else -> "منظومه شمسی" }
@@ -22,7 +21,7 @@ class Scene2D(val id: String, val s: Settings, val onClose: () -> Unit) : UiSurf
 
     override fun draw(g: G2) {
         g.rect(0f, 0f, w, h, 0xFF000000.toInt())
-        stars.draw(g, w, h, 0f)
+        g.rect(0f, 0f, w, h, 0xFF000000.toInt())   // plain black sky behind the 2D scene (the random decorative star layer was removed)
         try {
             when (id) { "moon" -> moon(g); "earth" -> earth(g); "sky" -> sky(g); else -> solar(g) }
         } catch (t: Throwable) { g.text("نمایش در دسترس نیست", w / 2, h / 2, 15f, Theme.TEXT2, 0, 1) }

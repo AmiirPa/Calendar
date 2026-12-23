@@ -291,14 +291,10 @@ open class GlassCard(val content: Node?, var pad: Float = 16f, var radius: Float
     override fun draw(g: G2) {
         press = approach(press, if (down) 1f else 0f, 20f)
         g.save()
-        if (Theme.clean) {   // v13 M3E: pressed card morphs to a smaller corner and gets an onSurface state layer (no scale, no shadow)
-            val r = minOf(radius, 24f) * (1f - .3f * press)   // v13.1: 24 dp cards (16 dp for small tiles via [radius]); no multiplier
-            clean(g, 0f, 0f, w, h, r)
-            if (press > .01f) g.exact { e -> e.rrect(0f, 0f, w, h, r, C.a(Theme.TEXT, .10f * press)) }
-            drawContent(g); g.restore(); return
-        }
-        if (press > 0f) { val s = 1f - 0.02f * press; g.translate(w / 2, h / 2); g.scale(s, s); g.translate(-w / 2, -h / 2) }
-        glass(g, 0f, 0f, w, h, radius * Theme.radiusK, glow)
+        // minimal: a flat card — page-coloured surface with a hairline outline, 12 dp corners; pressed = a faint state layer
+        val r = minOf(radius, M3.R.XL)
+        clean(g, 0f, 0f, w, h, r)
+        if (press > .01f) g.exact { e -> e.rrect(0f, 0f, w, h, r, C.a(Theme.TEXT, .06f * press)) }
         drawContent(g)
         g.restore()
     }
@@ -338,44 +334,16 @@ open class GlassCard(val content: Node?, var pad: Float = 16f, var radius: Float
         Ui.frame(); return true
     }
     companion object {
-        /** v9 clean card: white (light) or ink (dark) rounded card with a soft shadow and a hairline. */
-        /** v13 M3 filled card: a tonal surface (tile role) on the backdrop — no shadow and no outline (tonal elevation only). */
+        /** Minimal card: the page colour ([Theme.CARD]) with a 1 dp hairline ([Theme.HAIRLINE]); no shadow, no gradient, no glow.
+         *  A caller that passes its own [fill] (a selected or tinted block) gets that fill, still outlined. */
         fun clean(g: G2, x: Float, y: Float, w: Float, h: Float, r: Float, fill: Int = Theme.CARD) {
-            g.exact { e -> e.rrect(x, y, w, h, r, fill) }
+            val rr = minOf(r, M3.R.XL)
+            g.exact { e -> e.rrect(x, y, w, h, rr, fill); e.strokeRRect(x + .5f, y + .5f, w - 1f, h - 1f, rr, 1f, Theme.HAIRLINE) }
         }
-        /** Elevated surface (floating toolbar, snackbar, FAB): fill + a soft level-2 shadow (skipped in lite mode). */
-        fun elevated(g: G2, x: Float, y: Float, w: Float, h: Float, r: Float, fill: Int) {
-            g.exact { e -> if (!Ui.lite) e.shadowRRect(x, y, w, h, r, 16f, if (Theme.isLight) 0x26202840 else 0x8C000000.toInt(), 4f); e.rrect(x, y, w, h, r, fill) }
-        }
-        /** Liquid-glass strength (0..2) and frost (0..1), from Appearance settings. */
-        @Volatile @JvmStatic var strength = 1f
-        @Volatile @JvmStatic var frost = .2f
-        fun glass(g: G2, x: Float, y: Float, w: Float, h: Float, r: Float, glow: Int = 0) {
-            if (Theme.clean) { clean(g, x, y, w, h, r); return }
-            // v12.0.11 perf (bugs 9/10): the Classic Astro card (blurred shadow, 3–4 gradients, ornament paths) was re-drawn live on every
-            // frame of every scroll; it is now one cached bitmap per size/palette (content stays in the card's own layer cache).
-            if (Theme.kvOrnate && !Ui.inCache && w > 8f && h > 8f && w * h < 900_000f) {
-                val pad = 30f
-                val key = "og|${w.toInt()}x${h.toInt()}|${r.toInt()}|$glow|${Theme.isLight}|${Ui.lite}|${Theme.paletteKey}|${Theme.accent}|$strength|$frost|${Theme.cardFill}"
-                Ui.inCache = true
-                try { g.cached(key, x - pad, y - pad, w + 2 * pad, h + 2 * pad) { c -> glassLive(c, pad, pad, w, h, r, glow) } } finally { Ui.inCache = false }
-                return
-            }
-            glassLive(g, x, y, w, h, r, glow)
-        }
-        private fun glassLive(g: G2, x: Float, y: Float, w: Float, h: Float, r: Float, glow: Int) {
-            if (Theme.kvOrnate && Theme.isLight) { AstralArt.lightCard(g, x, y, w, h, r); if (!Ui.lite) AstralArt.ornament(g, x, y, w, h, r); return }   // v12.0.6 item 10
-            if (Ui.lite) { g.rrect(x, y, w, h, r, 0xD0141226.toInt()); g.strokeRRect(x + .5f, y + .5f, w - 1f, h - 1f, r, 1f, if (glow != 0) C.a(glow, .45f) else 0x26FFFFFF); return }
-            if (glow != 0) g.shadowRRect(x, y, w, h, r, 26f, C.a(glow, 0.35f))
-            if (frost > 0.01f) g.rrect(x, y, w, h, r, C.a(0xFF15122A.toInt(), .55f * frost))
-            if (Theme.cardFill > 0.01f) g.rrect(x, y, w, h, r, C.a(0xFF0A0816.toInt(), Theme.cardFill.coerceIn(0f, 1f)))
-            g.gradRRect(x, y, w, h, r, x, y, x + w * 0.4f, y + h, intArrayOf(0x2A1C1A33, 0x1A0E0C1C, 0x22100E1E))
-            g.gradRRect(x, y, w, h, r, x, y, x, y + h, intArrayOf(C.a(Theme.GLASS_TOP, strength.coerceIn(0f, 2f)), Theme.GLASS_BOTTOM, 0x05FFFFFF))
-            if (strength > 1.05f) { val k = (strength - 1f).coerceIn(0f, 1f); g.gradRRect(x + 2f, y + 2f, w - 4f, h * .42f, r - 2f, x, y, x, y + h * .42f, intArrayOf(C.a(-1, .10f * k), 0x00FFFFFF)); g.radial(x + w * .82f, y, w * .5f, intArrayOf(C.a(Theme.accent, .10f * k), C.a(Theme.accent, 0f))) }
-            g.gradStrokeRRect(x + .5f, y + .5f, w - 1f, h - 1f, r, 1.1f, x, y, x + w, y + h,
-                intArrayOf(0x55FFFFFF, 0x14FFFFFF, C.a(if (glow != 0) glow else Theme.accent, 0.35f)))
-            if (Theme.kvOrnate) AstralArt.ornament(g, x, y, w, h, r)   // v12.0.6 item 10: gold ornamental border
-        }
+        /** Floating surfaces (toolbar, snackbar, dialog): the same flat surface; separated by its hairline, never by a shadow. */
+        fun elevated(g: G2, x: Float, y: Float, w: Float, h: Float, r: Float, fill: Int) = clean(g, x, y, w, h, r, fill)
+        /** Former liquid-glass card: now the minimal card ([glow] is ignored). */
+        fun glass(g: G2, x: Float, y: Float, w: Float, h: Float, r: Float, @Suppress("UNUSED_PARAMETER") glow: Int = 0) = clean(g, x, y, w, h, r)
     }
 }
 
@@ -393,38 +361,22 @@ class Button(var label: String, var icon: String? = null, var filled: Boolean = 
     override fun draw(g: G2) {
         p = approach(p, if (down) 1f else 0f, 22f)
         val a = Theme.accent; val r = h / 2
-        if (Theme.clean) {   // v13.1 M3E button: round (pill) shape that squashes to a 12 dp corner while pressed (expressive spring)
+        run {   // minimal button: 10 dp corners, flat fill / outline / text; pressed = state layer only (no shape morph, no shadow)
             val m = M3.c; ps.target = if (down) 1f else 0f; val k = ps.step(); if (abs(ps.vel) > .01f || abs(k - ps.target) > .002f) Ui.frame()
-            val rr = (r + (minOf(12f, r) - r) * k).coerceIn(4f, r)
+            val rr = minOf(DS.R_CONTROL, r)
             val st = if (style >= 0) style else if (filled) 0 else 1
-            var bg = when (st) { 0 -> m.primary; 1 -> m.secondaryContainer; 4 -> m.surfaceContainerLow; else -> 0 }
-            var fg = when (st) { 0 -> m.onPrimary; 1 -> m.onSecondaryContainer; else -> m.primary }
+            // filled = the accent; «tonal» and «elevated» = a quiet outlined button in ink (one accent, used once per group)
+            var bg = when (st) { 0 -> m.primary; else -> 0 }
+            var fg = when (st) { 0 -> m.onPrimary; 1, 4 -> m.onSurface; else -> m.primary }
             if (!enabled) { bg = if (bg != 0) C.a(m.onSurface, M3.State.DISABLED_CONTAINER) else 0; fg = C.a(m.onSurface, M3.State.DISABLED) }
             g.exact { e ->
-                if (st == 4 && enabled) GlassCard.elevated(e, 0f, 0f, w, h, rr, bg) else if (bg != 0) e.rrect(0f, 0f, w, h, rr, bg)
-                if (st == 2) e.strokeRRect(.5f, .5f, w - 1f, h - 1f, rr, 1f, if (enabled) m.outlineVariant else C.a(m.onSurface, .12f))
+                if (bg != 0) e.rrect(0f, 0f, w, h, rr, bg)
+                if (st == 1 || st == 2 || st == 4) e.strokeRRect(.5f, .5f, w - 1f, h - 1f, rr, 1f, if (enabled) m.outlineVariant else C.a(m.onSurface, .12f))
                 if (k > .01f && enabled) e.rrect(0f, 0f, w, h, rr, C.a(fg, M3.State.PRESSED * k.coerceIn(0f, 1f)))
                 val tw = e.textWidth(label, M3.T.LABEL_L, 3)
                 if (icon != null) { val total = tw + 28f; Icons.draw(e, icon!!, w / 2 + total / 2 - 10f, h / 2, 20f, fg, 2f); e.textFit(label, w / 2 + total / 2 - 28f, h / 2, w - 52f, M3.T.LABEL_L, fg, 1, 3) }
                 else e.textFit(label, w / 2, h / 2, w - 24f, M3.T.LABEL_L, fg, 0, 3) }
-            return
         }
-        g.save(); val s = 1f - .03f * p; g.translate(w / 2, h / 2); g.scale(s, s); g.translate(-w / 2, -h / 2)
-        if (Theme.clean) {
-            if (filled) { g.shadowRRect(0f, 0f, w, h, r, 14f, C.a(a, .28f), 4f); g.rrect(0f, 0f, w, h, r, C.mix(a, if (Theme.isLight) 0xFF000000.toInt() else -1, .12f * p)) }
-            else { g.rrect(0f, 0f, w, h, r, C.a(a, .08f + .1f * p)); g.strokeRRect(.75f, .75f, w - 1.5f, h - 1.5f, r, 1.2f, C.a(a, .45f)) }
-        } else if (filled) {
-            g.shadowRRect(0f, 0f, w, h, r, 18f, C.a(a, .45f + .25f * p), 4f)
-            g.gradRRect(0f, 0f, w, h, r, 0f, 0f, w, h, intArrayOf(C.mix(a, -1, .25f), a, C.mix(a, Theme.accent2, .45f)))
-            g.gradRRect(1f, 1f, w - 2f, h * .5f, r, 0f, 0f, 0f, h * .5f, intArrayOf(0x40FFFFFF, 0x00FFFFFF))
-        } else {
-            g.rrect(0f, 0f, w, h, r, C.a(a, .10f + .12f * p)); g.strokeRRect(.75f, .75f, w - 1.5f, h - 1.5f, r, 1.5f, C.a(a, .7f))
-        }
-        val tc = if (filled) (if (Theme.clean) (Theme.ON_ACCENT) else Theme.ON_ACCENT) else a
-        val tw = g.textWidth(label, 15f, 1)
-        if (icon != null) { val total = tw + 30f; Icons.draw(g, icon!!, w / 2 + total / 2 - 11f, h / 2, 20f, tc); g.text(label, w / 2 + total / 2 - 28f, h / 2, 15f, tc, 1, 1) }
-        else g.text(label, w / 2, h / 2, 15f, tc, 0, 1)
-        g.restore()
     }
     override fun onTouch(e: TouchEvent): Boolean {
         if (!enabled) return true
@@ -443,11 +395,11 @@ class Chips(items0: List<Pair<String, Int>>, val onTap: ((Int) -> Unit)? = null)
     override fun measure(width: Float): Float {
         w = width; boxes.clear(); lines.clear()
         val g = Measure.g; var x = width; var y = 0f; var rowH = 0f
-        val fs = if (Theme.clean) M3.T.LABEL_L else 12.5f; val fw = if (Theme.clean) 3 else 1
+        val fs = M3.T.LABEL_L; val fw = 0
         val lh = Theme.ts(fs) * 1.45f; val one = maxOf(32f, lh + 12f)
         for ((t, _) in items) {
             val tw = g?.textWidth(t, fs, fw) ?: (t.length * 7f)
-            val pad = if (Theme.clean) 34f else 26f
+            val pad = 34f
             val ls = if (tw + pad <= width || g == null) listOf(t) else g.wrap(t, width - pad - 4f, fs, fw)
             val cw = if (ls.size == 1) minOf(width, tw + pad) else width
             val ch = if (ls.size == 1) one else ls.size * lh + 12f
@@ -457,21 +409,15 @@ class Chips(items0: List<Pair<String, Int>>, val onTap: ((Int) -> Unit)? = null)
         h = if (items.isEmpty()) 0f else y + rowH; return h
     }
     override fun draw(g: G2) {
-        val lh = Theme.ts(if (Theme.clean) M3.T.LABEL_L else 12.5f) * 1.45f
+        val lh = Theme.ts(M3.T.LABEL_L) * 1.45f
         for ((i, b) in boxes.withIndex()) {
-            val c = items[i].second; val r = minOf(b[3] / 2, 16f)
-            if (Theme.clean) { val rc = minOf(b[3] / 2, M3.R.S); val m = M3.c   // v13.1 M3 assist chip: 32 dp, 8 dp corner, outlineVariant border, tinted by its category
-                g.exact { e -> e.rrect(b[0], b[1], b[2], b[3], rc, C.mix(m.surfaceContainerLow, c or 0xFF000000.toInt(), .08f)); e.strokeRRect(b[0] + .5f, b[1] + .5f, b[2] - 1, b[3] - 1, rc, 1f, m.outlineVariant) }
-                val ls = lines.getOrElse(i) { listOf(items[i].first) }
-                g.exact { e -> e.fillPath(Shapes.cached("cookie6", b[0] + b[2] - 13f, b[1] + (if (ls.size == 1) b[3] / 2 else 6f + lh / 2), 4.5f), c) }
-                if (ls.size == 1) g.exact { e -> e.text(ls[0], b[0] + b[2] - 22f, b[1] + b[3] / 2, M3.T.LABEL_L, m.onSurfaceVariant, 1, 3) }
-                else for ((k, l) in ls.withIndex()) g.exact { e -> e.text(l, b[0] + b[2] - 22f, b[1] + 6f + lh * (k + .5f), M3.T.LABEL_L, m.onSurfaceVariant, 1, 3) }
-                continue }
-            else { g.rrect(b[0], b[1], b[2], b[3], r, C.a(c, .14f)); g.strokeRRect(b[0] + .5f, b[1] + .5f, b[2] - 1, b[3] - 1, r, 1f, C.a(c, .5f)) }
+            // minimal chip: hairline outline, 8 dp corners, ink text; a small dot keeps the item's meaning colour (holiday, type)
+            val c = items[i].second; val rc = minOf(b[3] / 2, DS.R_CHIP); val m = M3.c
+            g.exact { e -> e.strokeRRect(b[0] + .5f, b[1] + .5f, b[2] - 1, b[3] - 1, rc, 1f, m.outlineVariant) }
             val ls = lines.getOrElse(i) { listOf(items[i].first) }
-            g.circle(b[0] + b[2] - 11f, b[1] + (if (ls.size == 1) b[3] / 2 else 6f + lh / 2), 3f, c)
-            if (ls.size == 1) g.text(ls[0], b[0] + b[2] - 18f, b[1] + b[3] / 2, 12.5f, Theme.TEXT, 1, 1)
-            else for ((k, l) in ls.withIndex()) g.text(l, b[0] + b[2] - 18f, b[1] + 6f + lh * (k + .5f), 12.5f, Theme.TEXT, 1, 1)
+            g.exact { e -> e.circle(b[0] + b[2] - 13f, b[1] + (if (ls.size == 1) b[3] / 2 else 6f + lh / 2), 3f, c or 0xFF000000.toInt()) }
+            if (ls.size == 1) g.exact { e -> e.text(ls[0], b[0] + b[2] - 22f, b[1] + b[3] / 2, M3.T.LABEL_L, m.onSurface, 1, 0) }
+            else for ((k, l) in ls.withIndex()) g.exact { e -> e.text(l, b[0] + b[2] - 22f, b[1] + 6f + lh * (k + .5f), M3.T.LABEL_L, m.onSurface, 1, 0) }
         }
     }
     override fun onTouch(e: TouchEvent): Boolean {
@@ -490,7 +436,7 @@ class Switch(var on: Boolean, val onChange: (Boolean) -> Unit) : Node() {
     override fun draw(g: G2) {
         // #102: the checked state is an accent-filled track + knob on the on-side, drawn with exact colours (Dark/LightAdapt used to remap
         // the pastel accent and the white knob, so ON looked like OFF) and never glow-dependent; Lite snaps instead of animating.
-        t.target = if (on) 1f else 0f; val v = if (Ui.lite && !Theme.clean) { t.snap(t.target); t.target } else t.step()   // v13: M3 switches spring on interaction (settles → no frames)
+        t.target = if (on) 1f else 0f; val v = t.step()   // v13: M3 switches spring on interaction (settles → no frames)
         pr.target = if (down) 1f else 0f; val pk = pr.step()
         if (abs(t.vel) > .01f || abs(v - t.target) > .002f || abs(pr.vel) > .01f || abs(pk - pr.target) > .002f) Ui.frame()
         SwitchPaint.press = pk.coerceIn(0f, 1.2f)
@@ -506,13 +452,11 @@ class Switch(var on: Boolean, val onChange: (Boolean) -> Unit) : Node() {
  *  thumb grows to 28 dp with a 40 dp state-layer halo. RTL: «on» sits on the left. Exact colours (never remapped by the adapters). */
 private fun m3(g: G2, w: Float, h: Float, v: Float) {
     val m = M3.c; val tw = 52f; val th = 32f; val x0 = (w - tw) / 2; val y0 = (h - th) / 2; val pk = SwitchPaint.press
-    g.rrect(x0, y0, tw, th, th / 2, C.mix(m.surfaceContainerHighest, m.primary, v))
+    g.rrect(x0, y0, tw, th, th / 2, C.mix(m.surface, m.primary, v))
     if (v < .99f) g.strokeRRect(x0 + 1f, y0 + 1f, tw - 2f, th - 2f, th / 2 - 1f, 2f, C.a(m.outline, 1f - v))
     val cx = x0 + tw - th / 2 - (tw - th) * v; val cy = y0 + th / 2; val r = 12f + 2f * pk.coerceIn(0f, 1f)
-    if (pk > .01f) g.circle(cx, cy, 20f, C.a(if (v > .5f) m.primary else m.onSurface, M3.State.PRESSED * pk.coerceIn(0f, 1f)))
-    g.circle(cx, cy, r, C.mix(m.outline, if (pk > .5f && v > .5f) m.primaryContainer else m.onPrimary, v))
-    val ic = if (v > .5f) C.a(m.onPrimaryContainer.let { if (pk > .5f) it else m.primary }, (v - .5f) * 2f) else C.a(m.surfaceContainerHighest, 1f - v * 2f)
-    Icons.draw(g, if (v > .5f) "check" else "close", cx, cy, 16f, ic)
+    // minimal: plain thumb (no glyph, no halo); the thumb position and the filled track carry the state
+    g.circle(cx, cy, r - 2f, C.mix(m.outline, m.onPrimary, v))
 }
 
 /** #101/#102: switch + selected-pill colours with guaranteed contrast (checked vs unchecked ≥ 3:1, label on pill ≥ 4.5:1). */
@@ -528,14 +472,7 @@ object SwitchPaint {
         return a }
     fun onInk(bg: Int): Int = if (C.contrast(-1, bg) >= C.contrast(0xFF101018.toInt(), bg)) -1 else 0xFF101018.toInt()
     fun draw(g: G2, w: Float, h: Float, v: Float) = rawDraw(g) {
-        if (Theme.clean) { m3(g, w, h, v); return@rawDraw }
-        val on = onTrack(); val off = offTrack()
-        g.rrect(0f, 0f, w, h, h / 2, C.mix(off, on, v))
-        if (v < .5f) g.strokeRRect(.5f, .5f, w - 1f, h - 1f, h / 2, 1.2f, if (Theme.isLight) 0xFF8E8BA3.toInt() else 0xFF8A8AA0.toInt())
-        val cx = (w - h / 2) + (h / 2 - (w - h / 2)) * v   // RTL: «on» knob on the left
-        g.circle(cx, h / 2 + 1f, h / 2 - 3f, if (Theme.isLight) 0x22000000 else 0x55000000)
-        val knobOff = if (Theme.isLight) 0xFF6E6B80.toInt() else 0xFFB8B6C8.toInt()
-        g.circle(cx, h / 2, if (v > .5f) h / 2 - 4f else h / 2 - 6f, C.mix(knobOff, onInk(on), v))
+        m3(g, w, h, v)
     }
 }
 
@@ -573,10 +510,10 @@ class Slider(var value: Float, val min: Float, val max: Float, val step: Float =
         val a = Theme.accent; val ty = h / 2; val tw = w - pad * 2
         val f = if (drag && !visual.isNaN()) visual else frac()
         val tx = if (rtl) pad + tw * (1 - f) else pad + tw * f
-        if (Theme.clean && !hue) { m3(g, ty, tw, tx); return }
+        if (!hue) { m3(g, ty, tw, tx); return }
         // ± buttons (RTL: plus on the left)
         for ((k, cx) in listOf(btn / 2, w - btn / 2).withIndex()) {
-            g.circle(cx, ty, btn / 2, if (Theme.clean) Theme.CHIP else 0x1AFFFFFF)
+            g.circle(cx, ty, btn / 2, Theme.CHIP)
             val plus = (k == 0) == rtl
             g.line(cx - 7f, ty, cx + 7f, ty, 2f, Theme.TEXT2); if (plus) g.line(cx, ty - 7f, cx, ty + 7f, 2f, Theme.TEXT2)
         }
@@ -669,17 +606,8 @@ class TabBar(val tabs: List<String>, var selected: Int = 0, val onSelect: (Int) 
     private val ind = Spring(selected.toFloat(), 260f, 26f)
     override fun measure(width: Float): Float { w = width; h = 42f; return h }
     override fun draw(g: G2) {
-        val tw = w / tabs.size; ind.target = selected.toFloat(); val p = if (Ui.lite) { ind.snap(ind.target); ind.target } else ind.step()
-        val ix = w - (p + 1) * tw
-        // #101/#102: selected segment = filled accent pill with exact colours (no glow dependence, not remapped by Dark/LightAdapt);
-        // label ink picked for ≥ 4.5:1 on the pill
-        val pill = SwitchPaint.onTrack(); val ink = SwitchPaint.onInk(pill)
-        if (Theme.clean) { SegPaint.draw(g, w, h, tabs, ind.step(), 13.5f); return }
-        if (Theme.clean) g.rrect(0f, 0f, w, h, h / 2, Theme.CHIP) else { g.rrect(0f, 0f, w, h, h / 2, 0x14FFFFFF); g.strokeRRect(.5f, .5f, w - 1, h - 1, h / 2, 1f, Theme.HAIRLINE) }
-        if (!Ui.lite) g.shadowRRect(ix + 3f, 3f, tw - 6f, h - 6f, (h - 6f) / 2, 8f, C.a(pill, .25f), 2f)
-        SwitchPaint.rawDraw(g) { g.rrect(ix + 3f, 3f, tw - 6f, h - 6f, (h - 6f) / 2, pill) }
-        for ((i, t) in tabs.withIndex()) { val cx = w - (i + .5f) * tw; val d = (1f - abs(p - i)).coerceIn(0f, 1f)
-            if (d > .5f) SwitchPaint.rawDraw(g) { g.textFit(t, cx, h / 2, tw - 10f, 13.5f, ink, 0, 2) } else g.textFit(t, cx, h / 2, tw - 10f, 13.5f, Theme.TEXT2, 0, 1) }
+        ind.target = selected.toFloat(); if (Ui.lite || !Motion.on("nav")) ind.snap(ind.target)
+        SegPaint.draw(g, w, h, tabs, ind.step(), 13.5f); if (abs(ind.vel) > .01f || abs(ind.value - ind.target) > .002f) Ui.frame()
     }
     override fun onTouch(e: TouchEvent): Boolean {
         if (e.type == Ev.UP) { val i = ((w - e.x) / (w / tabs.size)).toInt().coerceIn(0, tabs.size - 1); if (i != selected) { selected = i; Ui.haptic(); onSelect(i) } }
@@ -687,57 +615,29 @@ class TabBar(val tabs: List<String>, var selected: Int = 0, val onSelect: (Int) 
     }
 }
 
-/** Floating glass bottom navigation with sliding glow pill. */
+/** Bottom navigation (minimal bar). */
 class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, val onSelect: (Int) -> Unit) : Node() {
-    /** v9 clean floating pill: white (light) / ink (dark), active item in a tinted pill, vector icon + label. */
-    /** v13 M3E floating toolbar: an elevated pill (surfaceContainer) holding the destinations; the active one sits in a
-     *  springing secondaryContainer indicator pill (56×32) behind its icon, label below. Width follows the item count. */
+    /** Minimal bottom bar: a flat, hairline-outlined bar holding the destinations; the active one is drawn in the accent (line
+     *  icon of the same weight, label below), the others in secondary ink. No indicator pill, no filled icons, no pop. */
     private fun pw() = minOf(w, 76f * items.size + 16f)
     private fun drawClean(g: G2) {
-        val m = M3.c; val pw = pw(); val px = (w - pw) / 2; val ph = 68f; val py = h - ph
-        GlassCard.elevated(g, px, py, pw, ph, ph / 2, if (Theme.isLight) m.surfaceContainerLowest else m.surfaceContainerHigh)
-        val iw = (pw - 16f) / items.size; ind.target = selected.toFloat(); if (!Motion.on("nav")) ind.snap(ind.target); val p = ind.step()
-        val cx = px + pw - 8f - (p + .5f) * iw
-        val stretch = 1f + .35f * minOf(1f, abs(ind.vel) / 8f)   // the indicator stretches while it travels (expressive)
-        val iwid = 56f * stretch
-        g.exact { e -> e.rrect(cx - iwid / 2, py + 9f, iwid, 32f, 16f, m.secondaryContainer) }
+        val m = M3.c; val pw = pw(); val px = (w - pw) / 2; val ph = 64f; val py = h - ph
+        GlassCard.clean(g, px, py, pw, ph, DS.R_SHEET, m.surface)
+        val iw = (pw - 16f) / items.size
         for ((i, it) in items.withIndex()) {
-            val ic = px + pw - 8f - (i + .5f) * iw; val d = (1f - abs(p - i)).coerceIn(0f, 1f)
-            val col = C.mix(m.onSurfaceVariant, m.onSecondaryContainer, d)
-            val pop = if (d in .02f..0.98f && Motion.on("nav")) 1f + .14f * Motion.amp() * sin(PI.toFloat() * d) else 1f   // v13.1.2 icon morph: outline→fill with a small pop mid-way
-            g.exact { e -> Icons.draw(e, it.first, ic, py + 25f, 24f * pop, col, 2f + .3f * d, d > .5f)   // M3: FILL 1 for the active destination
-                e.textFit(it.second, ic, py + ph - 14f, iw - 4f, M3.T.LABEL_M, if (d > .5f) m.onSurface else m.onSurfaceVariant, 0, if (d > .5f) 2 else 1) }
+            val ic = px + pw - 8f - (i + .5f) * iw; val on = i == selected
+            val col = if (on) m.primary else m.onSurfaceVariant
+            g.exact { e -> Icons.draw(e, it.first, ic, py + 24f, 22f, col, 1.8f)
+                e.textFit(it.second, ic, py + ph - 14f, iw - 4f, M3.T.LABEL_M, col, 0, if (on) 3 else 0) }
         }
     }
-    private val ind = M3.Motion.spatial(selected.toFloat())
-    private val bump = FloatArray(items.size)
     override fun measure(width: Float): Float { w = width; h = 72f; return h }
-    override fun draw(g: G2) {
-        if (Theme.clean) { drawClean(g); return }
-        g.shadowRRect(0f, 0f, w, h, 30f, 30f, 0xCC000000.toInt(), 6f)
-        g.rrect(0f, 0f, w, h, 30f, 0xE60B0914.toInt())
-        GlassCard.glass(g, 0f, 0f, w, h, 30f)
-        val iw = w / items.size; ind.target = selected.toFloat(); val p = ind.step()
-        val cx = w - (p + .5f) * iw
-        g.radial(cx, h / 2 - 6f, 46f, intArrayOf(C.a(Theme.accent, .30f), C.a(Theme.accent, 0f)))
-        g.rrect(cx - 18f, 4f, 36f, 3f, 1.5f, Theme.accent)
-        g.shadowRRect(cx - 18f, 4f, 36f, 3f, 1.5f, 10f, C.a(Theme.accent, .9f))
-        for ((i, it) in items.withIndex()) {
-            val ic = w - (i + .5f) * iw; val d = (1f - abs(p - i)).coerceIn(0f, 1f)
-            bump[i] = approach(bump[i], 0f, 10f)
-            val col = C.mix(Theme.TEXT3, Theme.accent, d)
-            val s = 24f * (1f + .12f * d + .25f * bump[i])
-            Icons.draw(g, it.first, ic, h / 2 - 9f - 2f * d, s, col, 2.1f)
-            g.text(it.second, ic, h - 15f, 11f, C.mix(Theme.TEXT3, Theme.TEXT, d), 0, if (d > .5f) 1 else 0)
-        }
-    }
+    override fun draw(g: G2) = drawClean(g)
     override fun onTouch(e: TouchEvent): Boolean {
-        if (Theme.clean) { val pw = pw(); val px = (w - pw) / 2
+        run { val pw = pw(); val px = (w - pw) / 2
             if (e.x < px || e.x > px + pw) return false
             if (e.type == Ev.UP) { val i = ((px + pw - 8f - e.x) / ((pw - 16f) / items.size)).toInt().coerceIn(0, items.size - 1); if (i != selected) { selected = i; onSelect(i) }; Ui.haptic() }
             Ui.frame(); return true }
-        if (e.type == Ev.UP) { val i = ((w - e.x) / (w / items.size)).toInt().coerceIn(0, items.size - 1); bump[i] = 1f; if (i != selected) { selected = i; onSelect(i) }; Ui.haptic() }
-        Ui.frame(); return true
     }
 }
 
@@ -761,36 +661,35 @@ class ListItem(var title: String, var subtitle: String? = null, var icon: String
     private fun leftReserve(): Float {
         var lx = 6f; if (chevron) lx += 22f
         val g = Measure.g
-        if (chevron && Theme.clean) lx += 2f
-        if (value != null) lx += (g?.textWidth(value!!, 13.5f, if (Theme.clean) 3 else 0) ?: value!!.length * 7f) + 10f
+        if (chevron) lx += 2f
+        if (value != null) lx += (g?.textWidth(value!!, 13.5f, 3) ?: value!!.length * 7f) + 10f
         trailing?.let { lx = maxOf(lx, 4f + it.w + 10f) }
         return lx
     }
     override fun measure(width: Float): Float {
         w = width
         trailing?.measure(width)
-        val tx = if (icon != null) w - 58f else w - 4f
+        val tx = if (icon != null) w - 44f else w - 4f
         val avail = tx - leftReserve()
-        tLines = wrap(title, 15f, if (Theme.clean) 3 else 1, avail); sLines = subtitle?.let { wrap(it, if (Theme.clean) 12.5f else 12f, 0, avail) } ?: emptyList()
+        tLines = wrap(title, 15f, 3, avail); sLines = subtitle?.let { wrap(it, 12.5f, 0, avail) } ?: emptyList()
         val textH = tLines.size * 20f + sLines.size * 17f
         h = maxOf(if (subtitle != null) 64f else 54f, textH + 18f)
         trailing?.let { it.x = 4f; it.y = (h - it.h) / 2 }
         return h
     }
     private val ps = M3.Motion.fastSpatial(0f)
-    /** v13.1 M3E list item: 40 dp leading icon in a tonal shaped container that morphs (square → cookie) while pressed, title in
-     *  title-medium (medium weight) onSurface, supporting text body-medium onSurfaceVariant, trailing value in primary, Material
-     *  chevron; pressed = 10 % onSurface state layer on a 12 dp rounded row. */
+    /** Minimal list item: line icon in secondary ink (no container), title medium, supporting text in secondary ink, trailing value in
+     *  the accent, chevron; pressed = a faint state layer. */
     private fun drawClean(g: G2) {
-        val m = M3.c; ps.target = if (down) 1f else 0f; val k = ps.step().coerceIn(0f, 1.1f)
+        val m = M3.c; ps.target = if (down) 1f else 0f; val k = ps.step().coerceIn(0f, 1f)
         if (abs(ps.vel) > .01f || abs(k - ps.target) > .003f) Ui.frame()
-        if (k > .01f) g.exact { e -> e.rrect(-6f, 1f, w + 12f, h - 2f, M3.R.M, C.a(m.onSurface, M3.State.PRESSED * k.coerceIn(0f, 1f))) }
+        if (k > .01f) g.exact { e -> e.rrect(-6f, 1f, w + 12f, h - 2f, M3.R.M, C.a(m.onSurface, .06f * k)) }
         var tx = w - 4f
         if (icon != null) {
-            val fill = if (iconColor != 0) C.mix(m.surfaceContainerHigh, iconColor or 0xFF000000.toInt(), if (Theme.isLight) .16f else .22f) else m.secondaryContainer
-            val ic = if (iconColor != 0) iconColor else m.onSecondaryContainer
-            g.exact { e -> e.fillPath(if (k < .01f) Shapes.cached("square", w - 24f, h / 2, 21f) else Shapes.morph("square", "cookie9", k, w - 24f, h / 2, 21f), fill); Icons.draw(e, icon!!, w - 24f, h / 2, 22f, ic, 1.9f, k > .5f) }
-            tx = w - 58f
+            // an explicit icon colour carries meaning (a holiday, a warning) and is kept; otherwise secondary ink
+            val ic = if (iconColor != 0) iconColor else m.onSurfaceVariant
+            g.exact { e -> Icons.draw(e, icon!!, w - 16f, h / 2, 22f, ic, 1.8f) }
+            tx = w - 44f
         }
         val tl = if (tLines.isEmpty()) listOf(title) else tLines
         val sl = if (subtitle == null) emptyList() else if (sLines.isEmpty()) listOf(subtitle!!) else sLines
@@ -806,27 +705,7 @@ class ListItem(var title: String, var subtitle: String? = null, var icon: String
         }
         drawKids(g)
     }
-    override fun draw(g: G2) {
-        if (Theme.clean) { drawClean(g); return }
-        if (rip > 0f) { rip = approach(rip, if (down) 0.6f else 1.2f, 6f); g.save(); g.clipRRect(0f, 0f, w, h, 14f); g.circle(ripX, ripY, w * rip, C.a(Theme.accent, .10f * (1.2f - rip).coerceIn(0f, 1f) * 2)); g.restore(); if (rip >= 1.19f) rip = 0f }
-        var tx = w - 4f
-        if (icon != null) {
-            val c = if (iconColor != 0) iconColor else Theme.accent
-            run { g.rrect(w - 44f, h / 2 - 20f, 40f, 40f, 13f, C.a(c, .14f)); Icons.draw(g, icon!!, w - 24f, h / 2, 22f, c, 1.9f) }
-            tx = w - 58f
-        }
-        val tl = if (tLines.isEmpty()) listOf(title) else tLines
-        val sl = if (subtitle == null) emptyList() else if (sLines.isEmpty()) listOf(subtitle!!) else sLines
-        val total = tl.size * 20f + sl.size * 17f
-        var y = h / 2 - total / 2 + 10f
-        for (l in tl) { g.text(l, tx, y, 15f, Theme.TEXT, 1, 1); y += 20f }
-        y += -1.5f
-        for (l in sl) { g.text(l, tx, y, 12f, Theme.TEXT3, 1, 0); y += 17f }
-        var lx = 6f
-        if (chevron) { Icons.draw(g, "chevron", lx + 8f, h / 2, 18f, Theme.TEXT3, 1.8f); lx += 22f }
-        if (value != null) g.text(value!!, lx, h / 2, 13.5f, Theme.accent, -1, 1)
-        drawKids(g)
-    }
+    override fun draw(g: G2) = drawClean(g)
     override fun onTouch(e: TouchEvent): Boolean {
         if (onTap == null) return false
         when (e.type) { Ev.DOWN -> { down = true; rip = 0.01f; ripX = e.x; ripY = e.y }; Ev.UP -> { if (down && hit(e.x, e.y)) { Ui.haptic(); onTap.invoke() }; down = false }; Ev.CANCEL -> { down = false; rip = 0f }; else -> {} }
@@ -834,56 +713,53 @@ class ListItem(var title: String, var subtitle: String? = null, var icon: String
     }
 }
 
-/** Card holding list items. v13.1 (M3E, clean style): a segmented list group — each row on its own tonal container, 2 dp apart, the
- *  group's outer corners large (20 dp) and the inner ones 4 dp; the optional title sits above the group as a section header.
- *  Classic style keeps one glass card with hairlines. */
+/** List group (minimal): the optional title sits above as a section header; the rows share ONE hairline-outlined group with a
+ *  hairline divider between rows (no per-row containers, no cards in cards). */
 class ListCard(val rows: List<Node>, title: String? = null) : GlassCard(Column(ArrayList<Node>().also { l ->
-    if (title != null && !Theme.clean) l += SectionTitle(title)
-    if (Theme.clean) { if (title != null) l += SectionTitle(title); for (r in rows) l += SegRow(r) }
-    else for ((i, r) in rows.withIndex()) { l += r; if (i < rows.size - 1) l += Divider() }
-}, gap = if (Theme.clean) 2f else 2f), pad = if (Theme.clean) 0f else 12f) {
-    override fun draw(g: G2) { if (Theme.clean) { val c = content as Column; SegRow.layoutGroup(c); drawKids(g) } else super.draw(g) }
+    if (title != null) l += SectionTitle(title); for (r in rows) l += SegRow(r)
+}, gap = 0f), pad = 0f) {
+    override fun draw(g: G2) {
+        val c = content as Column; SegRow.layoutGroup(c)
+        val rs = c.items.filterIsInstance<SegRow>().filter { it.visible }
+        if (rs.isNotEmpty()) { val y0 = c.y + rs.first().y; val y1 = c.y + rs.last().y + rs.last().h
+            g.exact { e -> e.strokeRRect(.5f, y0 + .5f, w - 1f, y1 - y0 - 1f, DS.R_CARD, 1f, Theme.HAIRLINE) } }
+        drawKids(g)
+    }
 }
 
-/** One row of a segmented list group: its own surface container with per-position corners (see [ListCard]). */
+/** One row of a list group: its divider (not after the last row) is drawn by the row itself. */
 class SegRow(val row: Node) : Node() {
     override val kids: List<Node> get() = listOf(row)
     var top = false; var bottom = false
     override fun measure(width: Float): Float { w = width; row.x = 12f; row.y = 4f; h = row.measure(width - 24f) + 8f; return h }
     override fun draw(g: G2) {
-        val big = M3.R.LI; val sm = M3.R.INNER
-        val tr = if (top) big else sm; val br = if (bottom) big else sm
-        g.exact { e -> e.fillPath(rr4(0f, 0f, w, h, tr, tr, br, br), Theme.CARD) }
+        if (!bottom) g.exact { e -> e.rect(12f, h - .5f, w - 24f, 1f, Theme.HAIRLINE) }
         drawKids(g)
     }
     override fun onTouch(e: TouchEvent): Boolean = false
     companion object { fun layoutGroup(c: Column) { val rs = c.items.filterIsInstance<SegRow>(); rs.forEachIndexed { i, r -> r.top = i == 0; r.bottom = i == rs.size - 1 } } }
 }
 
-class Divider : Node() { override fun measure(width: Float): Float { w = width; h = 1f; return h }; override fun draw(g: G2) = if (Theme.clean) g.exact { e -> e.rect(12f, 0f, w - 24f, 1f, M3.c.outlineVariant) } else g.gradRRect(0f, 0f, w, 1f, 0f, 0f, 0f, w, 0f, intArrayOf(0x00FFFFFF, Theme.HAIRLINE, 0x00FFFFFF)) }
+class Divider : Node() { override fun measure(width: Float): Float { w = width; h = 1f; return h }; override fun draw(g: G2) = g.exact { e -> e.rect(12f, 0f, w - 24f, 1f, M3.c.outlineVariant) }}
 
 class SectionTitle(val t: String, val sub: String? = null) : Node() {
     // v12: measured — the title line and the (wrapping) subtitle lines are sized from the font scale, so long subtitles no
     // longer run off screen and nothing overlaps at 1.3×.
     private var tl: List<String> = emptyList(); private var sl: List<String> = emptyList()
-    private fun inset() = if (Theme.clean) 4f else 14f
+    private fun inset() = 4f
     override fun measure(width: Float): Float {
         w = width; val g = Measure.g; val avail = width - inset() - 2f
-        tl = if (g != null) g.wrap(t, avail, 16f, 2) else listOf(t)
-        sl = if (sub == null) emptyList() else if (g != null) g.wrap(sub, avail, if (Theme.clean) 12f else 11.5f, 0) else listOf(sub)
+        tl = if (g != null) g.wrap(t, avail, 16f, 3) else listOf(t)
+        sl = if (sub == null) emptyList() else if (g != null) g.wrap(sub, avail, 12f, 0) else listOf(sub)
         h = 6f + tl.size * Theme.ts(16f) * 1.4f + (if (sl.isEmpty()) 4f else 2f + sl.size * Theme.ts(11.5f) * 1.5f + 4f); return h
     }
     override fun draw(g: G2) {
         val x = w - inset(); val tlh = Theme.ts(16f) * 1.4f; var y = 6f + tlh / 2
-        if (!Theme.clean) { g.rrect(w - 4f, y - 8f, 4f, 16f, 2f, Theme.accent); g.shadowRRect(w - 4f, y - 8f, 4f, 16f, 2f, 8f, C.a(Theme.accent, .8f)) }
-        if (Theme.clean) { val m = M3.c   // v13.1 M3E section header: title-medium emphasized in primary, supporting text onSurfaceVariant
-            g.exact { e -> for (l in tl) { e.text(l, x, y, 16f, m.primary, 1, 1); y += tlh }
-                val slh = Theme.ts(11.5f) * 1.5f; y += 2f - tlh / 2 + slh / 2
-                for (l in sl) { e.text(l, x, y, 12f, m.onSurfaceVariant, 1, 0); y += slh } }
-            return }
-        for (l in tl) { g.text(l, x, y, 16f, Theme.TEXT, 1, 2); y += tlh }
-        val slh = Theme.ts(11.5f) * 1.5f; y += 2f - tlh / 2 + slh / 2
-        for (l in sl) { g.text(l, x, y, 11.5f, Theme.TEXT3, 1, 0); y += slh }
+        // minimal section header: title in ink (medium weight), supporting text in caption ink
+        val m = M3.c
+        g.exact { e -> for (l in tl) { e.text(l, x, y, 16f, m.onSurface, 1, 3); y += tlh }
+            val slh = Theme.ts(11.5f) * 1.5f; y += 2f - tlh / 2 + slh / 2
+            for (l in sl) { e.text(l, x, y, 12f, Theme.TEXT3, 1, 0); y += slh } }
     }
 }
 
@@ -901,8 +777,7 @@ class WheelPicker(val items: List<String>, var index: Int, val rowH: Float = 40f
             val ni = (off / rowH).roundToInt().coerceIn(0, items.size - 1); if (ni != index) { index = ni; Ui.haptic(); onChange(ni) }
         }
         val mid = h / 2
-        if (Theme.clean) g.exact { e -> e.rrect(0f, mid - rowH / 2, w, rowH, rowH / 2, M3.c.secondaryContainer) }   // v13.1 M3 picker: tonal pill selection band
-        else { g.rrect(0f, mid - rowH / 2, w, rowH, 12f, C.a(Theme.accent, .12f)); g.strokeRRect(0f, mid - rowH / 2, w, rowH, 12f, 1f, C.a(Theme.accent, .35f)) }
+        g.exact { e -> e.rect(12f, mid - rowH / 2, w - 24f, 1f, M3.c.outlineVariant); e.rect(12f, mid + rowH / 2 - 1f, w - 24f, 1f, M3.c.outlineVariant) }   // minimal picker: the selected row between two hairlines
         g.save(); g.clipRect(0f, 0f, w, h)
         val first = ((off - mid) / rowH).toInt() - 1; val last = ((off + mid) / rowH).toInt() + 1
         for (i in max(0, first)..min(items.size - 1, last)) {
@@ -910,8 +785,7 @@ class WheelPicker(val items: List<String>, var index: Int, val rowH: Float = 40f
             val sc = 1f - .25f * abs(d); val al = (1f - abs(d) * .85f).coerceIn(0.1f, 1f)
             g.save(); g.translate(w / 2, cy); g.scale(1f, sc)
             val selRow = abs(cy - mid) < rowH / 2
-            if (Theme.clean) g.exact { e -> e.text(items[i], 0f, 0f, 17f, C.a(if (selRow) M3.c.onSecondaryContainer else M3.c.onSurfaceVariant, al), 0, if (selRow) 1 else 0) }
-            else g.text(items[i], 0f, 0f, 17f, C.a(if (selRow) Theme.accent else Theme.TEXT, al), 0, if (selRow) 2 else 0)
+            g.exact { e -> e.text(items[i], 0f, 0f, 17f, C.a(if (selRow) M3.c.onSurface else M3.c.onSurfaceVariant, al), 0, if (selRow) 3 else 0) }
             g.restore()
         }
         g.restore()
@@ -928,28 +802,6 @@ class WheelPicker(val items: List<String>, var index: Int, val rowH: Float = 40f
     }
 }
 
-// ---------------------------------------------------------------- colour picker
-
-/** Accent picker: swatch grid + hue slider. */
-class AccentPicker(var color: Int, val onPick: (Int) -> Unit) : Node() {
-    private val hue = Slider(C.hue(color), 0f, 360f, rtl = false, hue = true, format = { Fa.d(it.roundToInt()) + "°" }) { color = C.hsv(it, .7f, 1f); onPick(color) }
-    override val kids: List<Node> get() = listOf(hue)
-    override fun measure(width: Float): Float { w = width; hue.x = 0f; hue.y = 58f; hue.measure(width); h = 104f; return h }
-    override fun draw(g: G2) {
-        val n = Theme.accentSwatches.size; val sw = w / n
-        g.exact { g -> for ((i, c) in Theme.accentSwatches.withIndex()) {   // v12.0.11 bug 20: swatches show their real colour in light mode
-            val cx = w - (i + .5f) * sw; val sel = c == color
-            if (sel) { g.radial(cx, 24f, 26f, intArrayOf(C.a(c, .55f), C.a(c, 0f))); g.strokeCircle(cx, 24f, 17f, 2f, c) }
-            g.circle(cx, 24f, 12f, c)
-        } }
-        drawKids(g)
-    }
-    override fun onTouch(e: TouchEvent): Boolean {
-        if (e.y < 50f) { if (e.type == Ev.UP) { val i = ((w - e.x) / (w / Theme.accentSwatches.size)).toInt().coerceIn(0, Theme.accentSwatches.size - 1); color = Theme.accentSwatches[i]; hue.value = C.hue(color); Ui.haptic(); onPick(color) }; return true }
-        return false
-    }
-}
-
 // ---------------------------------------------------------------- dialog
 
 /** Modal dialog with scale/fade spring entrance. Shown by [UiOverlay].
@@ -961,10 +813,10 @@ class Dialog(val title: String, val body: Node, val buttons: List<Pair<String, (
     var closing = false
     var onClosed: (() -> Unit)? = null
     private val col = Column(gap = 16f)
-    private val btns = buttons.mapIndexed { i, (l, f) -> Button(l, filled = i == 0, fh = if (Theme.clean) 40f else 46f) { f(); dismiss() }.also { b -> if (Theme.clean && i > 0) b.style = 3 } }
-    init { col.items += Label(title, if (Theme.clean) M3.T.HEADLINE_S else 18f, Theme.TEXT, if (Theme.clean) 3 else 2, 1, if (Theme.clean) M3.T.LH_HEADLINE else 1.65f); col.items += body
+    private val btns = buttons.mapIndexed { i, (l, f) -> Button(l, filled = i == 0, fh = 40f) { f(); dismiss() }.also { b -> if (i > 0) b.style = 3 } }
+    init { col.items += Label(title, M3.T.HEADLINE_S, Theme.TEXT, 3, 1, M3.T.LH_HEADLINE); col.items += body
         // v12.0.11: long button labels («خاموش کردن یادآور») were clipped in a 2-up row → stack them full-width
-        col.items += if (Theme.clean) Actions(btns) else if (buttons.size > 1 && buttons.any { it.first.length > 9 }) Column(btns.toMutableList<Node>(), gap = 8f) else Row(btns, gap = 10f) }
+        col.items += Actions(btns)}
     /** M3 dialog action row: natural-width buttons packed at the end edge (left in RTL), 8 dp apart; stacked when too wide. */
     private class Actions(val bs: List<Button>) : Node() {
         override val kids: List<Node> get() = bs
@@ -981,24 +833,24 @@ class Dialog(val title: String, val body: Node, val buttons: List<Pair<String, (
     /** v9: bottom sheet (full width, slides up from the bottom edge). */
     var sheet = false
     private var drag = 0f; private var dragging = false; private var dy0 = 0f; private val back = M3.Motion.spatial(0f)
-    override fun measure(width: Float): Float { w = width; cw = if (sheet) width else min(width - 40f, if (Theme.clean) 360f else 380f); ch = col.measure(cw - (if (Theme.clean) 48f else 40f)) + (if (Theme.clean) 48f else 40f) + (if (sheet) 24f else 0f); col.x = (width - cw) / 2 + (if (Theme.clean) 24f else 20f); return h }
+    override fun measure(width: Float): Float { w = width; cw = if (sheet) width else min(width - 40f, 360f); ch = col.measure(cw - (48f)) + (48f) + (if (sheet) 24f else 0f); col.x = (width - cw) / 2 + (24f); return h }
     fun dismiss() { closing = true; appear.target = 0f; Ui.frame() }
     override fun draw(g: G2) {
         appear.target = if (closing) 0f else 1f; val a = appear.step().coerceIn(0f, 1.1f)
         if (closing && a < 0.02f) { onClosed?.invoke(); return }
         if (!dragging && drag != 0f) { back.target = 0f; drag = back.step(); if (abs(drag) < .5f && abs(back.vel) < 1f) drag = 0f; Ui.frame() }
         val dimA = a.coerceIn(0f, 1f) * (if (sheet && drag > 0f) (1f - drag / maxOf(1f, ch)).coerceIn(0f, 1f) else 1f)
-        g.exact { e -> e.rect(0f, 0f, w, h, C.a(if (Theme.clean) 0x52000000 else if (Theme.isLight) 0x8C1A1D3D.toInt() else 0xB3000000.toInt(), dimA)) }
+        g.exact { e -> e.rect(0f, 0f, w, h, C.a(0x52000000, dimA)) }
         if (sheet) {
             val top = h - ch * a.coerceIn(0f, 1.05f) + drag.coerceAtLeast(0f); col.y = top + 26f
-            GlassCard.clean(g, 0f, top, w, ch + 40f, M3.R.XL, if (Theme.clean) M3.c.surfaceContainerLow else Theme.CARD)
+            GlassCard.clean(g, 0f, top, w, ch + 40f, M3.R.XL, M3.c.surfaceContainerLow)
             g.exact { e -> e.rrect(w / 2 - 16f, top + 10f, 32f, 4f, 2f, C.a(M3.c.onSurfaceVariant, .4f)) }
             drawKids(g); return
         }
-        val top = (h - ch) / 2; col.y = top + (if (Theme.clean) 24f else 20f)
+        val top = (h - ch) / 2; col.y = top + (24f)
         g.save(); g.alphaLayer(a.coerceIn(0f, 1f)); val s = .9f + .1f * a; g.translate(w / 2, h / 2); g.scale(s, s); g.translate(-w / 2, -h / 2)
         val x = (w - cw) / 2
-        if (Theme.clean) GlassCard.elevated(g, x, top, cw, ch, M3.R.XL, M3.c.surfaceContainerHigh) else { g.rrect(x, top, cw, ch, 28f, if (Theme.isLight) 0xF7FFFFFF.toInt() else 0xF20D0B16.toInt()); GlassCard.glass(g, x, top, cw, ch, 28f, Theme.accent) }
+        GlassCard.elevated(g, x, top, cw, ch, M3.R.XL, M3.c.surfaceContainerHigh)
         drawKids(g); g.restore()
     }
     override fun intercept(e: TouchEvent): Boolean {
@@ -1022,4 +874,15 @@ class Dialog(val title: String, val body: Node, val buttons: List<Pair<String, (
             return true
         }
         if (e.type == Ev.UP && (if (sheet) e.y < h - ch else (e.y < (h - ch) / 2 || e.y > (h + ch) / 2))) dismiss(); return true }
+}
+
+/** Empty state (minimal): a short centred caption — the old illustration ([art] is kept as a parameter for the call sites) was
+ *  removed with the decorative vector art. */
+class EmptyArt(@Suppress("UNUSED_PARAMETER") art: String, val text: String) : Node() {
+    private var lines: List<String> = emptyList()
+    override fun measure(width: Float): Float { w = width; lines = Measure.g?.wrap(text, width - 32f, 14f, 0) ?: listOf(text)
+        h = 24f + lines.size * Theme.ts(14f) * 1.5f + 16f; return h }
+    override fun draw(g: G2) {
+        var y = 24f + Theme.ts(14f) * .75f; for (l in lines) { g.text(l, w / 2, y, 14f, Theme.TEXT3, 0, 0); y += Theme.ts(14f) * 1.5f }
+    }
 }

@@ -19,18 +19,13 @@ object WidgetsV9 {
     val SCHEMES = listOf("روشن", "تیره", "نیلی", "شفاف")
 
     class Pal(val bg: Int, val card: Int, val text: Int, val text2: Int, val accent: Int, val chip: Int, val onAccent: Int, val red: Int, val transparent: Boolean = false)
-    /** v13: the light / dark / tinted widget schemes take the app's Material 3 roles (wallpaper colours on Android 12+). */
+    /** Light / dark / accent widget schemes take the app's minimal palette (flat; 3 = transparent over the wallpaper). */
     private fun wc(c: Int) = if (c == Theme.ON_WHITE) -1 else c
-    fun pal(scheme: Int, accent: Int = 0): Pal = if (Theme.clean && scheme != 3) M3.scheme(scheme == 0).let { m -> when (scheme) {
+    fun pal(scheme: Int, accent: Int = 0): Pal = if (scheme != 3) M3.scheme(scheme == 0).let { m -> when (scheme) {
         0 -> Pal(wc(m.surfaceContainerLowest), wc(m.surfaceContainer), m.onSurface, m.onSurfaceVariant, if (accent != 0) accent else m.primary, wc(m.surfaceContainerHigh), wc(m.onPrimary), m.holiday)
         1 -> Pal(m.surfaceContainer, m.surfaceContainerHighest, m.onSurface, m.onSurfaceVariant, if (accent != 0) accent else m.primary, m.surfaceContainerHigh, m.onPrimary, m.holiday)
         else -> M3.scheme(true).let { l -> Pal(l.primary, 0x2EFFFFFF, -1, 0xD9FFFFFF.toInt(), wc(l.primaryFixed), 0x24FFFFFF, l.onPrimaryFixed, 0xFFFFB3B8.toInt()) } } }
-    else when (scheme) {
-        0 -> Pal(0xFFFFFFFF.toInt(), 0xFFF2F1FA.toInt(), 0xFF1A1D3D.toInt(), 0xFF5A5E80.toInt(), if (accent != 0) accent else Theme.CLEAN_INDIGO, 0xFFEEEDF8.toInt(), -1, 0xFFE0323F.toInt())
-        1 -> Pal(0xFF16182A.toInt(), 0xFF22253A.toInt(), 0xFFF1F0FA.toInt(), 0xFFB5B8D6.toInt(), if (accent != 0) accent else Theme.CLEAN_INDIGO_DARK, 0xFF262A42.toInt(), 0xFF0E0F1A.toInt(), 0xFFFF6B78.toInt())
-        3 -> Pal(0x00000000, 0x33FFFFFF, -1, 0xE6FFFFFF.toInt(), -1, 0x26FFFFFF, 0xFF1A1D3D.toInt(), 0xFFFF8A94.toInt(), true)
-        else -> Pal(0xFF3446B4.toInt(), 0x2EFFFFFF, -1, 0xD9E8EBFF.toInt(), 0xFF1E9BE0.toInt(), 0x24FFFFFF, -1, 0xFFFF9AA2.toInt())
-    }
+    else Pal(0x00000000, 0x33FFFFFF, -1, 0xE6FFFFFF.toInt(), -1, 0x26FFFFFF, 0xFF1A1D3D.toInt(), 0xFFFF8A94.toInt(), true)   // 3 = transparent
     fun scheme(s: Settings) = s.kv.int("w9.scheme", 2)
     /** v12: palette from the per-widget style (colour mode, custom colour, background on/off). */
     fun pal(s: Settings): Pal {

@@ -71,7 +71,7 @@ object FW {
 
     fun errorCard(title: String, msg: String, retry: (() -> Unit)? = null): Node {
         val items = arrayListOf<Node>(Custom(40f) { g, w, h ->
-            g.radial(w - 20f, h / 2, 26f, intArrayOf(C.a(Theme.RED, .4f), C.a(Theme.RED, 0f))); g.strokeCircle(w - 20f, h / 2, 13f, 2f, Theme.RED)
+            g.strokeCircle(w - 20f, h / 2, 13f, 2f, Theme.RED)
             g.line(w - 20f, h / 2 - 6f, w - 20f, h / 2 + 2f, 2.2f, Theme.RED); g.circle(w - 20f, h / 2 + 7f, 1.6f, Theme.RED)
             g.text(title, w - 44f, h / 2, 15f, Theme.TEXT, 1, 2)
         }, Label(msg, 12.5f, Theme.TEXT2))
@@ -79,36 +79,21 @@ object FW {
         return GlassCard(Column(items, gap = 8f), pad = 14f, glow = Theme.RED)
     }
 
-    /** Animated loading card. */
+    /** Loading card: the minimal turning arc and a caption. */
     fun loading(text: String, hgt: Float = 92f) = GlassCard(Custom(hgt) { g, w, h ->
-        val t = Ui.sec(); val cx = w / 2; val cy = h / 2 - 12f
-        for (i in 0 until 12) { val a = i * 30f + t * 240f; val al = ((i + 1) / 12f)
-            val r = Math.toRadians(a.toDouble()); g.circle(cx + (cos(r) * 16).toFloat(), cy + (sin(r) * 16).toFloat(), 2.4f, C.a(Theme.accent, al)) }
-        g.text(text, cx, h - 14f, 12.5f, Theme.TEXT2, 0, 1); if (Ui.lite) Ui.second() else Ui.frame()
+        Paint13.loading(g, w / 2, h / 2 - 12f, 16f, Theme.accent)
+        g.text(text, w / 2, h - 14f, 12.5f, Theme.TEXT2, 0, 0)
     }, pad = 12f)
 
-    /** Hero header card used at the top of feature pages. */
-    fun hero(title: String, sub: String, icon: String, color: Int, hgt: Float = 112f, extra: ((G2, Float, Float) -> Unit)? = null) = GlassCard(Custom(hgt) { g, w, h ->
-        if (Theme.clean) {   // v13 M3E page hero: icon on a tonal cookie shape, headline title, supporting text
-            val m = M3.c; Paint13.badge(g, w - 32f, 34f, 28f, icon, 1, m.primaryContainer, m.onPrimaryContainer)
-            // v13.1.2 vector art at the end side, only when the title and the subtitle still fit beside it (no overlap, ≤ 3 lines)
-            val art = if (extra == null) VecArt.forIcon(icon) else null
-            val withArt = art != null && w >= 300f && g.wrap(sub, w - 80f - 92f, 12.5f).size <= 3 && g.textWidth(title, M3.T.TITLE_L, 2) <= w - 80f - 92f
-            if (withArt) VecArt.draw(g, art!!, 10f, (h - 56f) / 2 + 4f, 84f, 56f)
-            val tw = if (withArt) w - 80f - 92f else w - 80f
-            g.exact { e -> e.textFit(title, w - 74f, 26f, tw, M3.T.TITLE_L, m.onSurface, 1, 2) }
-            val lines = g.wrap(sub, tw, 12.5f)
-            var y = 56f; for (l in lines.take(3)) { g.text(l, w - 74f, y, 12.5f, Theme.TEXT2, 1, 0); y += 20f }
-            extra?.invoke(g, w, h); return@Custom
-        }
-        g.radial(w - 34f, 34f, 70f, intArrayOf(C.a(color, .38f), C.a(color, 0f)))
-        g.rrect(w - 60f, 6f, 56f, 56f, 18f, C.a(color, .16f)); g.strokeRRect(w - 59.5f, 6.5f, 55f, 55f, 18f, 1f, C.a(color, .5f))
-        Icons.draw(g, icon, w - 32f, 34f, 30f, color, 2.2f)
-        g.glowText(title, w - 74f, 26f, 21f, Theme.TEXT, C.a(color, .5f), 10f, 1, 2)
-        val lines = g.wrap(sub, w - 80f - (if (extra != null) 0f else 0f), 12.5f)
-        var y = 56f; for (l in lines.take(3)) { g.text(l, w - 74f, y, 12.5f, Theme.TEXT2, 1, 0); y += 20f }
+    /** Page header card (minimal): line icon, title and supporting text; no illustration, no glow, no tinted shape. */
+    fun hero(title: String, sub: String, icon: String, @Suppress("UNUSED_PARAMETER") color: Int, hgt: Float = 112f, extra: ((G2, Float, Float) -> Unit)? = null) = GlassCard(Custom(hgt) { g, w, h ->
+        val m = M3.c
+        g.exact { e -> Icons.draw(e, icon, w - 18f, 26f, 24f, m.onSurfaceVariant, 1.8f)
+            e.textFit(title, w - 44f, 26f, w - 52f, M3.T.TITLE_L, m.onSurface, 1, 3) }
+        val lines = g.wrap(sub, w - 8f, 12.5f)
+        var y = 58f; for (l in lines.take(3)) { g.text(l, w - 4f, y, 12.5f, Theme.TEXT2, 1, 0); y += 20f }
         extra?.invoke(g, w, h)
-    }, pad = 14f, glow = color)
+    }, pad = 14f)
 
     /** Rows of «label … value» drawn in one node. */
     /** Label/value rows. v10: measured — a value that does not fit beside its label moves to its own line(s) under it (no «…»). */
@@ -123,7 +108,7 @@ object FW {
             h = y; return h }
         override fun draw(g: G2) {
             for ((i, r) in rows.withIndex()) { val l = ls.getOrNull(i) ?: continue
-                if (i > 0) { if (Theme.clean) g.rect(0f, l.y, w, 1f, Theme.HAIRLINE) else g.gradRRect(0f, l.y, w, 1f, 0f, 0f, 0f, w, 0f, intArrayOf(0x00FFFFFF, Theme.HAIRLINE, 0x00FFFFFF)) }
+                if (i > 0) g.rect(0f, l.y, w, 1f, Theme.HAIRLINE)
                 if (l.lines == null) { val y = l.y + rowH / 2; g.text(r.first, w, y, 13f, Theme.TEXT2, 1, 0); g.text(rtl(r.second), 0f, y, 13.5f, valueColor, -1, 1) }
                 else { g.text(r.first, w, l.y + 10f + 9f, 13f, Theme.TEXT2, 1, 0); var y = l.y + 10f + 18f + 10.5f
                     for (t in l.lines) { g.text(rtl(t), w, y, 13.5f, valueColor, 1, 1); y += 21f } } }
@@ -143,8 +128,7 @@ object FW {
             val cw = (w - (cols - 1) * 8f) / cols
             for ((i, t) in items.withIndex()) {
                 val c = i % cols; val r = i / cols; val x = w - (c + 1) * cw - c * 8f; val y = r * (th + 8f)
-                if (Theme.clean) g.rrect(x, y, cw, th, M3.R.L, C.mix(Theme.CHIP, t.third, .08f))   // v13: tonal stat tile
-                else { g.rrect(x, y, cw, th, 16f, C.a(t.third, .09f)); g.strokeRRect(x + .5f, y + .5f, cw - 1, th - 1, 16f, 1f, C.a(t.third, .28f)) }
+                g.strokeRRect(x + .5f, y + .5f, cw - 1, th - 1, DS.R_CONTROL, 1f, Theme.HAIRLINE)   // minimal stat tile: hairline outline, the value keeps its meaning colour
                 g.text(t.first, x + cw / 2, y + 20f, 11f, Theme.TEXT3, 0, 0)
                 var vs = valueSize; while (vs > 12f && g.textWidth(t.second, vs, 2) > cw - 12f) vs -= 0.5f
                 g.text(rtl(t.second), x + cw / 2, y + th - 24f, vs, t.third, 0, 2)
@@ -165,20 +149,15 @@ object FW {
         override fun measure(width: Float): Float { lay(width); return super.measure(width) }
         override fun draw(g: G2) { if (rects.size != items.size) lay(w)
             for ((i, r) in rects.withIndex()) { val (x, y, tw, ph) = r.let { listOf(it[0], it[1], it[2], it[3]) }
-                if (Theme.clean) { val m = M3.c   // v13: M3 tonal suggestion chips (secondaryContainer, 8 dp corners)
-                    g.exact { e -> e.rrect(x, y + 1f, tw, ph - 2f, M3.R.S, m.secondaryContainer); e.text(items[i].first, x + tw / 2, y + ph / 2, 12.5f, m.onSecondaryContainer, 0, 1) }; continue }
-                g.rrect(x, y + 1f, tw, ph - 2f, (ph - 2f) / 2, C.a(color, .14f)); g.strokeRRect(x + .5f, y + 1.5f, tw - 1, ph - 3f, (ph - 2f) / 2, 1f, C.a(color, .5f))
-                g.text(items[i].first, x + tw / 2, y + ph / 2, 12.5f, color, 0, 1) } }
+                val m = M3.c   // minimal action chip: hairline outline, accent text
+                g.exact { e -> e.strokeRRect(x + .5f, y + 1.5f, tw - 1f, ph - 3f, DS.R_CHIP, 1f, m.outlineVariant); e.text(items[i].first, x + tw / 2, y + ph / 2, 12.5f, m.primary, 0, 3) } } }
         init { onTapAt = { tx, ty -> for ((i, r) in rects.withIndex()) if (tx in r[0]..(r[0] + r[2]) && ty in r[1]..(r[1] + r[3])) { items[i].second(); break } } }
     }
 
     /** A tappable field showing [label] and [value] (opens a picker). */
     fun field(label: String, value: String, icon: String = "calendar", color: Int = Theme.accent, onTap: () -> Unit) = Custom(58f, onTap) { g, w, h ->
-        if (Theme.clean) g.exact { e -> val m = M3.c   // v13: M3 outlined field
-            e.rrect(0f, 0f, w, h, M3.R.L, m.surfaceContainerLow); e.strokeRRect(.5f, .5f, w - 1, h - 1, M3.R.L, 1f, m.outline)
-            e.rrect(w - 46f, 9f, 40f, 40f, M3.R.M, m.secondaryContainer); Icons.draw(e, icon, w - 26f, h / 2, 21f, m.onSecondaryContainer, 1.9f) }
-        else { g.rrect(0f, 0f, w, h, 18f, 0x14FFFFFF); g.strokeRRect(.5f, .5f, w - 1, h - 1, 18f, 1f, C.a(color, .45f))
-        g.rrect(w - 46f, 9f, 40f, 40f, 13f, C.a(color, .14f)); Icons.draw(g, icon, w - 26f, h / 2, 21f, color, 1.9f) }
+        g.exact { e -> val m = M3.c   // minimal outlined field: hairline box, line icon
+            e.strokeRRect(.5f, .5f, w - 1, h - 1, DS.R_CONTROL, 1f, m.outline); Icons.draw(e, icon, w - 26f, h / 2, 21f, m.onSurfaceVariant, 1.8f) }
         g.text(label, w - 56f, 18f, 11f, Theme.TEXT3, 1, 0)
         g.text(g.ellip(value, w - 90f, 15f, 1), w - 56f, 39f, 15f, Theme.TEXT, 1, 1)
         Icons.draw(g, "chevron", 18f, h / 2, 16f, Theme.TEXT3, 1.8f)
@@ -186,13 +165,10 @@ object FW {
 
     /** ‹ value › stepper (RTL: right arrow = previous). */
     fun stepper(value: String, sub: String? = null, onPrev: () -> Unit, onNext: () -> Unit) = Custom(if (sub != null) 56f else 46f) { g, w, h ->
-        if (Theme.clean) g.exact { e -> val m = M3.c   // v13: tonal pill with two icon buttons
-            e.rrect(0f, 0f, w, h, h / 2, m.surfaceContainerHigh); e.circle(24f, h / 2, 18f, m.secondaryContainer); e.circle(w - 24f, h / 2, 18f, m.secondaryContainer)
-            e.save(); e.translate(w - 24f, h / 2); e.rotate(180f); Icons.draw(e, "chevron", 0f, 0f, 20f, m.onSecondaryContainer, 2f); e.restore()
-            Icons.draw(e, "chevron", 24f, h / 2, 20f, m.onSecondaryContainer, 2f) }
-        else { g.rrect(0f, 0f, w, h, h / 2, 0x12FFFFFF); g.strokeRRect(.5f, .5f, w - 1, h - 1, h / 2, 1f, Theme.HAIRLINE)
-        g.save(); g.translate(w - 24f, h / 2); g.rotate(180f); Icons.draw(g, "chevron", 0f, 0f, 20f, Theme.accent, 2f); g.restore()
-        Icons.draw(g, "chevron", 24f, h / 2, 20f, Theme.accent, 2f) }
+        g.exact { e -> val m = M3.c   // minimal stepper: hairline box with two chevrons
+            e.strokeRRect(.5f, .5f, w - 1f, h - 1f, DS.R_CONTROL, 1f, m.outlineVariant)
+            e.save(); e.translate(w - 24f, h / 2); e.rotate(180f); Icons.draw(e, "chevron", 0f, 0f, 20f, m.onSurfaceVariant, 1.8f); e.restore()
+            Icons.draw(e, "chevron", 24f, h / 2, 20f, m.onSurfaceVariant, 1.8f) }
         if (sub != null) { g.text(value, w / 2, h / 2 - 9f, 15.5f, Theme.TEXT, 0, 2); g.text(sub, w / 2, h / 2 + 13f, 11f, Theme.TEXT3, 0, 0) }
         else g.text(value, w / 2, h / 2, 15.5f, Theme.TEXT, 0, 2)
     }.also { n -> n.onTapAt = { x, _ -> if (x > n.w - 70f) onPrev() else if (x < 70f) onNext() } }
@@ -204,9 +180,8 @@ object FW {
     fun textCard(title: String, paras: List<String>, badge: Boolean = true, color: Int = Theme.accent): Node {
         val items = ArrayList<Node>()
         items += Custom(30f) { g, w, h ->
-            g.rrect(w - 4f, 6f, 4f, 18f, 2f, color); g.shadowRRect(w - 4f, 6f, 4f, 18f, 2f, 8f, C.a(color, .8f))
             val bw = if (badge) tradBadge(g, 92f, h / 2) else 0f
-            g.text(g.ellip(title, w - 14f - (if (badge) 100f else 0f), 15.5f, 2), w - 14f, h / 2, 15.5f, Theme.TEXT, 1, 2)
+            g.text(g.ellip(title, w - 4f - (if (badge) 100f else 0f), 15.5f, 3), w - 4f, h / 2, 15.5f, Theme.TEXT, 1, 3)
             if (bw > 92f) {}
         }
         for (p in paras) if (p.isNotBlank()) items += Label(p, 13.5f, Theme.TEXT2, 0, 1, 1.75f)
@@ -236,17 +211,9 @@ class SelChips(var items: List<String>, var sel: Int, val color: Int = Theme.acc
     override fun draw(g: G2) {
         for ((i, b) in boxes.withIndex()) {
             val on = i == sel; val r = b[3] / 2
-            if (Theme.clean) { val m = M3.c   // v13 M3 filter chip: selected = secondaryContainer + check, else outlined (8 dp corners)
-                g.exact { e -> if (on) e.rrect(b[0], b[1], b[2], b[3], M3.R.S, m.secondaryContainer) else e.strokeRRect(b[0] + .5f, b[1] + .5f, b[2] - 1, b[3] - 1, M3.R.S, 1f, m.outlineVariant)
-                    val label = e.ellip(items[i], b[2] - (if (on) 30f else 16f), size, 1)
-                    if (on) { val tw = e.textWidth(label, size, 1); val cx = b[0] + b[2] / 2 + tw / 2 + 4f; val cy = b[1] + b[3] / 2
-                        e.line(cx, cy, cx + 3f, cy + 3f, 1.8f, m.onSecondaryContainer); e.line(cx + 3f, cy + 3f, cx + 8.5f, cy - 3.5f, 1.8f, m.onSecondaryContainer)
-                        e.text(label, b[0] + b[2] / 2 - 6f, cy, size, m.onSecondaryContainer, 0, 1) }
-                    else e.text(label, b[0] + b[2] / 2, b[1] + b[3] / 2, size, m.onSurfaceVariant, 0, 1) }
-                continue }
-            if (on) { g.shadowRRect(b[0], b[1], b[2], b[3], r, 10f, C.a(color, .45f)); g.gradRRect(b[0], b[1], b[2], b[3], r, b[0], b[1], b[0] + b[2], b[1] + b[3], intArrayOf(C.a(color, .95f), C.mix(color, Theme.accent2, .45f))) }
-            else { g.rrect(b[0], b[1], b[2], b[3], r, 0x12FFFFFF); g.strokeRRect(b[0] + .5f, b[1] + .5f, b[2] - 1, b[3] - 1, r, 1f, Theme.HAIRLINE) }
-            g.text(g.ellip(items[i], b[2] - 16f, size, 1), b[0] + b[2] / 2, b[1] + b[3] / 2, size, if (on) Theme.ON_ACCENT else Theme.TEXT2, 0, 1)
+            val m = M3.c   // minimal filter chip: selected = accent tint + accent text, else hairline outline (8 dp corners)
+            g.exact { e -> if (on) e.rrect(b[0], b[1], b[2], b[3], DS.R_CHIP, m.primaryContainer) else e.strokeRRect(b[0] + .5f, b[1] + .5f, b[2] - 1, b[3] - 1, DS.R_CHIP, 1f, m.outlineVariant)
+                e.text(e.ellip(items[i], b[2] - 16f, size, 1), b[0] + b[2] / 2, b[1] + b[3] / 2, size, if (on) m.onPrimaryContainer else m.onSurfaceVariant, 0, if (on) 3 else 0) }
         }
     }
     override fun onTouch(e: TouchEvent): Boolean {

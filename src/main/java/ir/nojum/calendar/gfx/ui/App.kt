@@ -4,13 +4,12 @@ import ir.nojum.calendar.gfx.data.Providers
 import kotlin.math.abs
 
 /**
- * Root of the custom-drawn app UI: starfield backdrop, five sections behind a floating bottom nav, dialog overlay.
+ * Root of the custom-drawn app UI: flat page colour, five sections behind a floating bottom nav, dialog overlay.
  * Pure Kotlin. The Android host (app/UiHostView) and the JVM preview harness drive it identically:
  *   layout(wDp, hDp, topInset, bottomInset) → draw(g) each frame → touch(e).
  */
 class NojumApp(val host: UiHost) : UiSurface {
     val s = host.settings
-    val bg = Starfield()
     var w = 412f; var h = 915f; var topInset = 24f; var bottomInset = 16f
     var nowMs: () -> Long = { System.currentTimeMillis() }
     /** v13: five destinations in the floating toolbar — today (bento), calendar, sky, tools (incl. reminders), settings. */
@@ -139,8 +138,8 @@ class NojumApp(val host: UiHost) : UiSurface {
     fun liveApply() { Ui.cacheGen++; restyle() }
     fun applyPrefs() {
         Sources.kv = s.kv
-        Theme.load(s); bg.animate = s.particles && s.animIntensity > 0.01f
-        GlassCard.strength = s.kv.float("ui.glass", 1f); GlassCard.frost = s.kv.float("ui.blur", .2f); ir.nojum.calendar.gfx.data.EarthTex.labels = s.kv.bool("earth.labels", true)
+        Theme.load(s)
+        ir.nojum.calendar.gfx.data.EarthTex.labels = s.kv.bool("earth.labels", true)
         try { ir.nojum.calendar.gfx.data.Real.configure(s.hijriMethod, s.prayerMethod, s.showIntlDays, s.showAstroEvents); ir.nojum.calendar.gfx.data.Real.hijriAtMaghrib = s.kv.bool("cal.hijriMaghrib", false)
             ir.nojum.calendar.gfx.data.Real.setHijriAdjust(s.kv.int("cal.hijriAdj", 0), s.kv.str("cal.hijriStarts", "")) } catch (_: Throwable) {}
         try { ir.nojum.calendar.gfx.data.Real.setPrayer(PrayerPrefs.settings(s.kv)); ir.nojum.calendar.gfx.data.Real.elevM = s.kv.float("place.elev", 0f).toDouble() } catch (_: Throwable) {}
@@ -158,8 +157,8 @@ class NojumApp(val host: UiHost) : UiSurface {
     private fun ensure(i: Int) {
         if (screens[i] == null) {
             val content = try { if (Simple.on) when (i) { 0 -> Simple.home(this); 1 -> Simple.month(this); else -> Simple.settings(this) } else when (i) {
-                0 -> if (Theme.clean) Home13.build(this) else TodayScreen.build(this)
-                1 -> if (Theme.clean) Cal13.build(this) else ArrayList<Node>().also { it += Header("تقویم", "ماهانه · هفتگی · روزانه"); it += CleanHome.monthCalendar(this) }
+                0 -> Home13.build(this)
+                1 -> Cal13.build(this)
                 2 -> Sky13.build(this)
                 3 -> ToolsScreen.build(this)
                 else -> SettingsScreen.build(this) } }
@@ -198,7 +197,7 @@ class NojumApp(val host: UiHost) : UiSurface {
         if (topP != null && closing == null && topP.anim.value >= .999f && kotlin.math.abs(topP.anim.vel) < .01f && dialogs.isEmpty()) {
             drawPage(g, topP.sv, 1f, covered = false); drawToast(g); return
         }
-        if (Simple.on) g.exact { e -> Simple.paintBg(e, w, h) } else if (SeasonFx.external) backdropScroll = sv.pos else bg.draw(g, w, h, sv.pos)
+        g.exact { e -> if (Simple.on) Simple.paintBg(e, w, h) else e.rect(0f, 0f, w, h, Theme.BG or 0xFF000000.toInt()) }   // minimal: flat page colour
         if (!Motion.on("transition")) { trans.snap(1f); pages.forEach { it.anim.snap(it.anim.target) }; closing?.anim?.snap(closing!!.anim.target) }   // v13.1.2 «جابه‌جایی صفحه‌ها» off
         val t = trans.step().coerceIn(0f, 1f)
         if ((t < 1f || kotlin.math.abs(trans.value - 1f) > .003f || kotlin.math.abs(trans.vel) > .01f) && prev >= 0) { Ui.frame()
@@ -225,32 +224,25 @@ class NojumApp(val host: UiHost) : UiSurface {
         if (toastText != null) {
             toastT += Ui.dt; val a = when { toastT < .25f -> toastT / .25f; toastT > 2.2f -> (2.5f - toastT) / .3f; else -> 1f }.coerceIn(0f, 1f)
             if (toastT > 2.5f) toastText = null else {
-                val tw = g.textWidth(toastText!!, 13f, 1) + 36f; val ty = nav.y - 56f
+                val ty = nav.y - 56f
                 g.save(); g.alphaLayer(a)
-                if (Theme.clean) g.exact { e -> val sw = minOf(w - 32f, e.textWidth(toastText!!, M3.T.BODY_M, 0) + 48f); val sy = ty + 4f * (1f - a)   // v13.1 M3 snackbar: inverse surface, 4 dp corners, body-medium
+                g.exact { e -> val sw = minOf(w - 32f, e.textWidth(toastText!!, M3.T.BODY_M, 0) + 48f); val sy = ty + 4f * (1f - a)   // snackbar: inverse surface, small corners, body text
                     GlassCard.elevated(e, (w - sw) / 2, sy, sw, 48f, M3.R.XS, M3.c.inverseSurface); e.textFit(toastText!!, w / 2, sy + 24f, sw - 32f, M3.T.BODY_M, M3.c.inverseOnSurface, 0, 0) }
-                else { g.rrect((w - tw) / 2, ty, tw, 40f, 20f, 0xF0141020.toInt()); GlassCard.glass(g, (w - tw) / 2, ty, tw, 40f, 20f, Theme.accent); g.text(toastText!!, w / 2, ty + 20f, 13f, Theme.TEXT, 0, 1) }
                 g.restore(); Ui.frame()
             }
         }
         }
 
-    /** Scroll position the render-thread backdrop uses for parallax (v10). */
-    @Volatile var backdropScroll = 0f
-    /** v12: the status-bar band is OPAQUE (scrolled text could be read through the old 92 % fade, under the clock and icons),
-     *  then fades out over 22 dp. */
-    private fun statusScrim(g: G2) { val hh = topInset + 22f; val bgc = if (SeasonFx.external || Theme.clean || Theme.isLight) Theme.BG else 0xFF05040A.toInt()
-        // v12.0.3: a SOLID band exactly as tall as the status bar (content is also clipped below it in ScrollView), then a short fade
-        g.exact { e -> e.rect(0f, 0f, w, topInset, bgc or 0xFF000000.toInt()); e.gradRRect(0f, topInset, w, hh - topInset, 0f, 0f, topInset, 0f, hh, intArrayOf(bgc or 0xFF000000.toInt(), C.a(bgc, 0f)), null) } }
+    /** The status-bar band: solid page colour exactly as tall as the status bar (content is also clipped below it in ScrollView). */
+    private fun statusScrim(g: G2) { g.exact { e -> e.rect(0f, 0f, w, topInset, Theme.BG or 0xFF000000.toInt()) } }
     /** v13.1 M3E collapsing top app bar: once the large page title has scrolled under the status bar a compact bar (surface
      *  container, back button + title-large) fades in, pinned under the status bar. Tapping its back button goes back. */
     private fun pinnedBar(g: G2, sv: ScrollView) {
-        if (!Theme.clean) return
         val p = pages.lastOrNull() ?: return; if (p.sv !== sv) return
         val k = ((sv.pos - 40f) / 40f).coerceIn(0f, 1f); pinnedK = k; if (k <= 0f) return
         val m = M3.c; val y = topInset; val bh = 56f
         g.exact { e -> e.save(); e.alphaLayer(k)
-            e.rect(0f, y, w, bh, m.surfaceContainer)
+            e.rect(0f, y, w, bh, m.surface); e.rect(0f, y + bh - .5f, w, 1f, m.outlineVariant)
             Icons.draw(e, "back", w - 28f, y + bh / 2, 24f, m.onSurface)
             e.textFit(p.title, w - 60f, y + bh / 2, w - 80f, M3.T.TITLE_L, m.onSurface, 1, 3)
             e.restore() }
@@ -258,13 +250,8 @@ class NojumApp(val host: UiHost) : UiSurface {
     @Volatile private var pinnedK = 0f
     private fun drawPage(g: G2, sv: ScrollView, t: Float, covered: Boolean = true) {
         g.save(); g.alphaLayer(((t - .05f) / .6f).coerceIn(0f, 1f))
-        // v10: with the render-thread backdrop the page is transparent once nothing else is drawn beneath it (the
-        // backdrop shows through); while a section or dialog is underneath it gets an opaque wash so nothing bleeds through.
-        if (!SeasonFx.external) { g.rect(0f, 0f, w, h, C.a(Theme.BG, .92f)); bg.draw(g, w, h, sv.pos) }
-        // v12.0.11 (bug 10): while a page slides in it gets the SAME backdrop the render thread shows once it settles (was a flat
-        // Theme.BG wash → a visible colour jump at the end of every page-open in Classic Astro, whose backdrop is parchment / night sky)
-        else if (covered || t < .999f) { bg.draw(g, w, h, sv.pos, fx = false) }   // particles stay on the render thread only (no shared state across threads) else backdropScroll = sv.pos
-        g.translate(-(1f - t) * 48f, 0f); sv.draw(g); pinnedBar(g, sv); g.restore()
+        g.exact { e -> e.rect(0f, 0f, w, h, Theme.BG or 0xFF000000.toInt()) }   // minimal: an opaque page in the page colour
+        g.translate(-(1f - t) * 24f, 0f); sv.draw(g); pinnedBar(g, sv); g.restore()
         g.save(); g.alphaLayer(t); statusScrim(g); g.restore()
     }
 
@@ -273,7 +260,7 @@ class NojumApp(val host: UiHost) : UiSurface {
     private var claimed = false
     private var pinnedDown = false
     override fun touch(e: TouchEvent): Boolean {
-        if (pages.isNotEmpty() && dialogs.isEmpty() && pinnedK > .5f && Theme.clean) {   // collapsed app bar back button
+        if (pages.isNotEmpty() && dialogs.isEmpty() && pinnedK > .5f) {   // collapsed app bar back button
             if (e.type == Ev.DOWN) pinnedDown = e.y in topInset..(topInset + 56f) && e.x > w - 60f
             if (pinnedDown) { if (e.type == Ev.UP) { pinnedDown = false; Ui.haptic(); back() }; if (e.type == Ev.CANCEL) pinnedDown = false; return true }
         }
@@ -310,40 +297,29 @@ class NojumApp(val host: UiHost) : UiSurface {
     val today get() = Providers.today.today(nowMs(), s.lat.toDouble(), s.lon.toDouble(), WLegacy.zone(s).id)
 }
 
-/** Back header of a feature page: round back button (right, RTL) + title and subtitle. */
+/** Back header of a feature page: back icon (right, RTL) + title and subtitle. */
 class PageHeader(val title: String, val sub: String, val onBack: () -> Unit) : Node() {
     private var down = false
     private val ps = M3.Motion.fastSpatial(0f)
     /** v10: a subtitle that does not fit on one line wraps (measured) instead of running off-screen or being truncated. */
     private var subLines: List<String> = listOf(sub); private var titleLines: List<String> = listOf(title)
     override fun measure(width: Float): Float { w = width; val g = Measure.g
-        if (Theme.clean) {   // v13.1 M3E medium flexible top app bar: 56 dp row with the navigation button, then a headline title + subtitle
-            titleLines = if (g == null) listOf(title) else g.wrap(title, w - 8f, M3.T.HEADLINE_M, 3).take(3)
-            subLines = if (sub.isEmpty()) emptyList() else if (g == null) listOf(sub) else g.wrap(sub, w - 8f, M3.T.BODY_M, 0)
-            h = 56f + titleLines.size * Theme.ts(M3.T.HEADLINE_M) * M3.T.LH_HEADLINE + subLines.size * Theme.ts(M3.T.BODY_M) * 1.5f + 10f; return h }
-        subLines = if (sub.isEmpty() || g == null || g.textWidth(sub, 12.5f) <= w - 58f - 8f) listOf(sub) else g.wrap(sub, w - 58f - 8f, 12.5f, 0)
-        h = 70f + (subLines.size - 1) * 19f; return h }
+        // minimal page bar: 56 dp row with a plain back icon, then the headline title + caption subtitle
+        titleLines = if (g == null) listOf(title) else g.wrap(title, w - 8f, M3.T.HEADLINE_M, 3).take(3)
+        subLines = if (sub.isEmpty()) emptyList() else if (g == null) listOf(sub) else g.wrap(sub, w - 8f, M3.T.BODY_M, 0)
+        h = 56f + titleLines.size * Theme.ts(M3.T.HEADLINE_M) * M3.T.LH_HEADLINE + subLines.size * Theme.ts(M3.T.BODY_M) * 1.5f + 10f; return h }
     override fun draw(g: G2) {
-        if (Theme.clean) {
-            val m = M3.c; ps.target = if (down) 1f else 0f; val k = ps.step(); if (abs(ps.vel) > .01f || abs(k - ps.target) > .003f) Ui.frame()
-            g.exact { e ->
-                // tonal icon button: circle that squashes toward a rounded square while pressed (M3E shape morph)
-                e.fillPath(if (k < .01f) Shapes.cached("circle", w - 24f, 28f, 24f) else Shapes.morph("circle", "square", k, w - 24f, 28f, 24f), m.surfaceContainerHigh)
-                if (k > .01f) e.circle(w - 24f, 28f, 24f, C.a(m.onSurface, M3.State.PRESSED * k.coerceIn(0f, 1f)))
-                Icons.draw(e, "back", w - 24f, 28f, 24f, m.onSurface)
-                val tlh = Theme.ts(M3.T.HEADLINE_M) * M3.T.LH_HEADLINE; var y = 56f + tlh / 2
-                for (l in titleLines) { e.textFit(l, w - 4f, y, w - 8f, M3.T.HEADLINE_M, m.onSurface, 1, 3); y += tlh }
-                val slh = Theme.ts(M3.T.BODY_M) * 1.5f; y += slh / 2 - tlh / 2 + 2f
-                for (l in subLines) { e.text(l, w - 4f, y, M3.T.BODY_M, m.onSurfaceVariant, 1, 0); y += slh } }
-            return
-        }
-        g.circle(w - 22f, 30f, 22f, if (down) C.a(Theme.accent, .3f) else 0x1AFFFFFF); g.strokeCircle(w - 22f, 30f, 22f, 1f, Theme.HAIRLINE)
-        Icons.draw(g, "back", w - 22f, 30f, 20f, Theme.TEXT, 2f)
-        g.glowText(title, w - 58f, 24f, 22f, Theme.TEXT, C.a(Theme.accent, .5f), 10f, 1, 2)
-        if (sub.isNotEmpty()) subLines.forEachIndexed { i, l -> g.text(l, w - 58f, 52f + i * 19f, 12.5f, Theme.TEXT2, 1, 0) }
+        val m = M3.c; ps.target = if (down) 1f else 0f; val k = ps.step(); if (abs(ps.vel) > .01f || abs(k - ps.target) > .003f) Ui.frame()
+        g.exact { e ->
+            if (k > .01f) e.circle(w - 24f, 28f, 22f, C.a(m.onSurface, .06f * k.coerceIn(0f, 1f)))
+            Icons.draw(e, "back", w - 24f, 28f, 24f, m.onSurface, 1.8f)
+            val tlh = Theme.ts(M3.T.HEADLINE_M) * M3.T.LH_HEADLINE; var y = 56f + tlh / 2
+            for (l in titleLines) { e.textFit(l, w - 4f, y, w - 8f, M3.T.HEADLINE_M, m.onSurface, 1, 3); y += tlh }
+            val slh = Theme.ts(M3.T.BODY_M) * 1.5f; y += slh / 2 - tlh / 2 + 2f
+            for (l in subLines) { e.text(l, w - 4f, y, M3.T.BODY_M, Theme.TEXT3, 1, 0); y += slh } }
     }
     override fun onTouch(e: TouchEvent): Boolean {
-        if (e.x < w - 60f || (Theme.clean && e.y > 56f)) return false
+        if (e.x < w - 60f || (e.y > 56f)) return false
         when (e.type) { Ev.DOWN -> down = true; Ev.UP -> { if (down) { Ui.haptic(); onBack() }; down = false }; Ev.CANCEL -> down = false; else -> {} }
         Ui.frame(); return true
     }

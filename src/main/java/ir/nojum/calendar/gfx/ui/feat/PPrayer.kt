@@ -33,7 +33,7 @@ object PrayerPage : FPage() {
         val out = ArrayList<Node>()
         // v13 (f5): Material 3 Expressive prayer page — countdown ring, rows with adhan bells, qibla compass; the classic tiles /
         // list views stay available under «نمای کلاسیک»
-        if (Theme.clean) {
+        run {
             out += placeChip(app, c.name)
             if (dayOff == 0) out += ring(day)
             out += FW.stepper(FT.jLong(jdn), "به افق ${c.name}", { dayOff--; refresh() }, { dayOff++; refresh() })
@@ -42,12 +42,6 @@ object PrayerPage : FPage() {
             val view = app.s.kv.int("prayer.view", -1)
             out += SelChips(listOf("نمای کلاسیک: کارت‌ها", "نمای کلاسیک: فهرست"), view) { app.s.kv.put("prayer.view", if (it == view) -1 else it); refresh() }
             if (view == 0) out += timesCard(day, jdn) else if (view == 1) out += timesList(day)
-        } else {
-        out += FW.stepper(FT.jLong(jdn), "به افق ${c.name}", { dayOff--; refresh() }, { dayOff++; refresh() })
-        // v12.0.4 view modes: «کارت‌ها» (3-column tiles + countdown) · «فهرست» (one row per time with how long ago / how long left)
-        val view = app.s.kv.int("prayer.view", 0).coerceIn(0, 1)
-        out += SelChips(listOf("کارت‌ها", "فهرست"), view) { app.s.kv.put("prayer.view", it); refresh() }
-        out += if (view == 0) timesCard(day, jdn) else timesList(day)
         }
         out += FW.card(FW.title("روش محاسبه", s.method.titleFa),
             SelChips(PrayerMethod.values().map { SHORT[it] ?: it.titleFa }, methodIdx) { methodIdx = it; applyShared(app) },

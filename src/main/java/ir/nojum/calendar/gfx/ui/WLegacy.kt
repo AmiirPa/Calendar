@@ -14,7 +14,8 @@ import java.time.ZoneId
  */
 object WLegacy {
     val TINTS = intArrayOf(0, 0xFFFFD27A.toInt(), 0xFF4FD8C4.toInt(), 0xFFFF7EB3.toInt(), 0xFFFFFFFF.toInt())
-    fun tint(s: Settings) = TINTS.getOrElse(s.kv.int("widget.tint", 0)) { 0 }.let { if (it == 0) Theme.accent else it }
+    /** The one accent (the old gold / turquoise / pink widget tints were removed with the colour presets). */
+    @Suppress("UNUSED_PARAMETER") fun tint(s: Settings) = Theme.accent
     fun detail(s: Settings) = s.kv.int("widget.detail", 1)
     fun cal(s: Settings) = s.kv.int("widget.cal", s.calPrimary)
     fun bg(g: G2, w: Float, h: Float, s: Settings) { if (s.kv.int("widget.glass", 1) == 3) return; baseBg(g, w, h, s) }
