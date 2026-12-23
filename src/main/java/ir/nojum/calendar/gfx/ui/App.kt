@@ -85,6 +85,8 @@ class NojumApp(val host: UiHost) : UiSurface {
     }
     private val pages = ArrayList<Page>()
     private var closing: Page? = null
+    /** v13.1.6 perf: a page (opening, open or closing) or a dialog / sheet is over the sections — the home scene holds a still frame. */
+    val sectionCovered: Boolean get() = pages.isNotEmpty() || closing != null || dialogs.isNotEmpty()
     /** Id of the feature page on top, or null when a section is showing. */
     val currentFeature: String? get() = pages.lastOrNull()?.id
 

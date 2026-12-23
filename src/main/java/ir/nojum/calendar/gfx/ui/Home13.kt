@@ -13,14 +13,21 @@ import kotlin.math.*
  */
 object Home13 {
     private var tileSeq = 0
+    private var reFrame = Long.MIN_VALUE; private var reLeft = 0
     private fun w0(t: Tile) = t.w
     /** Cached tile: [paint] is rendered into a layer that changes with the minute, the palette and async-globe completions. */
     /** [rollKey]: the tile draws a [Motion.rollText] countdown under that key — drawn live while it rolls, re-cached once after. */
     private fun tile(h: Float, minuteKey: Boolean = true, fill: (() -> Int)? = null, onTap: (() -> Unit)? = null, rollKey: String? = null, paint: (G2, Float, Float) -> Unit): Tile {
-        val id = tileSeq++
+        val id = tileSeq++; var lastKey: String? = null
         return Tile(h, fill, onTap) { g, w, hh ->
             if (!Ui.renderCache || Ui.inCache || Motion.rolling(rollKey)) { paint(g, w, hh); return@Tile }
-            val key = "gch$id|${w.toInt()}x${hh.toInt()}|${Theme.paletteKey}|${Theme.fontScale}|${Ui.cacheGen}|${if (minuteKey) Ui.now / 60_000L else 0}|${Motion.rollStamp(rollKey)}"
+            var key = "gch$id|${w.toInt()}x${hh.toInt()}|${Theme.paletteKey}|${Theme.fontScale}|${Ui.cacheGen}|${if (minuteKey) Ui.now / 60_000L else 0}|${Motion.rollStamp(rollKey)}"
+            // v13.1.6 perf: when the minute ticks (or an async result bumps the cache generation) every tile's layer goes stale in the
+            // same frame; at most two re-rasterise per frame, the rest show their previous layer one more frame (≤ 16 ms late each)
+            val lk = lastKey
+            if (lk != null && lk != key && lk.length > 0) { if (reFrame != Ui.now) { reFrame = Ui.now; reLeft = 2 }
+                if (reLeft <= 0) { key = lk; Ui.frame() } else reLeft-- }
+            lastKey = key
             Ui.inCache = true
             try { g.cached(key, 0f, 0f, w, hh) { c -> paint(c, w, hh) } } finally { Ui.inCache = false }
         }
@@ -454,6 +461,7 @@ object Home13 {
     }
 
     // ------------------------------------------------------------------ occasion scene
+    private var freezeKey: String? = null; private var freezeT = 0f
     private fun sceneTile(app: NojumApp): Node {
         val s = app.s; val OM = ir.nojum.calendar.gfx.ui.occasion.OccMap
         OM.lat = s.lat.toDouble(); OM.lon = s.lon.toDouble()
@@ -470,7 +478,13 @@ object Home13 {
             val nowE = app.nowMs(); O.tick(nowE, zoneNow.rules.getOffset(java.time.Instant.ofEpochMilli(nowE)).totalSeconds / 60, !Theme.isLight)
             if (Ui.lite && !isOcc) { val key = "occlite|${DayCache.todayJdn(s, nowE)}|${w.toInt()}x${h.toInt()}|${Theme.paletteKey}|${Theme.isLight}|${java.time.Instant.ofEpochMilli(nowE).atZone(zoneNow).hour}"
                 g.exact { e -> e.cached(key, 0f, 0f, w, h) { c -> O.draw(c, 0f, 0f, w, h, 12f, 0f) } } }
-            else g.exact { e -> if (O.draw(e, 0f, 0f, w, h, HomeClock.sec(), 0f)) { if (O.animating && Motion.on("occasion")) { if (isOcc) Ui.scene() else Ui.ambient() } } }
+            else if (app.sectionCovered && O.current() != null) {
+                // v13.1.6 perf: while a page or sheet covers home (and during its open / close transition) the scene holds the frame it
+                // showed when it was covered (one cached still, no per-frame scene work, no animation frames requested)
+                if (freezeKey == null) { val ft = HomeClock.sec(); freezeT = ft; freezeKey = "occfz|${(ft * 1000f).toInt()}|${w.toInt()}x${h.toInt()}|${Theme.paletteKey}|${Theme.isLight}" }
+                val ft = freezeT; g.exact { e -> e.cached(freezeKey!!, 0f, 0f, w, h) { c -> O.draw(c, 0f, 0f, w, h, ft, 0f) } } }
+            else { freezeKey = null
+                g.exact { e -> if (O.draw(e, 0f, 0f, w, h, HomeClock.sec(), 0f)) { if (O.animating && Motion.on("occasion")) { if (isOcc) Ui.scene() else Ui.ambient() } } } }
         }.also { it.capColor = Corners::solidBackdrop }
     }
 }

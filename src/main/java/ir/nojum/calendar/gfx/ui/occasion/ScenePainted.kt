@@ -234,7 +234,7 @@ class PaintedScene(private val sp: ShrineSpec) : SceneBase("shrine-" + sp.key) {
         val p = (lt - launch) / 1.8f; if (p >= 1f) return
         val e = 1f - (1f - p) * (1f - p) * (1f - p); val r = (if (b < 2) 40f else 28f) * e; val fall = 10f * p * p; val a = (1f - p).coerceIn(0f, 1f)
         if (p < .3f) OA.glow(g, cx, cy, 34f * (1f - p), C.a(c, if (night) 1f else .7f), 1f - p / .3f)
-        val m = if (pk < .5f) 12 else 20
+        val m = if (pk < .5f) 10 else 14   // v13.1.6 perf: 14 sparks per burst (was 20)
         for (i in 0 until m) { val ang = i * 6.2832f / m + cycle; val dx = cos(ang) * r; val dy = sin(ang) * r + fall
             g.line(cx + dx * .7f, cy + dy * .7f - fall * .2f, cx + dx, cy + dy, 1.3f, C.a(if (night) c else C.mix(c, 0xFF000000.toInt(), .25f), a * .85f))
             g.circle(cx + dx, cy + dy, 1.6f, C.a(if (i % 2 == 0 || !night) c else -1, a)) }
