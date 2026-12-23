@@ -130,7 +130,18 @@ object SettingsAll {
             "place.id" to Spec(vals = listOf("112931"), probe = { fresh { m -> ir.nojum.calendar.gfx.ui.feat.PlaceStore.init(Settings(m)); ir.nojum.calendar.gfx.ui.feat.PlaceStore.current.id }.also { ir.nojum.calendar.gfx.ui.feat.PlaceStore.init(host.settings) } }),
             "place.recent" to Spec(vals = listOf(listOf("5", "مشهد", "خراسان", "36.3", "59.6", "0", "Asia/Tehran", "IR").joinToString("\u001F")), probe = { ir.nojum.calendar.gfx.ui.feat.PlaceStore.recent().size }),
             "place.sub" to Spec(mapOf("place.countryFa" to "", "place.cc" to "DE", Home13.KEY_LAYOUT to "classic"), listOf("باواریا"), listOf("sec:0", "page:planetarium")),
-            "pl.mag" to Spec(vals = listOf(3.0f, 2.0f, 12f), sfs = listOf("page:planetarium")),
+            // pl.mag: the star limit only shows in the sky at night, and the page's window may be daylight at the gate clock → dedicated
+            // probe: open the page (its onOpen reads the key), then paint the sky with the page's limit at a fixed Tehran night and
+            // count the stars drawn (lit pixels; no lines/labels/meteors, so only stars and planets light up)
+            "pl.mag" to Spec(vals = listOf(3.0f, 4.0f, 6.5f), probe = { home(); app.openFeature("planetarium"); frame(100)
+                val lim = ir.nojum.calendar.gfx.ui.feat.Planetarium.opt.limitMag; home()
+                val op = ir.nojum.calendar.gfx.ui.feat.SkyPainter.Opt(lines = false, names = false, conNames = false, grid = false, ecliptic = false, equator = false,
+                    milky = false, limitMag = lim, meteors = false, cardinals = false)
+                val night = java.time.ZonedDateTime.of(2026, 12, 22, 23, 0, 0, 0, java.time.ZoneId.of("Asia/Tehran")).toInstant().toEpochMilli()
+                val im = BufferedImage(400, 400, BufferedImage.TYPE_INT_ARGB); val gg = AwtG2(im, 1f)
+                ir.nojum.calendar.gfx.ui.feat.SkyPainter.paint(gg, 400f, 400f, night, ir.nojum.calendar.astro.Observer(35.6892, 51.389, 1200.0), ir.nojum.calendar.gfx.ui.feat.SkyCam(180.0, 60.0, 120.0), op)
+                gg.g2.dispose(); var lit = 0; for (y in 0 until 400) for (x in 0 until 400) { val c = im.getRGB(x, y); if (((c shr 16 and 255) + (c shr 8 and 255) + (c and 255)) > 300) lit++ }
+                "lim=$lim lit=$lit" }),
             "world.cc" to Spec(vals = listOf("DE", "US", "SA")),
             "ui.startPage" to Spec(vals = listOf("qibla", "prayer"), probe = { home(); val r = app.openStartPage(); home(); r }),
             "mig.v" to Spec(vals = listOf(0, 1), probe = { fresh { m -> Theme.load(Settings(m)); "${m.raw(Home13.KEY_LAYOUT)}/${m.raw("n12.style")}" }.also { Theme.load(host.settings) } }),
