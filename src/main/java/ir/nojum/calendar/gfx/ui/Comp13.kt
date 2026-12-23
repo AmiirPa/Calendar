@@ -8,20 +8,19 @@ import kotlin.math.*
  * an M3 role is drawn with exact colours (bypassing the legacy Light/Dark adapters).
  */
 object SegPaint {
-    /** Minimal segmented control: one hairline-outlined group (10 dp corners) split by hairlines; the selected segment is the accent
-     *  tint with accent ink. [p] (fractional while it moves) only cross-fades the colours — nothing morphs or bounces. */
+    /** Modern minimal segmented control: a soft tonal pill track; the selected segment is a soft accent-tint pill (inset 3 dp) that
+     *  glides with [p] (fractional while it moves), accent ink on it, the others in secondary ink. No outline, no dividers. */
     fun draw(g: G2, w: Float, h: Float, tabs: List<String>, p: Float, size: Float) {
-        val m = M3.c; val n = tabs.size; val tw = w / n; val r = DS.R_CONTROL
+        val m = M3.c; val n = tabs.size; val tw = w / n
         g.exact { e ->
+            e.rrect(0f, 0f, w, h, h / 2, m.surfaceContainerHigh)
+            val ix = w - (p.coerceIn(0f, (n - 1).toFloat()) + 1) * tw
+            e.rrect(ix + 3f, 3f, tw - 6f, h - 6f, (h - 6f) / 2, m.primaryContainer)
             for ((i, t) in tabs.withIndex()) {
                 val x = w - (i + 1) * tw; val d = (1f - abs(p - i)).coerceIn(0f, 1f)
-                if (d > .01f) { val rR = if (i == 0) r else 0f; val rL = if (i == n - 1) r else 0f
-                    e.fillPath(rr4(x, 0f, tw, h, rL, rR, rR, rL), C.a(m.primaryContainer, d)) }
-                if (i > 0) e.rect(x + tw - .5f, 8f, 1f, h - 16f, m.outlineVariant)
-                var sz = size; while (sz > 9f && e.textWidth(t, sz, 3) > tw - 12f) sz -= .5f
+                var sz = size; while (sz > 9f && e.textWidth(t, sz, 3) > tw - 14f) sz -= .5f
                 e.text(t, x + tw / 2, h / 2, sz, C.mix(m.onSurfaceVariant, m.onPrimaryContainer, d), 0, if (d > .5f) 3 else 0)
             }
-            e.strokeRRect(.5f, .5f, w - 1f, h - 1f, r, 1f, m.outlineVariant)
         }
     }
 }
@@ -42,7 +41,7 @@ class Tile(fixedH: Float, val fill: (() -> Int)? = null, val onTap: (() -> Unit)
     private val hh = fixedH
     private var down = false
     private val press = M3.Motion.fastSpatial(0f)
-    /** Minimal: 12 dp corners everywhere (values above are capped). */
+    /** Modern minimal: 20 dp corners everywhere (values above are capped). */
     var radius = DS.R_CARD
     /** Optional position-aware tap (used when [onTap] is null). */
     var tapAt: ((Float, Float) -> Unit)? = null
@@ -53,7 +52,7 @@ class Tile(fixedH: Float, val fill: (() -> Int)? = null, val onTap: (() -> Unit)
         press.target = if (down) 1f else 0f; val p = if (Ui.lite && !down) { press.snap(press.target); press.target } else press.step()
         val r = minOf(radius, DS.R_CARD)
         val bg = fill?.invoke() ?: Theme.CARD
-        GlassCard.clean(g, 0f, 0f, w, h, r, bg)   // minimal: flat surface + hairline (no corner morph)
+        GlassCard.clean(g, 0f, 0f, w, h, r, bg)   // modern minimal: soft tonal surface, 20 dp corners (no outline, no corner morph)
         g.save(); g.clipRRect(0f, 0f, w, h, r); paint(g, w, h); live?.invoke(g, w, h)
         if (p > .01f) g.exact { e -> e.rect(0f, 0f, w, h, C.a(if (C.lum(bg) > .4) 0xFF000000.toInt() else -1, .06f * p.coerceIn(0f, 1f))) }
         g.restore()
@@ -96,8 +95,8 @@ class TopTitle(val title: String, val chip: String? = null, val chipIcon: String
         val m = M3.c
         g.exact { e ->
             e.textFit(title, w - 4f, h / 2 + 2f, w * .62f, M3.T.HEADLINE_M, m.onSurface, 1, 3)
-            if (chip != null) { val cw = minOf(w * .4f, e.textWidth(chip, M3.T.LABEL_L, 3) + 44f)   // minimal: hairline-outlined chip
-                e.strokeRRect(.5f, h / 2 - 17.5f, cw - 1f, 35f, 17.5f, 1f, m.outlineVariant)
+            if (chip != null) { val cw = minOf(w * .4f, e.textWidth(chip, M3.T.LABEL_L, 3) + 44f)   // modern minimal: soft tonal pill
+                e.rrect(0f, h / 2 - 18f, cw, 36f, 18f, m.surfaceContainerHigh)
                 Icons.draw(e, chipIcon, cw - 20f, h / 2, 18f, m.onSurfaceVariant, 1.6f)
                 e.textFit(chip, cw - 34f, h / 2, cw - 42f, M3.T.LABEL_L, m.onSurface, 1, 3) }
         }

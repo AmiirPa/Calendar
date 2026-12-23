@@ -282,6 +282,8 @@ object Fling {
 open class GlassCard(val content: Node?, var pad: Float = 16f, var radius: Float = 24f, var glow: Int = 0, val onTap: (() -> Unit)? = null) : Node(), Stretchable {
     override val kids: List<Node> get() = if (content != null) listOf(content) else emptyList()
     private var down = false; private var press = 0f
+    /** Optional fill instead of the tonal card colour (e.g. today's card in the soft accent tint). */
+    var cardFill: (() -> Int)? = null
     override fun measure(width: Float): Float {
         w = width
         if (content != null) { content.x = pad; content.y = pad; h = content.measure(width - pad * 2) + pad * 2 }
@@ -291,9 +293,9 @@ open class GlassCard(val content: Node?, var pad: Float = 16f, var radius: Float
     override fun draw(g: G2) {
         press = approach(press, if (down) 1f else 0f, 20f)
         g.save()
-        // minimal: a flat card — page-coloured surface with a hairline outline, 12 dp corners; pressed = a faint state layer
+        // modern minimal: a soft tonal card (no outline, no shadow), 20 dp corners; pressed = a faint state layer
         val r = minOf(radius, M3.R.XL)
-        clean(g, 0f, 0f, w, h, r)
+        clean(g, 0f, 0f, w, h, r, cardFill?.invoke() ?: Theme.CARD)
         if (press > .01f) g.exact { e -> e.rrect(0f, 0f, w, h, r, C.a(Theme.TEXT, .06f * press)) }
         drawContent(g)
         g.restore()
@@ -334,13 +336,13 @@ open class GlassCard(val content: Node?, var pad: Float = 16f, var radius: Float
         Ui.frame(); return true
     }
     companion object {
-        /** Minimal card: the page colour ([Theme.CARD]) with a 1 dp hairline ([Theme.HAIRLINE]); no shadow, no gradient, no glow.
-         *  A caller that passes its own [fill] (a selected or tinted block) gets that fill, still outlined. */
+        /** Modern minimal card: the soft tonal surface ([Theme.CARD], one grey step from the page), 20 dp corners; no outline, no
+         *  shadow, no gradient, no glow. A caller that passes its own [fill] (a selected or tinted block) gets that fill. */
         fun clean(g: G2, x: Float, y: Float, w: Float, h: Float, r: Float, fill: Int = Theme.CARD) {
             val rr = minOf(r, M3.R.XL)
-            g.exact { e -> e.rrect(x, y, w, h, rr, fill); e.strokeRRect(x + .5f, y + .5f, w - 1f, h - 1f, rr, 1f, Theme.HAIRLINE) }
+            g.exact { e -> e.rrect(x, y, w, h, rr, fill) }
         }
-        /** Floating surfaces (toolbar, snackbar, dialog): the same flat surface; separated by its hairline, never by a shadow. */
+        /** Floating surfaces (toolbar, snackbar, dialog): a flat tonal surface over the scrim, never a shadow. */
         fun elevated(g: G2, x: Float, y: Float, w: Float, h: Float, r: Float, fill: Int) = clean(g, x, y, w, h, r, fill)
         /** Former liquid-glass card: now the minimal card ([glow] is ignored). */
         fun glass(g: G2, x: Float, y: Float, w: Float, h: Float, r: Float, @Suppress("UNUSED_PARAMETER") glow: Int = 0) = clean(g, x, y, w, h, r)
@@ -361,17 +363,16 @@ class Button(var label: String, var icon: String? = null, var filled: Boolean = 
     override fun draw(g: G2) {
         p = approach(p, if (down) 1f else 0f, 22f)
         val a = Theme.accent; val r = h / 2
-        run {   // minimal button: 10 dp corners, flat fill / outline / text; pressed = state layer only (no shape morph, no shadow)
+        run {   // modern minimal button: pill, flat fill / tonal / text; pressed = state layer only (no shape morph, no shadow)
             val m = M3.c; ps.target = if (down) 1f else 0f; val k = ps.step(); if (abs(ps.vel) > .01f || abs(k - ps.target) > .002f) Ui.frame()
             val rr = minOf(DS.R_CONTROL, r)
             val st = if (style >= 0) style else if (filled) 0 else 1
-            // filled = the accent; «tonal» and «elevated» = a quiet outlined button in ink (one accent, used once per group)
-            var bg = when (st) { 0 -> m.primary; else -> 0 }
-            var fg = when (st) { 0 -> m.onPrimary; 1, 4 -> m.onSurface; else -> m.primary }
+            // modern minimal pills: filled = the accent; tonal / outlined / elevated = a soft tonal pill in ink; text = accent text
+            var bg = when (st) { 0 -> m.primary; 1, 2, 4 -> m.surfaceContainerHigh; else -> 0 }
+            var fg = when (st) { 0 -> m.onPrimary; 1, 2, 4 -> m.onSurface; else -> m.primary }
             if (!enabled) { bg = if (bg != 0) C.a(m.onSurface, M3.State.DISABLED_CONTAINER) else 0; fg = C.a(m.onSurface, M3.State.DISABLED) }
             g.exact { e ->
                 if (bg != 0) e.rrect(0f, 0f, w, h, rr, bg)
-                if (st == 1 || st == 2 || st == 4) e.strokeRRect(.5f, .5f, w - 1f, h - 1f, rr, 1f, if (enabled) m.outlineVariant else C.a(m.onSurface, .12f))
                 if (k > .01f && enabled) e.rrect(0f, 0f, w, h, rr, C.a(fg, M3.State.PRESSED * k.coerceIn(0f, 1f)))
                 val tw = e.textWidth(label, M3.T.LABEL_L, 3)
                 if (icon != null) { val total = tw + 28f; Icons.draw(e, icon!!, w / 2 + total / 2 - 10f, h / 2, 20f, fg, 2f); e.textFit(label, w / 2 + total / 2 - 28f, h / 2, w - 52f, M3.T.LABEL_L, fg, 1, 3) }
@@ -411,9 +412,9 @@ class Chips(items0: List<Pair<String, Int>>, val onTap: ((Int) -> Unit)? = null)
     override fun draw(g: G2) {
         val lh = Theme.ts(M3.T.LABEL_L) * 1.45f
         for ((i, b) in boxes.withIndex()) {
-            // minimal chip: hairline outline, 8 dp corners, ink text; a small dot keeps the item's meaning colour (holiday, type)
+            // modern minimal chip: a soft tonal pill, ink text; a small dot keeps the item's meaning colour (holiday, type)
             val c = items[i].second; val rc = minOf(b[3] / 2, DS.R_CHIP); val m = M3.c
-            g.exact { e -> e.strokeRRect(b[0] + .5f, b[1] + .5f, b[2] - 1, b[3] - 1, rc, 1f, m.outlineVariant) }
+            g.exact { e -> e.rrect(b[0], b[1], b[2], b[3], rc, m.surfaceContainerHigh) }
             val ls = lines.getOrElse(i) { listOf(items[i].first) }
             g.exact { e -> e.circle(b[0] + b[2] - 13f, b[1] + (if (ls.size == 1) b[3] / 2 else 6f + lh / 2), 3f, c or 0xFF000000.toInt()) }
             if (ls.size == 1) g.exact { e -> e.text(ls[0], b[0] + b[2] - 22f, b[1] + b[3] / 2, M3.T.LABEL_L, m.onSurface, 1, 0) }
@@ -617,18 +618,22 @@ class TabBar(val tabs: List<String>, var selected: Int = 0, val onSelect: (Int) 
 
 /** Bottom navigation (minimal bar). */
 class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, val onSelect: (Int) -> Unit) : Node() {
-    /** Minimal bottom bar: a flat, hairline-outlined bar holding the destinations; the active one is drawn in the accent (line
-     *  icon of the same weight, label below), the others in secondary ink. No indicator pill, no filled icons, no pop. */
-    private fun pw() = minOf(w, 76f * items.size + 16f)
+    /** Modern minimal bottom bar (Material 3 navigation bar): a flat full-width tonal bar; the active destination sits on a soft
+     *  accent pill (64 × 32 dp) with its icon and label in accent ink, the others in mid-grey. No outline, no shadow, no pop. */
+    private fun pw() = w
+    private val ind = Spring(selected.toFloat(), 320f, 30f)
     private fun drawClean(g: G2) {
-        val m = M3.c; val pw = pw(); val px = (w - pw) / 2; val ph = 64f; val py = h - ph
-        GlassCard.clean(g, px, py, pw, ph, DS.R_SHEET, m.surface)
+        val m = M3.c; val pw = pw(); val px = 0f; val ph = h; val py = 0f
+        ind.target = selected.toFloat(); if (Ui.lite || !Motion.on("nav")) ind.snap(ind.target)
+        val k = ind.step(); if (abs(ind.vel) > .01f || abs(ind.value - ind.target) > .002f) Ui.frame()
         val iw = (pw - 16f) / items.size
+        g.exact { e -> e.rect(px, py, pw, ph + 120f, m.surfaceContainer)   /* runs under the gesture-bar inset */
+            val ix = px + pw - 8f - (k + .5f) * iw; e.rrect(ix - 32f, py + 10f, 64f, 32f, 16f, m.primaryContainer) }
         for ((i, it) in items.withIndex()) {
             val ic = px + pw - 8f - (i + .5f) * iw; val on = i == selected
-            val col = if (on) m.primary else m.onSurfaceVariant
-            g.exact { e -> Icons.draw(e, it.first, ic, py + 24f, 22f, col, 1.8f)
-                e.textFit(it.second, ic, py + ph - 14f, iw - 4f, M3.T.LABEL_M, col, 0, if (on) 3 else 0) }
+            val col = if (on) m.onPrimaryContainer else m.onSurfaceVariant
+            g.exact { e -> Icons.draw(e, it.first, ic, py + 26f, 22f, col, 1.6f)
+                e.textFit(it.second, ic, py + 56f, iw - 4f, M3.T.LABEL_M, if (on) m.onSurface else m.onSurfaceVariant, 0, if (on) 3 else 0) }
         }
     }
     override fun measure(width: Float): Float { w = width; h = 72f; return h }
@@ -713,8 +718,8 @@ class ListItem(var title: String, var subtitle: String? = null, var icon: String
     }
 }
 
-/** List group (minimal): the optional title sits above as a section header; the rows share ONE hairline-outlined group with a
- *  hairline divider between rows (no per-row containers, no cards in cards). */
+/** List group (modern minimal): the optional title sits above as a section header; the rows share ONE soft tonal group (20 dp
+ *  corners, no outline) with a thin inset divider between rows (no per-row containers, no cards in cards). */
 class ListCard(val rows: List<Node>, title: String? = null) : GlassCard(Column(ArrayList<Node>().also { l ->
     if (title != null) l += SectionTitle(title); for (r in rows) l += SegRow(r)
 }, gap = 0f), pad = 0f) {
@@ -722,7 +727,7 @@ class ListCard(val rows: List<Node>, title: String? = null) : GlassCard(Column(A
         val c = content as Column; SegRow.layoutGroup(c)
         val rs = c.items.filterIsInstance<SegRow>().filter { it.visible }
         if (rs.isNotEmpty()) { val y0 = c.y + rs.first().y; val y1 = c.y + rs.last().y + rs.last().h
-            g.exact { e -> e.strokeRRect(.5f, y0 + .5f, w - 1f, y1 - y0 - 1f, DS.R_CARD, 1f, Theme.HAIRLINE) } }
+            g.exact { e -> e.rrect(0f, y0, w, y1 - y0, DS.R_CARD, Theme.CARD) } }
         drawKids(g)
     }
 }
@@ -733,7 +738,7 @@ class SegRow(val row: Node) : Node() {
     var top = false; var bottom = false
     override fun measure(width: Float): Float { w = width; row.x = 12f; row.y = 4f; h = row.measure(width - 24f) + 8f; return h }
     override fun draw(g: G2) {
-        if (!bottom) g.exact { e -> e.rect(12f, h - .5f, w - 24f, 1f, Theme.HAIRLINE) }
+        if (!bottom) g.exact { e -> e.rect(16f, h - .25f, w - 32f, .5f, Theme.HAIRLINE) }   // modern minimal: a half-dp inset divider
         drawKids(g)
     }
     override fun onTouch(e: TouchEvent): Boolean = false

@@ -201,8 +201,8 @@ object DS {
     const val S1 = 4f; const val S2 = 8f; const val S3 = 12f; const val S4 = 16f; const val S5 = 24f; const val S6 = 32f
     // type (sp before the user's font scale): caption, label, body, title, headline, display
     const val T_CAPTION = 12f; const val T_LABEL = 12f; const val T_BODY = 14f; const val T_TITLE = 16f; const val T_HEADLINE = 20f; const val T_DISPLAY = 24f
-    // radius (dp): chip, control, card, sheet — small and quiet
-    const val R_CHIP = 8f; const val R_CONTROL = 10f; const val R_CARD = 12f; const val R_SHEET = 16f
+    // radius (dp): modern minimal — chips and controls are pills (capped at half their height by every caller), cards 20, sheets 24
+    const val R_CHIP = 100f; const val R_CONTROL = 100f; const val R_CARD = 20f; const val R_SHEET = 24f
     fun gap(v: Float) = v * Theme.gapK
     fun radius(v: Float) = v
     fun type(v: Float) = Theme.ts(v)

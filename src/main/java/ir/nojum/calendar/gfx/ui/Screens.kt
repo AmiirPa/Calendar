@@ -10,10 +10,10 @@ class Header(val title: String, val sub: String, val trailingIcon: String? = nul
     override fun measure(width: Float): Float { w = width; h = 74f; return h }
     override fun draw(g: G2) {
         val trailingText = if (trailingText0 != null) (liveTrailing?.invoke() ?: trailingText0) else null
-        val m = M3.c   // minimal: headline title, caption line, a hairline-outlined chip (left in RTL)
+        val m = M3.c   // modern minimal: headline title, caption line, a soft tonal pill (left in RTL)
         g.exact { e -> e.textFit(title, w, 30f, w * .64f, M3.T.HEADLINE_M, m.onSurface, 1, 3)
             if (trailingText != null) { val tw = minOf(w * .36f, e.textWidth(trailingText, M3.T.LABEL_L, 3) + 44f)
-                e.strokeRRect(.5f, 14.5f, tw - 1f, 35f, 17.5f, 1f, m.outlineVariant); Icons.draw(e, trailingIcon ?: "pin", tw - 20f, 32f, 18f, m.onSurfaceVariant, 1.6f)
+                e.rrect(0f, 14f, tw, 36f, 18f, m.surfaceContainerHigh); Icons.draw(e, trailingIcon ?: "pin", tw - 20f, 32f, 18f, m.onSurfaceVariant, 1.6f)
                 e.textFit(trailingText, tw - 34f, 32f, tw - 42f, M3.T.LABEL_L, m.onSurface, 1, 3) } }
         g.text(sub, w, 62f, M3.T.BODY_M, Theme.TEXT3, 1, 0)
     }

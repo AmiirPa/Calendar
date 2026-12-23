@@ -128,7 +128,7 @@ object FW {
             val cw = (w - (cols - 1) * 8f) / cols
             for ((i, t) in items.withIndex()) {
                 val c = i % cols; val r = i / cols; val x = w - (c + 1) * cw - c * 8f; val y = r * (th + 8f)
-                g.strokeRRect(x + .5f, y + .5f, cw - 1, th - 1, DS.R_CONTROL, 1f, Theme.HAIRLINE)   // minimal stat tile: hairline outline, the value keeps its meaning colour
+                g.rrect(x, y, cw, th, M3.R.L, M3.c.surfaceContainerHigh)   // modern minimal stat tile: soft tonal block, the value keeps its meaning colour
                 g.text(t.first, x + cw / 2, y + 20f, 11f, Theme.TEXT3, 0, 0)
                 var vs = valueSize; while (vs > 12f && g.textWidth(t.second, vs, 2) > cw - 12f) vs -= 0.5f
                 g.text(rtl(t.second), x + cw / 2, y + th - 24f, vs, t.third, 0, 2)
@@ -149,15 +149,15 @@ object FW {
         override fun measure(width: Float): Float { lay(width); return super.measure(width) }
         override fun draw(g: G2) { if (rects.size != items.size) lay(w)
             for ((i, r) in rects.withIndex()) { val (x, y, tw, ph) = r.let { listOf(it[0], it[1], it[2], it[3]) }
-                val m = M3.c   // minimal action chip: hairline outline, accent text
-                g.exact { e -> e.strokeRRect(x + .5f, y + 1.5f, tw - 1f, ph - 3f, DS.R_CHIP, 1f, m.outlineVariant); e.text(items[i].first, x + tw / 2, y + ph / 2, 12.5f, m.primary, 0, 3) } } }
+                val m = M3.c   // modern minimal action chip: soft tonal pill, accent text
+                g.exact { e -> e.rrect(x, y + 1f, tw, ph - 2f, (ph - 2f) / 2, m.surfaceContainerHigh); e.text(items[i].first, x + tw / 2, y + ph / 2, 12.5f, m.primary, 0, 3) } } }
         init { onTapAt = { tx, ty -> for ((i, r) in rects.withIndex()) if (tx in r[0]..(r[0] + r[2]) && ty in r[1]..(r[1] + r[3])) { items[i].second(); break } } }
     }
 
     /** A tappable field showing [label] and [value] (opens a picker). */
     fun field(label: String, value: String, icon: String = "calendar", color: Int = Theme.accent, onTap: () -> Unit) = Custom(58f, onTap) { g, w, h ->
-        g.exact { e -> val m = M3.c   // minimal outlined field: hairline box, line icon
-            e.strokeRRect(.5f, .5f, w - 1, h - 1, DS.R_CONTROL, 1f, m.outline); Icons.draw(e, icon, w - 26f, h / 2, 21f, m.onSurfaceVariant, 1.8f) }
+        g.exact { e -> val m = M3.c   // modern minimal filled field: soft tonal box (16 dp corners), line icon
+            e.rrect(0f, 0f, w, h, M3.R.L, m.surfaceContainerHigh); Icons.draw(e, icon, w - 26f, h / 2, 21f, m.onSurfaceVariant, 1.8f) }
         g.text(label, w - 56f, 18f, 11f, Theme.TEXT3, 1, 0)
         g.text(g.ellip(value, w - 90f, 15f, 1), w - 56f, 39f, 15f, Theme.TEXT, 1, 1)
         Icons.draw(g, "chevron", 18f, h / 2, 16f, Theme.TEXT3, 1.8f)
@@ -165,8 +165,8 @@ object FW {
 
     /** ‹ value › stepper (RTL: right arrow = previous). */
     fun stepper(value: String, sub: String? = null, onPrev: () -> Unit, onNext: () -> Unit) = Custom(if (sub != null) 56f else 46f) { g, w, h ->
-        g.exact { e -> val m = M3.c   // minimal stepper: hairline box with two chevrons
-            e.strokeRRect(.5f, .5f, w - 1f, h - 1f, DS.R_CONTROL, 1f, m.outlineVariant)
+        g.exact { e -> val m = M3.c   // modern minimal stepper: soft tonal pill with two chevrons
+            e.rrect(0f, 0f, w, h, h / 2, m.surfaceContainerHigh)
             e.save(); e.translate(w - 24f, h / 2); e.rotate(180f); Icons.draw(e, "chevron", 0f, 0f, 20f, m.onSurfaceVariant, 1.8f); e.restore()
             Icons.draw(e, "chevron", 24f, h / 2, 20f, m.onSurfaceVariant, 1.8f) }
         if (sub != null) { g.text(value, w / 2, h / 2 - 9f, 15.5f, Theme.TEXT, 0, 2); g.text(sub, w / 2, h / 2 + 13f, 11f, Theme.TEXT3, 0, 0) }
@@ -211,8 +211,8 @@ class SelChips(var items: List<String>, var sel: Int, val color: Int = Theme.acc
     override fun draw(g: G2) {
         for ((i, b) in boxes.withIndex()) {
             val on = i == sel; val r = b[3] / 2
-            val m = M3.c   // minimal filter chip: selected = accent tint + accent text, else hairline outline (8 dp corners)
-            g.exact { e -> if (on) e.rrect(b[0], b[1], b[2], b[3], DS.R_CHIP, m.primaryContainer) else e.strokeRRect(b[0] + .5f, b[1] + .5f, b[2] - 1, b[3] - 1, DS.R_CHIP, 1f, m.outlineVariant)
+            val m = M3.c   // modern minimal filter chip: a pill — selected = soft accent tint + accent text, else soft tonal fill
+            g.exact { e -> e.rrect(b[0], b[1], b[2], b[3], r, if (on) m.primaryContainer else m.surfaceContainerHigh)
                 e.text(e.ellip(items[i], b[2] - 16f, size, 1), b[0] + b[2] / 2, b[1] + b[3] / 2, size, if (on) m.onPrimaryContainer else m.onSurfaceVariant, 0, if (on) 3 else 0) }
         }
     }

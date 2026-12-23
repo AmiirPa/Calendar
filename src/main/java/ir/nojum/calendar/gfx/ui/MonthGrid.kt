@@ -73,7 +73,7 @@ class MonthPager(private val yGet: () -> Int, private val mGet: () -> Int, priva
  * v13.1 month grid: a real pager — a horizontal drag inside the grid moves the month (RTL: dragging right shows the NEXT month
  * coming from the left), the neighbour month peeks, release snaps with a spring (velocity or 25 % of the width decides), the
  * gesture is direction-locked (vertical drags still scroll the page; section swipes never start inside the grid). The selected
- * day glides between cells as a hairline accent ring; today is a filled accent circle; holidays carry a red numeral (tinted disc optional).
+ * day glides between cells as a soft tonal disc; today is a soft accent circle; holidays carry a red numeral (tinted disc optional).
  * v13.1.3: used by the calendar tab and the Home card ([pager]); header = title + «امروز» + both arrows (outer ‹ next, inner › previous)
  * and a second line with the month span in the other two calendars; weekend columns carry a faint band; a tap on a day calls
  * [onDay]. Everything drawn per frame comes from a per-month model (strings, flags, dots, shapes) — no per-frame string building.
@@ -163,13 +163,13 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
             val room = w - 6f - (tw + 98f)
             val title = if (e.textWidth(md.titleFull, M3.T.TITLE_L * .74f, 3) <= room) md.titleFull else md.titleMonth
             e.save(); e.clipRect(tw + 98f, 0f, max(0f, room + 6f), 56f); e.textFit(title, w - 6f, 26f, room, M3.T.TITLE_L, m.onSurface, 1, 3); e.restore()
-            // minimal: «امروز» is a hairline button — accent ink while another month (or day) is shown, quiet when already on today
+            // modern minimal: «امروز» is a soft pill — accent tint while another month (or day) is shown, tonal when already on today
             val atToday = today in md.start until md.start + md.len && CleanHome.selJdn == today
-            val tf = if (atToday) m.onSurfaceVariant else m.primary
-            e.strokeRRect(.5f, 8.5f, tw - 1f, 39f, 20f, 1f, if (atToday) m.outlineVariant else m.primary); Icons.draw(e, "today2", tw - 22f, 28f, 20f, tf); e.text("امروز", tw - 36f, 28f, M3.T.LABEL_L, tf, 1, 3)
-            // review 2-L10: outer ‹ = next, inner › = previous (plain icons, no filled discs)
-            Icons.draw(e, "chevron", tw + 26f, 28f, 24f, m.onSurface)
-            e.save(); e.translate(tw + 70f, 28f); e.rotate(180f); Icons.draw(e, "chevron", 0f, 0f, 24f, m.onSurface); e.restore()
+            val tb = if (atToday) m.surfaceContainerHigh else m.primaryContainer; val tf = if (atToday) m.onSurfaceVariant else m.onPrimaryContainer
+            e.rrect(0f, 8f, tw, 40f, 20f, tb); Icons.draw(e, "today2", tw - 22f, 28f, 20f, tf); e.text("امروز", tw - 36f, 28f, M3.T.LABEL_L, tf, 1, 3)
+            // review 2-L10: outer ‹ = next, inner › = previous (soft tonal discs)
+            e.circle(tw + 26f, 28f, 20f, m.surfaceContainerHigh); Icons.draw(e, "chevron", tw + 26f, 28f, 22f, m.onSurface)
+            e.circle(tw + 70f, 28f, 20f, m.surfaceContainerHigh); e.save(); e.translate(tw + 70f, 28f); e.rotate(180f); Icons.draw(e, "chevron", 0f, 0f, 22f, m.onSurface); e.restore()
             e.textFit(md.span, w - 6f, 66f, w - 12f, M3.T.LABEL_M, m.onSurfaceVariant, 1, 0, .8f)
             val cw = w / 7f; val ws = md.ws
             for (k in 0 until 7) { val wd = (ws + k) % 7; val x = w - (k + 1) * cw; val we = Tri.weekendCol(c, wd)
@@ -193,27 +193,27 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
         if (md.ph == null) md.ph = phases(start, len)
         val ph = md.ph
         // minimal: no weekend band — the weekday letter and the numerals carry the weekend colour
-        for (r in 1 until md.rows) e.rect(4f, top + r * rowH, w - 8f, 1f, C.a(m.outlineVariant, .5f))
+        // modern minimal: no row dividers — the spacing separates the weeks
         val tint = Holi.tint(); val hc = Holi.holiday(); val shR = minOf(cw * .42f, shR0, 19f); paths(shR)
         // review 2-L11: the holiday numeral is checked against the tinted shape it sits on (not the plain tile)
         val tintA = if (Theme.isLight) .14f else .22f; val hcOnTint = if (tint) Holi.aa(hc, C.mix(m.tile, hc or 0xFF000000.toInt(), tintA)) else hc
         val sel = CleanHome.selJdn; val pg = pager
-        // selection: a hairline accent ring that glides from the previously selected cell
+        // selection: a soft tonal disc that glides from the previously selected cell
         if (main && sel in start until start + len && sel != today) {
             if (sel != pg.selTo) { pg.selFrom = if (pg.selTo in start until start + len) pg.selTo else sel; pg.selTo = sel; pg.selK.snap(0f); pg.selK.target = 1f }
             val k = pg.selK.step().coerceIn(-.1f, 1.1f); val a = pg.selFrom - start; val b = pg.selTo - start
             val sx = cx(md, a, cw) + (cx(md, b, cw) - cx(md, a, cw)) * k; val sy = cy(md, a) + (cy(md, b) - cy(md, a)) * k
-            e.strokeCircle(sx, sy, shR * .9f - .75f, 1.5f, m.primary)
+            e.circle(sx, sy, shR * .9f, m.surfaceContainerHigh)
             if (k < .999f || abs(pg.selK.vel) > .01f) Ui.frame()
         }
-        val labY = rowH * .39f; val dotY = rowH * .57f; val dotR = 2.6f; val dotGap = 7.5f
+        val labY = rowH * .39f; val dotY = rowH * .57f; val dotR = 2.2f; val dotGap = 6.5f
         for (i in 0 until len) {
             val jdn = start + i; val cx = cx(md, i, cw); val cy = cy(md, i)
             val isT = jdn == today; val isS = main && jdn == sel
             val offHol = md.offHol[i]; val wk = md.wkDay[i]
-            if (isT) { e.save(); e.translate(cx, cy); e.fillPath(todayPath!!, m.primary); e.restore() }
+            if (isT) { e.save(); e.translate(cx, cy); e.fillPath(todayPath!!, m.primaryContainer); e.restore() }   // today: a soft accent circle
             else if (offHol && tint && !isS) { e.save(); e.translate(cx, cy); e.fillPath(holPath!!, C.a(hc, tintA)); e.restore() }
-            val nc = if (isT) m.onPrimary else if (isS) m.onSurface else if (offHol) (if (tint) hcOnTint else hc) else if (wk) Holi.weekend() else m.onSurface
+            val nc = if (isT) m.onPrimaryContainer else if (isS) m.onSurface else if (offHol) (if (tint) hcOnTint else hc) else if (wk) Holi.weekend() else m.onSurface
             e.text(md.num[i], cx, cy, M3.T.TITLE_M + 1f, nc, 0, if (offHol || isT) 1 else 3)
             // review 2-M2: the secondary date never spills into the neighbours — «۱ ماه», else the month name, else the numeral
             val maxW = cw - 4f; val k74 = M3.T.LABEL_S * .74f

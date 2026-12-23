@@ -59,7 +59,7 @@ object PrayerPage : FPage() {
 
     private fun placeChip(app: NojumApp, name: String): Node = Tile(52f, { Theme.BG }, { Feat.openFeature(app, "places") }) { g, w, h -> val m = M3.c
         g.exact { e -> val cw = minOf(w * .6f, e.textWidth(name, M3.T.LABEL_L, 1) + 52f)
-            e.strokeRRect(w - cw + .5f, 6.5f, cw - 1f, 39f, 20f, 1f, m.outlineVariant); Icons.draw(e, "pin", w - 22f, 26f, 19f, m.primary, 2f)
+            e.rrect(w - cw, 6f, cw, 40f, 20f, m.surfaceContainerHigh); Icons.draw(e, "pin", w - 22f, 26f, 19f, m.primary, 2f)
             e.textFit(name, w - 38f, 26f, cw - 48f, M3.T.LABEL_L, m.onSurface, 1, 1)
             e.text("اوقات شرعی امروز", 4f, 26f, M3.T.LABEL_L, m.onSurfaceVariant, -1, 1) } }
 
@@ -72,12 +72,12 @@ object PrayerPage : FPage() {
         g.exact { e ->
             val cx = w / 2; val cy = h / 2; val r = minOf(w, h) * .40f
             for (i in 0 until 60) { val a = Math.toRadians(i * 6.0).toFloat(); val l = if (i % 5 == 0) 9f else 4f
-                e.line(cx + kotlin.math.cos(a) * (r - 18f), cy + kotlin.math.sin(a) * (r - 18f), cx + kotlin.math.cos(a) * (r - 18f - l), cy + kotlin.math.sin(a) * (r - 18f - l), if (i % 5 == 0) 2f else 1.2f, C.a(m.outline, if (i % 5 == 0) .7f else .35f)) }
-            e.strokeArc(cx, cy, r, 0f, 360f, 14f, m.secondaryContainer, false)
+                e.line(cx + kotlin.math.cos(a) * (r - 18f), cy + kotlin.math.sin(a) * (r - 18f), cx + kotlin.math.cos(a) * (r - 18f - l), cy + kotlin.math.sin(a) * (r - 18f - l), if (i % 5 == 0) 1.5f else 1f, C.a(m.outline, if (i % 5 == 0) .5f else .25f)) }   // lighter ticks
+            e.strokeArc(cx, cy, r, 0f, 360f, 8f, m.surfaceContainerHigh, false)   // modern minimal: thinner soft track
             if (nx == null) { e.text("همه‌ی اوقات امروز گذشته است", cx, cy, M3.T.TITLE_S, m.onSurfaceVariant, 0, 1); return@exact }
             val start = pv?.second ?: (nx.second - 6 * 3_600_000L)
             val f = ((now - start).toFloat() / (nx.second - start)).coerceIn(0f, 1f)
-            e.strokeArc(cx, cy, r, -90f, 360f * f, 14f, m.primary, true)
+            e.strokeArc(cx, cy, r, -90f, 360f * f, 8f, m.primary, true)
             val sec = (nx.second - now) / 1000; val mnt = (sec + 59) / 60
             val cd = if (DateFmt.sec) "${Fa.d((sec / 3600).toInt())}:${Fa.two((sec % 3600 / 60).toInt())}:${Fa.two((sec % 60).toInt())}" else "${Fa.d((mnt / 60).toInt())}:${Fa.two((mnt % 60).toInt())}"
             e.textFit("تا ${nx.first.titleFa}", cx, cy - 46f, r * 1.5f, M3.T.TITLE_M, m.onSurface, 0, 2)
@@ -96,7 +96,7 @@ object PrayerPage : FPage() {
             g.exact { e ->
                 e.text("وقت", w - 16f, 18f, M3.T.LABEL_L, m.onSurfaceVariant, 1, 1); e.text("ساعت", w * .42f, 18f, M3.T.LABEL_L, m.onSurfaceVariant, 0, 1); e.text("اذان", 30f, 18f, M3.T.LABEL_L, m.onSurfaceVariant, 0, 1)
                 for ((i, p) in ORDER.withIndex()) { val y = 40f + i * (rh + 4f); val hot = p == next
-                    if (hot) e.rrect(0f, y, w, rh, M3.R.M, m.primaryContainer) else if (i > 0 && ORDER[i - 1] != next) e.rect(8f, y - 2.5f, w - 16f, 1f, m.outlineVariant)   // minimal: hairline rows, the next time tinted
+                    if (hot) e.rrect(0f, y, w, rh, M3.R.L, m.primaryContainer)   // modern minimal: no row lines (spacing separates), the next time on a soft tint
                     val tc = if (hot) m.onPrimaryContainer else m.onSurface
                     val night = p == PrayerTime.ISHA || p == PrayerTime.MIDNIGHT || p == PrayerTime.IMSAK
                     if (night) Icons.draw(e, "moon", w * .58f, y + rh / 2, 18f, if (hot) tc else m.onSurfaceVariant, 1.8f)
@@ -106,7 +106,8 @@ object PrayerPage : FPage() {
                     if (hot) { val ms = day.epochMillis[p] ?: now; val left = ((ms - now) / 60_000L).toInt()
                         e.textFit("${if (left >= 60) "${Fa.d(left / 60)} ساعت و " else ""}${Fa.d(left % 60)} دقیقه دیگر", w * .42f, y + rh / 2 + 13f, w * .3f, M3.T.LABEL_S, m.onPrimaryContainer, 0, 0) }
                     val on = adhanOn(app, p)
-                    Bell.draw(e, 30f, y + rh / 2, 18f, if (on) (if (hot) m.onPrimaryContainer else m.primary) else m.onSurfaceVariant, on) }
+                    if (on) e.circle(30f, y + rh / 2, 17f, if (hot) m.surfaceContainerLowest else m.primaryContainer)
+                    Bell.draw(e, 30f, y + rh / 2, 18f, if (on) m.onPrimaryContainer else m.onSurfaceVariant, on) }
             }
         }
         n.onTapAt = { x, y -> val i = ((y - 40f) / (rh + 4f)).toInt()
@@ -124,7 +125,7 @@ object PrayerPage : FPage() {
         return Tile(132f, onTap = { Feat.openFeature(app, "qibla") }) { g, w, h -> val m = M3.c
             g.exact { e ->
                 val cx = 74f; val cy = h / 2; val r = 48f
-                e.strokeCircle(cx, cy, r, 1f, m.outlineVariant)
+                e.circle(cx, cy, r, m.surfaceContainerHigh)
                 for (i in 0 until 4) { val a = Math.toRadians(i * 90.0 - 90).toFloat(); e.line(cx + kotlin.math.cos(a) * (r - 4f), cy + kotlin.math.sin(a) * (r - 4f), cx + kotlin.math.cos(a) * (r - 11f), cy + kotlin.math.sin(a) * (r - 11f), 2f, m.outline) }
                 e.text("ش", cx, cy - r + 18f, M3.T.LABEL_S, m.onSurfaceVariant, 0, 1)
                 e.save(); e.translate(cx, cy); e.rotate(brg)

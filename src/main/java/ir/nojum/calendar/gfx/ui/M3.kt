@@ -113,8 +113,8 @@ object M3 {
      * Minimal design tokens (the only look of the app since the minimal pass): one neutral grey ramp, ONE accent (ink blue), the
      * holiday red (meaning, not decoration), plus three data colours (success green, sun amber) that only mark data. Every M3 role
      * name the screens read is kept and mapped onto these tokens, so no screen needs to know there is a single palette.
-     * Light: near-white page, near-black text. Dark: near-black page, near-white text. Surfaces are flat: a "card" is the page colour
-     * with a hairline ([outlineVariant]); containers (chips, inputs, segmented controls) step one grey tone away from the page.
+     * Light: near-white page, near-black text. Dark: near-black page, near-white text. Surfaces are flat and soft: a "card" is the
+     * tonal container one grey step from the page, 20 dp corners, no outline or shadow; chips, inputs and segmented tracks step once more.
      */
     object Min {
         // neutral ramp (light, dark)
@@ -131,7 +131,7 @@ object M3 {
         // the one accent
         const val ACCENT_L = 0xFF2A55C8.toInt(); const val ACCENT_D = 0xFF9DB5FF.toInt()
         const val ON_ACCENT_D = 0xFF0E1A3A.toInt()
-        const val TINT_L = 0xFFE8EEFC.toInt(); const val TINT_D = 0xFF1F2B48.toInt()   // accent-tinted selection
+        const val TINT_L = 0xFFD9E2F8.toInt(); const val TINT_D = 0xFF26355C.toInt()   // soft accent tint (selection, today, active pill) — visible on the tonal cards
         const val ON_TINT_L = 0xFF1A3A8F.toInt(); const val ON_TINT_D = 0xFFDCE5FF.toInt()
         // meaning colours
         const val RED_L = 0xFFB71C1C.toInt(); const val RED_D = 0xFFFF8A80.toInt()
@@ -172,8 +172,8 @@ object M3 {
         val tertiaryFixed = primaryFixed; val tertiaryFixedDim = primaryFixedDim; val onTertiaryFixed = onPrimaryFixed
         /** Page colour and the (flat) card colour — the same tone: cards are separated by a hairline and whitespace, not by a fill. */
         val background = surface
-        val tile = surface
-        val tileHigh = surfaceContainerLow
+        val tile = surfaceContainer          // modern minimal: cards are a soft tonal surface one step from the page (no outline)
+        val tileHigh = surfaceContainerHigh
         /** Holiday / Friday red (AA on every surface). */
         val holiday = error
         /** Data colours: success (green), the Sun (amber). Never decoration. */
@@ -234,9 +234,9 @@ object M3 {
 
     // ------------------------------------------------------------------ shape scale (dp) — the M3E corner tokens
     object R {
-        // minimal corner scale: small, quiet radii; the M3E names are kept and capped (cards 12 dp, sheets 16 dp)
-        const val NONE = 0f; const val XS = 4f; const val S = 6f; const val M = 8f; const val L = 10f; const val LI = 12f
-        const val XL = 12f; const val XLI = 14f; const val XXL = 16f
+        // modern minimal corner scale: soft, generous radii (cards 20 dp, sheets 24 dp)
+        const val NONE = 0f; const val XS = 4f; const val S = 8f; const val M = 12f; const val L = 16f; const val LI = 18f
+        const val XL = 20f; const val XLI = 22f; const val XXL = 28f
         fun full(h: Float) = h / 2f
         const val INNER = 4f
     }

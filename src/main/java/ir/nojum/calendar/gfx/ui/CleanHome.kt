@@ -227,7 +227,7 @@ object CleanHome {
             if (ev.isEmpty()) col += Label("رویداد خاصی ثبت نشده است.", 12.5f, Theme.TEXT3, 0, 1, 1.5f)
             else { col += Label("رویدادها:", 12.5f, Theme.accent, 2, 1, 1.5f); for (o in ev) col += Label("• " + o.title + (if (o.holiday) " (تعطیل)" else ""), 13.5f, if (o.holiday) Theme.RED else Theme.TEXT, 1, 1, 1.55f) }
             val card = object : GlassCard(Column(col, gap = 4f), pad = 14f, radius = 20f, onTap = { selJdn = j; view = 2; app.rebuild() }) {
-                override fun draw(g: G2) { super.draw(g); if (isToday) g.strokeRRect(1f, 1f, w - 2f, h - 2f, 20f, 1.8f, Theme.accent) else g.strokeRRect(.5f, .5f, w - 1f, h - 1f, 20f, 1f, Theme.HAIRLINE) }
+                init { if (isToday) cardFill = { M3.c.primaryContainer } }   // today's week card: soft accent tint
             }
             cards += card
         }
@@ -310,7 +310,7 @@ object CleanHome {
 
     // ---------------------------------------------------------------- bottom helpers
     fun pillButton(label: String, icon: String, color: Int, onTap: () -> Unit) = Custom(52f, onTap) { g, w, h ->
-        GlassCard.clean(g, 0f, 2f, w, h - 4f, (h - 4f) / 2)
+        GlassCard.clean(g, 0f, 2f, w, h - 4f, (h - 4f) / 2, M3.c.surfaceContainerHigh)   // soft tonal pill
         val tw = g.textWidth(label, 15f, 2); val total = tw + 30f
         Icons.draw(g, icon, w / 2 + total / 2 - 11f, h / 2, 20f, color, 2f)
         g.text(label, w / 2 + total / 2 - 28f, h / 2, 15f, color, 1, 2)

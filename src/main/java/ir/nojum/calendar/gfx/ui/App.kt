@@ -24,7 +24,7 @@ class NojumApp(val host: UiHost) : UiSurface {
     private var navSimple = false
     private fun fixNav() { if (Simple.on == navSimple) return; navSimple = Simple.on
         nav = BottomNav(if (Simple.on) simpleSections else sections, 0) { select(it) }; current = 0; prev = -1; pages.clear(); for (i in screens.indices) screens[i] = null
-        nav.x = 14f; nav.measure(w - 28f); nav.y = h - bottomInset - nav.h - 10f }
+        nav.x = 0f; nav.measure(w); nav.y = h - bottomInset - nav.h }
     private val dialogs = ArrayList<Dialog>()
     private var toastText: String? = null; private var toastT = 0f
     private val router = TouchRouter { rootNode }
@@ -174,7 +174,7 @@ class NojumApp(val host: UiHost) : UiSurface {
         val changed = wDp != w || hDp != h || top != topInset || bottom != bottomInset
         w = wDp; h = hDp; topInset = top; bottomInset = bottom; rootNode.w = w; rootNode.h = h
         if (changed) for (i in screens.indices) screens[i] = null
-        nav.x = 14f; nav.measure(w - 28f); nav.y = h - bottomInset - nav.h - 10f   // v12.2: nav measured first → the screens' nav band uses its real height
+        nav.x = 0f; nav.measure(w); nav.y = h - bottomInset - nav.h   // modern minimal: full-width flat bar. v12.2: nav measured first → the screens' nav band uses its real height
         ensure(current)
         for (d in dialogs) { d.w = w; d.h = h; d.measure(w) }
         if (changed) for (p in pages) { val pos = p.sv.pos; val f = lookup(p.id)

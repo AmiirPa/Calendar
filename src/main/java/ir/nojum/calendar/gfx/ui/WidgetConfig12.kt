@@ -112,7 +112,7 @@ class ChipWrap(val items: List<String>, var sel: Int, val onSel: (Int) -> Unit) 
             boxes += floatArrayOf(x - cw, y, cw, ch); x -= cw + 8f }
         h = if (boxes.isEmpty()) 0f else boxes.last()[1] + ch; return h }
     override fun draw(g: G2) { for ((i, b) in boxes.withIndex()) { val on = i == sel
-        if (on) SwitchPaint.rawDraw(g) { g.rrect(b[0], b[1], b[2], b[3], b[3] / 2, SwitchPaint.onTrack()) } else g.rrect(b[0], b[1], b[2], b[3], b[3] / 2, C.a(Theme.TEXT, .06f)); if (!on) g.strokeRRect(b[0] + .5f, b[1] + .5f, b[2] - 1, b[3] - 1, b[3] / 2, 1f, Theme.HAIRLINE)
+        if (on) SwitchPaint.rawDraw(g) { g.rrect(b[0], b[1], b[2], b[3], b[3] / 2, SwitchPaint.onTrack()) } else g.rrect(b[0], b[1], b[2], b[3], b[3] / 2, M3.c.surfaceContainerHigh)   // modern minimal: soft tonal pill, no outline
         if (on) SwitchPaint.rawDraw(g) { g.textFit(items[i], b[0] + b[2] / 2, b[1] + b[3] / 2, b[2] - 16f, 13f, SwitchPaint.onInk(SwitchPaint.onTrack()), 0, 2) } else g.textFit(items[i], b[0] + b[2] / 2, b[1] + b[3] / 2, b[2] - 16f, 13f, Theme.TEXT, 0, 1) } }
     override fun onTouch(e: TouchEvent): Boolean { if (e.type == Ev.UP) for ((i, b) in boxes.withIndex()) if (e.x in b[0]..(b[0] + b[2]) && e.y in b[1]..(b[1] + b[3])) { sel = i; Ui.haptic(); onSel(i); break }
         Ui.frame(); return e.type == Ev.DOWN || e.type == Ev.UP }

@@ -36,7 +36,7 @@ class TabChips(val labels: List<String>, var selected: Int, val onSelect: (Int) 
     override fun draw(g: G2) {
         val m = M3.c
         g.exact { e -> for ((i, b) in boxes.withIndex()) { val on = i == selected
-            if (on) e.rrect(b[0], b[1], b[2], b[3], M3.R.S, m.secondaryContainer) else e.strokeRRect(b[0] + .5f, b[1] + .5f, b[2] - 1f, b[3] - 1f, M3.R.S, 1f, m.outlineVariant)
+            if (on) e.rrect(b[0], b[1], b[2], b[3], M3.R.S, m.secondaryContainer) else e.rrect(b[0], b[1], b[2], b[3], M3.R.S, m.surfaceContainerHigh)
             var tx = b[0] + b[2] - 16f
             if (on) { Icons.draw(e, "check", tx - 8f, b[1] + b[3] / 2, 18f, m.onSecondaryContainer); tx -= 22f }
             e.textFit(labels[i], tx, b[1] + b[3] / 2, b[2] - 28f - (if (on) 22f else 0f), M3.T.LABEL_L, if (on) m.onSecondaryContainer else m.onSurfaceVariant, 1, 3, .7f) } }
