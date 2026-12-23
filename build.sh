@@ -2,7 +2,8 @@
 # Staged, cached APK build (no Gradle). Each stage < 120 s. Usage: ./build.sh [stage...]
 #   stages: mods (pure modules) data gl ui feat feat9 res app dex|r8 pkg   (default: all, in order; cached stages are skipped)
 #   v13.2 size: `res` packs the APK's assets first (tools/size/stage_assets.py → $B/assets_apk: the files in tools/size/njlz_list.txt
-#   as NJLZ «name.lz», everything else unchanged, cached).
+#   as NJLZ «name.lz», everything else unchanged, cached); `pkg` recompresses the zip with Zopfli (tools/size/repack.py, same bytes
+#   inside, cached; `zop` warms that cache on its own when the first run needs more than one stage's time).
 #   v12.4: r8 = shrunk dex (unused Kotlin-stdlib code dropped, app classes kept whole; android/r8-rules.pro), the default instead of dex
 #   review 1-L12/1-M9 (v13.1.4): every stage that fails stops the build (exit 1) — no stale jar is ever kept or packaged.
 #   review 1-H4 (v13.1.4): compiled against android-36 and targetSdk 36 (Google Play: new apps and updates must target API 36
@@ -25,6 +26,16 @@ TOPVC=$(git -C $N tag -l 'v[0-9]*' 2>/dev/null | sed -n 's/^v\([0-9]*\)\.\([0-9]
 if [ -n "$TOPVC" ] && [ "$VC" -lt "$TOPVC" ] && [ -z "$NJ_ALLOW_DOWNGRADE" ]; then
   echo "!! versionCode $VC is below the newest release ($TOPVC) — it could not be installed over it (bump ./VERSION or set VC)"; exit 1; fi
 stages=${@:-mods data gl ui feat feat9 res app r8 pkg}
+# v13.2 size: assemble base.apk + classes.dex, Zopfli-recompress (byte-identical entries), zipalign → $B/aligned.apk
+assemble() {
+  cp $B/base.apk $B/unaligned.apk
+  (cd $B/dexout && zip -q -j $B/unaligned.apk classes*.dex)
+  rc=0; python3 $N/tools/size/repack.py $B/unaligned.apk $B/repacked.apk $B/zop_cache || rc=$?
+  if [ $rc -eq 3 ]; then echo "!! zopfli cache incomplete — APK written with zlib for the rest (run ./build.sh zop, then pkg, for the smallest APK)"
+  elif [ $rc -ne 0 ]; then echo "!! repack failed"; exit 1; fi
+  $ST/zipalign -f -p 4 $B/repacked.apk $B/aligned.apk
+  $ST/zipalign -c -p 4 $B/aligned.apk > /dev/null || { echo "!! zipalign check failed"; exit 1; }
+}
 for st in $stages; do case $st in
 mods) DEPS="" $N/kc.sh core $S/core
       for m in astro cal places ikh conv; do DEPS="core" $N/kc.sh $m $S/$m; done ;;
@@ -61,16 +72,20 @@ r8)   # v12.4 size: R8 shrinking only (-dontobfuscate -dontoptimize, every ir.no
 res)  rm -rf $B/res $B/gen; mkdir -p $B/res $B/gen   # v12.2: gen cleared too (a renamed package left a stale R.java)
       python3 $N/tools/size/stage_assets.py $N/assets $B/assets_apk $B/njlz_cache || { echo "!! asset staging failed"; exit 1; }
       $ST/aapt2 compile --dir $N/res -o $B/res/res.zip
+      # v13.2 size: fonts are no longer stored (-0 ttf dropped): Typeface.createFromAsset / res fonts read compressed entries into a
+      # buffer (≈ 1.2 MB of fonts → ≈ 0.6 MB in the APK); audio stays stored for openFd(), images are already compressed
       $ST/aapt2 link -o $B/base.apk -I $AJ --manifest $N/android/AndroidManifest.xml -A $B/assets_apk \
         --min-sdk-version $MIN_SDK --target-sdk-version $SDK --version-code $VC --version-name $VN \
-        --java $B/gen --auto-add-overlay -0 jpg -0 png -0 webp -0 ttf -0 opus -0 ogg -0 mp3 -0 gz -0 lz $B/res/res.zip
+        --java $B/gen --auto-add-overlay -0 jpg -0 png -0 webp -0 opus -0 ogg -0 mp3 -0 gz -0 lz $B/res/res.zip
       # v12.0.11 (item 38): bin/db/sqlite are DEFLATED in the APK — every one is read through AssetManager.open() streams
       # (PlaceDb/Data12/Res read whole files; Sql12Android copies the DBs to files/ once per versionCode). Only the adhan audio is
-      # opened with openFd() (MediaPlayer) and stays stored, as do already-compressed images and fonts.
+      # opened with openFd() (MediaPlayer) and stays stored, as do already-compressed images (fonts are deflated since v13.2).
       rm -rf $B/cls_r; mkdir -p $B/cls_r; rm -f $B/jars/r.jar   # review 1-L12: a javac failure stops the build
       javac --release 8 -classpath $AJ -d $B/cls_r $(find $B/gen -name "*.java") || { echo "!! res: javac R.java failed"; exit 1; }
       (cd $B/cls_r && jar cf $B/jars/r.jar .)
       echo "[res] ok" ;;
+zop)  # v13.2 size: warm the Zopfli cache (repeat until it says complete); the APK it leaves in $B/aligned.apk is unsigned
+      assemble ;;
 pkg)  # v10 gates: Quran integrity + overlap/ellipsis/fit checker must have passed on the CURRENT ui/feat jars
       python3 $N/test/quran/checksum.py > /dev/null || { echo "!! Quran checksum test FAILED"; exit 1; }
       # v12.0.13: prayer-time golden gate (#63) must have passed on the current cal/ sources; widget (#81) + battery (#83) static gates
@@ -79,9 +94,7 @@ pkg)  # v10 gates: Quran integrity + overlap/ellipsis/fit checker must have pass
       python3 $N/test/v12/battery_gate.py || { echo "!! battery gate FAILED"; exit 1; }
       if [ -z "$SKIP_GATE" ] && { [ ! -f $N/test/v10/gate.ok ] || [ $B/jars/feat.jar -nt $N/test/v10/gate.ok ] || [ $B/jars/ui.jar -nt $N/test/v10/gate.ok ]; }; then
         echo "!! overlap/ellipsis gate has not passed for these jars — run test/v10/gate.sh"; exit 1; fi
-      cp $B/base.apk $B/unaligned.apk
-      (cd $B/dexout && zip -q -j $B/unaligned.apk classes*.dex)
-      $ST/zipalign -f -p 4 $B/unaligned.apk $B/aligned.apk
+      assemble
       # review C1 (v12.2): no generated keys, no passwords in source. Passwords come from the environment
       # (NJ_KS_PASS / NJ_KEY_PASS), loaded from the untracked keys/signing.env if present. Missing keystore = hard failure,
       # because an APK signed with a fresh key cannot update the installed app.
