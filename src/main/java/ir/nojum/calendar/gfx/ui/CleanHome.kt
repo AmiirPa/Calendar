@@ -125,7 +125,11 @@ class Seg(val tabs: List<String>, var selected: Int, val size: Float = 13f, val 
         val on = Theme.ON_ACCENT
         for ((i, t) in tabs.withIndex()) { val cx = w - (i + .5f) * tw; val d = (1f - abs(p - i)).coerceIn(0f, 1f)
             var sz = size; while (sz > 9f && g.textWidth(t, sz, 2) > tw - 10f) sz -= .5f
-            g.text(t, cx, h / 2, sz, C.mix(Theme.TEXT2, on, d), 0, 2) }
+            val sp = t.indexOf(' ')
+            if (sp > 0 && g.textWidth(t, sz, 2) > tw - 10f) {   // v13.1.6 gate: too long even at 9 → two lines inside the segment
+                val a = t.substring(0, sp); val b = t.substring(sp + 1); var s2 = sz; while (s2 > 8f && maxOf(g.textWidth(a, s2, 2), g.textWidth(b, s2, 2)) > tw - 8f) s2 -= .5f
+                val lh = minOf(h * .42f, Theme.ts(s2) * 1.15f); g.text(a, cx, h / 2 - lh / 2, s2, C.mix(Theme.TEXT2, on, d), 0, 2); g.text(b, cx, h / 2 + lh / 2, s2, C.mix(Theme.TEXT2, on, d), 0, 2)
+            } else g.text(t, cx, h / 2, sz, C.mix(Theme.TEXT2, on, d), 0, 2) }
     }
     override fun onTouch(e: TouchEvent): Boolean {
         if (e.type == Ev.UP) { val i = ((w - e.x) / (w / tabs.size)).toInt().coerceIn(0, tabs.size - 1); if (i != selected) { selected = i; Ui.haptic(); onSelect(i) } }

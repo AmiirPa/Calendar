@@ -20,7 +20,11 @@ object SegPaint {
                 e.fillPath(rr4(x, 0f, tw, h, rL, rR, rR, rL), C.mix(m.surfaceContainerHigh, m.primary, d))
                 val cx = x + tw / 2
                 var sz = size; while (sz > 9f && e.textWidth(t, sz, 3) > tw - 12f) sz -= .5f
-                e.text(t, cx, h / 2, sz, C.mix(m.onSurfaceVariant, m.onPrimary, d), 0, if (d > .5f) 1 else 3)
+                val col = C.mix(m.onSurfaceVariant, m.onPrimary, d); val wt = if (d > .5f) 1 else 3; val sp = t.indexOf(' ')
+                if (sp > 0 && e.textWidth(t, sz, 3) > tw - 12f) {   // v13.1.6 gate: «سیاه AMOLED» at 320 dp / font ×1.3 → two lines inside its segment
+                    val a = t.substring(0, sp); val b = t.substring(sp + 1); var s2 = sz; while (s2 > 8f && maxOf(e.textWidth(a, s2, 3), e.textWidth(b, s2, 3)) > tw - 10f) s2 -= .5f
+                    val lh = minOf(h * .42f, Theme.ts(s2) * 1.15f); e.text(a, cx, h / 2 - lh / 2, s2, col, 0, wt); e.text(b, cx, h / 2 + lh / 2, s2, col, 0, wt)
+                } else e.text(t, cx, h / 2, sz, col, 0, wt)
             }
         }
     }

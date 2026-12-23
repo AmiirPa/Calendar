@@ -7,7 +7,12 @@ import kotlin.math.*
 
 /** Big screen title with subtitle (RTL). */
 class Header(val title: String, val sub: String, val trailingIcon: String? = null, private val trailingText0: String? = null, val liveTrailing: (() -> String)? = null, val onTrailing: (() -> Unit)? = null) : Node() {
-    override fun measure(width: Float): Float { w = width; h = 74f; return h }
+    private var subLines: List<String> = listOf(sub)
+    override fun measure(width: Float): Float { w = width
+        // v13.1.6 gate: a supporting line too long for narrow screens / large font wraps (was clipped off-screen)
+        subLines = Measure.g?.wrap(sub, width, if (Theme.clean) M3.T.BODY_M else 13f, 0)?.takeIf { it.isNotEmpty() } ?: listOf(sub)
+        h = 74f + (subLines.size - 1) * Theme.ts(if (Theme.clean) M3.T.BODY_M else 13f) * 1.5f; return h }
+    private fun subText(g: G2, y: Float, size: Float, color: Int) { val lh = Theme.ts(size) * 1.5f; for ((i, l) in subLines.withIndex()) g.text(l, w, y + i * lh, size, color, 1, 0) }
     override fun draw(g: G2) {
         val trailingText = if (trailingText0 != null) (liveTrailing?.invoke() ?: trailingText0) else null
         if (Theme.clean) {
@@ -15,11 +20,11 @@ class Header(val title: String, val sub: String, val trailingIcon: String? = nul
             g.exact { e -> e.textFit(title, w, 30f, w * .64f, M3.T.HEADLINE_M, m.onSurface, 1, 2)
                 if (trailingText != null) { val tw = minOf(w * .36f, e.textWidth(trailingText, M3.T.LABEL_L, 1) + 48f)
                     e.rrect(0f, 12f, tw, 40f, 20f, m.surfaceContainerHigh); Icons.draw(e, trailingIcon ?: "pin", tw - 21f, 32f, 19f, m.primary, 2f); e.textFit(trailingText, tw - 37f, 32f, tw - 46f, M3.T.LABEL_L, m.onSurface, 1, 1) } }
-            g.text(sub, w, 62f, M3.T.BODY_M, Theme.TEXT3, 1, 0)
+            subText(g, 62f, M3.T.BODY_M, Theme.TEXT3)
             return
         }
         g.glowText(title, w, 30f, 28f, Theme.TEXT, C.a(Theme.accent, .55f), 14f, 1, 2)
-        g.text(sub, w, 60f, 13f, Theme.TEXT2, 1, 0)
+        subText(g, 60f, 13f, Theme.TEXT2)
         if (trailingText != null) {
             val tw = g.textWidth(trailingText, 12.5f, 1) + 44f
             g.rrect(0f, 14f, tw, 34f, 17f, 0x1AFFFFFF); g.strokeRRect(.5f, 14.5f, tw - 1, 33f, 17f, 1f, Theme.HAIRLINE)
@@ -533,8 +538,12 @@ object SettingsScreen {
         val m = M3.c; g.rrect(0f, 0f, w, hh, hh / 2, if (Theme.clean) m.surfaceContainerHigh else Theme.CHIP)
         Icons.draw(g, "search", w - 28f, hh / 2, 20f, Theme.TEXT2, 1.8f)
         val empty = query.isEmpty()
-        g.textFit(if (empty) "جست‌وجو در تنظیمات… (مثلاً «قلم»، «اذان»، «ویجت»)" else query, w - 50f, hh / 2, w - 76f, 14.5f, if (empty) Theme.TEXT3 else Theme.TEXT, 1, if (empty) 0 else 1)
+        // v13.1.6 gate: the hint keeps as many examples as fit the box (no ellipsis at 320 dp / font ×1.3)
+        val hint = if (!empty) query else HINTS.firstOrNull { g.textWidth(it, 14.5f, 0) <= w - 80f } ?: HINTS.last()
+        g.textFit(hint, w - 50f, hh / 2, w - 76f, 14.5f, if (empty) Theme.TEXT3 else Theme.TEXT, 1, if (empty) 0 else 1)
     }
+    private val HINTS = listOf("جست‌وجو در تنظیمات (مثلاً «قلم»، «اذان»، «ویجت»)", "جست‌وجو (مثلاً «قلم»، «اذان»، «ویجت»)",
+        "جست‌وجو (مثلاً «قلم»، «اذان»)", "جست‌وجو (مثلاً «اذان»)", "جست‌وجو در تنظیمات")
     private var lastWidgetPush = 0L
     private fun pushWidgets(app: NojumApp) { val n = System.currentTimeMillis(); if (n - lastWidgetPush > 350) { lastWidgetPush = n; app.host.action("widgets") } }
     /** a one-of-many choice as chips (✓ on the current one) — for options too long for a segmented row */
@@ -543,7 +552,7 @@ object SettingsScreen {
     /** v13.1.6: the home layout picker — a live miniature of each layout in the current colours; tap to switch (home rebuilds at once). */
     fun layoutPicker(app: NojumApp): Node {
         val L = Home13.LAYOUTS
-        val n = Custom(150f, null) { g, w, _ -> val m = M3.c; val cur = Home13.layout(app.s); val cw = (w - (L.size - 1) * 8f) / L.size
+        val n = Custom(160f, null) { g, w, _ -> val m = M3.c; val cur = Home13.layout(app.s); val cw = (w - (L.size - 1) * 8f) / L.size
             g.exact { e -> for ((i, p) in L.withIndex()) { val x = w - (i + 1) * cw - i * 8f; val sel = p.first == cur
                 val ph = 112f; val k = Motion.glide("lp-" + p.first, if (sel) 1f else 0f, if (sel) 1f else 0f)
                 e.rrect(x, 0f, cw, ph, 14f, m.background); e.strokeRRect(x + .5f, .5f, cw - 1f, ph - 1f, 14f, 1f + 1.5f * k, C.mix(m.outlineVariant, m.primary, k))
@@ -558,7 +567,11 @@ object SettingsScreen {
                     "focus" -> { bar(10f, 9f, m.onSurface, 3f, iw * .45f); bar(24f, 40f, m.primaryContainer, 7f); bar(68f, 38f, m.tile, 6f) }
                     else -> { bar(10f, 8f, m.onSurface, 3f, iw * .5f); bar(22f, 22f, m.tile, 5f); bar(48f, 30f, m.tile, 5f); bar(82f, 22f, m.tile, 5f) }
                 }
-                e.textFit(p.second, x + cw / 2, ph + 20f, cw - 2f, M3.T.LABEL_M, if (sel) m.primary else m.onSurfaceVariant, 0, if (sel) 3 else 1, .6f) } }
+                val lc = if (sel) m.primary else m.onSurfaceVariant; val lw = if (sel) 3 else 1; val sp = p.second.indexOf(' ')
+                if (sp > 0 && e.textWidth(p.second, M3.T.LABEL_M, lw) > cw - 4f) {   // v13.1.6 gate: wrap «کلاسیک (صفحه‌ی پیشین)» instead of shrinking it
+                    e.textFit(p.second.substring(0, sp), x + cw / 2, ph + 14f, cw - 2f, M3.T.LABEL_M, lc, 0, lw)
+                    e.textFit(p.second.substring(sp + 1), x + cw / 2, ph + 34f, cw - 2f, M3.T.LABEL_M, lc, 0, lw)
+                } else e.textFit(p.second, x + cw / 2, ph + 20f, cw - 2f, M3.T.LABEL_M, lc, 0, lw, .6f) } }
         }
         n.onTapAt = { x, _ -> val cw = n.w / L.size; val i = ((n.w - x) / cw).toInt().coerceIn(0, L.size - 1)
             Ui.haptic(); app.s.kv.put(Home13.KEY_LAYOUT, L[i].first); Ui.cacheGen++; app.rebuild() }

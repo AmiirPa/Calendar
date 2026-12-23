@@ -378,7 +378,10 @@ object Shots {
                         var mx = 0f; var what = ""
                         for ((k, f) in fr.withIndex()) for ((key, p) in f) { val q = fin[key] ?: continue
                             val o = pre[key]; if (o != null && kotlin.math.abs(o.y - p.y) < 1f) continue
-                            if (preAll[key]?.any { kotlin.math.abs(it - p.y) < 1f } == true) continue   // the view underneath (an outgoing section only slides sideways)
+                            // the view underneath: v13.1.6 the outgoing section shrinks to 96 % about the screen centre while it fades out
+                            // (tab crossfade + scale), so its copy of a text sits between its old y and that y scaled by .96 about the centre
+                            val cyS = (pxH / sc).toFloat() / 2f
+                            if (preAll[key]?.any { o -> val o2 = cyS + (o - cyS) * .96f; p.y >= minOf(o, o2) - 1f && p.y <= maxOf(o, o2) + 1f } == true) continue
                             val dy = kotlin.math.abs(p.y - q.y); val dx = if (k * 16 >= 400) kotlin.math.abs(p.x - q.x) else 0f; val d = maxOf(dy, dx)
                             if (d > mx) { mx = d; what = "frame ${k + 1} «${p.s.take(30)}» dy=${"%.1f".format(dy)} dx=${"%.1f".format(dx)}" } }
                         // pages whose content moves continuously BY DESIGN (not a layout shift): the compass preview dial rotates without a sensor
