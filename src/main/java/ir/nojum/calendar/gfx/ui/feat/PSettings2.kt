@@ -135,7 +135,7 @@ object AppearancePage : FPage() {
             wsw("نمایش شمسی", "widget.cal.j", true), wsw("نمایش قمری", "widget.cal.h", true), wsw("نمایش میلادی", "widget.cal.g", true), wsw("تصویر ماه در ویجت تاریخ", "widget.moon", true),
             FW.title("جزئیات"), wch("widget.detail", listOf("کم", "معمولی", "زیاد"), 1),
             FW.title("رنگ تأکید"), wch("widget.tint", listOf("رنگ تم", "طلایی", "فیروزه‌ای", "صورتی", "سفید"), 0),
-            FW.title("شفافیت پس‌زمینه"), Slider(kv.int("widget.alpha", 78).toFloat(), 0f, 100f, 5f, format = { Fa.d(it.toInt()) + "٪" }) { glob("widget.alpha", it.toInt()); push() },
+            FW.title("شفافیت پس‌زمینه"), Slider(kv.int("widget.alpha", 92).toFloat(), 0f, 100f, 5f, format = { Fa.d(it.toInt()) + "٪" }) { glob("widget.alpha", it.toInt()); push() },
             FW.title("گردی گوشه‌ها"), Slider(kv.int("widget.radius", 28).toFloat(), 0f, 40f, 2f, format = { Fa.d(it.toInt()) }) { glob("widget.radius", it.toInt()); push() },
             FW.title("سبک"), wch("widget.glass", listOf("ساده", "شیشه‌ای", "شیشه‌ای درخشان", "بدون پس‌زمینه"), 1),
             FW.note("ویجت‌ها در اندازه‌ی واقعی صفحه رسم می‌شوند تا متن تیز بماند. برای تنظیم جدا برای هر ویجت، ویجت را نگه دارید و «تنظیمات ویجت» را بزنید.", 1),

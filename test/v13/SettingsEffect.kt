@@ -20,12 +20,25 @@ object SettingsEffect {
         check("font.scale", 1.3f, "type scale") { Theme.fontScale }
         check("ui.align", 3, "paragraph alignment") { Ui.paraAlign }
         check("ui.mode", 2, "light/dark") { Theme.isLight }
+        // v13.1.6 modes
+        check("ui.mode", 3, "AMOLED black (M3 background/tile)") { "${Theme.amoled}/${Integer.toHexString(M3.c.background)}/${Integer.toHexString(M3.c.tile)}" }
+        fun homeSig() = try { Home13.build(app).joinToString(",") { it.javaClass.simpleName } } catch (e: Throwable) { "ERR ${e.javaClass.simpleName}" }
+        println("   home.layout default on a fresh install: " + Home13.layout(host.settings))
+        check(Home13.KEY_LAYOUT, "sunarc", "home layout synthesis → sun arc (home nodes)") { homeSig() }
+        check(Home13.KEY_LAYOUT, "focus", "home layout sun arc → focus (home nodes)") { homeSig() }
+        check(Home13.KEY_LAYOUT, "classic", "home layout focus → classic (home nodes)") { homeSig() }
+        check(Home13.KEY_LAYOUT, "synthesis", "home layout classic → synthesis (home nodes)") { homeSig() }
+        check(ir.nojum.calendar.gfx.ui.occasion.OccasionFx.KEY_INTENSITY, 1, "hero animation calm (particle k)") { ir.nojum.calendar.gfx.ui.occasion.OccasionFx.particleK }
+        check(ir.nojum.calendar.gfx.ui.occasion.OccasionFx.KEY_INTENSITY, 0, "hero animation still (intensity → still frame)") { ir.nojum.calendar.gfx.ui.occasion.OccasionFx.intensity }
+        check("widget.alpha", 40, "widget background transparency") { WStyle.alpha(host.settings) }
+        check("fx.mode", 2, "seasonal effects off") { SeasonFx.level }
         check("ui.style", 1, "classic style") { Theme.clean }
         check("astral.palette", 1, "classic palette (new ↔ old)") { Theme.persian }
         check("ui.reduceMotion", true, "reduce motion") { Ui.reduceMotion }
         check("ui.saver", 1, "battery saver") { Ui.saver }
         check("ui.simple", true, "Lite mode") { Simple.on }
         check("ui.motion", 1, "ambient fps (low motion)") { Ui.ambientFps }
+        check("motion.master", false, "motion master switch (last: it forces reduce motion)") { "${Motion.master}/${Motion.effective()}" }
         println(if (fail == 0) "SETTINGS EFFECT PASS" else "SETTINGS EFFECT FAIL ($fail)"); if (fail != 0) System.exit(1)
     }
 }

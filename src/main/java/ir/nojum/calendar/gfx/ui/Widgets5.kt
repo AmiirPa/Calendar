@@ -32,7 +32,7 @@ object WArt5 {
     fun align(s: Settings) = s.kv.int("widget.align", 0)
     fun ts(s: Settings) = when (s.kv.int("widget.tsize", 1)) { 0 -> .88f; 2 -> 1.14f; 3 -> 1.3f; else -> 1f }
     @Volatile var forceShadow = false
-    fun shadow(s: Settings) = forceShadow || s.kv.int("widget.glass", 1) == 3 || s.kv.int("widget.alpha", 78) < 25
+    fun shadow(s: Settings) = forceShadow || s.kv.int("widget.glass", 1) == 3 || WStyle.alpha(s) < .25f
     private fun today(s: Settings): TodayInfo = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), WLegacy.zone(s).id)
     /** Text with an optional soft shadow (transparent widgets over the wallpaper). */
     fun t(g: G2, s: Settings, str: String, x: Float, y: Float, size: Float, color: Int, a: Int, wgt: Int, maxW: Float = 9999f) {
