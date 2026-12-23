@@ -95,6 +95,8 @@ pkg)  # v10 gates: Quran integrity + overlap/ellipsis/fit checker must have pass
       if [ -z "$SKIP_GATE" ] && { [ ! -f $N/test/v10/gate.ok ] || [ $B/jars/feat.jar -nt $N/test/v10/gate.ok ] || [ $B/jars/ui.jar -nt $N/test/v10/gate.ok ]; }; then
         echo "!! overlap/ellipsis gate has not passed for these jars — run test/v10/gate.sh"; exit 1; fi
       assemble
+      # v13.2 size: every APK entry byte-identical to its source, every NJLZ asset decodes to the repo file (test/size/njlz_gate.sh)
+      NJ_BUILD=$B $N/test/size/njlz_gate.sh $B/aligned.apk || { echo "!! size/identity gate FAILED"; exit 1; }
       # review C1 (v12.2): no generated keys, no passwords in source. Passwords come from the environment
       # (NJ_KS_PASS / NJ_KEY_PASS), loaded from the untracked keys/signing.env if present. Missing keystore = hard failure,
       # because an APK signed with a fresh key cannot update the installed app.
