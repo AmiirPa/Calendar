@@ -227,8 +227,8 @@ object BatteryPage : FPage() {
             ListItem("نمایش کامل اعلان تاریخ روی صفحه‌ی قفل", "در غیر این صورت فقط عنوان دیده می‌شود", "eye", trailing = Switch(kv.bool("notif.lock", true)) { kv.put("notif.lock", it); app.host.refreshNotification() }),
             ListItem("نمایش اذان روی صفحه‌ی قفل (تمام‌صفحه)", null, "bell", trailing = Switch(kv.int("adhan.display", 0) == 1) { kv.put("adhan.display", if (it) 1 else 0); if (it) app.host.action("fullScreenPerm") }),
             ListItem("حالت همیشه‌روشن (AOD) غنی", "ساعت، تاریخ سه‌گانه، ماه، اذان و مناسبت", "eye", chevron = true) { Feat.openFeature(app, "aod") })
-        out += FW.card(FW.title("کم‌مصرف‌ترین حالت"), FW.note("حالت سبک را روشن کنید، پویانمایی فصل‌ها را خاموش کنید، اعلان ساعات سعد و نحس را بردارید و کیفیت سه‌بعدی را «متوسط» بگذارید. برنامه سرویس همیشه‌روشن ندارد و فقط در لحظه‌های لازم بیدار می‌شود.", 1),
-            Button("فعال کردن حالت کم‌مصرف", "check", filled = false) { kv.put("ui.lite", true); kv.put("fx.season", 0); kv.put("notif.hourSaad", false); kv.put("notif.hourNahs", false); kv.put("notif.hourMixed", false); kv.put("gl.quality", 1); app.restyle(); app.host.rescheduleAlerts(); app.toast("حالت کم‌مصرف فعال شد") })
+        out += FW.card(FW.title("کم‌مصرف‌ترین حالت"), FW.note("حالت سبک را روشن کنید، اعلان ساعات سعد و نحس را بردارید و کیفیت سه‌بعدی را «متوسط» بگذارید. برنامه سرویس همیشه‌روشن ندارد و فقط در لحظه‌های لازم بیدار می‌شود.", 1),
+            Button("فعال کردن حالت کم‌مصرف", "check", filled = false) { kv.put("ui.lite", true); kv.put("notif.hourSaad", false); kv.put("notif.hourNahs", false); kv.put("notif.hourMixed", false); kv.put("gl.quality", 1); app.restyle(); app.host.rescheduleAlerts(); app.toast("حالت کم‌مصرف فعال شد") })
         return out
     }
 }

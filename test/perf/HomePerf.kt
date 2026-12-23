@@ -41,7 +41,6 @@ fun main(args: Array<String>) {
     val kv = MemKV(); args.drop(1).forEach { a -> val (k, v) = a.split('='); if (v == "true" || v == "false") kv.put(k, v.toBoolean()) else kv.put(k, v.toIntOrNull() ?: v.toFloatOrNull() ?: v) }
     val t0 = System.nanoTime()
     val host = Host(Settings(kv)); Ui.host = host; Settings.primary = host.settings
-    SeasonFx.external = false
     val app = NojumApp(host)
     val g0 = CountG2(412f, 892f); Measure.g = g0
     app.layout(412f, 892f, 30f, 18f)
@@ -85,7 +84,7 @@ fun main(args: Array<String>) {
         Ui.needFrame = false; Ui.needAmbient = false; Ui.needSecond = false; try { npSet?.invoke(null, false); nmSet?.invoke(null, false) } catch (_: Throwable) {}
         if (idle > 20_000L && ambOnly) late++; if (ambOnly && lastF > 0L) minGap = minOf(minGap, t - lastF); lastF = t
         val g = CountG2(412f, 892f); Measure.g = g
-        val a = System.nanoTime(); app.draw(g); val fns = System.nanoTime() - a; if (fns > maxFrameNs) maxFrameNs = fns; if (fns > 16_000_000L) slowFrames++; if (fadeHost && !SeasonFx.external) SeasonFx.target = if (Ui.reduceMotion || t - Ui.lastTouch > 20_000L) 0f else 1f; drawNs += System.nanoTime() - a
+        val a = System.nanoTime(); app.draw(g); val fns = System.nanoTime() - a; if (fns > maxFrameNs) maxFrameNs = fns; if (fns > 16_000_000L) slowFrames++; drawNs += System.nanoTime() - a
         frames++; ops += g.ops; if (System.getProperty("seq") != null) print("${t}:${g.ops} "); for ((k, v) in g.c) tot[k] = (tot[k] ?: 0) + v
     }
     // scroll scenario: a 700 dp drag-fling on the home screen, then 3 s of settling

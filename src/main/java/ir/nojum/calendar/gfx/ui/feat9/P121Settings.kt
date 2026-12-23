@@ -25,7 +25,7 @@ object Settings121 : P121() {
         out += sw("ui.hiContrast", false, "کنتراست بالا", "متن‌های کم‌رنگ هم‌رنگ متن اصلی و خط‌های جداکننده پررنگ‌تر", "eye") { app.host.action("settingsChanged") }
         out += FW.card(FW.title("صفحه‌ی شروع", "هنگام باز کردن برنامه"), SelChips(START.map { it.second }, START.indexOfFirst { it.first == kv.str("ui.startPage", "") }.coerceAtLeast(0)) { kv.put("ui.startPage", START[it].first); refresh() })
         out += FW.card(FW.title("فشردگی (#۱۲۲)", "اندازه‌ی فاصله‌ها، گوشه‌ها و کارت‌ها"), SelChips(listOf("فشرده", "معمولی", "بزرگ"), kv.int("ui.density", 1)) { kv.put("ui.density", it); app.host.action("settingsChanged"); refresh() })
-        out += FW.card(FW.title("حرکت و انیمیشن (#۱۲۴)", "در حالت صرفه‌جویی باتری و «حذف انیمیشن» سیستم همیشه کم/خاموش"), SelChips(listOf("کامل", "کم", "خاموش"), kv.int("ui.motion", 0)) { kv.put("ui.motion", it); kv.put("theme.anim", listOf(1f, .4f, 0f)[it]); app.host.action("settingsChanged"); refresh() })
+        out += FW.card(FW.title("حرکت و انیمیشن (#۱۲۴)", "در حالت صرفه‌جویی باتری و «حذف انیمیشن» سیستم همیشه کم/خاموش"), SelChips(listOf("کامل", "کم", "خاموش"), kv.int("ui.motion", 0)) { kv.put("ui.motion", it); app.host.action("settingsChanged"); refresh() })
         out += FW.card(FW.title("کیبورد جست‌وجو (#۱۳۱)", ""), SelChips(listOf("کیبورد گوشی", "کیبورد داخلی برنامه"), if (kv.bool("input.system", true)) 0 else 1) { kv.put("input.system", it == 0); refresh() })   // review 1-H1: the key FInput reads
         out += FW.title("محاسبه")
         out += FW.card(FW.title("شکست نور جو", "در ارتفاع‌ها، طلوع و غروب صفحه‌های ۱۲.۱"), SelChips(listOf("بدون شکست (هندسی)", "استاندارد ۱۰۱۰ هکتوپاسکال و ۱۰ درجه", "سفارشی"), kv.int("refr.model", 1)) { kv.put("refr.model", it); refresh() },

@@ -218,14 +218,14 @@ object Home13 {
                 e.line(cx + rx * cos(a0), base + 40f * sin(a0) * .9f, cx + rx * cos(a1), base + 40f * sin(a1) * .9f, 2f, C.a(m.outline, .5f)) }
             Icons.draw(e, "moon", cx, 40f, 28f, m.onSurfaceVariant, 1.8f) }
         g.exact { e ->
-            val y = 128f
+            val y = 122f   // minimal: hairline tile border → the two text rows sit 6 dp higher so 1.3× text never touches it
             // review 2-L7: after sunset the next sunrise is tomorrow's
             val nextRise = if (nowMin > t.sunset) DayCache.get(app.s, DayCache.todayJdn(app.s, app.nowMs()) + 1)?.sunrise ?: t.sunrise else t.sunrise
             if (night) { e.textFit("شب · طلوع بعدی ${minToFa(nextRise)}", w - 16f, y, w - 32f, M3.T.LABEL_L, m.onSurface, 1, 3, .7f) }
             else { e.textFit(minToFa(t.sunrise), w - 16f, y, (w - 32f) / 3, M3.T.LABEL_L, m.onSurface, 1, 3)
                 e.textFit(minToFa(t.noon), w / 2, y, (w - 32f) / 3, M3.T.LABEL_L, m.onSurfaceVariant, 0, 3)
                 e.textFit(minToFa(t.sunset), 16f, y, (w - 32f) / 3, M3.T.LABEL_L, m.onSurface, -1, 3) }
-            e.textFit("طلوع و غروب", w - 16f, 152f, w - 32f, M3.T.TITLE_S, m.onSurface, 1, 1)
+            e.textFit("طلوع و غروب", w - 16f, 146f, w - 32f, M3.T.TITLE_S, m.onSurface, 1, 1)
         }
     }.also { tl -> tl.live = { g, w, _ ->   // v13.1.2 motion: the Sun sits at the current second on its arc (moves continuously), glow breathes
         if (t.sunset > t.sunrise) { val sec = (app.nowMs() / 1000L).let { val z = java.time.Instant.ofEpochSecond(it).atZone(DayCache.zone(app.s)); z.hour * 3600 + z.minute * 60 + z.second }

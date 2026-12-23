@@ -45,7 +45,7 @@ object WeatherPage : FPage() {
         val r = FNet.meteo.forecast(c.lat, c.lon, "auto", true)
         val cu = r.data.current
         if (cu != null && !cu.temperature.isNaN()) { s.kv.put("n8.wx", "${c.name}: ${FT.num(cu.temperature, 0)}° ${WeatherCodes.of(cu.weatherCode).fa}")
-            s.kv.put("n8.wxcode", cu.weatherCode); s.kv.put("n8.wxat", r.fetchedAtMs.toString()); s.kv.put("n8.wxIsDay", cu.isDay); true } else false
+            s.kv.put("n8.wxcode", cu.weatherCode); s.kv.put("n8.wxat", r.fetchedAtMs.toString()); true } else false
     } catch (_: Throwable) { false }
 
     private fun load() {

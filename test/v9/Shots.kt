@@ -382,7 +382,8 @@ object Checker {
                 if (!g.stroke && g.shape.contains(box)) continue      // background / container, or an opaque overlay that fully hides it
                 if (!g.stroke && gb.width < 6.0 && gb.height < 6.0) continue   // v12: a sub-2 dp speck (faint star) behind a name does not impair it
                 // v13.1: an opaque full-width bar drawn AFTER the text (sticky page header / bottom bar) only clips text scrolled beneath it
-                if (!g.stroke && g.alpha >= .9f && g.seq > t.seq && gb.width >= W * .9 && gb.height < H * .2) continue
+                // (minimal pass: «full width» = from the left edge across ≥ 75 % of the canvas, so 320/360 dp layouts on the 1080 px canvas count)
+                if (!g.stroke && g.alpha >= .9f && g.seq > t.seq && gb.width >= W * .75 && gb.minX <= 2.0 && gb.height < H * .2) continue
                 // v12: a line drawn BEFORE an opaque label backing that covers the whole label (and is itself drawn before the label) is masked
                 if (opaque.any { it.seq > g.seq && it.seq < t.seq && it.shape.contains(box) }) continue
                 if (g.shape.intersects(box)) out += "TEXT×${if (g.stroke) "LINE" else "SHAPE"} «$label» @(${gb.x.toInt()},${gb.y.toInt()},${gb.width.toInt()}x${gb.height.toInt()})"

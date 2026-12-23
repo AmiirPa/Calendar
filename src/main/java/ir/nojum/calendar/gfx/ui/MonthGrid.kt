@@ -144,7 +144,7 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
     private val shR0 get() = rowH * .31f
     // origin-centred shapes, built once per radius (the backend keeps the native path)
     private var pathR = -1f; private var todayPath: Path2? = null; private var holPath: Path2? = null
-    private fun paths(r: Float) { if (r != pathR) { pathR = r; todayPath = Shapes.path("circle", 0f, 0f, r); holPath = Shapes.path("circle", 0f, 0f, r) } }
+    private fun paths(r: Float) { if (r != pathR) { pathR = r; todayPath = Shapes.path("circle", 0f, 0f, r * .9f);   /* a plain disc covers more than the old scalloped shape → 10 % smaller so the secondary date under it stays clear */ holPath = Shapes.path("circle", 0f, 0f, r) } }
 
     private fun headerTodayW(e: G2) = e.textWidth("امروز", M3.T.LABEL_L, 3) + 52f
     override fun draw(g: G2) {
@@ -203,7 +203,7 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
             if (sel != pg.selTo) { pg.selFrom = if (pg.selTo in start until start + len) pg.selTo else sel; pg.selTo = sel; pg.selK.snap(0f); pg.selK.target = 1f }
             val k = pg.selK.step().coerceIn(-.1f, 1.1f); val a = pg.selFrom - start; val b = pg.selTo - start
             val sx = cx(md, a, cw) + (cx(md, b, cw) - cx(md, a, cw)) * k; val sy = cy(md, a) + (cy(md, b) - cy(md, a)) * k
-            e.strokeCircle(sx, sy, shR - .75f, 1.5f, m.primary)
+            e.strokeCircle(sx, sy, shR * .9f - .75f, 1.5f, m.primary)
             if (k < .999f || abs(pg.selK.vel) > .01f) Ui.frame()
         }
         val labY = rowH * .39f; val dotY = rowH * .57f; val dotR = 2.6f; val dotGap = 7.5f
