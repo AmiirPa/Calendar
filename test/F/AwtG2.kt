@@ -106,18 +106,6 @@ class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
     override fun rect(x: Float, y: Float, w: Float, h: Float, color: Int) { g2.color = c(color); val sh = Rectangle2D.Float(x, y, w, h); g2.fill(sh); recG(sh, false, color) }
     override fun rrect(x: Float, y: Float, w: Float, h: Float, r: Float, color: Int) { g2.color = c(color); val sh = rr(x, y, w, h, r); g2.fill(sh); recG(sh, false, color) }
     override fun strokeRRect(x: Float, y: Float, w: Float, h: Float, r: Float, sw: Float, color: Int) { g2.color = c(color); g2.stroke = BasicStroke(sw); val sh = rr(x, y, w, h, r); g2.draw(sh); recG(sh, true, color, sw) }
-    override fun gradRRect(x: Float, y: Float, w: Float, h: Float, r: Float, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray, stops: FloatArray?) {
-        if (w <= 0 || h <= 0) return
-        val (ax, ay) = if (x0 == x1 && y0 == y1) (x1 + 0.01f) to y1 else x1 to y1
-        g2.paint = LinearGradientPaint(Point2D.Float(x0, y0), Point2D.Float(ax, ay), fr(colors, stops), colors.map { c(it) }.toTypedArray()); g2.fill(rr(x, y, w, h, r))
-    }
-    override fun gradStrokeRRect(x: Float, y: Float, w: Float, h: Float, r: Float, sw: Float, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray) {
-        g2.paint = LinearGradientPaint(Point2D.Float(x0, y0), Point2D.Float(x1 + .01f, y1), fr(colors, null), colors.map { c(it) }.toTypedArray()); g2.stroke = BasicStroke(sw); g2.draw(rr(x, y, w, h, r))
-    }
-    override fun radial(cx: Float, cy: Float, r: Float, colors: IntArray, stops: FloatArray?) {
-        if (r <= 0) return
-        g2.paint = RadialGradientPaint(Point2D.Float(cx, cy), r, fr(colors, stops), colors.map { c(it) }.toTypedArray()); g2.fill(Ellipse2D.Float(cx - r, cy - r, r * 2, r * 2))
-    }
     override fun circle(cx: Float, cy: Float, r: Float, color: Int) { g2.color = c(color); val sh = Ellipse2D.Float(cx - r, cy - r, r * 2, r * 2); g2.fill(sh); recG(sh, false, color) }
     override fun strokeCircle(cx: Float, cy: Float, r: Float, sw: Float, color: Int) { g2.color = c(color); g2.stroke = BasicStroke(sw); val sh = Ellipse2D.Float(cx - r, cy - r, r * 2, r * 2); g2.draw(sh); recG(sh, true, color, sw) }
     override fun strokeArc(cx: Float, cy: Float, r: Float, startDeg: Float, sweepDeg: Float, sw: Float, color: Int, round: Boolean) {
