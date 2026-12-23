@@ -39,8 +39,14 @@ object SettingsAll {
         fun frame(ms: Long) { var left = ms; while (left > 0) { val d = minOf(48L, left); Ui.now += d; Ui.dt = d / 1000f; val gg = AwtG2(small, .25f); app.draw(gg); gg.g2.dispose(); left -= d } }
         fun settle() { val t0 = System.currentTimeMillis(); while (Thread.activeCount() > 3 && System.currentTimeMillis() - t0 < 1200) Thread.sleep(30); frame(160) }
         run { val gg = g(); Measure.g = gg; app.layout(dpW, dpH, 30f, 18f); gg.g2.dispose() }
+        var mask: Set<String> = emptySet(); var lastTexts: List<String> = emptyList()
+        // texts whose content changes by itself between two renders (a running clock, a countdown) are masked: left out of the text
+        // signature and blanked in the pixels, so they never count as an effect
         fun sig(): String { val gg = g(); Measure.g = gg; AwtG2.Check.reset(); AwtG2.Check.on = true; app.draw(gg); gg.g2.dispose(); AwtG2.Check.on = false
-            val t = StringBuilder(); for (x in AwtG2.Check.texts) t.append(x.s).append('@').append((x.r.minX / 4).toInt()).append(',').append((x.r.minY / 4).toInt()).append(';')
+            val t = StringBuilder(); val all = ArrayList<String>()
+            for (x in AwtG2.Check.texts) { all += x.s; if (x.s in mask) { val r = x.r.bounds; for (yy in maxOf(0, r.y - 2) until minOf(img.height, r.y + r.height + 2)) for (xx in maxOf(0, r.x - 2) until minOf(img.width, r.x + r.width + 2)) img.setRGB(xx, yy, 0); continue }
+                t.append(x.s).append('@').append((x.r.minX / 4).toInt()).append(',').append((x.r.minY / 4).toInt()).append(';') }
+            lastTexts = all
             var h = 1125899906842597L; var y = 0; while (y < img.height) { var x = 0; while (x < img.width) { h = 31 * h + img.getRGB(x, y); x += 3 }; y += 3 }
             return t.toString().hashCode().toString() + "/" + h }
         fun home() { var n = 0; while (app.currentFeature != null && n < 8) { app.back(); frame(420); n++ } }
@@ -50,7 +56,8 @@ object SettingsAll {
         val groups = listOf("look", "text", "home", "widgets", "calendar", "prayer", "notif", "motion", "place", "advanced")
         val surfaces = (0..4).map { "sec:$it" } + listOf("sec:0:L1", "sec:0:L2", "sec:0:L3", "x:notif", "x:widget") + groups.map { "grp:$it" } + pages.map { "page:$it" }
         val layouts = listOf("synthesis", "sunarc", "focus", "classic")
-        fun render(sf: String): String = try {
+        val vol = HashMap<String, Set<String>>()
+        fun render(sf: String): String = try { mask = vol[sf] ?: emptySet()
             home(); val p = sf.split(':')
             when (p[0]) {
                 "sec" -> { val i = p[1].toInt(); val lay = p.getOrNull(2)?.substring(1)?.toInt()
@@ -79,7 +86,11 @@ object SettingsAll {
         val reads = LinkedHashMap<String, Set<String>>(); val base = HashMap<String, String>(); val textOnly = HashSet<String>()
         var ns = 0
         for (sf in surfaces) { if (++ns % 20 == 0) println("trace $ns/${surfaces.size}"); val r = HashSet<String>(); kv.rec = r; val s1 = render(sf); kv.rec = null; reads[sf] = r
-            val s2 = render(sf); base[sf] = s1; if (s1 != s2) { if (s1.substringBefore('/') == s2.substringBefore('/')) textOnly += sf else textOnly += "$sf!" } }
+            val t1 = lastTexts; val s2 = render(sf); base[sf] = s1
+            if (s1 != s2) { val t2 = lastTexts; val v = (t1.toSet() - t2.toSet()) + (t2.toSet() - t1.toSet()); vol[sf] = v
+                val s3 = render(sf); val s4 = render(sf); base[sf] = s3
+                if (s3 != s4) { if (s3.substringBefore('/') == s4.substringBefore('/')) textOnly += sf else textOnly += "$sf!" } } }
+        File(out, "volatile.tsv").writeText(vol.entries.joinToString("\n") { "${it.key}\t${if (it.key + "!" in textOnly) "UNUSABLE" else if (it.key in textOnly) "text-only" else "masked"}\t${it.value.take(8)}" })
         // startup-only reads (applyPrefs) count as read by every section
         run { val r = HashSet<String>(); kv.rec = r; apply(); kv.rec = null; reads["sec:0"] = reads["sec:0"]!! + r }
         File(out, "surface_reads.tsv").writeText(reads.entries.joinToString("\n") { "${it.key}\t${it.value.sorted().joinToString(",")}" })
@@ -97,13 +108,13 @@ object SettingsAll {
             val saved = listOf("place.name", "place.lat", "place.lon", "place.tz", "place.cc", "place.id", "place.manual").associateWith { mem.raw(it) }
             b?.onTap?.invoke(); val r = mem.raw(k2.replace("prev.", "")); for ((a1, b1) in saved) mem.put(a1, b1); mem.put("place.unconfirmed", null); return r }
         val SPEC: Map<String, Spec> = mapOf(
-            "astral.ornate" to Spec(mapOf("ui.style" to 1), listOf(false)),
-            "astral.palette" to Spec(mapOf("ui.style" to 1), listOf(1)),
-            "theme.preset" to Spec(vals = listOf(1, 3, 5)),
-            "theme.accent2" to Spec(mapOf("ui.style" to 1, "ui.mode" to 2), listOf(RED), listOf("sec:0", "sec:1", "sec:2")),
+            "astral.ornate" to Spec(mapOf("ui.style" to 1), listOf(false), listOf("sec:0", "sec:1", "sec:4")),
+            "astral.palette" to Spec(mapOf("ui.style" to 1), listOf(1), probe = { "${Theme.persian}/${Integer.toHexString(Theme.BG)}/${Integer.toHexString(Theme.accent)}" }),
+            "theme.preset" to Spec(vals = listOf(1, 3, 5), probe = { Integer.toHexString(M3.c.primary) }),
+            "theme.accent2" to Spec(vals = listOf(RED), probe = { Integer.toHexString(Theme.accent2) }),
             "theme.nebula" to Spec(mapOf("ui.style" to 1, "ui.mode" to 2), listOf("-65536,-16711936,-16776961"), listOf("sec:0", "sec:1", "sec:2")),
             "theme.bg" to Spec(mapOf("ui.style" to 1, "ui.mode" to 2), listOf(0xFF402010.toInt()), listOf("sec:0", "sec:1")),
-            "theme.dynamic" to Spec(vals = listOf(false), hook = { Theme.dynamicPalette = IntArray(8) { 0xFF2E7D32.toInt() + it * 0x0A0A }; M3.wallpaper = intArrayOf(0xFF2E7D32.toInt()) }, probe = { Integer.toHexString(M3.c.primary) }),
+            "theme.dynamic" to Spec(vals = listOf(false), hook = { Theme.dynamicPalette = IntArray(8) { 0xFF2E7D32.toInt() + it * 0x0A0A }; M3.wallpaper = intArrayOf(0xFF2E7D32.toInt(), 0xFF6A1B9A.toInt(), 0xFFF9A825.toInt(), 0xFF00838F.toInt()) }, probe = { Integer.toHexString(M3.c.primary) }),
             "home.hidden" to Spec(mapOf(Home13.KEY_LAYOUT to "classic"), listOf(TodayCards.order(host.settings).take(3).joinToString(",")), listOf("sec:0")),
             "home13.order" to Spec(vals = listOf("month,today,scene", "prayer,scene,today"), sfs = listOf("sec:0")),
             "cd.items" to Spec(vals = listOf("1|آزمون روزشمار|0|2461390|2461420|0|1"), sfs = listOf("page:countdown", "sec:0")),
@@ -111,13 +122,15 @@ object SettingsAll {
             "pcal.items" to Spec(vals = listOf("1|رویداد آزمون|0|1405|10|1|1|0", "2|رویداد آزمون|0|1405|9|30|1|0"), sfs = listOf("sec:1", "sec:0", "page:events")),
             "n8.wxcode" to Spec(mapOf("n8.wxat" to clock.toString()), listOf(61, 95, 71, 0), listOf("sec:0", "sec:0:L1", "sec:0:L3")),
             "place.cc" to Spec(mapOf("place.countryFa" to "", "place.sub" to "برلین", Home13.KEY_LAYOUT to "classic"), listOf("DE"), listOf("sec:0", "page:qibla")),
-            "place.id" to Spec(vals = listOf("112931"), probe = { ir.nojum.calendar.gfx.ui.feat.PlaceStore.init(host.settings); ir.nojum.calendar.gfx.ui.feat.PlaceStore.current.id }),
+            "place.id" to Spec(vals = listOf("112931"), probe = { fresh { m -> ir.nojum.calendar.gfx.ui.feat.PlaceStore.init(Settings(m)); ir.nojum.calendar.gfx.ui.feat.PlaceStore.current.id }.also { ir.nojum.calendar.gfx.ui.feat.PlaceStore.init(host.settings) } }),
             "place.recent" to Spec(vals = listOf(listOf("5", "مشهد", "خراسان", "36.3", "59.6", "0", "Asia/Tehran", "IR").joinToString("\u001F")), probe = { ir.nojum.calendar.gfx.ui.feat.PlaceStore.recent().size }),
+            "place.sub" to Spec(mapOf("place.countryFa" to "", "place.cc" to "DE", Home13.KEY_LAYOUT to "classic"), listOf("باواریا"), listOf("sec:0", "page:planetarium")),
+            "pl.mag" to Spec(vals = listOf(3.0f, 2.0f, 12f), sfs = listOf("page:planetarium")),
             "world.cc" to Spec(vals = listOf("DE", "US", "SA")),
             "ui.startPage" to Spec(vals = listOf("qibla", "prayer"), probe = { home(); val r = app.openStartPage(); home(); r }),
-            "mig.v" to Spec(vals = listOf(1203, 1), probe = { fresh { m -> Theme.load(Settings(m)); "${m.raw(Home13.KEY_LAYOUT)}/${m.raw("n12.style")}" }.also { Theme.load(host.settings) } }),
-            "mig.v9" to Spec(vals = listOf(true), probe = { fresh { m -> m.put("theme.accent", RED); Theme.load(Settings(m)); m.raw("theme.accent") }.also { Theme.load(host.settings) } }),
-            "nt.bg.m109" to Spec(vals = listOf(true), probe = { fresh { m -> m.put("nt.bg", 1); Notif13.bgSetting(m) } }),
+            "mig.v" to Spec(vals = listOf(0, 1), probe = { fresh { m -> Theme.load(Settings(m)); "${m.raw(Home13.KEY_LAYOUT)}/${m.raw("n12.style")}" }.also { Theme.load(host.settings) } }),
+            "mig.v9" to Spec(vals = listOf(false), probe = { fresh { m -> m.put("theme.accent", RED); Theme.load(Settings(m)); m.raw("theme.accent") }.also { Theme.load(host.settings) } }),
+            "nt.bg.m109" to Spec(vals = listOf(false), probe = { fresh { m -> m.put("nt.bg", 1); Notif13.bgSetting(m) } }),
             "first.perms.asked" to Spec(vals = listOf(true), probe = { launch(emptySet(), emptyMap()) }),
             "mig.1311.place" to Spec(vals = listOf(true), probe = { launch(setOf("place.name"), mapOf("first.perms.asked" to true, "place.name" to "کرج")) }),
             "place.manual" to Spec(vals = listOf(true), probe = { launch(setOf("place.name"), mapOf("first.perms.asked" to true, "place.name" to "کرج")) }),
@@ -176,7 +189,7 @@ object SettingsAll {
             if (sp != null && (sp.ctx.isNotEmpty() || sp.hook != null)) for (sf in sfs) base[sf] = render(sf)
             if (hit != null) { pass++; res.append("$k\tpass\t$hit\t${sfs.size}\n")
                 val sf = hit.substringBefore(" ←"); val now = render(sf); if (now != base[sf]) base[sf] = now }   // re-baseline if a cache kept the old value
-            else { fails += k; res.append("$k\tNO EFFECT\t${sfs.joinToString(",")}\t${vals.joinToString(",")}\n") }
+            else { fails += k; res.append("$k\tNO EFFECT\t${sfs.joinToString(",")}\t${vals2.joinToString(",")}\n") }
         }
         File(out, "settings_runtime.tsv").writeText(res.toString())
         println("settings runtime: ${rows.size} keys, pass=$pass, no-effect=${fails.size}, unreached=${unreached.size}, markers=${MARKERS.size}")
