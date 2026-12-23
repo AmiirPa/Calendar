@@ -80,6 +80,8 @@ class NojumApp(val host: UiHost) : UiSurface {
         var loading = false; var openedAt = 0L; var skelFrames = 0
         /** v13.1.5: the skeleton fades out UNDER the arriving content (it used to vanish in one frame → a blink before the fade-in). */
         var skel: ScrollView? = null; var skelGone = 0L
+        /** v13.1.6 container transform: bounds (x, y, w, h dp) of the card this page was opened from, or null (plain fade). */
+        var origin: FloatArray? = null
     }
     private val pages = ArrayList<Page>()
     private var closing: Page? = null
@@ -103,6 +105,9 @@ class NojumApp(val host: UiHost) : UiSurface {
         // v13.1.2 (occasion tap): a page opened from a dialog / bottom sheet goes ON TOP of it — the open sheets are put aside and
         // come back when this page is closed (unless the sheet itself was dismissed by the button that opened the page)
         if (dialogs.isNotEmpty()) { pg.underDialogs = ArrayList(dialogs); dialogs.clear() }
+        // v13.1.6: opened by a tap on a card (this frame or the last 400 ms) → the page grows out of that card's bounds
+        val r = Ui.tapRect
+        if (Ui.now - Ui.tapAt in 0L..400L && r[2] > 8f && r[3] > 8f && (r[2] < w - 1f || r[3] < h - 1f)) pg.origin = r.copyOf()
         pg.loading = true; pg.openedAt = Ui.now; pages += pg; Ui.frame(); onPageChange?.invoke()
     }
     /** Host hook: the page on top changed (sensors / location / bars follow it; replaces the old 1 Hz poll). */
@@ -206,10 +211,12 @@ class NojumApp(val host: UiHost) : UiSurface {
         if (!Motion.on("transition")) { trans.snap(1f); pages.forEach { it.anim.snap(it.anim.target) }; closing?.anim?.snap(closing!!.anim.target) }   // v13.1.2 «جابه‌جایی صفحه‌ها» off
         val t = trans.step().coerceIn(0f, 1f)
         if ((t < 1f || kotlin.math.abs(trans.value - 1f) > .003f || kotlin.math.abs(trans.vel) > .01f) && prev >= 0) { Ui.frame()
-            // M3 shared-axis X (RTL): outgoing fades out over the first 35 % while moving 30 dp, incoming fades in and travels 30 dp
+            // v13.1.6 tab crossfade + scale: the outgoing tab fades out over the first 35 % while shrinking to 96 % (about the screen
+            // centre); the incoming tab fades in IN PLACE (no translation, no scale → nothing on it moves after it appears)
             val outA = (1f - t / .35f).coerceIn(0f, 1f); val inA = ((t - .2f) / .8f).coerceIn(0f, 1f)
-            if (outA > 0f) screens[prev]?.let { p -> g.save(); g.alphaLayer(outA); g.translate(if (current > prev) 30f * t else -30f * t, 0f); p.draw(g); g.restore() }
-            g.save(); g.alphaLayer(inA); val tr = trans.value; g.translate(if (current > prev) -30f * (1 - tr) else 30f * (1 - tr), 0f); sv.draw(g); g.restore()
+            if (outA > 0f) screens[prev]?.let { p -> g.save(); g.alphaLayer(outA); val k = 1f - .04f * (t / .35f).coerceIn(0f, 1f)
+                g.translate(w / 2, h / 2); g.scale(k, k); g.translate(-w / 2, -h / 2); p.draw(g); g.restore() }
+            g.save(); g.alphaLayer(inA); sv.draw(g); g.restore()
         } else sv.draw(g)
         // top scrim so content fades under the status bar
         statusScrim(g)
@@ -217,8 +224,8 @@ class NojumApp(val host: UiHost) : UiSurface {
         val pt = top?.anim?.step()?.coerceIn(0f, 1f) ?: 0f
         if (top == null || pt < 1f) { g.save(); g.translate(nav.x, nav.y); nav.draw(g); g.restore() }
         closing?.let { c -> val ct = c.anim.step().coerceIn(0f, 1f)
-            if (ct <= 0.01f && c.anim.target == 0f) closing = null else { drawPage(g, c.sv, ct); Ui.frame() } }
-        if (top != null) { drawPage(g, top.sv, pt, under = top); if (pt < 1f) Ui.frame() }
+            if (ct <= 0.01f && c.anim.target == 0f) closing = null else { drawPage(g, c.sv, ct, origin = c.origin); Ui.frame() } }
+        if (top != null) { drawPage(g, top.sv, pt, under = top, origin = top.origin); if (pt < 1f) Ui.frame() }
         val list = ArrayList(dialogs)
         for (d in list) d.draw(g)
         drawToast(g)
@@ -259,15 +266,23 @@ class NojumApp(val host: UiHost) : UiSurface {
             e.restore() }
     }
     @Volatile private var pinnedK = 0f
-    private fun drawPage(g: G2, sv: ScrollView, t: Float, covered: Boolean = true, under: Page? = null) {
-        g.save(); g.alphaLayer(((t - .05f) / .6f).coerceIn(0f, 1f))
+    private fun drawPage(g: G2, sv: ScrollView, t: Float, covered: Boolean = true, under: Page? = null, origin: FloatArray? = null) {
+        g.save()
+        // v13.1.6 container transform (card → page): the page's container grows from the tapped card's bounds to the screen (corner
+        // 24 → 0 dp) while its content fades in. The content is drawn at its final place the whole time — revealed, never moved.
+        // Without an origin (opened from code / a menu) the page just fades in; there is no sideways slide any more.
+        if (origin != null && t < .999f) { val e = t.coerceIn(0f, 1f)
+            val x0 = origin[0] * (1f - e); val y0 = origin[1] * (1f - e)
+            val x1 = (origin[0] + origin[2]) + (w - origin[0] - origin[2]) * e; val y1 = (origin[1] + origin[3]) + (h - origin[1] - origin[3]) * e
+            g.clipRRect(x0, y0, x1 - x0, y1 - y0, 24f * (1f - e))
+            g.alphaLayer((e / .35f).coerceIn(0f, 1f))   // the container is opaque early; the content fades in under it
+        } else g.alphaLayer(((t - .05f) / .6f).coerceIn(0f, 1f))
         // v10: with the render-thread backdrop the page is transparent once nothing else is drawn beneath it (the
         // backdrop shows through); while a section or dialog is underneath it gets an opaque wash so nothing bleeds through.
         if (!SeasonFx.external) { g.rect(0f, 0f, w, h, C.a(Theme.BG, .92f)); bg.draw(g, w, h, sv.pos) }
         // v12.0.11 (bug 10): while a page slides in it gets the SAME backdrop the render thread shows once it settles (was a flat
         // Theme.BG wash → a visible colour jump at the end of every page-open in Classic Astro, whose backdrop is parchment / night sky)
         else if (covered || t < .999f) { bg.draw(g, w, h, sv.pos, fx = false) }   // particles stay on the render thread only (no shared state across threads) else backdropScroll = sv.pos
-        g.translate(-(1f - t) * 48f, 0f)
         under?.skel?.let { sk -> val k = 1f - ((Ui.now - under.skelGone) / 200f).coerceIn(0f, 1f)
             if (k <= 0f) under.skel = null else { sk.pos = sv.pos; ((sk.content as? Column)?.items?.firstOrNull())?.visible = false; g.save(); g.alphaLayer(k); sk.draw(g); g.restore(); Ui.frame() } }
         sv.draw(g); pinnedBar(g, sv); g.restore()

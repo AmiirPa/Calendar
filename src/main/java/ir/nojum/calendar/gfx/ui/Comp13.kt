@@ -53,10 +53,14 @@ class Tile(fixedH: Float, val fill: (() -> Int)? = null, val onTap: (() -> Unit)
         press.target = if (down) 1f else 0f; val p = if (Ui.lite && !down) { press.snap(press.target); press.target } else press.step()
         val r = radius * (1f - .3f * p.coerceIn(0f, 1.2f))
         val bg = fill?.invoke() ?: Theme.CARD
+        // v13.1.6 press feedback: the pressed tile settles at 97 % (fast spatial spring, ~200 ms, follows the finger both ways);
+        // none with reduce motion / battery saver / motion off (the state layer and corner morph still show the press)
+        val ps = if (p > .001f && Motion.effective() != Motion.OFF) 1f - .03f * p.coerceIn(0f, 1.15f) else 1f
+        g.save(); if (ps != 1f) { g.translate(w / 2, h / 2); g.scale(ps, ps); g.translate(-w / 2, -h / 2) }
         g.exact { e -> e.rrect(0f, 0f, w, h, r, bg) }
         g.save(); g.clipRRect(0f, 0f, w, h, r); paint(g, w, h); live?.invoke(g, w, h)
         if (p > .01f) g.exact { e -> e.rect(0f, 0f, w, h, C.a(if (C.lum(bg) > .4) 0xFF000000.toInt() else -1, .08f * p.coerceIn(0f, 1f))) }
-        g.restore()
+        g.restore(); g.restore()
     }
     override fun onTouch(e: TouchEvent): Boolean {
         if (onTap == null && tapAt == null) return false

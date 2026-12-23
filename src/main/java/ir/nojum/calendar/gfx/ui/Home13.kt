@@ -15,11 +15,12 @@ object Home13 {
     private var tileSeq = 0
     private fun w0(t: Tile) = t.w
     /** Cached tile: [paint] is rendered into a layer that changes with the minute, the palette and async-globe completions. */
-    private fun tile(h: Float, minuteKey: Boolean = true, fill: (() -> Int)? = null, onTap: (() -> Unit)? = null, paint: (G2, Float, Float) -> Unit): Tile {
+    /** [rollKey]: the tile draws a [Motion.rollText] countdown under that key — drawn live while it rolls, re-cached once after. */
+    private fun tile(h: Float, minuteKey: Boolean = true, fill: (() -> Int)? = null, onTap: (() -> Unit)? = null, rollKey: String? = null, paint: (G2, Float, Float) -> Unit): Tile {
         val id = tileSeq++
         return Tile(h, fill, onTap) { g, w, hh ->
-            if (!Ui.renderCache || Ui.inCache) { paint(g, w, hh); return@Tile }
-            val key = "gch$id|${w.toInt()}x${hh.toInt()}|${Theme.paletteKey}|${Theme.fontScale}|${Ui.cacheGen}|${if (minuteKey) Ui.now / 60_000L else 0}"
+            if (!Ui.renderCache || Ui.inCache || Motion.rolling(rollKey)) { paint(g, w, hh); return@Tile }
+            val key = "gch$id|${w.toInt()}x${hh.toInt()}|${Theme.paletteKey}|${Theme.fontScale}|${Ui.cacheGen}|${if (minuteKey) Ui.now / 60_000L else 0}|${Motion.rollStamp(rollKey)}"
             Ui.inCache = true
             try { g.cached(key, 0f, 0f, w, hh) { c -> paint(c, w, hh) } } finally { Ui.inCache = false }
         }
@@ -110,10 +111,10 @@ object Home13 {
         fun saadTile() = tile(92f, onTap = { openOr(app, "saad122", "سعد و نحس") }) { g, w, h -> val m = M3.c; val v = AstroDay.verdict(t)
             g.exact { e -> e.textFit("سعد و نحس", w - 16f, 26f, w - 32f, M3.T.LABEL_L, m.onSurfaceVariant, 1, 1, .7f)
                 e.textFit(v.label, w - 16f, 56f, w - 32f, M3.T.TITLE_L, v.color, 1, 2, .7f); e.textFit("مکارم: «${v.keyword}»", w - 16f, 78f, w - 32f, M3.T.LABEL_M, m.onSurfaceVariant, 1, 0, .7f) } }
-        fun prayerCard(withArc: Boolean) = tile(118f, onTap = { openOr(app, "prayer", "اوقات شرعی") }) { g, w, h -> val m = M3.c; val np = nextPrayer(app, t)
+        fun prayerCard(withArc: Boolean) = tile(118f, onTap = { openOr(app, "prayer", "اوقات شرعی") }, rollKey = "cd-head") { g, w, h -> val m = M3.c; val np = nextPrayer(app, t)
             g.exact { e -> e.textFit("اذان بعدی", w - 16f, 24f, w * .5f, M3.T.LABEL_L, m.onSurfaceVariant, 1, 1, .7f)
                 e.textFit("${CleanHome.shortPrayer7[np[0]]} ${minToFa(np[2])}", w - 16f, 58f, w * .55f, M3.T.HEADLINE_S, m.onSurface, 1, 2, .7f)
-                e.textFit(dur(np[1]) + " دیگر", w - 16f, 92f, w * .55f, M3.T.LABEL_L, m.primary, 1, 3, .7f)
+                Motion.rollText(e, "cd-head", dur(np[1]) + " دیگر", w - 16f, 92f, w * .55f, M3.T.LABEL_L, m.primary, 1, 3, .7f)   // v13.1.6 countdown roll
                 if (withArc) { val aw = w * .36f; arc(e, 16f, 30f, aw, 46f, t, CleanHome.nowMinutes(app), m.primary, C.a(m.onSurfaceVariant, .35f), false)
                     e.textFit("طلوع ${minToFa(t.sunrise)}", 16f + aw, 96f, aw * .5f, M3.T.LABEL_S, m.onSurfaceVariant, 1, 0, .7f)
                     e.textFit("غروب ${minToFa(t.sunset)}", 16f, 96f, aw * .5f, M3.T.LABEL_S, m.onSurfaceVariant, -1, 0, .7f) } }
@@ -209,7 +210,7 @@ object Home13 {
     }
 
     // ------------------------------------------------------------------ v13.1 prayer times: one row, next highlighted + wavy progress
-    private fun prayerRow(app: NojumApp, t: TodayInfo): Node { var wf = 0f; return tile(152f, onTap = { openOr(app, "prayer", "اوقات شرعی") }) { g, w, h ->
+    private fun prayerRow(app: NojumApp, t: TodayInfo): Node { var wf = 0f; return tile(152f, onTap = { openOr(app, "prayer", "اوقات شرعی") }, rollKey = "cd-row") { g, w, h ->
         val m = M3.c
         val today = DayCache.todayJdn(app.s, app.nowMs()); val nowMin = CleanHome.nowMinutes(app)
         val tomorrow = if (CleanHome.showTomorrow(app, t, nowMin)) DayCache.get(app.s, today + 1) else null
@@ -231,7 +232,7 @@ object Home13 {
             val room = w - 52f - tw - 12f - 16f
             val left = (if (d >= 60) "${Fa.d(d / 60)} ساعت و " else "") + "${Fa.d(d % 60)} دقیقه تا $name"
             val leftS = if (e.textWidth(left, M3.T.LABEL_L, 3) * .7f <= room) left else (if (d >= 60) "${Fa.d(d / 60)}:${Fa.d(String.format(java.util.Locale.US, "%02d", d % 60))}" else "${Fa.d(d % 60)} دقیقه") + " تا $name"
-            e.textFit(leftS, 16f, 30f, room, M3.T.LABEL_L, m.primary, -1, 3, .7f)
+            Motion.rollText(e, "cd-row", leftS, 16f, 30f, room, M3.T.LABEL_L, m.primary, -1, 3, .7f)   // v13.1.6 countdown roll
             wf = frac   // M3E wavy linear progress toward the next time: drawn by the live layer (flows while motion is on)
             val n = 7; val cw = (w - 16f) / n
             for (i in 0 until n) { val cx = w - 8f - cw * (i + .5f); val hot = i == ni
@@ -239,7 +240,9 @@ object Home13 {
                 e.textFit(CleanHome.shortPrayer7[i], cx, 92f, cw - 6f, M3.T.LABEL_M, if (hot) m.onPrimaryContainer else m.onSurfaceVariant, 0, 3, .7f)
                 e.textFit(minToFa(cells[i]), cx, 118f, cw - 6f, M3.T.TITLE_S, if (hot) m.onPrimaryContainer else m.onSurface, 0, if (hot) 1 else 3, .7f) }
         }
-    }.also { tl -> tl.live = { g, w, _ -> val ph = Motion.tick("home"); Paint13.wavy(g, 16f, 54f, w - 32f, wf, M3.c.primary, M3.c.secondaryContainer, phase = -ph * 3.2f * Motion.amp()) } } }
+    }.also { tl -> tl.live = { g, w, _ -> val ph = Motion.tick("home")
+        // v13.1.6 prayer progress fill: the fill glides (spring, ~320 ms) from empty to the elapsed share on first show and to each new value
+        Paint13.wavy(g, 16f, 54f, w - 32f, Motion.glide("prayer-fill", wf), M3.c.primary, M3.c.secondaryContainer, phase = -ph * 3.2f * Motion.amp()) } } }
 
     // ------------------------------------------------------------------ v13.1 Moon (photoreal, true phase)
     private fun moonTile(app: NojumApp, t: TodayInfo): Node = cachedTile("hmoon", 164f, { 0xFF0A0D14.toInt() }, { openOr(app, "moonring", "ماه") }) { g, w, h ->   // v13.1 perf: rasterised once a minute, not every frame

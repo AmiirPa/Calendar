@@ -50,7 +50,7 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
 
     companion object {
         /** Pager offset (dp, + = dragged right) and its settle spring; selection glide state survives the rebuild after a tap. */
-        private var off = 0f; private val snap = M3.Motion.stdSpatial(0f); private var settling = false; private var target = 0f
+        private var off = 0f; private val snap = Spring(0f, 450f, 2f * .9f * kotlin.math.sqrt(450f));   /* v13.1.6: velocity spring, ζ .9, settles in ~220 ms */ private var settling = false; private var target = 0f
         private var selFrom = 0; private var selTo = 0; private val selK = M3.Motion.spatial(1f)
         private val phaseCache = java.util.concurrent.ConcurrentHashMap<String, Map<Int, Int>>()
         private val phasePending = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -76,6 +76,7 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
     }
 
     override fun draw(g: G2) {
+        if (settling && Motion.effective() == Motion.OFF) snap.snap(target)   // v13.1.6: no settle animation with motion off / reduce motion / saver
         if (settling) { snap.target = target; off = snap.step()
             if (abs(off - target) < .6f && abs(snap.vel) < 5f) { settling = false
                 // review 2-L1: draw this frame normally (no blank frame) and switch the month right after it

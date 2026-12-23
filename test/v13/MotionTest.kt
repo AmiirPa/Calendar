@@ -19,5 +19,16 @@ fun main() {
     Ui.saver = true; ck("battery saver", !Motion.on("home") && !Motion.live("weather")); Ui.saver = false
     ck("count-up starts low", Motion.countUp("t", 30, 1) < 30); Ui.now += 800L; ck("count-up reaches target after 700 ms", Motion.countUp("t", 30, 1) == 30)
     kv.put("motion.area.enter", false); cfg(); ck("count-up off with «enter» off", Motion.countUp("u", 17) == 17)
+    // v13.1.6 glide (spring, interruptible) and countdown roll — with a real epoch clock (a Float clock froze the glide before)
+    kv.put("motion.area.enter", true); cfg(); Ui.now = 1_795_069_800_000L
+    run { var v = Motion.glide("g", 1f); var n = 0; var settledAt = -1
+        while (n < 40) { Ui.now += 16; Ui.needFrame = false; v = Motion.glide("g", 1f); n++; if (settledAt < 0 && kotlin.math.abs(v - 1f) < .01f) settledAt = n * 16 }
+        ck("glide moves on an epoch clock and settles within 350 ms (${settledAt} ms)", settledAt in 120..350)
+        Ui.now += 16; Ui.needFrame = false; Motion.glide("g", 1f); ck("settled glide asks no frames", !Ui.needFrame)
+        Motion.glide("g", 0f); Ui.now += 48; val mid = Motion.glide("g", 0f); Ui.now += 16; val mid2 = Motion.glide("g", .5f)
+        ck("glide is interruptible (continues from where it is)", mid in .05f..0.99f && kotlin.math.abs(mid2 - mid) < .2f) }
+    ck("roll: first show does not roll", Motion.rollNote("cd", "۵ دقیقه") >= 1f)
+    ck("roll: a new value rolls", Motion.rollNote("cd", "۴ دقیقه") < 1f); Ui.now += 360; ck("roll: settled after ~340 ms", Motion.rollNote("cd", "۴ دقیقه") >= 1f)
+    Ui.reduceMotion = true; ck("roll / glide off with reduce motion", Motion.rollNote("cd", "۳ دقیقه") >= 1f && Motion.glide("g2", 1f) == 1f); Ui.reduceMotion = false
     println(if (fail == 0) "MOTION TEST PASS" else "MOTION TEST FAIL ($fail)"); if (fail != 0) System.exit(1)
 }

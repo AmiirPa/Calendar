@@ -63,18 +63,52 @@ object Motion {
     }
 
     // ---------------------------------------------------------------- v13.1.6 glide (critically damped spring, ~320 ms, interruptible)
-    private val glides = HashMap<String, FloatArray>()   // key → [value, velocity, lastFrameMs]
-    /** The value of [key] gliding toward [target] (first show glides in from 0); [target] at once when «enter» motion is off.
-     *  A new target mid-flight continues from the current value and velocity (interruptible). Asks for frames only while moving. */
+    private class Glide(var v: Float, var vel: Float, var lastMs: Long)
+    private val glides = HashMap<String, Glide>()
+    /** The value of [key] gliding toward [target] (first show glides in from [from]); [target] at once when «enter» motion is off.
+     *  A new target mid-flight continues from the current value and velocity (interruptible). Asks for frames only while moving.
+     *  13.1.6 fix: the frame time is kept as Long ms — as a Float an epoch-ms value only resolves ~131 s, so dt was 0 and the
+     *  glide stalled while still asking for frames. */
     fun glide(key: String, target: Float, from: Float = 0f): Float {
-        if (!on("enter")) return target
-        val st = glides.getOrPut(key) { floatArrayOf(from, 0f, Ui.now.toFloat()) }
-        val dt = ((Ui.now - st[2]) / 1000f).coerceIn(0f, .05f); st[2] = Ui.now.toFloat()
-        val w0 = 18f   // ω for ~320 ms settle
-        val x = st[0] - target; val a = -w0 * w0 * x - 2f * w0 * st[1]
-        st[1] += a * dt; st[0] += st[1] * dt
-        if (kotlin.math.abs(st[0] - target) < .001f && kotlin.math.abs(st[1]) < .01f) { st[0] = target; st[1] = 0f } else Ui.frame()
-        return st[0]
+        if (!on("enter")) { glides.remove(key); return target }
+        val st = glides.getOrPut(key) { Glide(from, 0f, Ui.now) }
+        val dt = ((Ui.now - st.lastMs) / 1000f).coerceIn(0f, .032f); st.lastMs = Ui.now
+        val w0 = 24f   // ω: critically damped, within 1 % after ≈ 280–300 ms
+        // two half steps (semi-implicit Euler) keep the spring stable at long frames
+        repeat(2) { val h = dt / 2f; val x = st.v - target; val a = -w0 * w0 * x - 2f * w0 * st.vel; st.vel += a * h; st.v += st.vel * h }
+        if (abs(st.v - target) < .001f && abs(st.vel) < .01f) { st.v = target; st.vel = 0f } else Ui.frame()
+        return st.v
+    }
+
+    // ---------------------------------------------------------------- v13.1.6 countdown roll (critically damped, ~300 ms, interruptible)
+    private class Roll(var cur: String, var prev: String, var at: Long)
+    private val rolls = HashMap<String, Roll>()
+    private const val ROLL_W = 20f   // ω: 1 − (1 + ωt)·e^(−ωt) reaches 99 % at ≈ 330 ms
+    private fun rollOf(key: String, text: String): Roll {
+        val r = rolls.getOrPut(key) { Roll(text, text, Long.MIN_VALUE / 2) }   // first show: no roll
+        if (r.cur != text) { r.prev = r.cur; r.cur = text; r.at = Ui.now }       // a new value mid-roll starts over from the shown text
+        return r
+    }
+    /** Roll progress 0..1 of [key] (1 = settled); 1 at once when «enter» motion is off (reduce motion, battery saver, motion off). */
+    fun rollK(key: String): Float { val r = rolls[key] ?: return 1f; if (!on("enter")) return 1f
+        val t = (Ui.now - r.at) / 1000f; if (t >= .34f) return 1f
+        return (1f - (1f + ROLL_W * t) * exp(-ROLL_W * t)).coerceIn(0f, 1f) }
+    /** Registers [text] as [key]'s value (starting a roll when it changed) and returns the roll progress. */
+    fun rollNote(key: String, text: String): Float { rollOf(key, text); return rollK(key) }
+    fun rolling(key: String?): Boolean = key != null && rollK(key) < 1f
+    /** Changes whenever [key]'s value changes (part of a cached tile's key, so the settled frame is re-rasterised once). */
+    fun rollStamp(key: String?): Long = if (key == null) 0L else rolls[key]?.at ?: 0L
+    /** Draws [text] (a countdown line) — when it changed, the old line rolls up and out while the new one rolls in from below,
+     *  clipped to the line box (textFit arguments). Asks for frames only while rolling. */
+    fun rollText(e: G2, key: String, text: String, x: Float, y: Float, maxW: Float, size: Float, color: Int, align: Int, weight: Int, minK: Float) {
+        val k = rollNote(key, text); val r = rolls[key]!!
+        if (k >= 1f) { e.textFit(text, x, y, maxW, size, color, align, weight, minK); return }
+        Ui.frame()
+        val lh = size * 1.25f; val x0 = when (align) { 1 -> x - maxW; 0 -> x - maxW / 2; else -> x }
+        e.save(); e.clipRect(x0 - 2f, y - lh / 2, maxW + 4f, lh)
+        e.save(); e.alphaLayer(1f - k); e.textFit(r.prev, x, y - lh * k, maxW, size, color, align, weight, minK); e.restore()
+        e.save(); e.alphaLayer(k); e.textFit(text, x, y + lh * (1f - k), maxW, size, color, align, weight, minK); e.restore()
+        e.restore()
     }
 
     // ---------------------------------------------------------------- twinkling stars (deterministic positions, alpha per phase)

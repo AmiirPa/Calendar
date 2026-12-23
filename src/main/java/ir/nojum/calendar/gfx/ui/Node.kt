@@ -24,6 +24,8 @@ object Ui {
     /** A clock face wants one redraw at the next second boundary (honoured in lite mode too, unlike [ambient]). */
     var needSecond = false
     var lastTouch = 0L
+    /** v13.1.6: screen bounds (x, y, w, h dp) of the node the last tap ended on and when ([Ui.now]) — origin of a page's container transform. */
+    @JvmStatic val tapRect = FloatArray(4); @JvmStatic var tapAt = Long.MIN_VALUE / 2
     /** Current scroll velocity of the active scroll view (dp/s); heavy decor may simplify while it is high. */
     @JvmStatic var scrollVel = 0f
     /** A child that pans (planetarium, maps) sets this while the finger is down so scroll containers don't steal the drag. */
@@ -228,6 +230,8 @@ class TouchRouter(val root: () -> Node) {
                         }
                     }
                 }
+                // v13.1.6 container transform: the bounds (screen dp) of the node a tap ends on (recorded before its onTap runs) — a page it opens grows out of it
+                if (e.type == Ev.UP && t.node !is ScrollView) { Ui.tapRect[0] = t.ox; Ui.tapRect[1] = t.oy; Ui.tapRect[2] = t.node.w; Ui.tapRect[3] = t.node.h; Ui.tapAt = Ui.now }
                 t.node.onTouch(TouchEvent(e.type, e.x - t.ox, e.y - t.oy, e.time))
                 if (e.type == Ev.UP || e.type == Ev.CANCEL) { if (t.node !is ScrollView && e.type == Ev.UP) Ui.cacheGen++; target = null; Ui.pointerDown = false }
                 Ui.frame()

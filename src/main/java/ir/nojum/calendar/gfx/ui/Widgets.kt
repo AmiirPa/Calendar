@@ -82,7 +82,11 @@ open class Custom(var fixedH: Float, val onTap: (() -> Unit)? = null, val painte
     /** Tap with local coordinates (for grids drawn inside one Custom). */
     var onTapAt: ((Float, Float) -> Unit)? = null
     override fun measure(width: Float): Float { w = width; h = fixedH; return h }
-    override fun draw(g: G2) { pressed = approach(pressed, if (down) 1f else 0f, 18f); g.setFit(-6f, w + 6f); try { painter(g, w, h) } catch (t: Throwable) { Ui.onPaintError?.invoke(t) } finally { g.setFit(Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY) } }
+    override fun draw(g: G2) { pressed = approach(pressed, if (down) 1f else 0f, 18f); g.setFit(-6f, w + 6f)
+        // v13.1.6 press feedback 0.97 for tappable custom tiles (h ≤ 400 dp: not for full-width canvases such as maps)
+        val ps = if (pressed > .001f && onTap != null && h <= 400f && Motion.effective() != Motion.OFF) 1f - .03f * pressed else 1f
+        g.save(); if (ps != 1f) { g.translate(w / 2, h / 2); g.scale(ps, ps); g.translate(-w / 2, -h / 2) }
+        try { painter(g, w, h) } catch (t: Throwable) { Ui.onPaintError?.invoke(t) } finally { g.restore(); g.setFit(Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY) } }
     override fun onTouch(e: TouchEvent): Boolean {
         if (onTap == null && onTapAt == null) return false
         when (e.type) { Ev.DOWN -> down = true; Ev.UP -> { if (down && hit(e.x, e.y)) { Ui.haptic(); onTap?.invoke(); onTapAt?.invoke(e.x, e.y) }; down = false }; Ev.CANCEL -> down = false; else -> {} }
@@ -291,6 +295,8 @@ open class GlassCard(val content: Node?, var pad: Float = 16f, var radius: Float
         g.save()
         if (Theme.clean) {   // v13 M3E: pressed card morphs to a smaller corner and gets an onSurface state layer (no scale, no shadow)
             val r = minOf(radius, 24f) * (1f - .3f * press)   // v13.1: 24 dp cards (16 dp for small tiles via [radius]); no multiplier
+            // v13.1.6 press feedback 0.97 (only a tappable card; none with reduce motion / saver / motion off)
+            if (press > .001f && onTap != null && Motion.effective() != Motion.OFF) { val s = 1f - .03f * press; g.translate(w / 2, h / 2); g.scale(s, s); g.translate(-w / 2, -h / 2) }
             clean(g, 0f, 0f, w, h, r)
             if (press > .01f) g.exact { e -> e.rrect(0f, 0f, w, h, r, C.a(Theme.TEXT, .10f * press)) }
             drawContent(g); g.restore(); return
@@ -982,9 +988,14 @@ class Dialog(val title: String, val body: Node, val buttons: List<Pair<String, (
     override fun measure(width: Float): Float { w = width; cw = if (sheet) width else min(width - 40f, if (Theme.clean) 360f else 380f); ch = col.measure(cw - (if (Theme.clean) 48f else 40f)) + (if (Theme.clean) 48f else 40f) + (if (sheet) 24f else 0f); col.x = (width - cw) / 2 + (if (Theme.clean) 24f else 20f); return h }
     fun dismiss() { closing = true; appear.target = 0f; Ui.frame() }
     override fun draw(g: G2) {
-        appear.target = if (closing) 0f else 1f; val a = appear.step().coerceIn(0f, 1.1f)
+        // v13.1.6 day-sheet spring: a bottom sheet rises on a near-critically damped spring (380 / ζ .85 → settles in ~250 ms, a hint
+        // of overshoot); the centred dialog keeps its own. Motion off / reduce motion / battery saver → no animation at all.
+        if (sheet) { appear.stiffness = 380f; appear.damping = 33f }
+        appear.target = if (closing) 0f else 1f
+        if (Motion.effective() == Motion.OFF) appear.snap(appear.target)
+        val a = appear.step().coerceIn(0f, 1.1f)
         if (closing && a < 0.02f) { onClosed?.invoke(); return }
-        if (!dragging && drag != 0f) { back.target = 0f; drag = back.step(); if (abs(drag) < .5f && abs(back.vel) < 1f) drag = 0f; Ui.frame() }
+        if (!dragging && drag != 0f) { back.target = 0f; drag = if (Motion.effective() == Motion.OFF) 0f else back.step(); if (abs(drag) < .5f && abs(back.vel) < 1f) drag = 0f; Ui.frame() }
         val dimA = a.coerceIn(0f, 1f) * (if (sheet && drag > 0f) (1f - drag / maxOf(1f, ch)).coerceIn(0f, 1f) else 1f)
         g.exact { e -> e.rect(0f, 0f, w, h, C.a(if (Theme.clean) 0x52000000 else if (Theme.isLight) 0x8C1A1D3D.toInt() else 0xB3000000.toInt(), dimA)) }
         if (sheet) {
@@ -1008,14 +1019,16 @@ class Dialog(val title: String, val body: Node, val buttons: List<Pair<String, (
         if (dy > 10f && abs(dy) > abs(dx) && dy0 >= top && dy0 < top + 48f) { dragging = true; return true }
         return false
     }
-    private var dx0 = 0f
-    override fun preDown(e: TouchEvent) { dx0 = e.x; dy0 = e.y; dragging = false }
+    private var dx0 = 0f; private var vy = 0f; private var lastY = 0f; private var lastT = 0L
+    override fun preDown(e: TouchEvent) { dx0 = e.x; dy0 = e.y; dragging = false; vy = 0f; lastY = e.y; lastT = e.time }
     override fun onTouch(e: TouchEvent): Boolean {
         if (sheet && (dragging || (e.type == Ev.DOWN && e.y >= h - ch && e.y < h - ch + 48f))) {
             when (e.type) {
-                Ev.DOWN -> { dy0 = e.y; dragging = true }
-                Ev.MOVE -> { drag = (e.y - dy0).coerceAtLeast(0f); Ui.frame() }
-                Ev.UP, Ev.CANCEL -> { dragging = false; if (drag > ch * .3f) { Ui.haptic(); dismiss() } else { back.snap(drag); back.target = 0f }; Ui.frame() }
+                Ev.DOWN -> { dy0 = e.y; dragging = true; vy = 0f; lastY = e.y; lastT = e.time }
+                Ev.MOVE -> { drag = (e.y - dy0).coerceAtLeast(0f)
+                    val dt = maxOf(1L, e.time - lastT); vy = .7f * vy + .3f * ((e.y - lastY) / dt * 1000f); lastY = e.y; lastT = e.time; Ui.frame() }
+                // v13.1.6: the release velocity decides too (a quick flick down closes it) and carries into the spring back
+                Ev.UP, Ev.CANCEL -> { dragging = false; if (drag > ch * .3f || (vy > 900f && drag > 12f)) { Ui.haptic(); dismiss() } else { back.snap(drag); back.vel = vy.coerceIn(-4000f, 4000f); back.target = 0f }; Ui.frame() }
             }
             return true
         }
