@@ -21,7 +21,8 @@ object WStyle {
     val SIZES = listOf("کوچک", "معمولی", "بزرگ", "خیلی بزرگ")
     val ALIGNS = listOf("راست", "وسط", "چپ")
     val TAPS = listOf("باز کردن برنامه", "تقویم ماه", "اوقات شرعی", "هیچ")
-    val SWATCHES = intArrayOf(0xFF3446B4.toInt(), 0xFF1E9BE0.toInt(), 0xFF00897B.toInt(), 0xFF2E7D32.toInt(), 0xFFF9A825.toInt(), 0xFFEF6C00.toInt(),
+    val SWATCHES = intArrayOf(M3.Min.ACCENT_L,   // first swatch = the minimal accent (default custom colour)
+        0xFF1E9BE0.toInt(), 0xFF00897B.toInt(), 0xFF2E7D32.toInt(), 0xFFF9A825.toInt(), 0xFFEF6C00.toInt(),
         0xFFC62828.toInt(), 0xFFAD1457.toInt(), 0xFF6A1B9A.toInt(), 0xFF37474F.toInt(), 0xFF000000.toInt(), 0xFFFFFFFF.toInt())
 
     fun bg(s: Settings) = s.kv.bool("widget.bg", true)

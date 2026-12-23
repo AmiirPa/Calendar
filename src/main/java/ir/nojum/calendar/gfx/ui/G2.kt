@@ -16,12 +16,17 @@ interface G2 {
     fun rect(x: Float, y: Float, w: Float, h: Float, color: Int)
     fun rrect(x: Float, y: Float, w: Float, h: Float, r: Float, color: Int)
     fun strokeRRect(x: Float, y: Float, w: Float, h: Float, r: Float, sw: Float, color: Int)
-    /** Linear gradient fill of a rounded rect, gradient from (x0,y0) to (x1,y1) with evenly spaced [colors] (or [stops]). */
-    fun gradRRect(x: Float, y: Float, w: Float, h: Float, r: Float, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray, stops: FloatArray? = null)
-    /** Linear-gradient stroke (used for glass card borders). */
-    fun gradStrokeRRect(x: Float, y: Float, w: Float, h: Float, r: Float, sw: Float, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray)
-    /** Radial gradient filled circle centred at (cx,cy). */
-    fun radial(cx: Float, cy: Float, r: Float, colors: IntArray, stops: FloatArray? = null)
+    /** Former linear-gradient fill. Minimal look: no backend draws a gradient — the rect is filled with ONE colour, the ramp's
+     *  middle ([Flat.mid]). Kept as an entry point so the many data painters that pass a ramp need no special case. */
+    fun gradRRect(x: Float, y: Float, w: Float, h: Float, r: Float, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray, stops: FloatArray? = null) {
+        if (w > 0f && h > 0f && colors.isNotEmpty()) rrect(x, y, w, h, r, Flat.mid(colors, stops)) }
+    /** Former gradient stroke → a one-colour hairline in the ramp's middle colour. */
+    fun gradStrokeRRect(x: Float, y: Float, w: Float, h: Float, r: Float, sw: Float, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray) {
+        if (colors.isNotEmpty()) strokeRRect(x, y, w, h, r, sw, Flat.mid(colors, null)) }
+    /** Former radial gradient. Minimal look: a translucent halo / glow is not drawn at all; an opaque body (sphere shading, a disc
+     *  that fades at its rim) becomes a flat disc in its centre colour, out to where the ramp falls below half opacity. */
+    fun radial(cx: Float, cy: Float, r: Float, colors: IntArray, stops: FloatArray? = null) {
+        if (r <= 0f || colors.isEmpty()) return; val rr = Flat.body(colors, stops); if (rr > 0f) circle(cx, cy, r * rr, colors[0]) }
     /** Former soft drop shadow / outer glow: the minimal look draws no shadows and no glows, so this paints nothing on every backend
      *  (kept as a no-op so data painters that once asked for a halo need no special case). */
     fun shadowRRect(x: Float, y: Float, w: Float, h: Float, r: Float, blur: Float, color: Int, dy: Float = 0f) {}
@@ -287,4 +292,23 @@ object PlanetGlyph {
             else -> g.circle(cx, cy, r * .5f, c)
         }
     }
+}
+
+/** Minimal look: how the former gradient entry points of [G2] collapse to one flat colour (no backend has a gradient primitive). */
+object Flat {
+    private fun at(c: IntArray, s: FloatArray?, i: Int): Float = s?.getOrNull(i) ?: if (c.size == 1) 0f else i.toFloat() / (c.size - 1)
+    /** The ramp's colour at t = .5 (straight interpolation between the two stops around it, alpha included). */
+    fun mid(c: IntArray, s: FloatArray?): Int {
+        if (c.size == 1) return c[0]
+        for (i in 0 until c.size - 1) { val a = at(c, s, i); val b = at(c, s, i + 1)
+            if (.5f in a..b) { val t = if (b > a) (.5f - a) / (b - a) else 0f; return mix(c[i], c[i + 1], t) } }
+        return c[c.size / 2] }
+    /** Radius fraction of an opaque body (first stop alpha ≥ 0xC0) up to where the ramp falls below half its opacity; 0 = a glow (skip). */
+    fun body(c: IntArray, s: FloatArray?): Float {
+        val a0 = c[0] ushr 24; if (a0 < 0xC0) return 0f
+        for (i in 1 until c.size) if ((c[i] ushr 24) < a0 / 2) { val a = at(c, s, i - 1); val b = at(c, s, i); return ((a + b) / 2).coerceIn(.05f, 1f) }
+        return 1f }
+    private fun mix(x: Int, y: Int, t: Float): Int {
+        fun ch(sh: Int) = (((x ushr sh) and 255) + (((y ushr sh) and 255) - ((x ushr sh) and 255)) * t).toInt().coerceIn(0, 255)
+        return (ch(24) shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0) }
 }

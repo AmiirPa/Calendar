@@ -3,12 +3,8 @@ package ir.nojum.calendar.gfx.ui
 import kotlin.math.*
 
 /**
- * v13.1.4 crisp weather art (replaces the blurred radial-puff clouds). Everything is hard-edged vector geometry:
- *  - a cumulus is a union of circles plus a flat rounded base, each piece filled with the SAME absolute linear gradient (light top →
- *    shaded base) so the union reads as one body, with a sharp offset shadow underneath (no blur, no feathered alpha);
- *  - sun = gradient disc + rounded rays; moon = true crescent path (two circle arcs);
- *  - precipitation, hail, bolt, fog bars, wind streaks and haze are plain strokes / discs.
- * One drawing for every WMO condition, day and night ([key] maps the WMO code / conv icon keys).
+ * Weather icons, minimal look: one drawing per WMO condition, day and night ([key] maps the WMO code / conv icon keys), drawn as
+ * single-colour line icons ([lineCloud], [lineSun], [lineMoon] + strokes for rain, snow, bolt, fog, wind, haze). No fills, no gradients.
  */
 object WxArt {
     // ---------------------------------------------------------------- condition keys
@@ -31,9 +27,6 @@ object WxArt {
         k.startsWith("snow") -> SNOW; k == "showers_heavy" || k == "rain_heavy" -> HEAVY_RAIN; k.startsWith("showers") -> SHOWERS
         k == "drizzle_heavy" || k.startsWith("rain") -> RAIN; k.startsWith("drizzle") -> DRIZZLE; k == "wind" -> WIND; k == "haze" || k == "dust" -> HAZE
         else -> CLOUDY } }
-    /** 0 = open sky … 1 = sky fully covered (drives the scene: no sun disc above .8). */
-    fun cover(k: String): Float = when (k) { CLEAR, WIND, HAZE -> 0f; MOSTLY_CLEAR -> .2f; PARTLY -> .45f; SHOWERS -> .6f; CLOUDY -> .75f; else -> 1f }
-    fun showsSun(k: String) = k == CLEAR || k == MOSTLY_CLEAR || k == PARTLY || k == SHOWERS || k == WIND || k == HAZE
 
     // ---------------------------------------------------------------- geometry helpers
     private const val KAPPA = .5522848f
@@ -48,89 +41,68 @@ object WxArt {
             p.cubicTo(x0 - t * r * sin(s).toFloat(), y0 + t * r * cos(s).toFloat(), x3 + t * r * sin(e).toFloat(), y3 - t * r * cos(e).toFloat(), x3, y3) }
     }
 
-    /** Cumulus pieces for a cloud of width [w] centred at ([cx],[cy]): (cx, cy, r) circles + the base pill. */
-    private fun pieces(cx: Float, cy: Float, w: Float): FloatArray = floatArrayOf(
-        cx - w * .26f, cy + w * .02f, w * .19f,
-        cx - w * .02f, cy - w * .10f, w * .26f,
-        cx + w * .25f, cy + w * .03f, w * .18f,
-        cx + w * .10f, cy - w * .02f, w * .20f)
-    /** One crisp cumulus. [top]/[base] are the lit and shaded colours; [shadow] draws a hard offset shadow under it. */
-    fun cloud(g: G2, cx: Float, cy: Float, w: Float, top: Int, base: Int, shadow: Boolean = true, alpha: Float = 1f) {
-        if (w < 4f) return
-        val pc = pieces(cx, cy, w); val y0 = cy - w * .36f; val y1 = cy + w * .22f
-        val bx = cx - w * .45f; val bw = w * .9f; val by = cy + w * .0f; val bh = w * .22f
-        if (alpha < .999f) { g.save(); g.alphaLayer(alpha) }
-        if (shadow) { val sc = C.a(0xFF0B1230.toInt(), .16f); val dy = w * .05f
-            val sp = Path2(); var i = 0; while (i < pc.size) { circlePath(sp, pc[i], pc[i + 1] + dy, pc[i + 2]); i += 3 }
-            g.fillPath(sp, sc); g.rrect(bx, by + dy, bw, bh, bh / 2, sc) }
-        val cols = intArrayOf(top, C.mix(top, base, .45f), base); val st = floatArrayOf(0f, .55f, 1f)
-        var i = 0; while (i < pc.size) { val x = pc[i]; val y = pc[i + 1]; val r = pc[i + 2]
-            g.gradRRect(x - r, y - r, r * 2, r * 2, r, 0f, y0, 0f, y1, cols, st); i += 3 }
-        g.gradRRect(bx, by, bw, bh, bh / 2, 0f, y0, 0f, y1, cols, st)
-        if (alpha < .999f) g.restore()
+    // ---------------------------------------------------------------- minimal line icons (one colour, no fills, no gradients)
+    /** Ink for a weather icon on the app / widget surface: secondary text grey of the minimal palette. */
+    fun ink(dark: Boolean): Int = if (dark) M3.Min.INK2_D else M3.Min.INK2_L
+    /** Outline cloud (Material «cloud» geometry, 24 × 16 grid) of width [w] centred at ([cx],[cy]). */
+    fun lineCloud(g: G2, cx: Float, cy: Float, w: Float, sw: Float, c: Int) {
+        val k = w / 24f
+        fun x(v: Float) = cx + (v - 12f) * k
+        fun y(v: Float) = cy + (v - 12f) * k
+        val p = Path2().moveTo(x(19.35f), y(10.04f)).cubicTo(x(18.67f), y(6.59f), x(15.64f), y(4f), x(12f), y(4f))
+            .cubicTo(x(9.11f), y(4f), x(6.6f), y(5.64f), x(5.35f), y(8.04f)).cubicTo(x(2.34f), y(8.36f), x(0f), y(10.91f), x(0f), y(14f))
+            .cubicTo(x(0f), y(17.31f), x(2.69f), y(20f), x(6f), y(20f)).lineTo(x(19f), y(20f))
+            .cubicTo(x(21.76f), y(20f), x(24f), y(17.76f), x(24f), y(15f)).cubicTo(x(24f), y(12.36f), x(21.95f), y(10.22f), x(19.35f), y(10.04f)).close()
+        g.strokePath(p, sw, c)
     }
-
-    fun sun(g: G2, cx: Float, cy: Float, r: Float, rot: Float = 0f, rays: Boolean = true) {
-        if (rays) for (i in 0 until 8) { val a = (i * PI / 4 + rot * PI / 180).toFloat()
-            g.line(cx + cos(a) * r * 1.38f, cy + sin(a) * r * 1.38f, cx + cos(a) * r * 1.78f, cy + sin(a) * r * 1.78f, max(1.4f, r * .2f), 0xFFFFB31A.toInt()) }
-        g.gradRRect(cx - r, cy - r, r * 2, r * 2, r, cx - r * .6f, cy - r, cx + r * .6f, cy + r, intArrayOf(0xFFFFE27A.toInt(), 0xFFFFC233.toInt(), 0xFFFF9E1B.toInt()), floatArrayOf(0f, .5f, 1f))
+    /** Outline sun; [partial] leaves out the lower-left quarter (where a cloud sits in front of it). */
+    fun lineSun(g: G2, cx: Float, cy: Float, r: Float, sw: Float, c: Int, partial: Boolean = false) {
+        if (partial) g.strokeArc(cx, cy, r, 180f, 270f, sw, c) else g.strokeCircle(cx, cy, r, sw, c)
+        for (i in 0 until 8) { if (partial && (i == 2 || i == 3 || i == 4)) continue; val a = (i * PI / 4).toFloat()
+            g.line(cx + cos(a) * r * 1.45f, cy + sin(a) * r * 1.45f, cx + cos(a) * r * 1.85f, cy + sin(a) * r * 1.85f, sw, c) }
     }
-    /** Waxing-crescent style Moon as a true crescent path (no dark disc pasted on the sky). */
-    fun moon(g: G2, cx: Float, cy: Float, r: Float) {
-        // inner circle (centre offset d at angle −35°, radius r2) cut out of the disc
+    /** Outline crescent Moon. */
+    fun lineMoon(g: G2, cx: Float, cy: Float, r: Float, sw: Float, c: Int) {
         val ang = -35.0 * PI / 180; val d = r * .52f; val r2 = r * .86f
         val ix = cx + d * cos(ang).toFloat(); val iy = cy + d * sin(ang).toFloat()
-        // intersection angles of the two circles, seen from each centre
         val a = acos(((d * d + r * r - r2 * r2) / (2 * d * r)).toDouble().coerceIn(-1.0, 1.0)); val b = acos(((d * d + r2 * r2 - r * r) / (2 * d * r2)).toDouble().coerceIn(-1.0, 1.0))
         val p = Path2(); val s0 = ang + a
         p.moveTo(cx + r * cos(s0).toFloat(), cy + r * sin(s0).toFloat())
-        arc(p, cx, cy, r, s0, ang - a + 2 * PI)                       // outer rim, the long way round
-        arc(p, ix, iy, r2, ang + PI + b, ang + PI - b)   // inner rim back through the side facing the disc centre
-        p.close()
-        g.fillPath(p, 0xFFF3EBC6.toInt())
-        // crisp craters on the lit limb
-        g.circle(cx - r * .45f, cy + r * .25f, r * .11f, 0x22806A30); g.circle(cx - r * .2f, cy + r * .58f, r * .08f, 0x22806A30)
+        arc(p, cx, cy, r, s0, ang - a + 2 * PI); arc(p, ix, iy, r2, ang + PI + b, ang + PI - b); p.close()
+        g.strokePath(p, sw, c)
     }
-    private fun star(g: G2, x: Float, y: Float, r: Float, c: Int) { val p = Path2().moveTo(x, y - r).quadTo(x, y, x + r, y).quadTo(x, y, x, y + r).quadTo(x, y, x - r, y).quadTo(x, y, x, y - r).close(); g.fillPath(p, c) }
 
-    private fun drops(g: G2, cx: Float, y: Float, s: Float, n: Int, c: Int) { for (i in 0 until n) { val x = cx - s * .24f + i * (s * .48f / max(1, n - 1)); val yy = y + (i % 2) * s * .07f
-        g.line(x + s * .035f, yy, x - s * .035f, yy + s * .15f, max(1.6f, s * .045f), c) } }
-    private fun flakes(g: G2, cx: Float, y: Float, s: Float, n: Int, c: Int) { for (i in 0 until n) { val x = cx - s * .22f + i * (s * .44f / max(1, n - 1)); val yy = y + s * .05f + (i % 2) * s * .1f; val r = s * .055f
-        for (k in 0 until 3) { val a = (k * PI / 3).toFloat(); g.line(x - cos(a) * r, yy - sin(a) * r, x + cos(a) * r, yy + sin(a) * r, max(1.1f, s * .022f), c) } } }
-    private fun bolt(g: G2, cx: Float, y: Float, s: Float) {
-        val p = Path2().moveTo(cx + s * .06f, y).lineTo(cx - s * .1f, y + s * .2f).lineTo(cx + s * .01f, y + s * .2f).lineTo(cx - s * .07f, y + s * .38f).lineTo(cx + s * .14f, y + s * .13f).lineTo(cx + s * .02f, y + s * .13f).lineTo(cx + s * .1f, y).close()
-        g.fillPath(p, 0xFFFFC21A.toInt()) }
-
-    /** The icon for [key] (an art key, a conv icon key or a «…_night» key) in a box of size [s] centred at ([cx],[cy]). */
-    fun icon(g: G2, key0: String, cx: Float, cy: Float, s: Float, night: Boolean = key0.endsWith("_night"), dark: Boolean = true) {
+    /** The icon for [key] (an art key, a conv icon key or a «…_night» key) in a box of size [s] centred at ([cx],[cy]).
+     *  Minimal look: a single-colour line drawing ([color], default the secondary ink for [dark]). */
+    fun icon(g: G2, key0: String, cx: Float, cy: Float, s: Float, night: Boolean = key0.endsWith("_night"), dark: Boolean = true, color: Int = 0) {
         val k = if (key0 in ALL) key0 else keyOfIcon(key0)
-        val wTop = if (dark) 0xFFFFFFFF.toInt() else 0xFFEEF2F8.toInt(); val wBase = if (dark) 0xFFC9D2E3.toInt() else 0xFF94A1BA.toInt()
-        val gTop = 0xFFB7BFCF.toInt(); val gBase = 0xFF6E778C.toInt(); val dTop = 0xFF8E97AB.toInt(); val dBase = 0xFF4A5164.toInt()
-        val rain = 0xFF3D9BFF.toInt(); val snowC = if (dark) 0xFFFFFFFF.toInt() else 0xFF7FA7D9.toInt()
-        fun body(x: Float, y: Float, w: Float) = if (night) moon(g, x, y, w) else sun(g, x, y, w)
+        val c = if (color != 0) color else ink(dark); val sw = max(1.4f, s * .05f)
+        fun body(x: Float, y: Float, r: Float, partial: Boolean) = if (night) lineMoon(g, x, y, r, sw, c) else lineSun(g, x, y, r, sw, c, partial)
+        fun cl(x: Float, y: Float, w: Float) = lineCloud(g, x, y, w, sw, c)
+        fun drops(x0: Float, y: Float, w: Float, n: Int) { for (i in 0 until n) { val x = x0 - w / 2 + i * (w / max(1, n - 1)); val yy = y + (i % 2) * s * .06f
+            g.line(x + s * .03f, yy, x - s * .03f, yy + s * .13f, sw, c) } }
+        fun flakes(x0: Float, y: Float, w: Float, n: Int) { for (i in 0 until n) { val x = x0 - w / 2 + i * (w / max(1, n - 1)); val yy = y + s * .05f + (i % 2) * s * .08f; val r = s * .05f
+            for (q in 0 until 3) { val a = (q * PI / 3).toFloat(); g.line(x - cos(a) * r, yy - sin(a) * r, x + cos(a) * r, yy + sin(a) * r, sw * .8f, c) } } }
+        fun bolt(x: Float, y: Float, z: Float) { g.strokePath(Path2().moveTo(x + z * .06f, y).lineTo(x - z * .08f, y + z * .18f).lineTo(x + z * .03f, y + z * .18f).lineTo(x - z * .05f, y + z * .34f), sw, c) }
         when (k) {
-            CLEAR -> if (night) { moon(g, cx, cy, s * .3f); star(g, cx + s * .3f, cy - s * .26f, s * .06f, 0xFFF3EBC6.toInt()); star(g, cx + s * .2f, cy + s * .28f, s * .04f, 0xFFF3EBC6.toInt()) } else sun(g, cx, cy, s * .24f)
-            MOSTLY_CLEAR -> { body(cx + s * .1f, cy - s * .08f, s * .22f); cloud(g, cx - s * .12f, cy + s * .18f, s * .48f, wTop, wBase) }
-            PARTLY -> { body(cx + s * .14f, cy - s * .14f, s * .2f); cloud(g, cx - s * .04f, cy + s * .1f, s * .74f, wTop, wBase) }
-            CLOUDY -> { cloud(g, cx + s * .14f, cy - s * .12f, s * .5f, gTop, gBase, false); cloud(g, cx - s * .04f, cy + s * .06f, s * .78f, wTop, wBase) }
-            OVERCAST -> { cloud(g, cx + s * .16f, cy - s * .14f, s * .56f, dTop, dBase, false); cloud(g, cx - s * .05f, cy + s * .06f, s * .82f, gTop, gBase) }
-            FOG -> { cloud(g, cx, cy - s * .12f, s * .66f, gTop, gBase); for (i in 0..2) { val y = cy + s * (.16f + i * .11f); val inset = s * (.06f + (i % 2) * .08f)
-                g.line(cx - s * .38f + inset, y, cx + s * .38f - inset * .5f, y, max(1.6f, s * .05f), if (dark) 0xFFD5DBE6.toInt() else 0xFF8F9AAE.toInt()) } }
-            DRIZZLE -> { cloud(g, cx, cy - s * .1f, s * .78f, wTop, wBase); drops(g, cx, cy + s * .2f, s * .8f, 3, rain) }
-            RAIN -> { cloud(g, cx, cy - s * .1f, s * .8f, gTop, gBase); drops(g, cx, cy + s * .2f, s, 3, rain) }
-            HEAVY_RAIN -> { cloud(g, cx, cy - s * .1f, s * .82f, dTop, dBase); drops(g, cx, cy + s * .18f, s * 1.1f, 5, rain) }
-            SHOWERS -> { body(cx + s * .18f, cy - s * .2f, s * .15f); cloud(g, cx - s * .02f, cy - s * .06f, s * .76f, wTop, wBase); drops(g, cx, cy + s * .22f, s * .9f, 3, rain) }
-            SNOW -> { cloud(g, cx, cy - s * .1f, s * .8f, wTop, wBase); flakes(g, cx, cy + s * .18f, s, 3, snowC) }
-            SLEET -> { cloud(g, cx, cy - s * .1f, s * .8f, gTop, gBase); drops(g, cx - s * .2f, cy + s * .2f, s * .45f, 2, rain); flakes(g, cx + s * .18f, cy + s * .2f, s * .4f, 2, snowC) }
-            THUNDER -> { cloud(g, cx, cy - s * .12f, s * .82f, dTop, dBase); bolt(g, cx, cy + s * .08f, s) }
-            HAIL -> { cloud(g, cx, cy - s * .12f, s * .82f, dTop, dBase); bolt(g, cx + s * .08f, cy + s * .08f, s * .85f)
-                for (i in 0..2) g.circle(cx - s * .24f + i * s * .1f, cy + s * (.24f + (i % 2) * .1f), s * .045f, if (dark) 0xFFE8F1FF.toInt() else 0xFF8FB3E0.toInt()) }
-            WIND -> { val c = if (dark) 0xFFD5DBE6.toInt() else 0xFF7E8AA0.toInt(); val sw = max(1.6f, s * .055f)
-                for ((i, len) in listOf(.62f, .78f, .5f).withIndex()) { val y = cy - s * .18f + i * s * .18f; val x0 = cx - s * .36f; val x1 = x0 + s * len
-                    g.line(x0, y, x1, y, sw, c); g.strokeArc(x1, y - s * .07f, s * .07f, 90f, -250f, sw, c) } }
-            HAZE -> { if (night) moon(g, cx, cy - s * .1f, s * .22f) else sun(g, cx, cy - s * .1f, s * .2f, rays = false); val c = if (dark) 0xFFE2C79A.toInt() else 0xFFB49364.toInt()
-                for (i in 0..2) { val y = cy + s * (.12f + i * .1f); g.line(cx - s * .36f + i * s * .04f, y, cx + s * .36f - i * s * .06f, y, max(1.6f, s * .05f), c) } }
-            else -> cloud(g, cx, cy, s * .8f, wTop, wBase)
+            CLEAR -> body(cx, cy, s * .2f, false)
+            MOSTLY_CLEAR -> { body(cx + s * .1f, cy - s * .1f, s * .17f, true); cl(cx - s * .08f, cy + s * .14f, s * .5f) }
+            PARTLY -> { body(cx + s * .14f, cy - s * .14f, s * .15f, true); cl(cx - s * .04f, cy + s * .08f, s * .68f) }
+            CLOUDY, OVERCAST -> cl(cx, cy, s * .78f)
+            FOG -> { cl(cx, cy - s * .12f, s * .62f); for (i in 0..1) { val y = cy + s * (.2f + i * .12f); g.line(cx - s * .32f + i * s * .08f, y, cx + s * .32f - i * s * .04f, y, sw, c) } }
+            DRIZZLE -> { cl(cx, cy - s * .1f, s * .72f); drops(cx, cy + s * .22f, s * .3f, 2) }
+            RAIN, SHOWERS -> { if (k == SHOWERS) body(cx + s * .2f, cy - s * .24f, s * .11f, true); cl(cx, cy - s * .1f, s * .72f); drops(cx, cy + s * .22f, s * .4f, 3) }
+            HEAVY_RAIN -> { cl(cx, cy - s * .1f, s * .74f); drops(cx, cy + s * .2f, s * .52f, 4) }
+            SNOW -> { cl(cx, cy - s * .1f, s * .72f); flakes(cx, cy + s * .18f, s * .4f, 3) }
+            SLEET -> { cl(cx, cy - s * .1f, s * .72f); drops(cx - s * .1f, cy + s * .22f, s * .14f, 2); flakes(cx + s * .16f, cy + s * .18f, s * .1f, 1) }
+            THUNDER -> { cl(cx, cy - s * .12f, s * .74f); bolt(cx, cy + s * .14f, s) }
+            HAIL -> { cl(cx, cy - s * .12f, s * .74f); bolt(cx + s * .1f, cy + s * .14f, s * .8f)
+                for (i in 0..1) g.strokeCircle(cx - s * .16f + i * s * .1f, cy + s * (.24f + (i % 2) * .08f), s * .035f, sw * .8f, c) }
+            WIND -> for ((i, len) in listOf(.58f, .72f, .46f).withIndex()) { val y = cy - s * .18f + i * s * .18f; val x0 = cx - s * .34f; val x1 = x0 + s * len
+                g.line(x0, y, x1, y, sw, c); g.strokeArc(x1, y - s * .07f, s * .07f, 90f, -250f, sw, c) }
+            HAZE -> { body(cx, cy - s * .12f, s * .15f, false)
+                for (i in 0..1) { val y = cy + s * (.18f + i * .1f); g.line(cx - s * .34f + i * s * .05f, y, cx + s * .34f - i * s * .06f, y, sw, c) } }
+            else -> cl(cx, cy, s * .78f)
         }
     }
 }

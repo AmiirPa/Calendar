@@ -29,9 +29,6 @@ object WxIcon {
     fun draw(g: G2, key: String, cx: Float, cy: Float, s: Float, night: Boolean = key.endsWith("_night")) = WxArt.icon(g, key, cx, cy, s, night, !Theme.isLight)
 }
 
-/** v13.1.4: crisp cumulus (WxArt.cloud) — the v12 feathered radial-puff cloud is gone. */
-fun wxCloud(g: G2, x: Float, y: Float, w: Float, c: Int, alpha: Float = 1f) = WxArt.cloud(g, x, y, w, C.mix(c, -1, .35f), C.mix(c, 0xFF4A5164.toInt(), .35f), true, alpha)
-fun wxMoon(g: G2, x: Float, y: Float, r: Float) = WxArt.moon(g, x, y, r)
 
 /** weather: current + hourly + 7-day forecast + air quality for the chosen place (Open-Meteo). */
 object WeatherPage : FPage() {

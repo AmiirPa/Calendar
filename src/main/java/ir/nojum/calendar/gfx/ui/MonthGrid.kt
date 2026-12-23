@@ -11,7 +11,7 @@ import kotlin.math.*
  */
 object Holi {
     val PALETTE = intArrayOf(0, 0xFFD32F2F.toInt(), 0xFFE53935.toInt(), 0xFFC2185B.toInt(), 0xFFEF6C00.toInt(), 0xFF8E24AA.toInt(), 0xFF1565C0.toInt())
-    val PALETTE_NAMES = listOf("قرمز M3 (پیش‌فرض)", "قرمز", "قرمز روشن", "زرشکی", "نارنجی", "بنفش", "آبی")
+    val PALETTE_NAMES = listOf("قرمز (پیش‌فرض)", "قرمز", "قرمز روشن", "زرشکی", "نارنجی", "بنفش", "آبی")
     /** Dot types: holiday, solar/national, lunar/religious, gregorian/international, astronomical, extra, personal. */
     val TYPES = listOf("تعطیل رسمی", "ملی و شمسی", "مذهبی (قمری)", "میلادی و جهانی", "نجومی", "تکمیلی", "شخصی")
     private fun kv() = Settings.last?.kv
@@ -21,7 +21,7 @@ object Holi {
     fun holiday(): Int { val m = M3.c; val pick = kv()?.int("hol.color", 0) ?: 0; return if (pick == 0) m.holiday else aa(pick, m.tile) }
     /** Weekend numerals (default = the holiday colour). */
     fun weekend(): Int { val m = M3.c; val pick = kv()?.int("hol.wkColor", 0) ?: 0; return if (pick == 0) holiday() else aa(pick, m.tile) }
-    fun tint(): Boolean = kv()?.bool("hol.tint", true) ?: true
+    fun tint(): Boolean = kv()?.bool("hol.tint", false) ?: false   // minimal: off by default (red numeral only)
     /** review 2-H3: the HCT solves are cached per colour scheme (they cost ~60 µs each and ran for every cell on every frame). */
     //  Only the HCT-solved types are cached (0 follows the user's holiday colour and 4 is a scheme role, both cheap and live).
     private val dotCache = java.util.concurrent.ConcurrentHashMap<Int, Int>(); @Volatile private var dotScheme: Any? = null
@@ -73,7 +73,7 @@ class MonthPager(private val yGet: () -> Int, private val mGet: () -> Int, priva
  * v13.1 month grid: a real pager — a horizontal drag inside the grid moves the month (RTL: dragging right shows the NEXT month
  * coming from the left), the neighbour month peeks, release snaps with a spring (velocity or 25 % of the width decides), the
  * gesture is direction-locked (vertical drags still scroll the page; section swipes never start inside the grid). The selected
- * day glides between cells and its shape morphs circle → cookie with a colour fade; holidays carry a red numeral + tinted shape.
+ * day glides between cells as a hairline accent ring; today is a filled accent circle; holidays carry a red numeral (tinted disc optional).
  * v13.1.3: used by the calendar tab and the Home card ([pager]); header = title + «امروز» + both arrows (outer ‹ next, inner › previous)
  * and a second line with the month span in the other two calendars; weekend columns carry a faint band; a tap on a day calls
  * [onDay]. Everything drawn per frame comes from a per-month model (strings, flags, dots, shapes) — no per-frame string building.
@@ -143,8 +143,8 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
     private val numY get() = rowH * .34f
     private val shR0 get() = rowH * .31f
     // origin-centred shapes, built once per radius (the backend keeps the native path)
-    private var pathR = -1f; private var todayPath: Path2? = null; private var holPath: Path2? = null; private var selPath: Path2? = null
-    private fun paths(r: Float) { if (r != pathR) { pathR = r; todayPath = Shapes.path("cookie12", 0f, 0f, r); holPath = Shapes.path("circle", 0f, 0f, r); selPath = Shapes.path("cookie9", 0f, 0f, r) } }
+    private var pathR = -1f; private var todayPath: Path2? = null; private var holPath: Path2? = null
+    private fun paths(r: Float) { if (r != pathR) { pathR = r; todayPath = Shapes.path("circle", 0f, 0f, r); holPath = Shapes.path("circle", 0f, 0f, r) } }
 
     private fun headerTodayW(e: G2) = e.textWidth("امروز", M3.T.LABEL_L, 3) + 52f
     override fun draw(g: G2) {
@@ -163,13 +163,13 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
             val room = w - 6f - (tw + 98f)
             val title = if (e.textWidth(md.titleFull, M3.T.TITLE_L * .74f, 3) <= room) md.titleFull else md.titleMonth
             e.save(); e.clipRect(tw + 98f, 0f, max(0f, room + 6f), 56f); e.textFit(title, w - 6f, 26f, room, M3.T.TITLE_L, m.onSurface, 1, 3); e.restore()
-            // «امروز» is filled while another month (or day) is shown, tonal when already on today
+            // minimal: «امروز» is a hairline button — accent ink while another month (or day) is shown, quiet when already on today
             val atToday = today in md.start until md.start + md.len && CleanHome.selJdn == today
-            val tb = if (atToday) m.secondaryContainer else m.primary; val tf = if (atToday) m.onSecondaryContainer else m.onPrimary
-            e.rrect(0f, 8f, tw, 40f, 20f, tb); Icons.draw(e, "today2", tw - 22f, 28f, 20f, tf); e.text("امروز", tw - 36f, 28f, M3.T.LABEL_L, tf, 1, 3)
-            // review 2-L10: outer ‹ = next, inner › = previous
-            e.circle(tw + 26f, 28f, 20f, m.surfaceContainerHigh); Icons.draw(e, "chevron", tw + 26f, 28f, 24f, m.onSurface)
-            e.circle(tw + 70f, 28f, 20f, m.surfaceContainerHigh); e.save(); e.translate(tw + 70f, 28f); e.rotate(180f); Icons.draw(e, "chevron", 0f, 0f, 24f, m.onSurface); e.restore()
+            val tf = if (atToday) m.onSurfaceVariant else m.primary
+            e.strokeRRect(.5f, 8.5f, tw - 1f, 39f, 20f, 1f, if (atToday) m.outlineVariant else m.primary); Icons.draw(e, "today2", tw - 22f, 28f, 20f, tf); e.text("امروز", tw - 36f, 28f, M3.T.LABEL_L, tf, 1, 3)
+            // review 2-L10: outer ‹ = next, inner › = previous (plain icons, no filled discs)
+            Icons.draw(e, "chevron", tw + 26f, 28f, 24f, m.onSurface)
+            e.save(); e.translate(tw + 70f, 28f); e.rotate(180f); Icons.draw(e, "chevron", 0f, 0f, 24f, m.onSurface); e.restore()
             e.textFit(md.span, w - 6f, 66f, w - 12f, M3.T.LABEL_M, m.onSurfaceVariant, 1, 0, .8f)
             val cw = w / 7f; val ws = md.ws
             for (k in 0 until 7) { val wd = (ws + k) % 7; val x = w - (k + 1) * cw; val we = Tri.weekendCol(c, wd)
@@ -192,21 +192,19 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
         val m = M3.c; val start = md.start; val len = md.len
         if (md.ph == null) md.ph = phases(start, len)
         val ph = md.ph
-        // weekend columns: a faint band in the weekend colour (the weekday letters above carry the same colour)
-        val band = C.a(Holi.weekend(), if (Theme.isLight) .05f else .08f)
-        for (k in 0 until 7) if (Tri.weekendCol(c, (md.ws + k) % 7)) e.rrect(w - (k + 1) * cw + 3f, top + 2f, cw - 6f, md.rows * rowH - 4f, 14f, band)
+        // minimal: no weekend band — the weekday letter and the numerals carry the weekend colour
         for (r in 1 until md.rows) e.rect(4f, top + r * rowH, w - 8f, 1f, C.a(m.outlineVariant, .5f))
         val tint = Holi.tint(); val hc = Holi.holiday(); val shR = minOf(cw * .42f, shR0, 19f); paths(shR)
         // review 2-L11: the holiday numeral is checked against the tinted shape it sits on (not the plain tile)
         val tintA = if (Theme.isLight) .14f else .22f; val hcOnTint = if (tint) Holi.aa(hc, C.mix(m.tile, hc or 0xFF000000.toInt(), tintA)) else hc
         val sel = CleanHome.selJdn; val pg = pager
-        // selection: glides from the previously selected cell and morphs circle → cookie9 while its colour fades in
+        // selection: a hairline accent ring that glides from the previously selected cell
         if (main && sel in start until start + len && sel != today) {
             if (sel != pg.selTo) { pg.selFrom = if (pg.selTo in start until start + len) pg.selTo else sel; pg.selTo = sel; pg.selK.snap(0f); pg.selK.target = 1f }
             val k = pg.selK.step().coerceIn(-.1f, 1.1f); val a = pg.selFrom - start; val b = pg.selTo - start
             val sx = cx(md, a, cw) + (cx(md, b, cw) - cx(md, a, cw)) * k; val sy = cy(md, a) + (cy(md, b) - cy(md, a)) * k
-            if (k >= .999f && abs(pg.selK.vel) <= .01f) { e.save(); e.translate(sx, sy); e.fillPath(selPath!!, m.secondaryContainer); e.restore() }
-            else { e.fillPath(Shapes.morph("circle", "cookie9", k, sx, sy, shR), C.a(m.secondaryContainer, (.35f + .65f * k).coerceIn(0f, 1f))); Ui.frame() }
+            e.strokeCircle(sx, sy, shR - .75f, 1.5f, m.primary)
+            if (k < .999f || abs(pg.selK.vel) > .01f) Ui.frame()
         }
         val labY = rowH * .39f; val dotY = rowH * .57f; val dotR = 2.6f; val dotGap = 7.5f
         for (i in 0 until len) {
@@ -215,7 +213,7 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
             val offHol = md.offHol[i]; val wk = md.wkDay[i]
             if (isT) { e.save(); e.translate(cx, cy); e.fillPath(todayPath!!, m.primary); e.restore() }
             else if (offHol && tint && !isS) { e.save(); e.translate(cx, cy); e.fillPath(holPath!!, C.a(hc, tintA)); e.restore() }
-            val nc = if (isT) m.onPrimary else if (isS) m.onSecondaryContainer else if (offHol) (if (tint) hcOnTint else hc) else if (wk) Holi.weekend() else m.onSurface
+            val nc = if (isT) m.onPrimary else if (isS) m.onSurface else if (offHol) (if (tint) hcOnTint else hc) else if (wk) Holi.weekend() else m.onSurface
             e.text(md.num[i], cx, cy, M3.T.TITLE_M + 1f, nc, 0, if (offHol || isT) 1 else 3)
             // review 2-M2: the secondary date never spills into the neighbours — «۱ ماه», else the month name, else the numeral
             val maxW = cw - 4f; val k74 = M3.T.LABEL_S * .74f

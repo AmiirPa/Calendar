@@ -6,7 +6,7 @@ import kotlin.math.*
 /**
  * v13 calendar tab (f3) and day page (f4), Material 3 Expressive.
  *  - Month grid: big numerals, the secondary calendar's day under each, event dots, Moon quarter icons, holidays and the weekend
- *    column in the error / primary-container tones, TODAY in a scalloped primary shape, the selection in a cookie outline.
+ *    column in the error / primary-container tones, TODAY in a filled accent circle, the selection in a hairline accent ring.
  *  - Week and day views of the previous calendar card are kept (all features stay reachable).
  *  - Day page: dates card, photoreal Moon, Moon facts / weather, the Sun's path, occasions and the full day details.
  */
@@ -83,7 +83,7 @@ object Cal13 {
                 e.textFit("${Tri.calName[o[0]]}: ${Tri.fmt(s, o[0], jdn)}", w / 2, 110f, w - 40f, M3.T.BODY_M, m.onSurfaceVariant, 0, 1)
                 e.textFit("${Tri.calName[o[1]]}: ${Tri.fmt(s, o[1], jdn)}", w / 2, 134f, w - 40f, M3.T.BODY_M, m.onSurfaceVariant, 0, 1)
                 // review 2-L10: right = previous (›), left = next (‹) — same convention as the month header and the swipe
-                for ((k, cx) in listOf(w - 30f, 30f).withIndex()) { e.circle(cx, 44f, 20f, m.surfaceContainerHigh)
+                for ((k, cx) in listOf(w - 30f, 30f).withIndex()) {
                     if (k == 0) { e.save(); e.translate(cx, 44f); e.rotate(180f); Icons.draw(e, "chevron", 0f, 0f, 18f, m.onSurface, 2.2f); e.restore() } else Icons.draw(e, "chevron", cx, 44f, 18f, m.onSurface, 2.2f) }
             }
         }.also { n -> n.tapAt = { x, y -> if (y < 80f) { if (x > n.w - 60f) swapDay(app, jdn - 1) else if (x < 60f) swapDay(app, jdn + 1) } } }

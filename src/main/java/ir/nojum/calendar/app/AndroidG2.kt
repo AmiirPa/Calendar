@@ -89,7 +89,6 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
     /** v10: an [isolated] G2 (render-thread backdrop) owns private shader/shadow/layer caches, so the UI thread's shared LRU maps are never
      *  touched (or their bitmaps recycled) from two threads. */
     init { installTexLoader(ctx); if (!isolated) ir.nojum.calendar.gfx.ui.Ui.pxPerDp = density }
-    private val shM: LinkedHashMap<Long, Shader> = if (isolated) object : LinkedHashMap<Long, Shader>(64, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, Shader>?) = size > 200 } else shaders
     private val lyM: LinkedHashMap<String, Bitmap> = if (isolated) LinkedHashMap(128, .75f, true) else layers
     private var isoPx = 0L
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
@@ -143,57 +142,22 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
                 if (b == null) null else { val a = IntArray(b.width * b.height); b.getPixels(a, 0, b.width, 0, 0, b.width, b.height); val t = ir.nojum.calendar.gfx.ui.Tex(a, b.width, b.height); b.recycle(); t }
             } }
         private val images = HashMap<String, Bitmap>()
-        private val blurs = HashMap<Int, BlurMaskFilter>()
         private val EMPTY: Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ALPHA_8)
         private val net = object : LinkedHashMap<String, Bitmap>(32, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Bitmap>?) = size > 60 }
         private val loadingNet = HashSet<String>()
         private val tlayouts = object : LinkedHashMap<String, android.text.StaticLayout>(64, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, android.text.StaticLayout>?) = size > 300 }
-        fun clearCaches() { layers.clear(); layerPx = 0; planets.clear(); shaders.clear() }
-        /** Gradient shaders are immutable and positioned in local coords, so the same card re-uses its shader every frame (no per-frame allocation → no GC hitches while scrolling). */
-        private val shaders = object : LinkedHashMap<Long, Shader>(256, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, Shader>?) = size > 600 }
+        fun clearCaches() { layers.clear(); layerPx = 0; planets.clear() }
     }
 
     /** #105: alpha bucket for cached text layouts — only needed when a harakat span colour differs (span colours are baked in). */
     private fun aKey(color: Int, harakat: Int, spans: Boolean = harakat != color): Int = if (!spans || alpha >= 1f) 8 else (alpha * 8f).toInt()
     private fun ca(c: Int): Int = if (alpha >= 1f) c else (((c ushr 24) * alpha).toInt().coerceIn(0, 255) shl 24) or (c and 0xFFFFFF)
-    private fun cols(c: IntArray) = IntArray(c.size) { ca(c[it]) }
-    /** v12.0.11 (items 10/40a): gradient shaders are built from the RAW colours and the current fade is applied as paint alpha, so a
-     *  fading section/page re-uses its cached shaders instead of allocating a new gradient for every alpha step of every frame. */
-    private fun pa(): Int = (alpha * 255f).toInt().coerceIn(0, 255)
-    private fun stops(c: IntArray, s: FloatArray?) = s ?: FloatArray(c.size) { if (c.size == 1) 0f else it.toFloat() / (c.size - 1) }
 
-    private fun gkey(kind: Int, a: Float, b: Float, c: Float, d: Float, cs: IntArray, st: FloatArray?): Long {
-        var h = kind.toLong() * 1_000_003L
-        h = h * 31 + a.toRawBits(); h = h * 31 + b.toRawBits(); h = h * 31 + c.toRawBits(); h = h * 31 + d.toRawBits()
-        for (x in cs) h = h * 31 + x; if (st != null) for (x in st) h = h * 31 + x.toRawBits()
-        return h
-    }
-    private fun linear(x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray, st: FloatArray?): Shader {
-        val k = gkey(1, x0, y0, x1, y1, colors, st)
-        return shM[k] ?: LinearGradient(x0, y0, x1, y1, colors.clone(), st?.let { stops(colors, it) } ?: stops(colors, null), Shader.TileMode.CLAMP).also { shM[k] = it }
-    }
     override fun visible(x: Float, y: Float, w: Float, h: Float): Boolean = !canvas.quickReject(x, y, x + w, y + h)
 
     override fun rect(x: Float, y: Float, w: Float, h: Float, color: Int) { fill.shader = null; fill.color = ca(color); canvas.drawRect(x, y, x + w, y + h, fill) }
     override fun rrect(x: Float, y: Float, w: Float, h: Float, r: Float, color: Int) { fill.shader = null; fill.color = ca(color); rf.set(x, y, x + w, y + h); canvas.drawRoundRect(rf, r, r, fill) }
     override fun strokeRRect(x: Float, y: Float, w: Float, h: Float, r: Float, sw: Float, color: Int) { stroke.shader = null; stroke.color = ca(color); stroke.strokeWidth = sw; rf.set(x, y, x + w, y + h); canvas.drawRoundRect(rf, r, r, stroke) }
-    override fun gradRRect(x: Float, y: Float, w: Float, h: Float, r: Float, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray, stops: FloatArray?) {
-        if (w <= 0 || h <= 0) return
-        fill.shader = linear(x0, y0, x1, y1, colors, stops); fill.color = -1; fill.alpha = pa()
-        rf.set(x, y, x + w, y + h); canvas.drawRoundRect(rf, r, r, fill); fill.shader = null
-    }
-    override fun gradStrokeRRect(x: Float, y: Float, w: Float, h: Float, r: Float, sw: Float, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray) {
-        stroke.shader = linear(x0, y0, x1, y1, colors, null); stroke.color = -1; stroke.alpha = pa(); stroke.strokeWidth = sw
-        rf.set(x, y, x + w, y + h); canvas.drawRoundRect(rf, r, r, stroke); stroke.shader = null
-    }
-    override fun radial(cx: Float, cy: Float, r: Float, colors: IntArray, stops: FloatArray?) {
-        if (r <= 0) return
-        // v7: one unit-radius shader per colour ramp, positioned by the canvas matrix. The old key included the centre, so every
-        // moving glow (stars, particles, Milky Way, clouds) allocated a new RadialGradient each frame → GC hitches while scrolling.
-        val k = gkey(2, 0f, 0f, 1f, 0f, colors, stops)
-        fill.shader = shM[k] ?: RadialGradient(0f, 0f, 1f, colors.clone(), stops(colors, stops), Shader.TileMode.CLAMP).also { shM[k] = it }; fill.color = -1; fill.alpha = pa()
-        canvas.save(); canvas.translate(cx, cy); canvas.scale(r, r); canvas.drawCircle(0f, 0f, 1f, fill); canvas.restore(); fill.shader = null
-    }
     override fun circle(cx: Float, cy: Float, r: Float, color: Int) { fill.shader = null; fill.color = ca(color); canvas.drawCircle(cx, cy, r, fill) }
     override fun strokeCircle(cx: Float, cy: Float, r: Float, sw: Float, color: Int) { stroke.shader = null; stroke.color = ca(color); stroke.strokeWidth = sw; canvas.drawCircle(cx, cy, r, stroke) }
     override fun strokeArc(cx: Float, cy: Float, r: Float, startDeg: Float, sweepDeg: Float, sw: Float, color: Int, round: Boolean) {
