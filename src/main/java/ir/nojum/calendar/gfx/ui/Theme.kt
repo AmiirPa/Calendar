@@ -224,7 +224,7 @@ object Theme {
     val accent2: Int get() = if (clean) M3.c.tertiary else if (persian && customAccent2 == 0 && dyn == null) (if (light) 0xFF1F4E9A.toInt() else 0xFF45C2B8.toInt()) else if (customAccent2 != 0) customAccent2 else dyn?.let { d -> if (light && d.size > 8) d[8] else d[1] } ?: if (clean) (if (light) 0xFF0F8F8A.toInt() else 0xFF4FD1C5.toInt()) else preset.accent2
     val nebula: IntArray get() = customNebula ?: dyn?.let { intArrayOf(it[2], it[3], it[4]) } ?: if (persian) intArrayOf(0xFF1F3A78.toInt(), 0xFF0E5A66.toInt(), 0xFF3A2A5A.toInt()) else preset.nebula
     /** Key that changes whenever the palette changes (cache keys for pre-rendered layers). */
-    val paletteKey get() = "$presetIdx-${accent}-${nebula.contentHashCode()}-$bg-$useDynamic-$clean$light$amoled$ornate$persian$hiContrast-${M3.userSeed}-${M3.wallpaper?.contentHashCode()}"
+    val paletteKey get() = "$presetIdx-${accent}-${nebula.contentHashCode()}-$bg-$useDynamic-$clean$light$amoled$ornate$persian$hiContrast-${M3.userSeed}-${M3.userTertiary}-${M3.wallpaper?.contentHashCode()}"
 
     /** Typography scale (dp before user font scale). */
     var fontScale = 1f
@@ -276,6 +276,7 @@ object Theme {
         // v13: the clean (M3) scheme is generated from one seed — the theme studio's accent, else the season's accent, else the
         // wallpaper (dynamic colour) or the fallback seed
         M3.userSeed = if (!clean) 0 else if (customAccent != 0) customAccent else if (seasonClean || presetIdx != 0) preset.accent else 0   // v13.1.6 settings gate: «پوسته» (preset) now seeds the M3 scheme too (it did nothing in the default style)
+        M3.userTertiary = if (clean) customAccent2 else 0   // v13.1.6 settings gate: «رنگ دوم» seeds the M3 tertiary (it did nothing in the default style)
         SeasonFx.configure(kv)
         try { ir.nojum.calendar.gfx.ui.occasion.OccasionFx.configure(kv) } catch (_: Throwable) {}
     }

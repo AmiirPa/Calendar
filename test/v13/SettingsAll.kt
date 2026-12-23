@@ -99,14 +99,19 @@ object SettingsAll {
         class Spec(val ctx: Map<String, Any?> = emptyMap(), val vals: List<Any>? = null, val sfs: List<String>? = null, val hook: (() -> Unit)? = null, val probe: (() -> Any?)? = null)
         val RED = 0xFFE53935.toInt()
         var specKey = ""
-        fun fresh(f: (MemKV) -> Any?): Any? { val m = MemKV(); for ((k2, v2) in mem.m) if (k2 == specKey) m.put(k2, v2); return f(m) }
+        // the value under test as the probe loop wrote it (null = baseline): a fresh store is seeded from it, not from the live store,
+        // because apply() runs the app's own one-time migrations on the live store and would overwrite e.g. mig.v / mig.v9 there
+        var probeVal: Any? = null
+        fun fresh(f: (MemKV) -> Any?): Any? { val m = MemKV(); probeVal?.let { m.put(specKey, it) }; return f(m) }
         fun launch(has: Set<String>, pre: Map<String, Any>): Any? = fresh { m -> for ((a1, b1) in pre) if (m.raw(a1) == null) m.put(a1, b1); LaunchPolicy.coldStart(m, { it in has || m.raw(it) != null }, "Europe/Berlin")
             "tz=${m.raw("place.tz")} unconf=${m.raw("place.unconfirmed")} prev=${m.raw("place.prev.name")}" }
-        fun restore(k2: String): Any? { mem.put("place.unconfirmed", true); if (mem.raw("place.prev.name") == null) mem.put("place.prev.name", "مشهد")
+        fun restore(k2: String): Any? { mem.put("place.unconfirmed", true); val addedPrev = mem.raw("place.prev.name") == null; if (addedPrev) mem.put("place.prev.name", "مشهد")
             val card = LaunchPolicy.placeCard(app) ?: return "no card"; var b: Button? = null
             fun find(n: Node) { if (n is Button && n.label.startsWith("بازگرداندن")) b = n; for (c in n.kids) find(c) }; find(card)
             val saved = listOf("place.name", "place.lat", "place.lon", "place.tz", "place.cc", "place.id", "place.manual").associateWith { mem.raw(it) }
-            b?.onTap?.invoke(); val r = mem.raw(k2.replace("prev.", "")); for ((a1, b1) in saved) mem.put(a1, b1); mem.put("place.unconfirmed", null); return r }
+            b?.onTap?.invoke(); val r = mem.raw(k2.replace("prev.", "")); for ((a1, b1) in saved) mem.put(a1, b1); mem.put("place.unconfirmed", null)
+            if (addedPrev) mem.put("place.prev.name", null)   // leave no prev name behind for the keys tested after this one
+            return r }
         val SPEC: Map<String, Spec> = mapOf(
             "astral.ornate" to Spec(mapOf("ui.style" to 1), listOf(false), listOf("sec:0", "sec:1", "sec:4")),
             "astral.palette" to Spec(mapOf("ui.style" to 1), listOf(1), probe = { "${Theme.persian}/${Integer.toHexString(Theme.BG)}/${Integer.toHexString(Theme.accent)}" }),
@@ -129,12 +134,12 @@ object SettingsAll {
             "world.cc" to Spec(vals = listOf("DE", "US", "SA")),
             "ui.startPage" to Spec(vals = listOf("qibla", "prayer"), probe = { home(); val r = app.openStartPage(); home(); r }),
             "mig.v" to Spec(vals = listOf(0, 1), probe = { fresh { m -> Theme.load(Settings(m)); "${m.raw(Home13.KEY_LAYOUT)}/${m.raw("n12.style")}" }.also { Theme.load(host.settings) } }),
-            "mig.v9" to Spec(vals = listOf(false), probe = { fresh { m -> m.put("theme.accent", RED); Theme.load(Settings(m)); m.raw("theme.accent") }.also { Theme.load(host.settings) } }),
-            "nt.bg.m109" to Spec(vals = listOf(false), probe = { fresh { m -> m.put("nt.bg", 1); Notif13.bgSetting(m) } }),
+            "mig.v9" to Spec(vals = listOf(true), probe = { fresh { m -> m.put("theme.accent", RED); Theme.load(Settings(m)); m.raw("theme.accent") }.also { Theme.load(host.settings) } }),
+            "nt.bg.m109" to Spec(vals = listOf(true), probe = { fresh { m -> m.put("nt.bg", 1); Notif13.bgSetting(m) } }),
             "first.perms.asked" to Spec(vals = listOf(true), probe = { launch(emptySet(), emptyMap()) }),
             "mig.1311.place" to Spec(vals = listOf(true), probe = { launch(setOf("place.name"), mapOf("first.perms.asked" to true, "place.name" to "کرج")) }),
             "place.manual" to Spec(vals = listOf(true), probe = { launch(setOf("place.name"), mapOf("first.perms.asked" to true, "place.name" to "کرج")) }),
-            "place.prev.name" to Spec(mapOf("place.unconfirmed" to true), listOf("مشهد"), listOf("sec:4")),
+            "place.prev.name" to Spec(mapOf("place.unconfirmed" to true), listOf("شیراز"), listOf("sec:4")),
             "place.prev.lat" to Spec(vals = listOf(36.3f), probe = { restore("place.prev.lat") }),
             "place.prev.lon" to Spec(vals = listOf(59.6f), probe = { restore("place.prev.lon") }),
             "place.prev.tz" to Spec(vals = listOf("Asia/Dubai"), probe = { restore("place.prev.tz") }),
@@ -166,8 +171,8 @@ object SettingsAll {
             if (k in MARKERS) { res.append("$k\tmarker\t-\t-\n"); continue }
             val sp = SPEC[k]; specKey = k
             if (sp?.probe != null) { val saved = sp.ctx.keys.associateWith { mem.raw(it) }; for ((a1, b1) in sp.ctx) mem.put(a1, b1); sp.hook?.invoke(); apply()
-                val before = sp.probe.invoke(); var hit: String? = null
-                for (v in sp.vals ?: emptyList()) { kv.put(k, v); apply(); val after = sp.probe.invoke(); if (after != before) { hit = "probe $before → $after ← $v"; break } }
+                probeVal = null; val before = sp.probe.invoke(); var hit: String? = null
+                for (v in sp.vals ?: emptyList()) { kv.put(k, v); apply(); probeVal = v; val after = sp.probe.invoke(); probeVal = null; if (after != before) { hit = "probe $before → $after ← $v"; break } }
                 kv.put(k, null); for ((a1, b1) in saved) mem.put(a1, b1); apply()
                 if (hit != null) { pass++; res.append("$k\tpass\t$hit\tprobe\n") } else { fails += k; res.append("$k\tNO EFFECT\tprobe=$before\t${sp.vals}\n") }
                 continue }

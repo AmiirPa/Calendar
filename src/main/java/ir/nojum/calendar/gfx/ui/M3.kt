@@ -154,6 +154,8 @@ object M3 {
     @Volatile @JvmStatic var wallpaper: IntArray? = null
     /** User-picked seed from the theme studio (0 = none). */
     @Volatile @JvmStatic var userSeed = 0
+    /** v13.1.6: user-picked second colour («رنگ دوم») from the theme studio (0 = none): seeds the tertiary palette. */
+    @Volatile @JvmStatic var userTertiary = 0
     private var cacheKey = ""; private var cacheLight: Scheme? = null; private var cacheDark: Scheme? = null
 
     private fun build(dark: Boolean): Scheme {
@@ -163,14 +165,14 @@ object M3 {
         val pc = max(c, 48.0).coerceAtMost(72.0)   // expressive: livelier primary than tonal-spot's 36
         val p = Tonal(h, pc)
         val s = if (wp != null && userSeed == 0) hueChroma(wp[1]).let { Tonal(it[0], it[1].coerceIn(12.0, 24.0)) } else Tonal(h, 20.0)
-        val t = if (wp != null && userSeed == 0) hueChroma(wp[2]).let { Tonal(it[0], max(it[1], 26.0).coerceAtMost(48.0)) } else hueChroma(SEED_TERTIARY).let { Tonal(it[0], 44.0) }
+        val t = if (userTertiary != 0) hueChroma(userTertiary).let { Tonal(it[0], max(it[1], 26.0).coerceAtMost(56.0)) } else if (wp != null && userSeed == 0) hueChroma(wp[2]).let { Tonal(it[0], max(it[1], 26.0).coerceAtMost(48.0)) } else hueChroma(SEED_TERTIARY).let { Tonal(it[0], 44.0) }
         val n = Tonal(h, if (wp != null) 6.0 else 4.0); val nv = Tonal(h, if (wp != null) 10.0 else 8.0)
         val e = Tonal(25.0, 84.0)
         return Scheme(dark, p, s, t, n, nv, e, Theme.hiContrast, Theme.amoled)
     }
     /** The active scheme (follows Theme.light and the dynamic-colour switch). */
     val c: Scheme get() {
-        val key = "${Theme.useDynamic}|${wallpaper?.contentHashCode()}|$userSeed|${Theme.hiContrast}|${Theme.amoled}"
+        val key = "${Theme.useDynamic}|${wallpaper?.contentHashCode()}|$userSeed|$userTertiary|${Theme.hiContrast}|${Theme.amoled}"
         if (key != cacheKey) { synchronized(this) { cacheLight = build(false); cacheDark = build(true); cacheKey = key } }
         return if (Theme.light) cacheLight!! else cacheDark!!
     }
