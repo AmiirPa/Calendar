@@ -34,6 +34,8 @@ class Settings(val kv: KV) {
         @JvmStatic val last: Settings? get() = primary }
     init { if (primary == null && kv.javaClass.simpleName != "EditKV") primary = this }
     var fontScale: Float get() = kv.float("font.scale", 1f); set(v) = kv.put("font.scale", v)
+    /** «سبک منوی پایین»: 0 floating capsule (default), 1 icons only, 2 underline tabs, 3 dock — see [BottomNav]. */
+    var navStyle: Int get() = kv.int("ui.navStyle", 0).coerceIn(0, 3); set(v) = kv.put("ui.navStyle", v.coerceIn(0, 3))
     /** -1 lighter, 0 normal, 1 heavier — shifts every weight. */
     var fontWeightShift: Int get() = kv.int("font.weight", 0); set(v) = kv.put("font.weight", v)
     /** File name of the user font inside app storage ("" = Vazirmatn). */
@@ -180,6 +182,7 @@ object Theme {
         Ui.saver = when (s.kv.int("ui.saver", 0)) { 1 -> true; 2 -> false; else -> Ui.systemPowerSave }
         val motion = if (!s.kv.bool("motion.master", true)) 2 else s.kv.int("ui.motion", 0)   // review 1-H1 (#124): 0 full · 1 low (15 fps ambient) · 2 off; v13.1.2 «پویانمایی» master off = off
         Ui.ambientFps = if (motion == 1) 15 else 30
+        BottomNav.style = s.navStyle   // «سبک منوی پایین»
         Simple.on = s.kv.bool("ui.simple", false)   // v13.1.2 «حالت ساده»: gentle fades allowed (owner), reduce-motion still honoured
         Ui.reduceMotion = s.kv.bool("ui.reduceMotion", false) || Ui.systemReduceMotion || motion == 2
         Motion.configure(s.kv)   // v13.1.2 app-wide motion system (per-area switches)

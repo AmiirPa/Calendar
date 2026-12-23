@@ -81,6 +81,8 @@ for t, nm in (("L", "light"), ("D", "dark")):
               (f"ON_TINT_{t}", f"TINT_{t}", 4.5), (f"ON_RED_C_{t}", f"RED_C_{t}", 4.5), (f"GREEN_{t}", f"BG_{t}", 4.5), (f"SUN_{t}", f"BG_{t}", 4.5),
               (f"OUTLINE_{t}", f"BG_{t}", 3.0)]
     pairs += [("ON_ACCENT_D", "ACCENT_D", 4.5)] if t == "D" else [("WHITE", "ACCENT_L", 4.5)]
+    # «سبک منوی پایین»: accent icon/label on the capsule and dock fills (light C3, dark C4) and on the flat bars (page colour)
+    pairs += [(f"ACCENT_{t}", f"C3_{t}", 4.5), (f"ACCENT_{t}", f"C4_{t}", 4.5), (f"INK2_{t}", f"C3_{t}", 4.5), (f"INK2_{t}", f"C4_{t}", 4.5)]
     for a, b, need in pairs:
         ca = WHITE if a == "WHITE" else P.get(a); cb = P.get(b)
         if ca is None or cb is None: fails.append(f"palette token missing: {a if ca is None else b}"); continue

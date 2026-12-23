@@ -145,6 +145,7 @@ class NojumApp(val host: UiHost) : UiSurface {
         try { ir.nojum.calendar.gfx.data.Real.setPrayer(PrayerPrefs.settings(s.kv)); ir.nojum.calendar.gfx.data.Real.elevM = s.kv.float("place.elev", 0f).toDouble() } catch (_: Throwable) {}
         DateFmt.load(s.kv)
         fixNav()
+        if (w > 0f) { nav.x = 0f; nav.measure(w); nav.y = h - bottomInset - nav.h }   // «سبک منوی پایین»: each look has its own height
     }
 
     fun select(i: Int) { if (i == current) return; prev = current; current = i; nav.selected = i; trans.snap(0f); trans.target = 1f; ensure(i)
@@ -163,7 +164,7 @@ class NojumApp(val host: UiHost) : UiSurface {
                 3 -> ToolsScreen.build(this)
                 else -> SettingsScreen.build(this) } }
                 catch (t: Throwable) { onError?.invoke("section $i", t); mutableListOf<Node>(Header(sections[i].second, "این بخش فعلاً در دسترس نیست")) }
-            val navBand = bottomInset + maxOf(nav.h, 72f) + 18f
+            val navBand = bottomInset + nav.h + nav.clipGap   // «سبک منوی پایین»: cut by a flat bar's hairline, 16 dp above a floating look
             screens[i] = ScrollView(Column(content, gap = 12f, pad = 16f, padTop = 8f, padBottom = 8f).also { if (Motion.on("enter")) it.enterAt = Ui.now }, topInset = topInset, bottomInset = navBand + 6f, clipBottom = navBand)   // v13.1: 16 dp margins, 12 dp gutters (one grid)
             if (i == 0) screens[i]!!.let { sv -> sv.onRefresh = { Home13.refreshWeather(this); Ui.cacheGen++; rebuild() }; sv.refreshing = { Home13.wxBusy } }
         }
@@ -174,7 +175,7 @@ class NojumApp(val host: UiHost) : UiSurface {
         val changed = wDp != w || hDp != h || top != topInset || bottom != bottomInset
         w = wDp; h = hDp; topInset = top; bottomInset = bottom; rootNode.w = w; rootNode.h = h
         if (changed) for (i in screens.indices) screens[i] = null
-        nav.x = 0f; nav.measure(w); nav.y = h - bottomInset - nav.h   // modern minimal: full-width flat bar. v12.2: nav measured first → the screens' nav band uses its real height
+        nav.x = 0f; nav.measure(w); nav.y = h - bottomInset - nav.h   // the bar sits on the gesture-bar inset (floating looks keep their own gap above it). v12.2: nav measured first → the screens' nav band uses its real height
         ensure(current)
         for (d in dialogs) { d.w = w; d.h = h; d.measure(w) }
         if (changed) for (p in pages) { val pos = p.sv.pos; val f = lookup(p.id)
