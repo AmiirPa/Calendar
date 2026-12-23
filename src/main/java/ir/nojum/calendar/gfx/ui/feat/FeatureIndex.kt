@@ -32,7 +32,7 @@ object FeatureIndex {
         Feature("planetarium", "افلاک‌نما", "آسمان واقعی همین لحظه · ستاره‌ها، سیارات و صورت‌های فلکی", "eye") { Planetarium.page(it) },
         Feature("convert-date", "تبدیل تاریخ", "شمسی · قمری · میلادی · سن", "convert") { DatePage.page(it) },
         Feature("qibla", "قبله‌نما", "جهت‌نما، نقشه‌ی دایره‌ی عظیمه، کالیبره", "qibla") { Qibla9.page(it) },
-        Feature("qibla-classic", "قبله‌نمای کلاسیک", "قبله با خورشید", "qibla") { QiblaPage.page(it) },
+        // review 3-L3: «قبله‌نمای کلاسیک» removed — its sensor was never switched on (always «حسگر خاموش») and it drew a magnetic heading; «قبله‌نما» replaces it
         Feature("hours", "ساعات کواکب", "ترتیب کلدانی از طلوع تا طلوع", "clock") { HoursPage.page(it) },
         Feature("scorpio", "قمر در عقرب", "زمان‌های دقیق ۱۲ ماه آینده", "moon") { ScorpioPage.page(it) },
         Feature("prayer", "اوقات شرعی", "هر شهر و روستا · چند روش", "clock") { PrayerPage.page(it) },

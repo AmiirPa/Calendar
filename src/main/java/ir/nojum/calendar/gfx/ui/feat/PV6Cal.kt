@@ -201,7 +201,7 @@ object V6Events {
     class Personal(val id: Long, val title: String, val cal: Int, val y: Int, val m: Int, val d: Int, val yearly: Boolean, val color: Int)
     fun personal(kv: KV): List<Personal> = kv.str("pcal.items", "").split('\n').filter { it.isNotBlank() }.mapNotNull { l -> val p = l.split('|'); try { Personal(p[0].toLong(), p[1], p[2].toInt(), p[3].toInt(), p[4].toInt(), p[5].toInt(), p[6] == "1", p[7].toInt()) } catch (_: Exception) { null } }
     fun savePersonal(kv: KV, l: List<Personal>) = kv.put("pcal.items", l.joinToString("\n") { "${it.id}|${it.title.replace('|', ' ').replace('\n', ' ')}|${it.cal}|${it.y}|${it.m}|${it.d}|${if (it.yearly) 1 else 0}|${it.color}" })
-    fun forJdn(kv: KV, jdn: Int, includeIran: Boolean = true): List<Hit> {
+    fun forJdn(kv: KV, jdn: Int, includeIran: Boolean = true, includeDevice: Boolean = true): List<Hit> {
         val out = ArrayList<Hit>()
         val today = FT.todayJdn()
         if (includeIran && abs(jdn - today) < 365 * 40) try { for (o in Events.forJdn(jdn, includeAstronomical = false)) out += Hit(o.title, "iran", if (o.holiday) Theme.RED else Theme.accent, o.holiday) } catch (_: Throwable) {}
@@ -213,7 +213,7 @@ object V6Events {
         if (on(kv, "personal")) for (p in personal(kv)) {
             val dd = when (p.cal) { 1 -> h; 2 -> g; else -> intArrayOf(j.year, j.month, j.day) }
             if (dd[1] == p.m && dd[2] == p.d && (p.yearly || dd[0] == p.y)) out += Hit(p.title + (if (p.yearly && dd[0] > p.y) " (${Fa.d(dd[0] - p.y)} سال)" else ""), "personal", p.color) }
-        if (on(kv, "device")) V6Hooks.deviceEvents?.let { _ -> try { val z = FT.zone(); val a = FT.midnight(jdn, z); for (e in V6Hooks.deviceEventsCached(a, a + 86_400_000L)) out += Hit((if (e.allDay) "" else FT.hm(e.start) + " ") + e.title, "device", if (e.color != 0) e.color or 0xFF000000.toInt() else color("device")) } catch (_: Throwable) {} }
+        if (includeDevice && on(kv, "device")) V6Hooks.deviceEvents?.let { _ -> try { val z = FT.zone(); val a = FT.midnight(jdn, z); for (e in V6Hooks.deviceEventsCached(a, a + 86_400_000L)) out += Hit((if (e.allDay) "" else FT.hm(e.start) + " ") + e.title, "device", if (e.color != 0) e.color or 0xFF000000.toInt() else color("device")) } catch (_: Throwable) {} }
         return out
     }
 }
@@ -298,10 +298,34 @@ object CalViewsPage : FPage() {
         out += FW.card(FW.title("هفته‌ی ${Fa.d(weekNo(s, anchor))}", "روی هر روز بزنید"), RowList(rows, 62f) { i -> dayInfo(app, ws + i) })
     }
 
+    /** review 3-M8: the month's events are computed once per month / settings / day (not on every tap), and device-calendar events
+     *  come from ONE range query per month on a worker (was one new thread per uncached day, ~30 at once). */
+    private var mKey = ""; private var mAt = 0L; private var mEvs: List<List<V6Events.Hit>> = emptyList()
+    private val devMonth = Async<Map<Int, List<V6Events.Hit>>>()
+    private fun monthEvents(app: NojumApp, st: Int, len: Int): List<List<V6Events.Hit>> {
+        val kv = app.s.kv; val now = System.currentTimeMillis()
+        val sig = kv.keys().filter { it.startsWith("ev6.") || it.startsWith("occ") || it.startsWith("hijri") || it.startsWith("lunar") }.sorted().joinToString(",") { "$it=${kv.raw(it)}" }
+        val key = "$st|$len|${FT.todayJdn()}|${FT.zone().id}|${sig.hashCode()}|${kv.str("pcal.items", "").hashCode()}"
+        if (key != mKey || now - mAt > 120_000L || mEvs.size != len) { mEvs = (0 until len).map { V6Events.forJdn(kv, st + it, includeDevice = false) }; mKey = key; mAt = now }
+        val f = V6Hooks.deviceEvents
+        if (f == null || !V6Events.on(kv, "device")) return mEvs
+        val z = FT.zone()
+        val dk = "$st|$len|${z.id}"
+        devMonth.load(dk, force = devMonth.key == dk && !devMonth.loading && devMonth.data != null && now - devMonth.at > 300_000L, root = { root }) {
+            val a = FT.midnight(st, z); val b = FT.midnight(st + len, z); val m = HashMap<Int, ArrayList<V6Events.Hit>>()
+            for (e in f(a, b)) { val h = V6Events.Hit((if (e.allDay) "" else FT.hm(e.start) + " ") + e.title, "device", if (e.color != 0) e.color or 0xFF000000.toInt() else V6Events.color("device"))
+                val j0 = maxOf(st, FT.jdnOf(maxOf(e.start, a), z)); val j1 = minOf(st + len - 1, FT.jdnOf(maxOf(e.start, minOf(e.end, b) - 1), z))
+                for (j in j0..j1) m.getOrPut(j) { ArrayList() } += h }
+            m
+        }
+        val d = devMonth.data ?: return mEvs
+        return mEvs.mapIndexed { i, l -> d[st + i]?.let { l + it } ?: l }
+    }
+
     private fun monthView(app: NojumApp, out: ArrayList<Node>) {
         val s = s(); val st = s.monthStart(anchor); val len = s.monthLen(st); val o = sec(); val today = FT.todayJdn()
         val ws = app.s.weekStart; val first = weekStart(st); val rows = ((st + len - first) + 6) / 7
-        val evs = (0 until len).map { V6Events.forJdn(app.s.kv, st + it) }
+        val evs = monthEvents(app, st, len)
         val heads = (0 until 7).map { DateFmt.WD_SHORT[(it + when (ws) { 1 -> 1; 2 -> 2; else -> 0 }) % 7] }
         val grid = Custom(34f + rows * 62f) { g, w, _ ->
             val cw = w / 7
@@ -447,7 +471,7 @@ object CalFormatPage : FPage() {
         out += FW.card(FW.title("نیمه‌ی سال و سال تحصیلی"),
             FW.kv(listOf("امروز" to FT.jLong(t), "نیمه‌ی سال" to (if (j.month <= 6) "نیمه‌ی نخست (فروردین تا شهریور)" else "نیمه‌ی دوم (مهر تا اسفند)"),
                 "هفته‌ی سال (از نوروز)" to Fa.d(CalViewsPage.weekNo(CalSystems.JALALI, t)), "روز سال" to "${Fa.d(t - Jalali.nowruzJdn(j.year) + 1)} از ${Fa.d(Jalali.yearLength(j.year))}",
-                "سال تحصیلی" to schoolYear(j.year, j.month), "نیم‌سال دانشگاه" to (if (j.month in 7..10 || j.month == 11 && j.day < 1) "نیم‌سال اول" else if (j.month in 11..12 || j.month in 1..4) "نیم‌سال دوم" else "تابستان")), rowH = 36f),
+                "سال تحصیلی" to schoolYear(j.year, j.month), "نیم‌سال دانشگاه" to (if (j.month in 7..10) "نیم‌سال اول" else if (j.month in 11..12 || j.month in 1..3) "نیم‌سال دوم" else "تابستان")   /* review 3-L15 */), rowH = 36f),
             ListItem("نمایش سال تحصیلی در صفحه‌ی امروز", null, "book", trailing = Switch(kv.bool("fmt.school", false)) { kv.put("fmt.school", it); app.rebuild() }))
         return out
     }

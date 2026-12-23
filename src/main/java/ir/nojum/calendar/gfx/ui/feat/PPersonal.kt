@@ -49,7 +49,7 @@ object CountdownPage : FPage() {
         return GlassCard(Custom(132f, onTap = {
             Feat.showDialog(app, Dialog(it.title, Label("${FT.jLong(next)}", 14f, Theme.TEXT2), listOf(
                 (if (it.remind) "خاموش کردن یادآور" else "روشن کردن یادآور") to { val kv = app.s.kv; Personal.saveItems(kv, Personal.items(kv).map { x -> if (x.id == it.id) Personal.Item(x.id, x.title, x.kind, x.startJdn, x.targetJdn, x.color, !x.remind) else x }); app.host.rescheduleAlerts(); refresh() },
-                "حذف" to { val kv = app.s.kv; Personal.saveItems(kv, Personal.items(kv).filter { x -> x.id != it.id }); refresh() }, "بستن" to {})))
+                "حذف" to { val kv = app.s.kv; Personal.saveItems(kv, Personal.items(kv).filter { x -> x.id != it.id }); app.host.rescheduleAlerts(); refresh() }   /* review 3-M9: a deleted reminder is unscheduled */, "بستن" to {})))
         }) { g, w, h ->
             val c = it.color
             g.radial(60f, h / 2, 70f, intArrayOf(C.a(c, .3f), C.a(c, 0f)))

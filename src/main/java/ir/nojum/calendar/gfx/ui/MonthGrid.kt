@@ -15,7 +15,7 @@ object Holi {
     /** Dot types: holiday, solar/national, lunar/religious, gregorian/international, astronomical, extra, personal. */
     val TYPES = listOf("تعطیل رسمی", "ملی و شمسی", "مذهبی (قمری)", "میلادی و جهانی", "نجومی", "تکمیلی", "شخصی")
     private fun kv() = Settings.last?.kv
-    private fun aa(c: Int, bg: Int): Int { var x = c or 0xFF000000.toInt(); var i = 0
+    fun aa(c: Int, bg: Int): Int { var x = c or 0xFF000000.toInt(); var i = 0
         while (M3.contrast(x, bg) < 4.5 && i < 14) { x = C.mix(x, if (Theme.isLight) 0xFF000000.toInt() else -1, .12f); i++ }; return x }
     /** Holiday numerals / labels. */
     fun holiday(): Int { val m = M3.c; val pick = kv()?.int("hol.color", 0) ?: 0; return if (pick == 0) m.holiday else aa(pick, m.tile) }
@@ -23,13 +23,16 @@ object Holi {
     fun weekend(): Int { val m = M3.c; val pick = kv()?.int("hol.wkColor", 0) ?: 0; return if (pick == 0) holiday() else aa(pick, m.tile) }
     fun tint(): Boolean = kv()?.bool("hol.tint", true) ?: true
     /** review 2-H3: the HCT solves are cached per colour scheme (they cost ~60 µs each and ran for every cell on every frame). */
-    private val dotCache = HashMap<Int, Int>(); private var dotScheme: Any? = null
-    private fun defDot(t: Int): Int { val sc = M3.c; if (sc !== dotScheme) { dotCache.clear(); dotScheme = sc }
+    //  Only the HCT-solved types are cached (0 follows the user's holiday colour and 4 is a scheme role, both cheap and live).
+    private val dotCache = java.util.concurrent.ConcurrentHashMap<Int, Int>(); @Volatile private var dotScheme: Any? = null
+    private fun defDot(t: Int): Int { if (t == 0 || t == 4 || t !in 0..5) return defDot0(t)
+        val sc = M3.c; if (sc !== dotScheme) { dotCache.clear(); dotScheme = sc }
         return dotCache.getOrPut(t * 2 + (if (Theme.isLight) 1 else 0)) { defDot0(t) } }
     private fun defDot0(t: Int): Int { val dk = !Theme.isLight; return when (t) {
         0 -> holiday(); 1 -> M3.hct(255.0, 50.0, if (dk) 75.0 else 45.0); 2 -> M3.hct(150.0, 48.0, if (dk) 75.0 else 42.0)
         3 -> M3.hct(305.0, 44.0, if (dk) 75.0 else 45.0); 4 -> M3.c.sun; 5 -> M3.hct(195.0, 40.0, if (dk) 75.0 else 42.0); else -> M3.c.tertiary } }
-    fun dot(t: Int): Int { val pick = kv()?.int("dot.k$t", 0) ?: 0; return if (pick == 0) defDot(t) else pick or 0xFF000000.toInt() }
+    private val DOTK = Array(8) { "dot.k$it" }   // no key string per dot per frame
+    fun dot(t: Int): Int { val pick = kv()?.int(DOTK[t.coerceIn(0, 7)], 0) ?: 0; return if (pick == 0) defDot(t) else pick or 0xFF000000.toInt() }
     fun typeOf(o: Occasion): Int = when { o.holiday -> 0; o.kind == 0 -> 1; o.kind == 1 -> 2; o.kind == 2 -> 3; o.kind == 3 -> 4; o.kind == 4 -> 5; else -> 6 }
     /** review 1-H1 (kw.on / kw.list, Settings › رنگ واژه‌ها): a keyword colour («شهادت» red, «ولادت» green …) wins over the type colour. */
     fun color(o: Occasion): Int = (if (o.kind != 3) try { kwColor?.invoke(o.title) } catch (_: Throwable) { null } else null)?.let { aa(it, M3.c.tile) } ?: dot(typeOf(o))
@@ -37,31 +40,92 @@ object Holi {
 }
 
 /**
+ * Month shown by one month grid and its pager state. Two pagers: the calendar tab ([cal], backed by CleanHome.shownY/M) and the
+ * Home «امروز» card ([home], its own month, back on today's month when the day changes) — so paging on Home never moves the
+ * calendar tab and the two springs never fight.
+ */
+class MonthPager(private val yGet: () -> Int, private val mGet: () -> Int, private val set: (Int, Int) -> Unit, private val goToday: (NojumApp, Int) -> Unit) {
+    /** Pager offset (dp, + = dragged right = the NEXT month comes in from the left, RTL) and its settle spring. */
+    internal var off = 0f; internal val snap = M3.Motion.stdSpatial(0f); internal var settling = false; internal var target = 0f
+    internal var dragAny = false
+    /** A finger caught the page mid-settle and has not decided a direction yet: the spring must not fight it. */
+    internal var held = false
+    /** Selection glide (survives the rebuild after a tap). */
+    internal var selFrom = 0; internal var selTo = 0; internal val selK = M3.Motion.spatial(1f)
+    val y: Int get() = yGet(); val m: Int get() = mGet()
+    val isMoving: Boolean get() = off != 0f || settling
+    /** Year / month [k] months away from the shown one, written into [out] (no allocation). */
+    fun month(k: Int, out: IntArray): IntArray { var mm = m + k; var yy = y; while (mm < 1) { mm += 12; yy-- }; while (mm > 12) { mm -= 12; yy++ }; out[0] = yy; out[1] = mm; return out }
+    fun shift(app: NojumApp, k: Int) { val o = month(k, IntArray(2)); set(o[0], o[1]); app.rebuild() }
+    fun today(app: NojumApp, today: Int) = goToday(app, today)
+    companion object {
+        @JvmStatic val cal = MonthPager({ CleanHome.shownY }, { CleanHome.shownM }, { y, m -> CleanHome.shownY = y; CleanHome.shownM = m }) { app, today ->
+            CleanHome.selJdn = today; val d = Tri.ymd(app.s, CleanHome.cal, today); CleanHome.shownY = d[0]; CleanHome.shownM = d[1]; app.rebuild() }
+        @JvmStatic var homeY = 0; @JvmStatic var homeM = 0; @JvmStatic var homeCal = -1; @JvmStatic var homeDay = 0
+        @JvmStatic val home = MonthPager({ homeY }, { homeM }, { y, m -> homeY = y; homeM = m }) { app, today ->
+            CleanHome.selJdn = today; val d = Tri.ymd(app.s, homeCal.coerceAtLeast(0), today); homeY = d[0]; homeM = d[1]; app.rebuild() }
+        /** Home card: on today's month at first use, after a calendar switch and when the day changes. */
+        fun syncHome(s: Settings, c: Int, today: Int) { if (homeY == 0 || homeCal != c || homeDay != today) { val d = Tri.ymd(s, c, today); homeY = d[0]; homeM = d[1]; homeCal = c; homeDay = today } }
+    }
+}
+
+/**
  * v13.1 month grid: a real pager — a horizontal drag inside the grid moves the month (RTL: dragging right shows the NEXT month
  * coming from the left), the neighbour month peeks, release snaps with a spring (velocity or 25 % of the width decides), the
  * gesture is direction-locked (vertical drags still scroll the page; section swipes never start inside the grid). The selected
  * day glides between cells and its shape morphs circle → cookie with a colour fade; holidays carry a red numeral + tinted shape.
+ * v13.1.3: used by the calendar tab and the Home card ([pager]); header = title + «امروز» + both arrows (outer ‹ next, inner › previous)
+ * and a second line with the month span in the other two calendars; weekend columns carry a faint band; a tap on a day calls
+ * [onDay]. Everything drawn per frame comes from a per-month model (strings, flags, dots, shapes) — no per-frame string building.
  */
-class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Float, val onHeaderTap: (Float, Float) -> Unit) : Node() {
-    private val s = app.s; private val c = CleanHome.cal
-    private fun months(k: Int): IntArray { var m = CleanHome.shownM + k; var y = CleanHome.shownY; while (m < 1) { m += 12; y-- }; while (m > 12) { m -= 12; y++ }; return intArrayOf(y, m) }
-    private fun rowsOf(y: Int, m: Int): Int { val st = Tri.monthStart(s, c, y, m); val len = Tri.monthLen(s, c, y, m); val lead = Math.floorMod(CalMath.weekdaySat0(st) - s.weekStart.coerceIn(0, 2), 7); return (lead + len + 6) / 7 }
-    override fun measure(width: Float): Float { w = width; val ym = months(0); h = top + rowsOf(ym[0], ym[1]) * rowH + 8f; return h }
+class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Float, val pager: MonthPager = MonthPager.cal,
+                private val c: Int = CleanHome.cal.coerceIn(0, 2), val onDay: (Int) -> Unit) : Node() {
+    private val s = app.s
+    private val ym0 = IntArray(2); private val ymN = IntArray(2)
+
+    /** Everything one month needs to be drawn, built once per (calendar, month, week start, digits, content generation). */
+    private class MonthModel(val c: Int, val y: Int, val m: Int, val ws: Int, val gen: Int, val wk: Int, val persian: Boolean,
+                             val start: Int, val len: Int, val lead: Int, val rows: Int, val types: Array<IntArray>, val offHol: BooleanArray,
+                             val wkDay: BooleanArray, val num: Array<String>, val secShort: Array<String>, val secFull: Array<String?>, val secMon: Array<String?>,
+                             val titleFull: String, val titleMonth: String, val span: String) { var ph: Map<Int, Int>? = null }
 
     companion object {
-        /** Pager offset (dp, + = dragged right) and its settle spring; selection glide state survives the rebuild after a tap. */
-        private var off = 0f; private val snap = M3.Motion.stdSpatial(0f); private var settling = false; private var target = 0f
-        private var selFrom = 0; private var selTo = 0; private val selK = M3.Motion.spatial(1f)
         private val phaseCache = java.util.concurrent.ConcurrentHashMap<String, Map<Int, Int>>()
         private val phasePending = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
-        /** review 2-H2: true while the pager is off-centre or settling — a tap then must not map to a cell. */
-        private var dragAny = false
-        @JvmStatic val isMoving: Boolean get() = off != 0f || settling
-        /** review 2-H2: a pager left off-centre (e.g. after a rebuild mid-gesture) is reset instead of drawing forever. */
-        @JvmStatic fun resetPager() { dragAny = false; off = 0f; settling = false; target = 0f; snap.snap(0f) }
+        private val models = ArrayList<MonthModel>()
+        private val WD1 by lazy { Array(7) { Fa.weekdays[it].take(1) } }
+        /** True while either pager is off-centre or settling (harness / taps). */
+        @JvmStatic val isMoving: Boolean get() = MonthPager.cal.isMoving || MonthPager.home.isMoving
     }
-    /** review 2-L3: Moon quarters are computed on a worker (not inside draw), keyed by zone + month, then the grid redraws. */
-    private fun phases(start: Int, len: Int): Map<Int, Int> {
+    private fun wkMask(): Int = Tri.wk[c.coerceIn(0, 2)]
+    private fun model(y: Int, mo: Int): MonthModel {
+        val ws = s.weekStart.coerceIn(0, 2); val gen = Ui.cacheGen; val wk = wkMask(); val p = Fa.persian
+        for (k in models) if (k.c == c && k.y == y && k.m == mo && k.ws == ws && k.gen == gen && k.wk == wk && k.persian == p) return k
+        if (models.size > 8) models.clear()
+        val start = Tri.monthStart(s, c, y, mo); val len = Tri.monthLen(s, c, y, mo)
+        val lead = Math.floorMod(CalMath.weekdaySat0(start) - ws, 7); val rows = (lead + len + 6) / 7
+        val sec = if (c == 0) 2 else 0
+        val types = Array(len) { IntArray(0) }; val offHol = BooleanArray(len); val wkDay = BooleanArray(len)
+        val secShort = Array(len) { "" }; val secFull = arrayOfNulls<String>(len); val secMon = arrayOfNulls<String>(len)
+        for (i in 0 until len) { val jdn = start + i; val ev = Tri.eventsFor(c, jdn)
+            types[i] = (ev.map { Holi.typeOf(it) } + (if (Tri.extraFor(c, jdn).isNotEmpty()) listOf(5) else emptyList())).distinct().take(3).toIntArray()
+            offHol[i] = ev.any { it.holiday }; wkDay[i] = Tri.weekend(c, jdn)
+            val sd = Tri.ymd(s, sec, jdn); secShort[i] = Fa.d(sd[2])
+            if (sd[2] == 1 || i == 0) { secFull[i] = "${Fa.d(sd[2])} ${Tri.monthName(sec, sd[1])}"; if (sd[2] == 1) secMon[i] = Tri.monthName(sec, sd[1]) } }
+        // header span: the month range of the other two calendars («رجب – شعبان ۱۴۴۸ · دسامبر ۲۰۲۶ – ژانویه ۲۰۲۷»)
+        fun span(k: Int): String { val a = Tri.ymd(s, k, start); val b = Tri.ymd(s, k, start + len - 1)
+            return when { a[0] == b[0] && a[1] == b[1] -> "${Tri.monthName(k, a[1])} ${Fa.d(a[0])}"
+                a[0] == b[0] -> "${Tri.monthName(k, a[1])} – ${Tri.monthName(k, b[1])} ${Fa.d(a[0])}"
+                else -> "${Tri.monthName(k, a[1])} ${Fa.d(a[0])} – ${Tri.monthName(k, b[1])} ${Fa.d(b[0])}" } }
+        val others = (0..2).filter { it != c }
+        val md = MonthModel(c, y, mo, ws, gen, wk, p, start, len, lead, rows, types, offHol, wkDay, Array(len) { Fa.d(it + 1) }, secShort, secFull, secMon,
+            "${Tri.monthName(c, mo)} ${Fa.d(y)}", Tri.monthName(c, mo), others.joinToString(" · ") { span(it) })
+        models += md; return md
+    }
+    override fun measure(width: Float): Float { w = width; pager.month(0, ym0); h = top + model(ym0[0], ym0[1]).rows * rowH + 8f; return h }
+
+    /** review 2-L3: Moon quarters are computed on a worker (not inside draw), keyed by zone + month; null while pending. */
+    private fun phases(start: Int, len: Int): Map<Int, Int>? {
         val z = DayCache.zone(s); val key = "${z.id}|$start|$len"
         phaseCache[key]?.let { return it }
         if (phasePending.add(key)) Thread({
@@ -72,70 +136,110 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
                     val o = z.rules.getOffset(java.time.Instant.ofEpochMilli(p.epochMs)).totalSeconds / 60; CalMath.jdnOfMillis(p.epochMs, o) to p.type.ordinal } } catch (_: Throwable) { emptyMap() }
             } finally { phasePending.remove(key); Ui.cacheGen++; Ui.frame(); Ui.poke?.invoke() }
         }, "phases").apply { isDaemon = true; start() }
-        return emptyMap()
+        return null
     }
 
+    // cell geometry (scaled with the row height so the compact Home card keeps the same proportions)
+    private val numY get() = rowH * .34f
+    private val shR0 get() = rowH * .31f
+    // origin-centred shapes, built once per radius (the backend keeps the native path)
+    private var pathR = -1f; private var todayPath: Path2? = null; private var holPath: Path2? = null; private var selPath: Path2? = null
+    private fun paths(r: Float) { if (r != pathR) { pathR = r; todayPath = Shapes.path("cookie12", 0f, 0f, r); holPath = Shapes.path("circle", 0f, 0f, r); selPath = Shapes.path("cookie9", 0f, 0f, r) } }
+
+    private fun headerTodayW(e: G2) = e.textWidth("امروز", M3.T.LABEL_L, 3) + 52f
     override fun draw(g: G2) {
-        if (settling) { snap.target = target; off = snap.step()
-            if (abs(off - target) < .6f && abs(snap.vel) < 5f) { settling = false
+        val pg = pager
+        if (pg.settling) { pg.snap.target = pg.target; pg.off = pg.snap.step()
+            if (abs(pg.off - pg.target) < .6f && abs(pg.snap.vel) < 5f) { pg.settling = false
                 // review 2-L1: draw this frame normally (no blank frame) and switch the month right after it
-                if (target != 0f) { val k = if (target > 0f) 1 else -1; target = 0f; off = 0f; snap.snap(0f); CleanHome.shiftMonth(app, k) } else off = 0f } }   // rebuild only clears the screens; this frame goes on with the new month at off = 0
-        else if (!dragAny && off != 0f) { target = 0f; snap.snap(off); settling = true }   // review 2-H2: never stay half-dragged
+                if (pg.target != 0f) { val k = if (pg.target > 0f) 1 else -1; pg.target = 0f; pg.off = 0f; pg.snap.snap(0f); pg.shift(app, k) } else pg.off = 0f } }
+        else if (pg.off != 0f && (!(pg.dragAny || pg.held) || !Ui.pointerDown)) {   // review 2-H2: never stay half-dragged (nor after a lost UP)
+            pg.dragAny = false; pg.held = false; pg.target = 0f; pg.snap.snap(pg.off); pg.settling = true }
         val m = M3.c
+        pg.month(0, ym0); val md = model(ym0[0], ym0[1]); val off = pg.off
         g.exact { e ->
-            // header row (title + «today» + prev / next) stays put
-            val ym = months(0)
-            e.textFit("${Tri.monthName(c, ym[1])} ${Fa.d(ym[0])}", w - 6f, 26f, w - 190f, M3.T.TITLE_L, m.onSurface, 1, 3)
-            val tw = e.textWidth("امروز", M3.T.LABEL_L, 3) + 52f
-            e.rrect(0f, 8f, tw, 40f, 20f, m.primary); Icons.draw(e, "today2", tw - 22f, 28f, 20f, m.onPrimary); e.text("امروز", tw - 36f, 28f, M3.T.LABEL_L, m.onPrimary, 1, 3)
-            for ((k, cx) in listOf(tw + 26f, tw + 70f).withIndex()) { e.circle(cx, 28f, 20f, m.surfaceContainerHigh)
-                if (k == 1) { e.save(); e.translate(cx, 28f); e.rotate(180f); Icons.draw(e, "chevron", 0f, 0f, 24f, m.onSurface); e.restore() } else Icons.draw(e, "chevron", cx, 28f, 24f, m.onSurface) }
-            val cw = w / 7f; val ws = s.weekStart.coerceIn(0, 2)
+            // header: title (start edge) + «امروز» + previous / next (end edge); month span of the other calendars under it
+            val tw = headerTodayW(e)
+            val room = w - 6f - (tw + 98f)
+            val title = if (e.textWidth(md.titleFull, M3.T.TITLE_L * .74f, 3) <= room) md.titleFull else md.titleMonth
+            e.save(); e.clipRect(tw + 98f, 0f, max(0f, room + 6f), 56f); e.textFit(title, w - 6f, 26f, room, M3.T.TITLE_L, m.onSurface, 1, 3); e.restore()
+            // «امروز» is filled while another month (or day) is shown, tonal when already on today
+            val atToday = today in md.start until md.start + md.len && CleanHome.selJdn == today
+            val tb = if (atToday) m.secondaryContainer else m.primary; val tf = if (atToday) m.onSecondaryContainer else m.onPrimary
+            e.rrect(0f, 8f, tw, 40f, 20f, tb); Icons.draw(e, "today2", tw - 22f, 28f, 20f, tf); e.text("امروز", tw - 36f, 28f, M3.T.LABEL_L, tf, 1, 3)
+            // review 2-L10: outer ‹ = next, inner › = previous
+            e.circle(tw + 26f, 28f, 20f, m.surfaceContainerHigh); Icons.draw(e, "chevron", tw + 26f, 28f, 24f, m.onSurface)
+            e.circle(tw + 70f, 28f, 20f, m.surfaceContainerHigh); e.save(); e.translate(tw + 70f, 28f); e.rotate(180f); Icons.draw(e, "chevron", 0f, 0f, 24f, m.onSurface); e.restore()
+            e.textFit(md.span, w - 6f, 66f, w - 12f, M3.T.LABEL_M, m.onSurfaceVariant, 1, 0, .8f)
+            val cw = w / 7f; val ws = md.ws
             for (k in 0 until 7) { val wd = (ws + k) % 7; val x = w - (k + 1) * cw; val we = Tri.weekendCol(c, wd)
-                e.text(Fa.weekdays[wd].take(1), x + cw / 2, top - 14f, M3.T.LABEL_L, if (we) Holi.weekend() else m.onSurfaceVariant, 0, 3) }
+                e.text(WD1[wd], x + cw / 2, top - 14f, M3.T.LABEL_L, if (we) Holi.weekend() else m.onSurfaceVariant, 0, 3) }
             // review 2-L1: while paging, clip to the taller of the two months so a 6th row does not pop in at the end
-            val nbRows = if (off != 0f) months(if (off > 0f) 1 else -1).let { rowsOf(it[0], it[1]) } else 0
-            val clipH = max(h - top + 4f, top + max(rowsOf(ym[0], ym[1]), nbRows) * rowH + 8f - top + 4f)
+            val nb = if (off > 0f) 1 else -1
+            val nm = if (off != 0f) pg.month(nb, ymN).let { model(it[0], it[1]) } else null
+            val clipH = max(h - top + 4f, max(md.rows, nm?.rows ?: 0) * rowH + 12f)
             e.save(); e.clipRect(0f, top - 4f, w, clipH)
-            if (off != 0f) { val nb = if (off > 0f) 1 else -1; e.save(); e.translate(off - nb * w, 0f); grid(e, months(nb), cw, false); e.restore() }
-            e.save(); e.translate(off, 0f); grid(e, ym, cw, true); e.restore()
+            if (nm != null) { e.save(); e.translate(off - nb * w, 0f); grid(e, nm, cw, false); e.restore() }
+            e.save(); e.translate(off, 0f); grid(e, md, cw, true); e.restore()
             e.restore()
         }
-        if (settling || off != 0f) Ui.frame()
+        if (pg.settling || pg.off != 0f) Ui.frame()
     }
 
-    private fun grid(e: G2, ym: IntArray, cw: Float, main: Boolean) {
-        val m = M3.c; val y = ym[0]; val mo = ym[1]
-        val start = Tri.monthStart(s, c, y, mo); val len = Tri.monthLen(s, c, y, mo); val ws = s.weekStart.coerceIn(0, 2)
-        val lead = Math.floorMod(CalMath.weekdaySat0(start) - ws, 7); val rows = (lead + len + 6) / 7
-        val ph = phases(start, len); val sec = if (c == 0) 2 else 0
-        for (r in 1 until rows) e.rect(4f, top + r * rowH, w - 8f, 1f, C.a(m.outlineVariant, .5f))
-        fun pos(j: Int): FloatArray { val p = lead + (j - start); return floatArrayOf(w - (p % 7 + .5f) * cw, top + (p / 7) * rowH + 22f) }
-        val tint = Holi.tint(); val hc = Holi.holiday(); val shR = minOf(cw * .42f, 19f)
+    private fun cx(md: MonthModel, i: Int, cw: Float) = w - ((md.lead + i) % 7 + .5f) * cw
+    private fun cy(md: MonthModel, i: Int) = top + ((md.lead + i) / 7) * rowH + numY
+    private fun grid(e: G2, md: MonthModel, cw: Float, main: Boolean) {
+        val m = M3.c; val start = md.start; val len = md.len
+        if (md.ph == null) md.ph = phases(start, len)
+        val ph = md.ph
+        // weekend columns: a faint band in the weekend colour (the weekday letters above carry the same colour)
+        val band = C.a(Holi.weekend(), if (Theme.isLight) .05f else .08f)
+        for (k in 0 until 7) if (Tri.weekendCol(c, (md.ws + k) % 7)) e.rrect(w - (k + 1) * cw + 3f, top + 2f, cw - 6f, md.rows * rowH - 4f, 14f, band)
+        for (r in 1 until md.rows) e.rect(4f, top + r * rowH, w - 8f, 1f, C.a(m.outlineVariant, .5f))
+        val tint = Holi.tint(); val hc = Holi.holiday(); val shR = minOf(cw * .42f, shR0, 19f); paths(shR)
+        // review 2-L11: the holiday numeral is checked against the tinted shape it sits on (not the plain tile)
+        val tintA = if (Theme.isLight) .14f else .22f; val hcOnTint = if (tint) Holi.aa(hc, C.mix(m.tile, hc or 0xFF000000.toInt(), tintA)) else hc
+        val sel = CleanHome.selJdn; val pg = pager
         // selection: glides from the previously selected cell and morphs circle → cookie9 while its colour fades in
-        if (main && CleanHome.selJdn in start until start + len && CleanHome.selJdn != today) {
-            if (CleanHome.selJdn != selTo) { selFrom = if (selTo in start until start + len) selTo else CleanHome.selJdn; selTo = CleanHome.selJdn; selK.snap(0f); selK.target = 1f }
-            val k = selK.step().coerceIn(-.1f, 1.1f); val a = pos(selFrom); val b = pos(selTo)
-            val sx = a[0] + (b[0] - a[0]) * k; val sy = a[1] + (b[1] - a[1]) * k
-            e.fillPath(Shapes.morph("circle", "cookie9", k, sx, sy, shR), C.a(m.secondaryContainer, (.35f + .65f * k).coerceIn(0f, 1f)))
-            if (abs(selK.vel) > .01f || k < .999f) Ui.frame()
+        if (main && sel in start until start + len && sel != today) {
+            if (sel != pg.selTo) { pg.selFrom = if (pg.selTo in start until start + len) pg.selTo else sel; pg.selTo = sel; pg.selK.snap(0f); pg.selK.target = 1f }
+            val k = pg.selK.step().coerceIn(-.1f, 1.1f); val a = pg.selFrom - start; val b = pg.selTo - start
+            val sx = cx(md, a, cw) + (cx(md, b, cw) - cx(md, a, cw)) * k; val sy = cy(md, a) + (cy(md, b) - cy(md, a)) * k
+            if (k >= .999f && abs(pg.selK.vel) <= .01f) { e.save(); e.translate(sx, sy); e.fillPath(selPath!!, m.secondaryContainer); e.restore() }
+            else { e.fillPath(Shapes.morph("circle", "cookie9", k, sx, sy, shR), C.a(m.secondaryContainer, (.35f + .65f * k).coerceIn(0f, 1f))); Ui.frame() }
         }
+        val labY = rowH * .39f; val dotY = rowH * .57f; val dotR = 2.6f; val dotGap = 7.5f
         for (i in 0 until len) {
-            val jdn = start + i; val pp = pos(jdn); val cx = pp[0]; val cy = pp[1]
-            val isT = jdn == today; val isS = main && jdn == CleanHome.selJdn
-            val ev = Tri.eventsFor(c, jdn); val offHol = ev.any { it.holiday }; val wk = Tri.weekend(c, jdn)
-            if (isT) e.fillPath(Shapes.cached("cookie12", cx, cy, shR), m.primary)
-            else if (offHol && tint && !isS) e.fillPath(Shapes.cached("circle", cx, cy, shR), C.a(hc, if (Theme.isLight) .14f else .22f))
-            val nc = if (isT) m.onPrimary else if (isS) m.onSecondaryContainer else if (offHol) hc else if (wk) Holi.weekend() else m.onSurface
-            e.text(Fa.d(i + 1), cx, cy, M3.T.TITLE_M + 1f, nc, 0, if (offHol || isT) 1 else 3)
-            val sd = Tri.ymd(s, sec, jdn); val sl = if (sd[2] == 1 || i == 0) "${Fa.d(sd[2])} ${Tri.monthName(sec, sd[1])}" else Fa.d(sd[2])
-            e.textFit(sl, cx, cy + 25f, cw - 4f, M3.T.LABEL_S, if (offHol || wk) C.a(hc, .8f) else Theme.TEXT3, 0, 0)
+            val jdn = start + i; val cx = cx(md, i, cw); val cy = cy(md, i)
+            val isT = jdn == today; val isS = main && jdn == sel
+            val offHol = md.offHol[i]; val wk = md.wkDay[i]
+            if (isT) { e.save(); e.translate(cx, cy); e.fillPath(todayPath!!, m.primary); e.restore() }
+            else if (offHol && tint && !isS) { e.save(); e.translate(cx, cy); e.fillPath(holPath!!, C.a(hc, tintA)); e.restore() }
+            val nc = if (isT) m.onPrimary else if (isS) m.onSecondaryContainer else if (offHol) (if (tint) hcOnTint else hc) else if (wk) Holi.weekend() else m.onSurface
+            e.text(md.num[i], cx, cy, M3.T.TITLE_M + 1f, nc, 0, if (offHol || isT) 1 else 3)
+            // review 2-M2: the secondary date never spills into the neighbours — «۱ ماه», else the month name, else the numeral
+            val maxW = cw - 4f; val k74 = M3.T.LABEL_S * .74f
+            val full = md.secFull[i]; val mon = md.secMon[i]
+            val sl = when { full == null -> md.secShort[i]; e.textWidth(full, k74, 0) <= maxW -> full; mon != null && e.textWidth(mon, k74, 0) <= maxW -> mon; else -> md.secShort[i] }
+            // review 2-L11: small text keeps its full (AA-checked) colour — no alpha on the holiday label
+            e.textFit(sl, cx, cy + labY, maxW, M3.T.LABEL_S, if (offHol) hc else if (wk) Holi.weekend() else Theme.TEXT3, 0, if (full != null) 3 else 0)
             // occasion dots by type (≤ 3, centred under the secondary date)
-            val types = (ev.map { Holi.typeOf(it) } + (if (Tri.extraFor(c, jdn).isNotEmpty()) listOf(5) else emptyList())).distinct().take(3)
-            val dx0 = cx + (types.size - 1) * 3.5f
-            for ((k, t) in types.withIndex()) e.circle(dx0 - k * 7f, cy + 37f, 2.4f, Holi.dot(t))
-            ph[jdn]?.let { q -> PhaseIcon.draw(e, cx + cw * .36f, cy - 15f, 4.5f, q, m.onSurfaceVariant) }
+            val types = md.types[i]; val dx0 = cx + (types.size - 1) * dotGap / 2
+            for (k in types.indices) e.circle(dx0 - k * dotGap, cy + dotY, dotR, Holi.dot(types[k]))
+            if (ph != null) ph[jdn]?.let { q -> PhaseIcon.draw(e, cx + cw * .36f, cy - rowH * .23f, 4.5f, q, m.onSurfaceVariant) }
         }
+    }
+
+    /** Tap: «امروز», next (outer ‹), previous (inner ›), or a day cell → [onDay]. */
+    private fun tap(x: Float, y: Float) {
+        if (pager.isMoving) return   // review 2-H2: no taps while the pager moves
+        val tw = Measure.g?.let { headerTodayW(it) } ?: 110f
+        if (y < 56f) { when { x < tw -> pager.today(app, today); x < tw + 48f -> pager.shift(app, 1); x < tw + 96f -> pager.shift(app, -1) }; return }
+        if (y <= top - 6f) return
+        pager.month(0, ym0); val md = model(ym0[0], ym0[1])
+        val cw = w / 7f; val col = ((w - x) / cw).toInt().coerceIn(0, 6); val row = ((y - top) / rowH).toInt()   // review 2-M7
+        val i = row * 7 + col - md.lead
+        if (i in 0 until md.len) onDay(md.start + i)
     }
 
     // ---- gestures: tap (cells / header) and the direction-locked horizontal pager
@@ -143,26 +247,28 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
     private var off0 = 0f; private var moved = false; private var wasMoving = false
     override fun intercept(e: TouchEvent): Boolean = false
     override fun onTouch(e: TouchEvent): Boolean {
+        val pg = pager
         when (e.type) {
             // review 2-H2: a touch during the settle spring catches the page where it is (off0) instead of freezing it half-way
             Ev.DOWN -> { dx0 = e.x; dy0 = e.y; paging = false; decided = false; moved = false; lastX = e.x; lastT = e.time; vx = 0f
-                wasMoving = off != 0f || settling; if (settling) { settling = false; snap.snap(off) }; off0 = off }
+                wasMoving = pg.isMoving; if (pg.settling) { pg.settling = false; pg.snap.snap(pg.off) }; off0 = pg.off; pg.held = pg.off != 0f }
             Ev.MOVE -> {
                 val dx = e.x - dx0; val dy = e.y - dy0
                 if (abs(dx) > 8f || abs(dy) > 8f) moved = true
                 // review 2-M5: direction is decided from where the finger went DOWN (dy0), and a moved finger is never a header tap
-                if (!decided && dy0 > top - 30f && moved) { decided = true; paging = abs(dx) > abs(dy) || off0 != 0f; if (paging) { Ui.holdScroll = true; dragAny = true } else return false }
-                if (paging) { val dt = max(1L, e.time - lastT); vx = .7f * vx + .3f * ((e.x - lastX) / dt * 1000f); lastX = e.x; lastT = e.time; off = off0 + dx; Ui.frame() }
+                if (!decided && dy0 > top - 30f && moved) { decided = true; paging = abs(dx) > abs(dy) || off0 != 0f; pg.held = false; if (paging) { Ui.holdScroll = true; pg.dragAny = true } else return false }
+                if (paging) { val dt = max(1L, e.time - lastT); vx = .7f * vx + .3f * ((e.x - lastX) / dt * 1000f); lastX = e.x; lastT = e.time; pg.off = off0 + dx; Ui.frame() }
                 else if (decided) return false
             }
-            Ev.UP, Ev.CANCEL -> {
-                if (paging) { Ui.holdScroll = false; paging = false; dragAny = false
+            Ev.UP, Ev.CANCEL -> { pg.held = false
+                if (paging) { Ui.holdScroll = false; paging = false; pg.dragAny = false
                     // review 2-L2: a clear fling decides first (a quick flick back cancels the page turn)
-                    target = when { vx > 600f -> if (off >= 0f) w else 0f; vx < -600f -> if (off <= 0f) -w else 0f
+                    val off = pg.off
+                    pg.target = when { vx > 600f -> if (off >= 0f) w else 0f; vx < -600f -> if (off <= 0f) -w else 0f
                         off > w * .25f -> w; off < -w * .25f -> -w; else -> 0f }
-                    snap.snap(off); snap.vel = vx; settling = true; if (target != 0f) Ui.haptic(); Ui.frame() }
-                else if (off != 0f) { target = if (abs(off) > w / 2) sign(off) * w else 0f; snap.snap(off); settling = true; Ui.frame() }   // review 2-H2
-                else if (!decided && !moved && !wasMoving && e.type == Ev.UP) onHeaderTap(e.x, e.y)
+                    pg.snap.snap(off); pg.snap.vel = vx; pg.settling = true; if (pg.target != 0f) Ui.haptic(); Ui.frame() }
+                else if (pg.off != 0f) { pg.target = if (abs(pg.off) > w / 2) sign(pg.off) * w else 0f; pg.snap.snap(pg.off); pg.settling = true; Ui.frame() }   // review 2-H2
+                else if (!decided && !moved && !wasMoving && e.type == Ev.UP) tap(e.x, e.y)
                 decided = false
             }
         }

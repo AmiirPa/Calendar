@@ -20,7 +20,9 @@ private const val TAG = "NojumGL"
 fun floatBuf(a: FloatArray): FloatBuffer = ByteBuffer.allocateDirect(a.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(a); position(0) }
 fun intBuf(a: IntArray): IntBuffer = ByteBuffer.allocateDirect(a.size * 4).order(ByteOrder.nativeOrder()).asIntBuffer().apply { put(a); position(0) }
 
-/** Set when any shader fails to compile/link or the GL thread throws; SceneActivity then falls back to the 2D renderer. */
+/** Set when a shader fails to compile/link — a device capability, so it stays set for the process and SceneActivity opens the 2D
+ *  renderer directly. review 5-M3: a runtime failure (OOM, a one-off exception, an incomplete framebuffer) only drops THAT view to 2D
+ *  ([SceneView.onFailure]); the next scene tries 3D again. */
 object GlStatus {
     @Volatile var failed = false; @Volatile var reason = ""
     fun fail(m: String) { if (!failed) reason = m; failed = true }
@@ -126,6 +128,8 @@ class Textures(private val assets: AssetManager) {
     fun frameStart() { uploadsThisFrame = 0 }
     /** true while any requested map is still decoding or waiting for upload. */
     val busy: Boolean get() = loading.isNotEmpty() || pending.isNotEmpty()
+    /** review 5-H2 / 5-L12: [maxSize] never above the device's GL_MAX_TEXTURE_SIZE (ES 3.0 only guarantees 2048). Call on the GL thread. */
+    fun clampToDevice() { val a = IntArray(1); glGetIntegerv(GL_MAX_TEXTURE_SIZE, a, 0); if (a[0] >= 1024) maxSize = minOf(maxSize, a[0]) }
     fun get(path: String, repeatS: Boolean = true): Int {
         cache[path]?.let { return it }
         val bmp = pending[path]
@@ -139,11 +143,20 @@ class Textures(private val assets: AssetManager) {
     }
     /** Blocking load (decode + upload now) — only for tiny maps needed in the very first frame. */
     fun getNow(path: String, repeatS: Boolean = true): Int = cache.getOrPut(path) { decode(path, maxSize)?.let { upload(it, repeatS) } ?: white() }
-    private fun decode(path: String, cap: Int): Bitmap? {
+    /** review 5-H2 / 5-L12: the bundled _2k / _1k variants (until now used only by the 2D globe) are decoded directly when the cap
+     *  is that small — decoding the 4096 px moon / earth maps just to subsample them cost most of the load time. */
+    private fun variant(path: String, cap: Int): String {
+        val suf = when { cap <= 1024 -> listOf("_1k", "_2k"); cap <= 2048 -> listOf("_2k"); else -> emptyList() }
+        val dot = path.lastIndexOf('.'); if (dot < 0) return path
+        for (x in suf) { val p = path.substring(0, dot) + x + path.substring(dot); if (try { assets.open(p).close(); true } catch (_: Exception) { false }) return p }
+        return path
+    }
+    private fun decode(path0: String, cap: Int): Bitmap? {
+        val path = variant(path0, cap)
         val o = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888; inScaled = false }
         val probe = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         assets.open(path).use { BitmapFactory.decodeStream(it, null, probe) }
-        var s = 1; while (probe.outWidth / s > cap) s *= 2; o.inSampleSize = s
+        var s = 1; while (probe.outWidth / s > cap || probe.outHeight / s > cap) s *= 2; o.inSampleSize = s
         return assets.open(path).use { BitmapFactory.decodeStream(it, null, o) }
     }
     private fun upload(bmp: Bitmap, repeatS: Boolean): Int {
@@ -201,18 +214,28 @@ class PostFx {
     }
     private fun fbo(t: Int): Int { val f = IntArray(1); glGenFramebuffers(1, f, 0); glBindFramebuffer(GL_FRAMEBUFFER, f[0]); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t, 0); return f[0] }
 
+    /** review 5-L5: an incomplete multisample target is rebuilt without MSAA; if that (or the resolve / bloom targets) is still
+     *  incomplete it throws, so the view falls back to 2D instead of drawing a black screen. */
     fun resize(width: Int, height: Int) {
+        build(width, height, samples)
+        if (!complete()) { Log.w(TAG, "post FBOs incomplete with $samples samples — retrying without MSAA"); build(width, height, 0)
+            if (!complete()) throw IllegalStateException("framebuffer incomplete") }
+    }
+    private fun complete(): Boolean {
+        for (f in intArrayOf(msFbo, resFbo, bFbo[0], bFbo[1])) { glBindFramebuffer(GL_FRAMEBUFFER, f); if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) { glBindFramebuffer(GL_FRAMEBUFFER, 0); return false } }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0); return true
+    }
+    private fun build(width: Int, height: Int, wantSamples: Int) {
         release(); w = width; h = height
         val r = IntArray(2); glGenRenderbuffers(2, r, 0); msColor = r[0]; msDepth = r[1]
-        val maxS = IntArray(1); glGetIntegerv(GL_MAX_SAMPLES, maxS, 0); val s = minOf(samples, maxS[0])
+        val maxS = IntArray(1); glGetIntegerv(GL_MAX_SAMPLES, maxS, 0); val s = minOf(wantSamples, maxS[0]).coerceAtLeast(0)
         glBindRenderbuffer(GL_RENDERBUFFER, msColor); glRenderbufferStorageMultisample(GL_RENDERBUFFER, s, GL_RGBA8, w, h)
         glBindRenderbuffer(GL_RENDERBUFFER, msDepth); glRenderbufferStorageMultisample(GL_RENDERBUFFER, s, GL_DEPTH_COMPONENT24, w, h)
         val f = IntArray(1); glGenFramebuffers(1, f, 0); msFbo = f[0]; glBindFramebuffer(GL_FRAMEBUFFER, msFbo)
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, msColor)
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, msDepth)
-        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) Log.e(TAG, "MSAA FBO incomplete")
         resTex = tex(w, h); resFbo = fbo(resTex)
-        for (i in 0..1) { bTex[i] = tex(w / 2, h / 2); bFbo[i] = fbo(bTex[i]) }
+        for (i in 0..1) { bTex[i] = tex(maxOf(1, w / 2), maxOf(1, h / 2)); bFbo[i] = fbo(bTex[i]) }
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
     }
 

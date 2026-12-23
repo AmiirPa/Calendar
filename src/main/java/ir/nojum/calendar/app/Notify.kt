@@ -314,9 +314,9 @@ object Notifier {
             val st = V6Android.style(kv, t.isHolidayToday)
             val d = ctx.resources.displayMetrics.density; val wDp = (ctx.resources.displayMetrics.widthPixels / d - 56f).coerceIn(220f, 460f)
             val line1 = nextP?.let { DateFmt.digits(NotifV8.countdown(it, now)) } ?: sub8
-            val sm = art(ctx, (wDp * d).toInt(), (NotifV8.COLLAPSED_MAX * d).toInt()) { g -> Measure.g = g; NotifV8.collapsed(g, wDp, NotifV8.COLLAPSED_MAX, st, data, line1) }
+            val sm = art(ctx, (wDp * d).toInt(), (NotifV8.COLLAPSED_MAX * d).toInt()) { g -> Measure.using(g) { NotifV8.collapsed(g, wDp, NotifV8.COLLAPSED_MAX, st, data, line1) } }   // review 2-M6
             val (_, hB) = NotifV8.plan(null, wDp, st, data)
-            val bg = art(ctx, (wDp * d).toInt(), (hB * d).toInt()) { g -> Measure.g = g; NotifV8.expanded(g, wDp, hB, st, data) }
+            val bg = art(ctx, (wDp * d).toInt(), (hB * d).toInt()) { g -> Measure.using(g) { NotifV8.expanded(g, wDp, hB, st, data) } }
             val rv = RemoteViews(ctx.packageName, R.layout.notif_body); rv.setImageViewBitmap(R.id.notif_image, sm)
             val rb = RemoteViews(ctx.packageName, R.layout.notif_body); rb.setImageViewBitmap(R.id.notif_image, bg)
             b.setContentTitle(title8).setContentText(line1)
@@ -473,15 +473,12 @@ class DailyReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) { Notifier.async(this, ctx) { Notifier.refreshAll(ctx, if (intent.action == DayChange.ACTION_MIDNIGHT) "midnight" else "refresh") } }
 }
 
-/** BOOT_COMPLETED / package replaced / exact-alarm permission granted → reschedule. */
-class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(ctx: Context, intent: Intent) { Notifier.async(this, ctx) { Notifier.channels(ctx); Notifier.refreshAll(ctx) } }
-}
-
 /** Home-screen date widget; artwork drawn by the same toolkit as the app (WidgetArt). */
 class DateWidget : AppWidgetProvider() {
-    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) { Notifier.async(this, ctx) { for (id in ids) update(ctx, mgr, id); Notifier.scheduleDaily(ctx) } }
-    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, o: android.os.Bundle?) { Notifier.async(this, ctx) { update(ctx, mgr, id) } }
+    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) { for (id in ids) forget(id); Notifier.async(this, ctx) { for (id in ids) update(ctx, mgr, id); Notifier.scheduleDaily(ctx) } }
+    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, o: android.os.Bundle?) { forget(id); Notifier.async(this, ctx) { update(ctx, mgr, id) } }
+    override fun onDeleted(ctx: Context, ids: IntArray) { for (id in ids) forget(id); WidgetPrefs.deleted(ctx, ids) }   // review 1-L5
+    override fun onRestored(ctx: Context, oldIds: IntArray, newIds: IntArray) { WidgetPrefs.restored(ctx, oldIds, newIds) }
     companion object {
         fun updateAll(ctx: Context) {
             val mgr = AppWidgetManager.getInstance(ctx); for (id in mgr.getAppWidgetIds(ComponentName(ctx, DateWidget::class.java))) update(ctx, mgr, id)
@@ -490,8 +487,8 @@ class DateWidget : AppWidgetProvider() {
             val s = Notifier.prefs(ctx)
             val o = mgr.getAppWidgetOptions(id)
             val (wDp, hDp) = WSize.of(ctx, o, 300, 140)
-            val d = ctx.resources.displayMetrics.density
-            val bmp = Bitmap.createBitmap((wDp * d).toInt(), (hDp * d).toInt(), Bitmap.Config.ARGB_8888)
+            val d = ArtWidget.budgetDensity(ctx.resources.displayMetrics.density, wDp, hDp)   // review 1-L4: same pixel budget as ArtWidget
+            val bmp = Bitmap.createBitmap((wDp * d).toInt().coerceAtLeast(1), (hDp * d).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp); c.scale(d, d)
             val g = AndroidG2(ctx, c, d, wDp.toFloat(), hDp.toFloat())
             val ws = Settings(WidgetKV(s.kv, id))
@@ -500,8 +497,12 @@ class DateWidget : AppWidgetProvider() {
             val rv = RemoteViews(ctx.packageName, R.layout.widget_date)
             rv.setImageViewBitmap(R.id.widget_image, bmp)
             rv.setOnClickPendingIntent(R.id.widget_image, PendingIntent.getActivity(ctx, 1, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
-            mgr.updateAppWidget(id, rv)
+            val sig = 31 * ArtWidget.pixelHash(bmp) + (bmp.width * 13 + bmp.height)   // review 1-L4: identical pixels → no RemoteViews IPC
+            if (drawn[id] == sig) { bmp.recycle(); return }
+            mgr.updateAppWidget(id, rv); drawn[id] = sig
         }
+        private val drawn = java.util.concurrent.ConcurrentHashMap<Int, Int>()
+        fun forget(id: Int) { drawn.remove(id) }
     }
 }
 

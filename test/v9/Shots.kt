@@ -75,6 +75,11 @@ object Shots {
                     app.touch(TouchEvent(Ev.DOWN, x, y, Ui.now)); for (i in 1..12) { frame(16); y -= d / 12; app.touch(TouchEvent(Ev.MOVE, x, y, Ui.now)) }; Ui.now += 400; app.touch(TouchEvent(Ev.UP, x, y, Ui.now)); frame(1500) }
                 "tap" -> { val x = a[1].toFloat(); val y = a[2].toFloat(); app.touch(TouchEvent(Ev.DOWN, x, y, Ui.now)); frame(50); app.touch(TouchEvent(Ev.UP, x, y, Ui.now)); frame(200) }
                 "back" -> app.back()
+                // raw pointer steps (pager / sheet gesture tests): down x y · move x y · up x y
+                "down" -> { app.touch(TouchEvent(Ev.DOWN, a[1].toFloat(), a[2].toFloat(), Ui.now)); frame(16) }
+                "move" -> { app.touch(TouchEvent(Ev.MOVE, a[1].toFloat(), a[2].toFloat(), Ui.now)); frame(16) }
+                "up" -> { app.touch(TouchEvent(Ev.UP, a[1].toFloat(), a[2].toFloat(), Ui.now)); frame(16) }
+                "state" -> println("state ${a.getOrElse(1) { "-" }} moving=${MonthGrid.isMoving} pointerDown=${Ui.pointerDown} dialogs=${app.dialogCount} page=${app.currentFeature} shown=${CleanHome.shownY}/${CleanHome.shownM}")
                 "sysfont" -> { Simple.sysFont = a[1].toFloat(); app.rebuild() }   // v13.1.1 «حالت ساده» follows the phone font size
                 // v13.1.2 occasion-tap harness: open the day bottom sheet, tap the n-th tappable occasion row of the top surface, assert the top surface
                 "daysheet" -> { Cal13.daySheet(app, DayCache.todayJdn(host.settings, clock) + (a.getOrNull(1)?.toInt() ?: 0)); frame(400) }

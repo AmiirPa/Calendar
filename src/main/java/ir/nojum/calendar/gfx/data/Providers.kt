@@ -31,7 +31,8 @@ interface PlanetPositions {
     fun helio(body: Body, utcMillis: Long): V3
 }
 
-/** (b) Moon scene. Vectors geocentric, ecliptic of date, km. Librations & axis position angle in degrees. */
+/** (b) Moon scene. Vectors geocentric, ecliptic of date, km. Librations & axis position angle in degrees (the axis angle in the
+ *  Moon scene's frame: from projected ecliptic north towards the scene's +X; within about ±1.6°). */
 data class MoonState(
     val moonGeoKm: V3, val sunGeoKm: V3,
     val librationLonDeg: Double, val librationLatDeg: Double, val axisPositionAngleDeg: Double,

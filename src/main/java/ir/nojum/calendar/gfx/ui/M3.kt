@@ -152,7 +152,12 @@ object M3 {
     @Volatile @JvmStatic var wallpaper: IntArray? = null
     /** User-picked seed from the theme studio (0 = none). */
     @Volatile @JvmStatic var userSeed = 0
-    private var cacheKey = ""; private var cacheLight: Scheme? = null; private var cacheDark: Scheme? = null
+    /** review 2-L9 / 2-H3: one immutable, volatile holder (inputs + both schemes), compared field by field — no key string per call,
+     *  and an off-thread widget render never sees a new key with an old or null scheme. */
+    private class Cache(val dyn: Boolean, val wp: IntArray?, val seed: Int, val hc: Boolean, val light: Scheme, val dark: Scheme)
+    @Volatile private var cache: Cache? = null
+    private fun valid(k: Cache?): Boolean { if (k == null) return false; val wp = wallpaper
+        return k.dyn == Theme.useDynamic && k.seed == userSeed && k.hc == Theme.hiContrast && (k.wp === wp || k.wp.contentEquals(wp)) }
 
     private fun build(dark: Boolean): Scheme {
         val wp = if (Theme.useDynamic) wallpaper else null
@@ -167,12 +172,13 @@ object M3 {
         return Scheme(dark, p, s, t, n, nv, e, Theme.hiContrast)
     }
     /** The active scheme (follows Theme.light and the dynamic-colour switch). */
-    val c: Scheme get() {
-        val key = "${Theme.useDynamic}|${wallpaper?.contentHashCode()}|$userSeed|${Theme.hiContrast}"
-        if (key != cacheKey) { synchronized(this) { cacheLight = build(false); cacheDark = build(true); cacheKey = key } }
-        return if (Theme.light) cacheLight!! else cacheDark!!
+    private fun current(): Cache {
+        cache.let { if (valid(it)) return it!! }
+        synchronized(this) { cache.let { if (valid(it)) return it!! }
+            val wp = wallpaper?.copyOf(); val k = Cache(Theme.useDynamic, wp, userSeed, Theme.hiContrast, build(false), build(true)); cache = k; return k }
     }
-    fun scheme(light: Boolean): Scheme { c; return if (light) cacheLight!! else cacheDark!! }
+    val c: Scheme get() { val k = current(); return if (Theme.light) k.light else k.dark }
+    fun scheme(light: Boolean): Scheme { val k = current(); return if (light) k.light else k.dark }
 
     /** Text / icon pairs every screen relies on, with the WCAG level each must reach (4.5 text, 3.0 large text / UI parts). */
     fun contrastPairs(m: Scheme): List<Triple<String, Double, Double>> {

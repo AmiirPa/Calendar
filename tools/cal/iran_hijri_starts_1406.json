@@ -1,0 +1,136 @@
+{
+ "source": "تقویم رسمی سال ۱۴۰۶ هجری شمسی (نسخه نهایی) — استخراج و تنظیم: شورای مرکز تقویم مؤسسهٔ ژئوفیزیک دانشگاه تهران؛ منتشر ۲۰ آبان ۱۴۰۵",
+ "url": "https://calendar.ut.ac.ir/documents/2139738/7092644/Calendar-1406-Edited.pdf/5544e23e-f7e7-50f7-4cbf-48ece1c607a2?t=1794908705458",
+ "local_copy": "tools/cal/ut1406.pdf",
+ "sha256": "07eb1f381fff44e340a885e25a46c96eb617827b920eda5dbb39f488fc6ad6a5",
+ "method": "day-by-day pages 4–15 (365 rows) parsed by tools/cal/hijri_ut1406.py; every row checked",
+ "covers": "1406-01-01 (12 Shawwal 1448) … 1406-12-29 (22 Shawwal 1449)",
+ "starts": [
+  {
+   "hijri": "1448-11",
+   "name": "ذی‌القعده",
+   "solar": "1406-01-19",
+   "gregorian": "2027-04-08",
+   "jdn": 2461504,
+   "pdf_page": 4,
+   "prev_month_length": 29,
+   "length": 30
+  },
+  {
+   "hijri": "1448-12",
+   "name": "ذی‌الحجه",
+   "solar": "1406-02-18",
+   "gregorian": "2027-05-08",
+   "jdn": 2461534,
+   "pdf_page": 5,
+   "prev_month_length": 30,
+   "length": 29
+  },
+  {
+   "hijri": "1449-01",
+   "name": "محرم",
+   "solar": "1406-03-16",
+   "gregorian": "2027-06-06",
+   "jdn": 2461563,
+   "pdf_page": 6,
+   "prev_month_length": 29,
+   "length": 30
+  },
+  {
+   "hijri": "1449-02",
+   "name": "صفر",
+   "solar": "1406-04-15",
+   "gregorian": "2027-07-06",
+   "jdn": 2461593,
+   "pdf_page": 7,
+   "prev_month_length": 30,
+   "length": 29
+  },
+  {
+   "hijri": "1449-03",
+   "name": "ربیع‌الاول",
+   "solar": "1406-05-13",
+   "gregorian": "2027-08-04",
+   "jdn": 2461622,
+   "pdf_page": 8,
+   "prev_month_length": 29,
+   "length": 29
+  },
+  {
+   "hijri": "1449-04",
+   "name": "ربیع‌الثانی",
+   "solar": "1406-06-11",
+   "gregorian": "2027-09-02",
+   "jdn": 2461651,
+   "pdf_page": 9,
+   "prev_month_length": 29,
+   "length": 30
+  },
+  {
+   "hijri": "1449-05",
+   "name": "جمادی‌الاولی",
+   "solar": "1406-07-10",
+   "gregorian": "2027-10-02",
+   "jdn": 2461681,
+   "pdf_page": 10,
+   "prev_month_length": 30,
+   "length": 29
+  },
+  {
+   "hijri": "1449-06",
+   "name": "جمادی‌الثانیه",
+   "solar": "1406-08-09",
+   "gregorian": "2027-10-31",
+   "jdn": 2461710,
+   "pdf_page": 11,
+   "prev_month_length": 29,
+   "length": 30
+  },
+  {
+   "hijri": "1449-07",
+   "name": "رجب",
+   "solar": "1406-09-09",
+   "gregorian": "2027-11-30",
+   "jdn": 2461740,
+   "pdf_page": 12,
+   "prev_month_length": 30,
+   "length": 30
+  },
+  {
+   "hijri": "1449-08",
+   "name": "شعبان",
+   "solar": "1406-10-09",
+   "gregorian": "2027-12-30",
+   "jdn": 2461770,
+   "pdf_page": 13,
+   "prev_month_length": 30,
+   "length": 29
+  },
+  {
+   "hijri": "1449-09",
+   "name": "رمضان",
+   "solar": "1406-11-08",
+   "gregorian": "2028-01-28",
+   "jdn": 2461799,
+   "pdf_page": 14,
+   "prev_month_length": 29,
+   "length": 30
+  },
+  {
+   "hijri": "1449-10",
+   "name": "شوال",
+   "solar": "1406-12-08",
+   "gregorian": "2028-02-27",
+   "jdn": 2461829,
+   "pdf_page": 15,
+   "prev_month_length": 30,
+   "length": null
+  }
+ ],
+ "shawwal_1448": {
+  "hijri": "1448-10",
+  "jdn": 2461475,
+  "note": "start implied by 1 Farvardin 1406 = 12 Shawwal 1448",
+  "length": 29
+ }
+}

@@ -71,7 +71,8 @@ object Export12Android {
     /** Inserts [Export12.events] into the first writable, visible phone calendar (primary first), with an alert reminder when reminderMin ≥ 0. */
     fun calInsert(a: Activity): Boolean {
         if (Build.VERSION.SDK_INT >= 23 && a.checkSelfPermission(Manifest.permission.WRITE_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
-            a.requestPermissions(arrayOf(Manifest.permission.WRITE_CALENDAR, Manifest.permission.READ_CALENDAR), REQ_CAL); Export12.calResult = "اجازه‌ی تقویم خواسته شد؛ پس از اجازه دوباره بزنید."; return true }
+            a.runOnUiThread { a.requestPermissions(arrayOf(Manifest.permission.WRITE_CALENDAR, Manifest.permission.READ_CALENDAR), REQ_CAL) }   // review 1-L8: from the UI thread
+            Export12.calResult = "اجازه‌ی تقویم خواسته شد؛ پس از اجازه دوباره بزنید."; return true }
         val cr = a.contentResolver
         var calId = -1L; var calName = ""
         cr.query(CalendarContract.Calendars.CONTENT_URI, arrayOf(CalendarContract.Calendars._ID, CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, CalendarContract.Calendars.IS_PRIMARY),

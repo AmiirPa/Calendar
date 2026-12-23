@@ -56,9 +56,11 @@ class AdhanService : Service() {
     private var focus: Any? = null
     companion object {
         const val CH = "adhan_play"
-        fun start(ctx: Context, title: String, text: String) {
+        /** false when Android refused the foreground start (review 1-L6: e.g. Android 12+ with exact alarms revoked → the alarm is
+         *  inexact and carries no FGS exemption); the caller then posts the adhan on the audible channel instead of a silent card. */
+        fun start(ctx: Context, title: String, text: String): Boolean {
             val i = Intent(ctx, AdhanService::class.java).putExtra("title", title).putExtra("text", text)
-            try { if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i) } catch (t: Throwable) { Log.w(NjApp.TAG, "adhan fgs", t) }
+            return try { if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i); true } catch (t: Throwable) { Log.w(NjApp.TAG, "adhan fgs", t); false }
         }
         fun stop(ctx: Context) { ctx.stopService(Intent(ctx, AdhanService::class.java)) }
         /** v12.0.3: plays [file] (the user's own صلوات recording) through the alarm stream, to the end. */
@@ -113,6 +115,7 @@ class AdhanService : Service() {
         } catch (t: Throwable) { Log.w(NjApp.TAG, "adhan play", t); stopSelf() }
     }
     override fun onDestroy() { h.removeCallbacks(stopper); try { mp?.stop(); mp?.release() } catch (_: Throwable) {}; mp = null; playingTitle = null
+        try { getSystemService(NotificationManager::class.java).cancel(AdhanActivity.NID) } catch (_: Throwable) {}   // review 1-L7: the full-screen adhan card goes with the sound
         if (Build.VERSION.SDK_INT >= 26) try { (focus as? android.media.AudioFocusRequest)?.let { getSystemService(android.media.AudioManager::class.java).abandonAudioFocusRequest(it) } } catch (_: Throwable) {}
         focus = null; super.onDestroy() }
 }
@@ -128,6 +131,13 @@ object IconSwitcher {
             val st = if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
             if (pm.getComponentEnabledSetting(c) != st) pm.setComponentEnabledSetting(c, st, PackageManager.DONT_KILL_APP)
         }
+        // review 1-M6: refreshAll runs this on every settings change and alert; the 126 aliases are touched (126 binder calls, one
+        // package-changed broadcast per switch, launchers reload) only when the wanted icon really changed — once a day in «عدد روز»,
+        // at sunrise/sunset in «پویا»
+        val sp = DayChange.sp(ctx)
+        val want = try { if (mode == 3) { val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id)
+            "3|${s.kv.int("icon.dayStyle", 0)}|${when (s.kv.int("icon.dayCal", 0)) { 1 -> t.hijri.d; 2 -> t.gregorian.d; else -> t.jalali.d }}" } else "$mode|$wantDay" } catch (_: Throwable) { "" }
+        if (want.isNotEmpty() && sp.getString("icon.applied", "") == want) return
         try {
             if (mode == 3) {   // v6: today's day number on the launcher icon (one alias per day 1..31)
                 val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id)
@@ -136,10 +146,11 @@ object IconSwitcher {
                 fun alias(style: Int, k: Int) = ComponentName(ctx, if (style == 0) "ir.nojum.calendar.LauncherD$k" else "ir.nojum.calendar.LauncherS${style}D$k")
                 set(alias(st, dn), true)
                 for (style in 0..3) for (k in 1..31) if (style != st || k != dn) set(alias(style, k), false)
-                set(day, false); set(night, false); return
+                set(day, false); set(night, false); sp.edit().putString("icon.applied", want).apply(); return
             }
             for (k in 1..31) { set(ComponentName(ctx, "ir.nojum.calendar.LauncherD$k"), false); for (style in 1..3) set(ComponentName(ctx, "ir.nojum.calendar.LauncherS${style}D$k"), false) }
-            if (wantDay) { set(day, true); set(night, false) } else { set(night, true); set(day, false) } } catch (t: Throwable) { Log.w(NjApp.TAG, "icon", t) }
+            if (wantDay) { set(day, true); set(night, false) } else { set(night, true); set(day, false) }
+            sp.edit().putString("icon.applied", want).apply() } catch (t: Throwable) { Log.w(NjApp.TAG, "icon", t) }
     }
     fun isDay(s: Settings): Boolean = try {
         val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id)
@@ -210,13 +221,15 @@ abstract class ArtWidget : AppWidgetProvider() {
         return (if (g.bool("sec.widget", false)) 1 else 0) + (if (g.bool("fmt.h12", false)) 2 else 0) + 4 * s.kv.int("widget.tap", 0) }
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) { for (id in ids) forget(id); Notifier.async(this, ctx) { for (id in ids) draw(ctx, mgr, id) } }
     override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, o: android.os.Bundle?) { forget(id); Notifier.async(this, ctx) { draw(ctx, mgr, id) } }
+    override fun onDeleted(ctx: Context, ids: IntArray) { for (id in ids) forget(id); WidgetPrefs.deleted(ctx, ids) }   // review 1-L5
+    override fun onRestored(ctx: Context, oldIds: IntArray, newIds: IntArray) { WidgetPrefs.restored(ctx, oldIds, newIds) }
     fun draw(ctx: Context, mgr: AppWidgetManager, id: Int) {
         try {
             lastCtx = ctx.applicationContext
             val base = Notifier.prefs(ctx); val s = Settings(WidgetKV(base.kv, id)); val o = mgr.getAppWidgetOptions(id)
             val (wDp, hDp) = WSize.of(ctx, o, defW, defH)
             // v12.2 (review M9): pixel budget 1.5 MP per widget bitmap (a large W9Month at xxhdpi was ~11 MB per update)
-            val d0 = ctx.resources.displayMetrics.density; val d = minOf(d0, kotlin.math.sqrt(1_500_000f / (wDp.toFloat() * hDp.toFloat()).coerceAtLeast(1f)))
+            val d0 = ctx.resources.displayMetrics.density; val d = budgetDensity(d0, wDp, hDp)
             val bmp = Bitmap.createBitmap((wDp * d).toInt().coerceAtLeast(1), (hDp * d).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888); val c = Canvas(bmp); c.scale(d, d)
             WStyle.sysNight = (android.content.res.Resources.getSystem().configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
             // v13.1: M3 widget corners = the launcher's radius on Android 12+
@@ -236,8 +249,7 @@ abstract class ArtWidget : AppWidgetProvider() {
                 rv.setViewVisibility(R.id.w_refresh, if (hDp >= ir.nojum.calendar.gfx.ui.WidgetsV9.REFRESH_MIN_H) android.view.View.VISIBLE else android.view.View.GONE) } catch (_: Throwable) {}
             try { rv.setOnClickPendingIntent(R.id.w_refresh, PendingIntent.getBroadcast(ctx, 9800, Intent(Notifier.ACTION_REFRESH).setClass(ctx, DailyReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)) } catch (_: Throwable) {}
             // v12.2 battery (M9): identical pixels + same tap config → no RemoteViews IPC / launcher redraw
-            val sig = run { val px = IntArray(bmp.width * bmp.height); bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
-                31 * (31 * px.contentHashCode() + rvKey(ctx, s)) + (bmp.width * 13 + bmp.height) }
+            val sig = 31 * (31 * pixelHash(bmp) + rvKey(ctx, s)) + (bmp.width * 13 + bmp.height)
             if (drawn[id] == sig) { bmp.recycle(); return }
             mgr.updateAppWidget(id, rv); drawn[id] = sig
         } catch (t: Throwable) { Log.e(NjApp.TAG, "widget ${javaClass.simpleName}", t) }
@@ -246,6 +258,12 @@ abstract class ArtWidget : AppWidgetProvider() {
         /** last posted content signature per widget id (process lifetime; a new process always posts once) */
         private val drawn = java.util.concurrent.ConcurrentHashMap<Int, Int>()
         fun forget(id: Int) { drawn.remove(id) }
+        /** v12.2 (review M9) pixel budget: at most 1.5 MP per widget bitmap. */
+        fun budgetDensity(d0: Float, wDp: Int, hDp: Int): Float = minOf(d0, kotlin.math.sqrt(1_500_000f / (wDp.toFloat() * hDp.toFloat()).coerceAtLeast(1f)))
+        /** review 1-L4: content hash read one row at a time (was a full IntArray copy of the bitmap, up to ~6 MB per widget per update). */
+        fun pixelHash(bmp: Bitmap): Int { val row = IntArray(bmp.width); var h = 1
+            for (y in 0 until bmp.height) { bmp.getPixels(row, 0, bmp.width, 0, y, bmp.width, 1); h = 31 * h + row.contentHashCode() }
+            return h }
         fun updateClasses(ctx: Context, l: List<Class<out ArtWidget>>) {
             val mgr = AppWidgetManager.getInstance(ctx); lastCtx = ctx.applicationContext
             for (cls in l) { val ids = mgr.getAppWidgetIds(ComponentName(ctx, cls)); if (ids.isEmpty()) continue; val w = cls.getDeclaredConstructor().newInstance(); for (id in ids) w.draw(ctx, mgr, id) }

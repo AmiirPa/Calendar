@@ -64,15 +64,15 @@ object DirectBootAdhan {
         if (e != null && now - e.at < 30 * 60_000L && (d.getLong("db.fired", 0L) != e.at)) {
             d.edit().putLong("db.fired", e.at).apply()
             val sound = d.getInt("db.sound", 0)
+            val played = (sound == 1 || sound == 2) && AdhanService.start(ctx, e.title, e.text)
             try {
                 val nm = ctx.getSystemService(NotificationManager::class.java)
-                val ch = if (sound == 0) Notifier.CH_PRAYER else Notifier.CH_PRAYER_SILENT
+                val ch = if (sound == 0 || ((sound == 1 || sound == 2) && !played)) Notifier.CH_PRAYER else Notifier.CH_PRAYER_SILENT
                 val n = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, ch) else @Suppress("DEPRECATION") Notification.Builder(ctx))
                     .setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(e.title).setContentText(e.text).setWhen(e.at).setShowWhen(true)
                     .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC).setAutoCancel(true).build()
                 nm.notify(102, n)
             } catch (t: Throwable) { Log.w(NjApp.TAG, "db post", t) }
-            if (sound == 1 || sound == 2) AdhanService.start(ctx, e.title, e.text)
             if (sound == 3) try { val v = ctx.getSystemService(android.os.Vibrator::class.java); if (Build.VERSION.SDK_INT >= 26) v.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 400, 200, 400, 200, 800), -1)) } catch (_: Throwable) {}
         }
         if (locked(ctx)) scheduleNext(ctx, maxOf(now, at))

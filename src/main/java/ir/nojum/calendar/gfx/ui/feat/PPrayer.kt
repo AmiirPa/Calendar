@@ -29,6 +29,7 @@ object PrayerPage : FPage() {
         val c = PlaceStore.current; val z = FT.zone(); val s = settings()
         val jdn = FT.todayJdn() + dayOff
         val day = PrayerCalc.compute(jdn, c.lat, c.lon, c.elev, z, s)
+        if (dayOff == 0) expireAt(FT.midnight(jdn + 1, z))   // review 3-M2: a new day's times after midnight while the page stays open
         val out = ArrayList<Node>()
         // v13 (f5): Material 3 Expressive prayer page — countdown ring, rows with adhan bells, qibla compass; the classic tiles /
         // list views stay available under «نمای کلاسیک»
@@ -94,9 +95,10 @@ object PrayerPage : FPage() {
 
     /** One row per time: icon, name, time, «x minutes left», and the adhan bell (adhan.on.<TIME>, same switch as اذان‌گو). */
     private fun rows(app: NojumApp, day: PrayerDay): Node {
-        val now = Feat.now; val next = if (dayOff == 0) ORDER.firstOrNull { (day.epochMillis[it] ?: Long.MIN_VALUE) > now } else null
         val rh = 54f
         val n = Custom(40f + ORDER.size * (rh + 4f)) { g, w, h -> val m = M3.c
+            // review 3-M2: «now» and the next prayer are read per draw (the minute tick redraws), not frozen at build time
+            val now = Feat.now; val next = if (dayOff == 0) ORDER.firstOrNull { (day.epochMillis[it] ?: Long.MIN_VALUE) > now } else null
             g.exact { e ->
                 e.text("وقت", w - 16f, 18f, M3.T.LABEL_L, m.onSurfaceVariant, 1, 1); e.text("ساعت", w * .42f, 18f, M3.T.LABEL_L, m.onSurfaceVariant, 0, 1); e.text("اذان", 30f, 18f, M3.T.LABEL_L, m.onSurfaceVariant, 0, 1)
                 for ((i, p) in ORDER.withIndex()) { val y = 40f + i * (rh + 4f); val hot = p == next
@@ -144,24 +146,25 @@ object PrayerPage : FPage() {
 
     private fun timesList(day: PrayerDay): Node {
         val order = listOf(PrayerTime.IMSAK, PrayerTime.FAJR, PrayerTime.SUNRISE, PrayerTime.DHUHR, PrayerTime.ASR, PrayerTime.SUNSET, PrayerTime.MAGHRIB, PrayerTime.ISHA, PrayerTime.MIDNIGHT)
-        val now = Feat.now; val next = if (dayOff == 0) order.firstOrNull { (day.epochMillis[it] ?: Long.MIN_VALUE) > now } else null
-        fun rel(ms: Long?): String { if (ms == null || dayOff != 0) return ""; val m = ((ms - now) / 60_000L).toInt()
+        fun rel(ms: Long?, now: Long): String { if (ms == null || dayOff != 0) return ""; val m = ((ms - now) / 60_000L).toInt()
             return when { m > 0 -> "${if (m >= 60) "${Fa.d(m / 60)} ساعت و " else ""}${Fa.d(m % 60)} دقیقه دیگر"; m == 0 -> "اکنون"; else -> "گذشته" } }
-        return FW.card(order.map { p -> val mm = day.minutes[p]; val hot = p == next
+        return FW.card(order.map { p -> val mm = day.minutes[p]
             Custom(46f) { g, w, h ->
+                // review 3-M2: read per draw so the highlight and «x دقیقه دیگر» follow the clock
+                val now = Feat.now; val next = if (dayOff == 0) order.firstOrNull { (day.epochMillis[it] ?: Long.MIN_VALUE) > now } else null; val hot = p == next
                 if (hot) g.rrect(0f, 3f, w, h - 6f, 12f, C.a(Theme.accent, .16f))
                 val t = if (mm == null) "—" else Fa.time((mm / 60) % 24, mm % 60)
                 g.text(p.titleFa, w - 12f, h / 2, 14f, if (hot) Theme.accent else Theme.TEXT, 1, 2)
                 g.text(t, 12f, h / 2, 16f, if (hot) Theme.accent else Theme.TEXT, -1, 2)
-                val r = rel(day.epochMillis[p]); if (r.isNotEmpty()) { val tw = g.textWidth(t, 16f, 2); val nw = g.textWidth(p.titleFa, 14f, 2)
+                val r = rel(day.epochMillis[p], now); if (r.isNotEmpty()) { val tw = g.textWidth(t, 16f, 2); val nw = g.textWidth(p.titleFa, 14f, 2)
                     g.textFit(r, 12f + tw + 14f, h / 2, w - tw - nw - 52f, 11.5f, if (hot) Theme.accent else Theme.TEXT3, -1, 0, .8f) } } as Node }, gap = 0f)
     }
 
     private fun timesCard(day: PrayerDay, jdn: Int): Node {
         val order = listOf(PrayerTime.IMSAK, PrayerTime.FAJR, PrayerTime.SUNRISE, PrayerTime.DHUHR, PrayerTime.ASR, PrayerTime.SUNSET, PrayerTime.MAGHRIB, PrayerTime.ISHA, PrayerTime.MIDNIGHT)
-        val now = Feat.now
-        val next = order.firstOrNull { (day.epochMillis[it] ?: Long.MIN_VALUE) > now }
         return GlassCard(Custom(330f) { g, w, h ->
+            // review 3-M2: the countdown and next prayer are read per draw (Ui.ambient below keeps it ticking)
+            val now = Feat.now; val next = order.firstOrNull { (day.epochMillis[it] ?: Long.MIN_VALUE) > now }
             val z = FT.zone()
             if (next != null && dayOff == 0) {
                 val t = day.epochMillis[next]!!

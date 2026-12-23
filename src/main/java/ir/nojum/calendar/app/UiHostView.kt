@@ -93,7 +93,7 @@ class UiHostView(ctx: Context, var surface: UiSurface, private val transparent: 
         Ui.needFrame = false
         Ui.needAmbient = false
         Ui.needSecond = false
-        Ui.needParticles = false; Ui.needMotion = false
+        Ui.needParticles = false; Ui.needMotion = false; Ui.needHero = false
         val cur = g
         val gg = if (cur != null && cur.width == width / density && cur.height == height / density) cur.also { it.canvas = canvas } else AndroidG2(context, canvas, density, width / density, height / density)
         g = gg; Measure.g = gg
@@ -107,6 +107,10 @@ class UiHostView(ctx: Context, var surface: UiSurface, private val transparent: 
         // v13.1.1 battery: an always-animating host (2D sky fallback, full-screen adhan) runs at ≤ 30 fps and stops 60 s after the last touch
         if (Ui.needFrame) postInvalidateOnAnimation()
         else if (alwaysAnimate && !Ui.reduceMotion && now - Ui.lastTouch < 60_000L) postInvalidateDelayed(33L)
+        // v13.1.4 (owner): the home hero scene animates while it is drawn — no idle stop, also in lite; ≤ 30 fps, 15 in battery saver.
+        // It pauses by itself: a hidden window posts nothing (postInvalidateDelayed below), MainActivity.onPause clears
+        // OccasionFx.visible, and a scrolled-away hero is not drawn, so it does not ask again.
+        else if (Ui.needHero && ir.nojum.calendar.gfx.ui.occasion.OccasionFx.frameIntervalMs > 0L) { postInvalidateDelayed(ir.nojum.calendar.gfx.ui.occasion.OccasionFx.frameIntervalMs); lastFrame = 0L }
         else if (Ui.needAmbient) {
             // background-only motion: 30 fps while the user is active, 1 fps when idle or in lite mode (clocks still tick)
             // v7 battery: ambient motion is capped (Settings › performance), slows to 1 fps after 25 s without touch and stops
@@ -165,6 +169,9 @@ object SettingsSync {
     private val runUi = Runnable { val f = onUi ?: return@Runnable; applying = true; try { f() } catch (t: Throwable) { android.util.Log.w(NjApp.TAG, "live apply", t) } finally { applying = false } }
     fun changed(k: String) {
         if (!applying && UI_PREFIX.any { k.startsWith(it) }) { h.removeCallbacks(runUi); h.postDelayed(runUi, 120L) }   // one-shot debounce on a settings change, not a loop
+        // review 1-L11: n8.wx* / n8.fx* are fetched DATA (hourly weather, currency), not settings — the weather job redraws its own
+        // widget and the notification line; a data write must not run a full refreshAll (all widgets, alarm re-plan, icon, jobs)
+        if (k.startsWith("n8.wx") || k.startsWith("n8.fx")) return
         if (ctx == null || PREFIX.none { k.startsWith(it) }) return
         h.removeCallbacks(run); h.postDelayed(run, maxOf(250L, 600L - (System.currentTimeMillis() - last)))
     }

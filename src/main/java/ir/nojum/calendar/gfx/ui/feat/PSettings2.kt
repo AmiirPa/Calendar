@@ -23,7 +23,7 @@ object AdhanPage : FPage() {
             ListItem("پیش‌اذان مستقل", "هشدار قبل از اذان حتی وقتی اذان خاموش است", "clock", trailing = Switch(kv.bool("adhan.preAlone", false)) { kv.put("adhan.preAlone", it); changed() }))
         for ((i, p) in ALL.withIndex()) {
             val mm = day.minutes[p]; val adj = kv.int("adhan.adj.${p.name}", 0); val pre = kv.int("adhan.pre.${p.name}", 0)
-            val t = if (mm == null) "—" else (mm + adj).let { Fa.time((it / 60 + 24) % 24, (it % 60 + 60) % 60) }
+            val t = if (mm == null) "—" else Math.floorMod(mm + adj, 1440).let { Fa.time(it / 60, it % 60) }   /* review 3-L6 */
             val items = ArrayList<Node>()
             items += ListItem(p.titleFa, "$t" + (if (pre > 0) " · هشدار ${Fa.d(pre)} دقیقه قبل" else "") + (if (adj != 0) " · تصحیح ${if (adj > 0) "+" else "−"}${Fa.d(kotlin.math.abs(adj))}" else ""), "clock",
                 trailing = Switch(on(p)) { kv.put("adhan.on.${p.name}", it); changed() }, onTap = { open = if (open == i) -1 else i; refresh() })
@@ -142,14 +142,14 @@ object AppearancePage : FPage() {
             FW.pills(listOf("اعمال روی ویجت‌ها" to { app.host.action("widgets"); app.toast("ویجت‌ها به‌روز شدند") }, "حذف تنظیمات جداگانه‌ی ویجت‌ها" to { for (key in kv.keys()) if (key.startsWith("wcfg.")) kv.put(key, null); app.host.action("widgets"); app.toast("همه‌ی ویجت‌ها از این تنظیمات پیروی می‌کنند") })))
         fun hsw(t: String, k: String, def: Boolean) = ListItem(t, null, "eye", trailing = Switch(kv.bool(k, def)) { kv.put(k, it); Ui.frame() })
         out += FW.card(FW.title("صفحه‌ی اول", "آسمان زنده و انیمیشن‌ها"),
-            hsw("خطوط و نام صورت‌های فلکی در آسمان زنده", "home.sky.lines", true), hsw("ابرهای متحرک", "home.sky.clouds", true), hsw("شهاب‌ها", "home.sky.meteor", true),
+            hsw("خطوط و نام صورت‌های فلکی در آسمان زنده", "home.sky.lines", true), hsw("ابرهای متحرک", "home.sky.clouds", true),   // review 3-L5: the «شهاب‌ها» switch removed (sky meteors are disabled: not real data)
             FW.title("شدت انیمیشن‌ها"), Slider(app.s.animIntensity, 0f, 2f, .1f, format = { FT.num(it.toDouble(), 1) }) { app.s.animIntensity = it; Theme.animIntensity = it; Ui.frame() },
             FW.note("ترتیب و نمایش کارت‌های صفحه‌ی اول از «تنظیمات › صفحه‌ی امروز» تغییر می‌کند.", 1))
         out += FW.card(FW.title("آیکون برنامه"), SelChips(listOf("هماهنگ با حالت روشن/تیره‌ی گوشی", "پویا: روز و شب", "همیشه روشن", "عدد روز امروز (پویا)"), kv.int("icon.mode", 0)) { kv.put("icon.mode", it); app.host.action("iconMode"); app.host.rescheduleAlerts(); refresh() },
             SelChips(listOf("روز شمسی", "روز قمری", "روز میلادی"), kv.int("icon.dayCal", 0), Theme.accent2) { kv.put("icon.dayCal", it); app.host.action("iconMode") },
             SelChips(listOf("کلاسیک", "اسطرلاب شب، ارقام فارسی", "اسطرلاب روز، ارقام فارسی", "اسطرلاب شب، ارقام لاتین"), kv.int("icon.dayStyle", 0), Theme.accent2) { kv.put("icon.dayStyle", it); app.host.action("iconMode"); refresh() },
             FW.note("سبک آیکون عدد روز. در اندروید ۱۳ به بالا با روشن کردن «آیکون‌های تم‌دار» در تنظیمات صفحه‌ی اصلی، رنگ آیکون از رنگ‌های والپیپر (رنگ پویا) گرفته می‌شود."),
-            FW.note("حالت «عدد روز» آیکون برنامه را هر نیمه‌شب با عدد امروز (۱ تا ۳۱) عوض می‌کند. در حالت پویا آیکون هنگام طلوع و غروب خورشید عوض می‌شود. برخی لانچرها چند ثانیه طول می‌کشد تا آیکون تازه را نشان دهند.", 1))
+            FW.note("حالت «عدد روز» آیکون برنامه را هر نیمه‌شب با عدد امروز (۱ تا ۳۱) عوض می‌کند. در حالت پویا آیکون هنگام طلوع و غروب خورشید عوض می‌شود. برخی لانچرها چند ثانیه طول می‌کشد تا آیکون تازه را نشان دهند. هشدار: بعضی لانچرها (از جمله Pixel و Launcher3) با هر تعویض، میان‌بر برنامه را از صفحه‌ی اصلی برمی‌دارند؛ اگر چنین شد، از کشوی برنامه‌ها دوباره اضافه کنید یا یکی از دو حالت ثابت را انتخاب کنید.", 1))   /* review 1-M6 */
         out += FW.card(ListItem("نام کشورها روی کره‌ی زمین", "نقشه‌ی فارسی روی زمین سه‌بعدی", "globe", trailing = Switch(kv.bool("earth.labels", true)) { kv.put("earth.labels", it); ir.nojum.calendar.gfx.data.EarthTex.labels = it }))
         return out
     }

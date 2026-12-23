@@ -42,11 +42,12 @@ object WeatherPage : FPage() {
     override fun onOpen(app: NojumApp) { PlaceStore.init(app.s) }
     /** v13.1: background / pull-to-refresh fetch of the current reading (blocking — call off the UI thread). Writes the same keys the
      *  page writes (n8.wx, n8.wxcode, n8.wxat) so the home tile, notification and scenes follow. */
+    // review 5-M6: a reading without a temperature never reaches n8.wx (it showed «NaN° آسمان صاف»); a missing code is −1 «نامشخص»
     @JvmStatic fun refreshBlocking(s: Settings): Boolean = try {
         PlaceStore.init(s); val c = PlaceStore.current
         val r = FNet.meteo.forecast(c.lat, c.lon, "auto", true)
         val cu = r.data.current
-        if (cu != null) { s.kv.put("n8.wx", "${c.name}: ${FT.num(cu.temperature, 0)}° ${WeatherCodes.of(cu.weatherCode).fa}")
+        if (cu != null && !cu.temperature.isNaN()) { s.kv.put("n8.wx", "${c.name}: ${FT.num(cu.temperature, 0)}° ${WeatherCodes.of(cu.weatherCode).fa}")
             s.kv.put("n8.wxcode", cu.weatherCode); s.kv.put("n8.wxat", r.fetchedAtMs.toString()); s.kv.put("n8.wxIsDay", cu.isDay)
             ir.nojum.calendar.gfx.ui.occasion.OccMap.realWeather = ir.nojum.calendar.gfx.ui.occasion.OccMap.weatherOf(cu.weatherCode)
             ir.nojum.calendar.gfx.ui.occasion.OccMap.realWeatherAt = r.fetchedAtMs; true } else false
@@ -70,7 +71,7 @@ object WeatherPage : FPage() {
             return out
         }
         val r = f.data; val z = r.zone
-        r.current?.let { cu -> try { app.s.kv.put("n8.wx", "${c.name}: ${FT.num(cu.temperature, 0)}° ${WeatherCodes.of(cu.weatherCode).fa}")
+        r.current?.takeIf { !it.temperature.isNaN() }?.let { cu -> try { app.s.kv.put("n8.wx", "${c.name}: ${FT.num(cu.temperature, 0)}° ${WeatherCodes.of(cu.weatherCode).fa}")
             // v12.2: the real reading (code + fetch time) drives the home scene / season particles; unknown or > 3 h old → none
             app.s.kv.put("n8.wxcode", cu.weatherCode); app.s.kv.put("n8.wxat", f.fetchedAtMs.toString())
             ir.nojum.calendar.gfx.ui.occasion.OccMap.realWeather = ir.nojum.calendar.gfx.ui.occasion.OccMap.weatherOf(cu.weatherCode)
@@ -122,7 +123,7 @@ object WeatherPage : FPage() {
                 g.text(t(hr.temperature), x(i), y(hr.temperature) - 14f, 11f, Theme.TEXT, 0, 1)
                 WxIcon.draw(g, hr.icon, x(i), 30f, isz, !hr.isDay)
                 if (!hr.precipProbability.isNaN() && hr.precipProbability >= 10) g.text("${Fa.d(hr.precipProbability.roundToInt())}٪", x(i), 148f, 10f, FW.BLUE, 0, 1)
-                g.text(FT.hm(hr.time * 1000, r.zone).take(2), x(i), 170f, 11.5f, Theme.TEXT3, 0, 0)
+                g.text(java.time.Instant.ofEpochSecond(hr.time).atZone(r.zone).hour.let { hh -> Fa.d(if (DateFmt.h12) (if (hh % 12 == 0) 12 else hh % 12) else hh) }, x(i), 170f   /* review 3-L4: the hour itself, not hm().take(2) */, 11.5f, Theme.TEXT3, 0, 0)
             }
         }, gap = 6f)
     }

@@ -18,6 +18,9 @@ object Ui {
     @JvmStatic var needParticles = false
     /** v13.1.2: a [Motion] loop asked for an ambient frame this frame (host: allowed in lite, stops 20 s after the last touch). */
     @JvmStatic var needMotion = false
+    /** v13.1.4: the home hero scene (OccasionFx) drew a live frame — the host keeps it at OccasionFx.frameIntervalMs with NO idle
+     *  stop and also in lite (it pauses only when not drawn: hidden window, screen off, scrolled away). */
+    @JvmStatic var needHero = false
     /** Lite mode (v12.4: ON by default): no glow/blur/shadow/gradients, flat static backdrop drawn by the UI view itself (no backdrop
      *  render thread), static occasion banner, no ambient motion. Clocks still tick through [second]. */
     @JvmStatic var lite = true
@@ -74,6 +77,8 @@ object Ui {
     /** Wakes the render loop from a worker thread (set by the Android host view). */
     @JvmStatic var poke: (() -> Unit)? = null
     fun haptic() { host?.haptic() }
+    /** review 2-M6: the Activity calls this from onDestroy so the static toolkit does not keep a destroyed Activity / view alive. */
+    fun detach(h: UiHost) { if (host === h) { host = null; poke = null } }
 }
 
 /** Services the platform provides to the pure UI (Android Activity or JVM harness). */
@@ -209,6 +214,8 @@ class TouchRouter(val root: () -> Node) {
                 return target != null
             }
             else -> {
+                // a gesture no node took still ends here: the finger is up (else a card keeps refusing its cache)
+                if (e.type == Ev.UP || e.type == Ev.CANCEL) Ui.pointerDown = false
                 val t = target ?: return false
                 if (e.type == Ev.MOVE) {
                     val ti = chain.indexOf(t)

@@ -6355,7 +6355,7 @@
    "month": 3,
    "day": 17,
    "title": "ولادت حضرت امام جعفر صادق (ع) مؤسس مذهب جعفری (۸۳ ه‍.ق)",
-   "holiday": true,
+   "holiday": false,
    "type": "religious",
    "src": [
     "calendar.ut.ac.ir"
@@ -6368,7 +6368,7 @@
    "month": 3,
    "day": 17,
    "title": "ولادت حضرت رسول اکرم (ص) (۵۳ سال قبل از هجرت) و روز اخلاق و مهرورزی",
-   "holiday": true,
+   "holiday": false,
    "type": "religious",
    "src": [
     "calendar.ut.ac.ir"
@@ -6750,7 +6750,7 @@
    "month": 8,
    "day": 15,
    "title": "ولادت حضرت قائم عجل الله تعالی فرجه و جشن نیمه شعبان",
-   "holiday": true,
+   "holiday": false,
    "type": "religious",
    "src": [
     "time.ir"
@@ -8703,10 +8703,12 @@
   {
    "id": 626,
    "calendar": "gregorian",
-   "rule": "last_weekday",
+   "rule": "nth_weekday",
    "month": 11,
-   "weekday": 6,
-   "title": "جمعهٔ سیاه یا بلک فرایدی (آخرین جمعهٔ نوامبر)",
+   "nth": 4,
+   "weekday": 5,
+   "offset": 1,
+   "title": "جمعهٔ سیاه یا بلک فرایدی (روز پس از چهارمین پنجشنبهٔ نوامبر)",
    "holiday": false,
    "type": "international",
    "src": [

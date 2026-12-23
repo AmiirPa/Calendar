@@ -38,6 +38,7 @@ object ScorpioPage : FPage() {
         if (list == null) { out += if (a.error != null) FW.errorCard("محاسبه ناموفق بود", a.error ?: "") else FW.loading("محاسبه‌ی دقیق زمان‌ها برای ۱۲ ماه آینده…", 110f); return out }
         val cur = list.firstOrNull { now >= it.startMs && now < it.endMs }
         val next = list.firstOrNull { it.startMs > now }
+        expireAt(cur?.endMs ?: next?.startMs)   // review 3-L16: the status follows the clock
         out += status(cur, next)
         // v12.0.4 view modes: «همه» · «فهرست بازه‌ها» · «نمای سالانه»
         val view = app.s.kv.int("sco.view", 0).coerceIn(0, 2)

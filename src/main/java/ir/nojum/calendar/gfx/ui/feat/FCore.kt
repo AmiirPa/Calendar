@@ -83,8 +83,11 @@ class PageRoot(val app: NojumApp, val builder: () -> List<Node>) : Node() {
     private val col = Column(ArrayList(), gap = 14f)
     private var built = false
     @Volatile private var asyncDirty = false
+    /** review 3-M2/3-L16: a page whose content depends on «now» (current planetary hour, next prayer, Scorpio status) sets the
+     *  instant it goes stale; the next draw after it (the minute tick redraws) rebuilds the page. Reset on every rebuild. */
+    @Volatile var expiresAt = Long.MAX_VALUE
     override val kids: List<Node> get() = listOf(col)
-    private fun rebuild() { col.items.clear(); col.items.addAll(try { builder() } catch (t: Throwable) { t.printStackTrace(); listOf(FW.errorCard("خطا در ساخت صفحه", t.toString())) }); built = true }
+    private fun rebuild() { expiresAt = Long.MAX_VALUE; col.items.clear(); col.items.addAll(try { builder() } catch (t: Throwable) { t.printStackTrace(); listOf(FW.errorCard("خطا در ساخت صفحه", t.toString())) }); built = true }
     override fun measure(width: Float): Float {
         w = width; if (!built) rebuild()
         col.x = 0f; col.y = 0f; h = col.measure(width); return h
@@ -94,7 +97,7 @@ class PageRoot(val app: NojumApp, val builder: () -> List<Node>) : Node() {
     /** Request a rebuild from a worker thread; applied on the next draw. */
     fun invalidateAsync() { asyncDirty = true; Ui.frame() }
     override fun draw(g: G2) {
-        if (asyncDirty) { asyncDirty = false; Measure.g = Measure.g ?: g; invalidate() }
+        if (asyncDirty || Feat.now >= expiresAt) { asyncDirty = false; expiresAt = Long.MAX_VALUE; Measure.g = Measure.g ?: g; invalidate() }
         drawKids(g)
     }
 }
@@ -107,6 +110,8 @@ abstract class FPage {
     abstract fun content(app: NojumApp): List<Node>
     fun refresh() { root?.invalidate() }
     fun refreshAsync() { root?.invalidateAsync() }
+    /** Call from [content]: rebuild once «now» reaches [ms] (keeps the earliest instant asked for in this build). */
+    fun expireAt(ms: Long?) { val r = root ?: return; if (ms != null && ms > Feat.now && ms < r.expiresAt) r.expiresAt = ms }
 }
 
 /** Date/time helpers in the user's chosen place zone. */
@@ -138,7 +143,8 @@ object FT {
         return if (parts.isEmpty()) "کمتر از یک دقیقه" else parts.joinToString(" و ")
     }
     fun group(n: Long): String = Fa.d(String.format(java.util.Locale.US, "%,d", n)).replace(",", "٬")
-    fun num(x: Double, dec: Int = 1): String { val r = Fa.d(String.format(java.util.Locale.US, "%.${dec}f", x)).replace('.', '٫'); return if (r.startsWith("-")) "\u200E−" + r.substring(1) else r }
+    fun num(x: Double, dec: Int = 1): String { if (!x.isFinite()) return "—"   // review 5-M6: a missing value was shown as «NaN»
+        val r = Fa.d(String.format(java.util.Locale.US, "%.${dec}f", x)).replace('.', '٫'); return if (r.startsWith("-")) "\u200E−" + r.substring(1) else r }
     fun deg(x: Double): String { val d = Math.floor(x).toInt(); val m = ((x - d) * 60).toInt(); return "${Fa.d(d)}°${Fa.two(m)}" }
 }
 

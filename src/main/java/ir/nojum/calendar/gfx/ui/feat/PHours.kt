@@ -15,7 +15,7 @@ object SunDays {
     private val cache = HashMap<String, SunDay?>()
     /** Planetary day starting at sunrise of [date] (local, current place). */
     fun of(date: LocalDate): SunDay? {
-        val c = PlaceStore.current; val z = FT.zone(); val key = "$date|${c.lat}|${c.lon}|${c.tz}"
+        val c = PlaceStore.current; val z = FT.zone(); val key = "$date|${c.lat}|${c.lon}|${z.id}"   // review 3-L9: keyed on the zone actually used (tz.override)
         synchronized(cache) { if (cache.containsKey(key)) return cache[key] }
         val obs = Observer(c.lat, c.lon, 0.0)
         val r = try {
@@ -43,6 +43,7 @@ object HoursPage : FPage() {
         val day = SunDays.of(date) ?: return listOf(FW.errorCard("طلوع یا غروب رخ نمی‌دهد", "در این عرض جغرافیایی و این روز، خورشید طلوع یا غروب نمی‌کند و ساعات کواکب تعریف نمی‌شود."))
         val hrs = PlanetaryHours.hours(day)
         val cur = hrs.indexOfFirst { now >= it.start && now < it.end }
+        if (dayOff == 0) expireAt(if (cur >= 0) hrs[cur].end else hrs.firstOrNull { it.start > now }?.start)   // review 3-L16
         val si = if (sel in 0..23) sel else if (cur >= 0) cur else 0
         val jdn = FT.jdnOf(day.sunrise + 3_600_000L, z)
         val out = ArrayList<Node>()
