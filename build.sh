@@ -7,7 +7,7 @@ T=${NJ_TOOLS:-/workspace/work/tools}; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/
 N=${NJ_ROOT:-$(cd "$(dirname "$0")" && pwd)}; B=${NJ_BUILD:-$N/build}; S=$N/src/main/java/ir/nojum/calendar
 AJ=$T/platform/android-34/android.jar; BT=$T/bt/android-14; ST=$T/sdk-tools/build-tools; STD=$T/kotlinc/kotlinc/lib/kotlin-stdlib.jar
 OUT=$N/out; mkdir -p $B $OUT
-VC=${VC:-1300}; VN=${VN:-13.0.0}   # v13.0.0 (v12.4.0 was 1240)
+VC=${VC:-1316}; VN=${VN:-13.1.6}   # v13.1.6 (v13.0.0 was 1300, v12.4.0 1240)
 stages=${@:-mods data gl ui feat feat9 res app r8 pkg}
 for st in $stages; do case $st in
 mods) DEPS="" $N/kc.sh core $S/core
@@ -31,9 +31,9 @@ dex)  # one dex per jar (cached) then merge
       rm -rf $B/dexout; mkdir -p $B/dexout
       java -cp $BT/lib/d8.jar com.android.tools.r8.D8 --release --min-api 26 --lib $AJ --output $B/dexout $B/dex/*.zip
       ls -la $B/dexout ;;
-r8)   # v12.4 size: R8 shrinking only (-dontobfuscate -dontoptimize, every ir.nojum.calendar class kept) → classes.dex ≈ 4.0 MB instead of 6.5 MB
+r8)   # v12.4 size: R8 shrinking; v13.1.6: + optimisation and stdlib-only renaming (every ir.nojum.calendar class kept by name) — see android/r8-rules.pro
       rm -rf $B/dexout; mkdir -p $B/dexout
-      java -Xmx3g -cp $BT/lib/d8.jar com.android.tools.r8.R8 --release --min-api 26 --lib $AJ --pg-conf $N/android/r8-rules.pro --output $B/dexout \
+      java -Xmx3g -cp $BT/lib/d8.jar com.android.tools.r8.R8 --release --min-api 26 --lib $AJ --pg-conf $N/android/r8-rules.pro --pg-map-output $B/mapping.txt --output $B/dexout \
         $(for k in core astro cal places ikh conv data gl ui feat feat9 r app; do [ -f $B/jars/$k.jar ] && echo $B/jars/$k.jar; done) $STD 2>&1 | grep -v -i "kotlin.metadata\|kotlin metadata\|MANIFEST.MF\|^$\|Should never be called" | head -20 || true
       rm -rf $B/dexout/META-INF $B/dexout/kotlin
       [ -f $B/dexout/classes.dex ] || { echo "!! r8 produced no classes.dex"; exit 1; }
@@ -59,6 +59,9 @@ pkg)  # v10 gates: Quran integrity + overlap/ellipsis/fit checker must have pass
         echo "!! overlap/ellipsis gate has not passed for these jars — run test/v10/gate.sh"; exit 1; fi
       cp $B/base.apk $B/unaligned.apk
       (cd $B/dexout && zip -q -j $B/unaligned.apk classes*.dex)
+      # v13.1.6 size: every compressed entry re-deflated with Zopfli (standard DEFLATE, readers unchanged; cached by content hash),
+      # ne_geo.bin deflated too (it is read through Res.open, never openFd). Stored entries (arsc, audio, images, fonts) stay stored.
+      python3 $N/tools/apk_zopfli.py $B/unaligned.apk $B/unaligned_z.apk $B/zcache && mv $B/unaligned_z.apk $B/unaligned.apk
       $ST/zipalign -f -p 4 $B/unaligned.apk $B/aligned.apk
       # review C1 (v12.2): no generated keys, no passwords in source. Passwords come from the environment
       # (NJ_KS_PASS / NJ_KEY_PASS), loaded from the untracked keys/signing.env if present. Missing keystore = hard failure,
