@@ -60,8 +60,11 @@ class LightAdapt(val b: G2) : G2 {
     override fun gradStrokeRRect(x: Float, y: Float, w: Float, h: Float, r: Float, sw: Float, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray) =
         b.gradStrokeRRect(x, y, w, h, r, sw, x0, y0, x1, y1, if (pass) colors else IntArray(colors.size) { stroke(colors[it]) })
     override fun radial(cx: Float, cy: Float, r: Float, colors: IntArray, stops: FloatArray?) = b.radial(cx, cy, r, fa(colors), stops)
-    override fun shadowRRect(x: Float, y: Float, w: Float, h: Float, r: Float, blur: Float, color: Int, dy: Float) =
-        b.shadowRRect(x, y, w, h, r, blur, if (pass) color else if (lum(color) < .3f) C.withA(0xFF3A3F8F.toInt(), (alpha(color) * 0.22f * 255).toInt()) else C.withA(color, (alpha(color) * .4f * 255).toInt()), dy)
+    override fun shade(p: Path2, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray, stops: FloatArray?) = b.shade(p, x0, y0, x1, y1, colors, stops)
+    override fun halo(cx: Float, cy: Float, rx: Float, ry: Float, color: Int, core: Float) = b.halo(cx, cy, rx, ry, color, core)
+    override fun backdropBegin(): Boolean = b.backdropBegin()
+    override fun backdropEnd() = b.backdropEnd()
+    override fun glass(p: Path2, blur: Float, ox: Float, oy: Float): Boolean = b.glass(p, blur, ox, oy)
     override fun circle(cx: Float, cy: Float, r: Float, color: Int) { darkScene(3.14f * r * r, color); b.circle(cx, cy, r, if (pass) color else f(color)) }
     override fun strokeCircle(cx: Float, cy: Float, r: Float, sw: Float, color: Int) = b.strokeCircle(cx, cy, r, sw, s(color))
     override fun strokeArc(cx: Float, cy: Float, r: Float, startDeg: Float, sweepDeg: Float, sw: Float, color: Int, round: Boolean) = b.strokeArc(cx, cy, r, startDeg, sweepDeg, sw, s(color), round)
@@ -70,9 +73,6 @@ class LightAdapt(val b: G2) : G2 {
     override fun strokePath(p: Path2, sw: Float, color: Int) = b.strokePath(p, sw, s(color))
     override fun text(s: String, x: Float, y: Float, size: Float, color: Int, align: Int, weight: Int) = b.text(s, x, y, size, t(color), align, weight)
     override fun textWidth(s: String, size: Float, weight: Int) = b.textWidth(s, size, weight)
-    override fun glowText(s: String, x: Float, y: Float, size: Float, color: Int, glow: Int, radius: Float, align: Int, weight: Int) {
-        if (pass) b.glowText(s, x, y, size, color, glow, radius, align, weight) else b.text(s, x, y, size, t(color), align, weight)
-    }
     override fun tashkeel(s: String, x: Float, y: Float, size: Float, color: Int, harakat: Int, align: Int, weight: Int) = b.tashkeel(s, x, y, size, t(color), if (pass) harakat else text(harakat), align, weight)
     override fun textBlock(s: String, x: Float, y: Float, width: Float, size: Float, color: Int, harakat: Int, weight: Int, lineMult: Float, align: Int, draw: Boolean) =
         b.textBlock(s, x, y, width, size, t(color), if (pass) harakat else text(harakat), weight, lineMult, align, draw)

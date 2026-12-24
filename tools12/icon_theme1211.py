@@ -1,8 +1,9 @@
 # 12.0.11 item 35: launcher + date icons follow the system theme.
 # mipmap-anydpi-v26 = LIGHT (parchment bg, navy/bronze glyph); mipmap-night-anydpi-v26 = DARK (night sky, gold glyph). Monochrome kept.
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..'))
 import os, re, glob
 from PIL import Image
-R='/workspace/work/nj/res'; A=R+'/mipmap-anydpi-v26'; N=R+'/mipmap-night-anydpi-v26'; os.makedirs(N, exist_ok=True)
+R=NJ_ROOT + '/res'; A=R+'/mipmap-anydpi-v26'; N=R+'/mipmap-night-anydpi-v26'; os.makedirs(N, exist_ok=True)
 def ad(bg, fg, mono): return f'''<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="{bg}"/>

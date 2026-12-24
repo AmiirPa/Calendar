@@ -19,18 +19,14 @@ object WidgetsV9 {
     val SCHEMES = listOf("روشن", "تیره", "نیلی", "شفاف")
 
     class Pal(val bg: Int, val card: Int, val text: Int, val text2: Int, val accent: Int, val chip: Int, val onAccent: Int, val red: Int, val transparent: Boolean = false)
-    /** v13: the light / dark / tinted widget schemes take the app's Material 3 roles (wallpaper colours on Android 12+). */
+    /** Light / dark / accent widget schemes take the app's minimal palette (flat: inner panels are the widget's own colour, no grey
+     *  boxes; 3 = transparent over the wallpaper). */
     private fun wc(c: Int) = if (c == Theme.ON_WHITE) -1 else c
-    fun pal(scheme: Int, accent: Int = 0): Pal = if (Theme.clean && scheme != 3) M3.scheme(scheme == 0).let { m -> when (scheme) {
-        0 -> Pal(wc(m.surfaceContainerLowest), wc(m.surfaceContainer), m.onSurface, m.onSurfaceVariant, if (accent != 0) accent else m.primary, wc(m.surfaceContainerHigh), wc(m.onPrimary), m.holiday)
-        1 -> Pal(m.surfaceContainer, m.surfaceContainerHighest, m.onSurface, m.onSurfaceVariant, if (accent != 0) accent else m.primary, m.surfaceContainerHigh, m.onPrimary, m.holiday)
-        else -> M3.scheme(true).let { l -> Pal(l.primary, 0x2EFFFFFF, -1, 0xD9FFFFFF.toInt(), wc(l.primaryFixed), 0x24FFFFFF, l.onPrimaryFixed, 0xFFFFB3B8.toInt()) } } }
-    else when (scheme) {
-        0 -> Pal(0xFFFFFFFF.toInt(), 0xFFF2F1FA.toInt(), 0xFF1A1D3D.toInt(), 0xFF5A5E80.toInt(), if (accent != 0) accent else Theme.CLEAN_INDIGO, 0xFFEEEDF8.toInt(), -1, 0xFFE0323F.toInt())
-        1 -> Pal(0xFF16182A.toInt(), 0xFF22253A.toInt(), 0xFFF1F0FA.toInt(), 0xFFB5B8D6.toInt(), if (accent != 0) accent else Theme.CLEAN_INDIGO_DARK, 0xFF262A42.toInt(), 0xFF0E0F1A.toInt(), 0xFFFF6B78.toInt())
-        3 -> Pal(0x00000000, 0x33FFFFFF, -1, 0xE6FFFFFF.toInt(), -1, 0x26FFFFFF, 0xFF1A1D3D.toInt(), 0xFFFF8A94.toInt(), true)
-        else -> Pal(0xFF3446B4.toInt(), 0x2EFFFFFF, -1, 0xD9E8EBFF.toInt(), 0xFF1E9BE0.toInt(), 0x24FFFFFF, -1, 0xFFFF9AA2.toInt())
-    }
+    fun pal(scheme: Int, accent: Int = 0): Pal = if (scheme != 3) M3.scheme(scheme == 0).let { m -> when (scheme) {
+        0 -> Pal(wc(m.surfaceContainerLowest), wc(m.surfaceContainerLowest), m.onSurface, m.onSurfaceVariant, if (accent != 0) accent else m.primary, wc(m.surfaceContainerHigh), wc(m.onPrimary), m.holiday)
+        1 -> Pal(m.surfaceContainer, m.surfaceContainer, m.onSurface, m.onSurfaceVariant, if (accent != 0) accent else m.primary, m.surfaceContainerHigh, m.onPrimary, m.holiday)
+        else -> M3.scheme(true).let { l -> Pal(l.primary, 0x00FFFFFF, -1, 0xD9FFFFFF.toInt(), wc(l.primaryFixed), 0x24FFFFFF, l.onPrimaryFixed, 0xFFFFB3B8.toInt()) } } }
+    else Pal(0x00000000, 0x00FFFFFF, -1, 0xE6FFFFFF.toInt(), -1, 0x26FFFFFF, M3.Min.INK_L, 0xFFFF8A94.toInt(), true)   // 3 = transparent
     fun scheme(s: Settings) = s.kv.int("w9.scheme", 2)
     /** v12: palette from the per-widget style (colour mode, custom colour, background on/off). */
     fun pal(s: Settings): Pal {
@@ -38,8 +34,8 @@ object WidgetsV9 {
         if (!WStyle.bg(s)) return pal(3, acc)
         return when (WStyle.colors(s, true)) { 0 -> pal(if (WStyle.sysNight) 1 else 0, acc); 1 -> pal(0, acc); 2 -> pal(1, acc); 3 -> pal(2, acc)
             else -> { val c = WStyle.custom(s) or 0xFF000000.toInt(); val light = WStyle.lum(c) > .45
-                if (light) Pal(c, C.mix(c, 0xFF000000.toInt(), .06f), 0xFF1A1D3D.toInt(), 0xFF4A4E6A.toInt(), if (acc != 0) acc else 0xFF1A1D3D.toInt(), C.mix(c, 0xFF000000.toInt(), .07f), -1, 0xFFC62828.toInt())
-                else Pal(c, 0x2EFFFFFF, -1, 0xD9FFFFFF.toInt(), if (acc != 0) acc else -1, 0x24FFFFFF, C.mix(c, 0xFF000000.toInt(), .2f), 0xFFFFB3B8.toInt()) } }
+                if (light) Pal(c, c, M3.Min.INK_L, M3.Min.INK2_L, if (acc != 0) acc else M3.Min.INK_L, C.mix(c, 0xFF000000.toInt(), .07f), -1, M3.Min.RED_L)
+                else Pal(c, 0x00FFFFFF, -1, 0xD9FFFFFF.toInt(), if (acc != 0) acc else -1, 0x24FFFFFF, C.mix(c, 0xFF000000.toInt(), .2f), 0xFFFFB3B8.toInt()) } }
     }
     private val curS = ThreadLocal<Settings?>()
 
@@ -56,7 +52,11 @@ object WidgetsV9 {
     const val MIN_SP = 9f
     private fun tx(g: G2, p: Pal, s: String, x: Float, y: Float, size: Float, c: Int, a: Int, wt: Int, maxW: Float = 9999f) {
         var sz = maxOf(MIN_SP, size * tk()); while (sz > MIN_SP && g.textWidth(s, sz, wt) > maxW) sz -= .5f
-        if (p.transparent) g.glowText(s, x, y, sz, c, 0xB0000000.toInt(), 5f, a, wt) else g.text(s, x, y, sz, c, a, wt)
+        // review 2-M3: still too wide at the 9 sp floor → cut at a word boundary with «…» (never clipped mid-glyph by the bitmap edge)
+        var t = s
+        if (g.textWidth(t, sz, wt) > maxW) { while (t.length > 2 && g.textWidth("$t…", sz, wt) > maxW) { val i = t.trimEnd().lastIndexOf(' ')
+            t = if (i > 2) t.substring(0, i).trimEnd() else t.substring(0, t.length - 1) }; t = "$t…" }
+        if (p.transparent) g.glowText(t, x, y, sz, c, 0xB0000000.toInt(), 5f, a, wt) else g.text(t, x, y, sz, c, a, wt)
     }
     /** Fits at [size] (after the text-size setting, floored at 9 sp) within [maxW]? */
     private fun fits(g: G2, s: String, size: Float, wt: Int, maxW: Float) = g.textWidth(s, maxOf(MIN_SP, size * tk()), wt) <= maxW
@@ -112,7 +112,7 @@ object WidgetsV9 {
         else -> 8f }
     /** One prayer cell: name over time when the cell is tall enough, else «name time» on one line, else the time only. Never overlaps. */
     private fun cell(g: G2, p: Pal, name: String, time: String, x: Float, y: Float, cw: Float, ch: Float, on: Boolean) {
-        g.rrect(x, y, cw, ch, minOf(12f, ch / 2), if (on) p.accent else p.chip)
+        if (on) g.rrect(x, y, cw, ch, minOf(12f, ch / 2), p.accent)   // minimal: only the next time is filled
         val c1 = if (on) p.onAccent else p.text2; val c2 = if (on) p.onAccent else p.text; val iw = cw - 6f
         val ts = minOf(15f, ch * .34f); val ns = minOf(12f, ch * .27f)
         if (ch >= 34f && lh(ts) + lh(ns) <= ch - 4f) { val top = y + (ch - lh(ts) - lh(ns)) / 2
@@ -131,12 +131,20 @@ object WidgetsV9 {
         for (i in 0 until 6) { val r = i / cols; val c = i % cols
             cell(g, p, SHORT[i], minToFa(t.prayer.getOrNull(i)?.minutesOfDay ?: -1), x0 + aw - (c + 1) * cw - c * gap, y0 + r * (ch + gap), cw, ch, i == n) }
     }
+    /** v13.1.5: no city chosen → no location value and no city name; the location part says «شهر را انتخاب کنید». */
+    private fun noCity() = curS.get()?.let { !it.hasPlace } ?: false
+    private fun noCityBox(g: G2, p: Pal, x: Float, y: Float, w: Float, h: Float) {
+        if (h < 12f) return
+        tx(g, p, NoCity.TITLE, x + w / 2, y + h / 2, minOf(14f, h * .42f), p.text2, 0, 1, w - 8f)
+    }
     private fun prayer6(g: G2, w: Float, h: Float, p: Pal, t: TodayInfo, zone: String) {
         frame(g, w, h, p); val y = hdr(g, w, h, p, t, 116f, REFRESH_MIN_H)
+        if (noCity()) noCityBox(g, p, 12f, y, w - 24f, h - y - 8f) else
         prayers(g, p, t, zone, 12f, y, w - 24f, h - y - 8f, true)
     }
     private fun prayer32(g: G2, w: Float, h: Float, p: Pal, t: TodayInfo, zone: String) {
         frame(g, w, h, p); val y = hdr(g, w, h, p, t, 150f, REFRESH_MIN_H)
+        if (noCity()) noCityBox(g, p, 12f, y, w - 24f, h - y - 8f) else
         prayers(g, p, t, zone, 12f, y, w - 24f, h - y - 8f, false)
     }
     /** v13.1 responsive: 4 lines in a tall cell, «day / month» in a medium one, one line «۳۰ آذر» when short. */
@@ -159,16 +167,15 @@ object WidgetsV9 {
      *  tall/narrow cells: tile on top, text below; tiny cells: the number only. */
     private fun day(g: G2, w: Float, h: Float, p: Pal, t: TodayInfo) {
         frame(g, w, h, p)
-        val numC = if (t.isHolidayToday) 0xFFE0323F.toInt() else if (p.bg == -1) p.accent else 0xFF3446B4.toInt()
-        val tileC = if (p.bg == -1) p.card else -1
+        // minimal: the numeral in the accent (holiday red), straight on the widget — no white tile, no grey panel
+        val numC = if (t.isHolidayToday) p.red else p.accent
         val l2 = "${Fa.d(t.gregorian.d)} ${Fa.gMonths[t.gregorian.m - 1]} ${Fa.d(t.gregorian.y)} • ${Fa.d(t.hijri.d)} ${Fa.hMonths[t.hijri.m - 1]} ${Fa.d(t.hijri.y)}"
         val wide = w >= h * 1.9f
         if (wide) {
             val sq = min(h - 20f, w * .38f); val ty = (h - sq) / 2
-            g.rrect(w - 10f - sq, ty, sq, sq, 14f, tileC)
             tx(g, p, Fa.d(t.jalali.d), w - 10f - sq / 2, h / 2, sq * .58f, numC, 0, 2, sq - 8f)
             val bx = 10f + reserve(h); val bw = w - sq - 28f - reserve(h)
-            if (bw > 40f) { g.rrect(bx, ty, bw, sq, 14f, p.chip); val a1 = min(15f, sq * .22f); val a2 = min(11.5f, sq * .17f)
+            if (bw > 40f) { val a1 = min(15f, sq * .22f); val a2 = min(11.5f, sq * .17f)
                 val gl = "${Fa.d(t.gregorian.d)} ${Fa.gMonths[t.gregorian.m - 1]}"; val l1 = pick(g, a1, 2, bw - 10f, line1(t), "${Fa.weekdays[t.weekday]} ${Fa.d(t.jalali.d)} ${Fa.months[t.jalali.m - 1]}", Fa.weekdays[t.weekday])
                 if (sq >= 50f && lh(a1) + lh(a2) <= sq - 6f) { val y = ty + (sq - lh(a1) - lh(a2)) / 2
                     tx(g, p, l1, bx + bw / 2, y + lh(a1) / 2, a1, p.text, 0, 2, bw - 10f)
@@ -178,13 +185,16 @@ object WidgetsV9 {
             val textH = if (h > 150f) 52f else 0f
             val sq = min(w - 20f, h - 20f - textH)
             val sx = (w - sq) / 2; val sy = 10f + (h - 20f - textH - sq) / 2
-            g.rrect(sx, sy, sq, sq, 16f, tileC)
             tx(g, p, Fa.d(t.jalali.d), w / 2, sy + sq * .44f, sq * .5f, numC, 0, 2, sq - 10f)
             tx(g, p, Fa.months[t.jalali.m - 1], w / 2, sy + sq * .82f, sq * .14f, numC, 0, 1, sq - 10f)
             if (textH > 0f) { tx(g, p, line1(t), w / 2, h - 10f - textH * .66f, 14f, p.text, 0, 2, w - 20f); tx(g, p, l2, w / 2, h - 10f - textH * .2f, 11f, p.text2, 0, 1, w - 20f) }
         }
     }
     private fun nextW(g: G2, w: Float, h: Float, p: Pal, t: TodayInfo, zone: String) {
+        if (noCity()) { frame(g, w, h, p); val r = reserve(h)
+            if (h >= 60f) { tx(g, p, "اذان بعدی", w - 14f, h * .32f, 11.5f, p.text2, 1, 1, w - 28f - r); noCityBox(g, p, 14f, h * .42f, w - 28f, h * .5f) }
+            else noCityBox(g, p, 12f, 0f, w - 24f, h)
+            return }
         frame(g, w, h, p); val nm = nowMin(zone); val n = next(t, nm); val m = t.prayer.getOrNull(n)?.minutesOfDay ?: -1
         var d = m - nm; if (d < 0) d += 1440
         val name = t.prayer.getOrNull(n)?.name ?: ""; val left = "${if (d >= 60) "${Fa.d(d / 60)} ساعت و " else ""}${Fa.d(d % 60)} دقیقه مانده"
@@ -226,7 +236,7 @@ object WidgetsV9 {
         if (h >= 96f && lh(s1) + lh(s2) + lh(s3) <= h - 12f) { var y = (h - lh(s1) - lh(s2) - lh(s3)) / 2
             tx(g, p, "سعد و نحس امروز · تفسیر سنتی", w - 14f, y + lh(s1) / 2, s1, p.text2, 1, 1, w - 28f - r); y += lh(s1)
             tx(g, p, v, w - 14f, y + lh(s2) / 2, s2, vc, 1, 2, w - 28f); y += lh(s2)
-            tx(g, p, t.planetaryHourFa, w - 14f, y + lh(s3) / 2, s3, p.text2, 1, 1, w - 28f) }
+            tx(g, p, if (noCity()) "ساعت کوکب: ${NoCity.TITLE}" else t.planetaryHourFa, w - 14f, y + lh(s3) / 2, s3, p.text2, 1, 1, w - 28f) }
         else if (h >= 44f) { val a1 = minOf(11f, h * .2f); val a2 = minOf(15f, h * .3f); val y = (h - lh(a1) - lh(a2)) / 2
             tx(g, p, "سعد و نحس · تفسیر سنتی", w - 14f, y + lh(a1) / 2, a1, p.text2, 1, 1, w - 28f - r); tx(g, p, v, w - 14f, y + lh(a1) + lh(a2) / 2, a2, vc, 1, 2, w - 28f) }
         else tx(g, p, v, w - 14f, h / 2, minOf(13f, h * .45f), vc, 1, 2, w - 28f)
@@ -237,7 +247,7 @@ object WidgetsV9 {
         val start = today - t.weekday
         for (i in 0 until 7) { val j = start + i; val x = w - 10f - (i + 1) * cw - i * gap; val on = j == today; val cx = x + cw / 2
             val jd = ir.nojum.calendar.cal.Jalali.fromJdn(j)
-            g.rrect(x, 10f, cw, ch, minOf(12f, cw / 2), if (on) p.accent else p.chip)
+            if (on) g.rrect(x, 10f, cw, ch, minOf(12f, cw / 2), p.accent)
             val cl = if (on) p.onAccent else if (i == 6) p.red else p.text2; val cn = if (on) p.onAccent else if (i == 6) p.red else p.text
             val a = 11f; val b = minOf(17f, ch * .3f); val c = 9.5f; val gd = CalMath.jdnToGregorian(j)[2]
             if (ch >= 56f && lh(a) + lh(b) + lh(c) <= ch - 4f) { var y = 10f + (ch - lh(a) - lh(b) - lh(c)) / 2

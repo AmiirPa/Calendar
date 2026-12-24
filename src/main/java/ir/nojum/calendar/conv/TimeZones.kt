@@ -18,7 +18,7 @@ object TimeZones {
     }
     fun offsetString(sec: Int, persian: Boolean): String {
         val sign = if (sec < 0) "-" else "+"; val a = Math.abs(sec)
-        val s = "UTC$sign${a / 3600}:${"%02d".format(a % 3600 / 60)}"
+        val s = "UTC$sign${a / 3600}:${String.format(java.util.Locale.US, "%02d", a % 3600 / 60)}"
         return if (persian) Fa.toPersianDigits(s) else s
     }
     /** All available zones sorted by current offset; [majorOnly] limits to zones with Persian names. */

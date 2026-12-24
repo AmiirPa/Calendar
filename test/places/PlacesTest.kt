@@ -19,7 +19,7 @@ fun main() {
 
     // ---------- 2. normalization parity with builder (norm.py) ----------
     var nOk = 0; var nAll = 0
-    File("/workspace/work/nj/test/places/golden_norm.tsv").forEachLine { l ->
+    File((System.getenv("NJ_ROOT") ?: ".") + "/test/places/golden_norm.tsv").forEachLine { l ->
         val f = l.split('\t'); if (f.size < 5) return@forEachLine
         nAll++
         val got = listOf(PlaceText.faKey(f[0]), PlaceText.latKey(f[0]), PlaceText.skelLat(f[0]), PlaceText.skelFa(f[0]))
@@ -154,7 +154,7 @@ fun main() {
     }
     // transliterated sample: Persian query finds it, Latin query finds it, flag + subtitle set
     var tOk = 0; var tAll = 0
-    File("/workspace/work/nj/docs/places_translit.tsv").readLines().drop(1).filterIndexed { i, _ -> i % 4000 == 0 }.forEach { l ->
+    File((System.getenv("NJ_ROOT") ?: ".") + "/docs/places_translit.tsv").readLines().drop(1).filterIndexed { i, _ -> i % 4000 == 0 }.forEach { l ->
         val f = l.split('\t'); val id = f[0].toLong(); tAll++
         val byFa = PlaceDb.search(f[3], 20, scope = PlaceDb.Scope.WORLD).any { it.id == id }
         val byEn = PlaceDb.search(f[2], 20, scope = PlaceDb.Scope.WORLD).any { it.id == id }

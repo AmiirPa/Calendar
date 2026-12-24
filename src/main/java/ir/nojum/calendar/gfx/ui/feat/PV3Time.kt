@@ -136,8 +136,9 @@ object CalLabPage : FPage() {
                 val birth = FT.midnight(Jalali.toJdn(ay, am, ad), z) + (ah * 60 + amin) * 60000L
                 out += GlassCard(Custom(250f) { g, w, h ->
                     val now = System.currentTimeMillis(); val a = Instant.ofEpochMilli(birth).atZone(z); val b = Instant.ofEpochMilli(now).atZone(z)
-                    val p = java.time.Period.between(a.toLocalDate(), b.toLocalDate())
-                    var secOfDay = (b.toLocalTime().toSecondOfDay() - a.toLocalTime().toSecondOfDay()).toLong(); if (secOfDay < 0) secOfDay += 86400
+                    // review 3-L7: before the birth time of day the last day is not complete yet → the Period ends one day earlier
+                    var secOfDay = (b.toLocalTime().toSecondOfDay() - a.toLocalTime().toSecondOfDay()).toLong(); val early = secOfDay < 0; if (early) secOfDay += 86400
+                    val p = java.time.Period.between(a.toLocalDate(), if (early) b.toLocalDate().minusDays(1) else b.toLocalDate())
                     g.glowText("${Fa.d(p.years)} سال", w / 2, 30f, 30f, Theme.accent, C.a(Theme.accent, .5f), 12f, 0, 2)
                     g.text("${Fa.d(p.months)} ماه و ${Fa.d(p.days)} روز و ${Fa.two((secOfDay / 3600).toInt())}:${Fa.two(((secOfDay % 3600) / 60).toInt())}:${Fa.two((secOfDay % 60).toInt())}", w / 2, 68f, 17f, Theme.TEXT, 0, 1)
                     val tot = (now - birth) / 1000
@@ -147,7 +148,7 @@ object CalLabPage : FPage() {
                     Ui.ambient()
                 }, pad = 12f, glow = Theme.accent)
                 val bj = Jalali.toJdn(ay, am, ad); val tj = FT.todayJdn(); val tjd = Jalali.fromJdn(tj)
-                var nb = Jalali.toJdn(tjd.year, am, ad.coerceAtMost(if (am <= 6) 31 else 30)); if (nb < tj) nb = Jalali.toJdn(tjd.year + 1, am, ad.coerceAtMost(if (am <= 6) 31 else 30))
+                val nb = Personal.nextYearly(bj, tj)   // review 3-L7: 30 Esfand → 29 Esfand in common years
                 val ages = listOf("عطارد" to 87.969, "زهره" to 224.701, "مریخ" to 686.98, "مشتری" to 4332.59, "زحل" to 10759.22)
                 out += FW.card(FW.kv(listOf("روز تولد" to Fa.weekdays[CalMath.weekdaySat0(bj)], "تولد به قمری" to FT.hLong(HijriCache.of(bj)), "تولد به میلادی" to FT.gLong(bj),
                     "تولد بعدی" to "${FT.jLong(nb)} · ${Fa.d(nb - tj)} روز دیگر") + ages.map { (n, p) -> "سن در $n" to FT.num((tj - bj) / p, 2) + " سال" }))

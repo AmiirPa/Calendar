@@ -14,14 +14,12 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.util.Log
-import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import ir.nojum.calendar.gfx.ui.*
 
 /** The single main screen: hosts the custom-drawn [NojumApp] in a [UiHostView]. */
 class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
-    private var backdrop: BackdropView? = null
     private lateinit var kv: AndroidKV
     override lateinit var settings: Settings
     private var app: NojumApp? = null
@@ -40,13 +38,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         kv = AndroidKV(this); settings = Settings(kv)
         try { ir.nojum.calendar.gfx.ui.Ui.systemReduceMotion = android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f } catch (_: Throwable) {}   // v12.3
         Settings.primary = settings   // review UI-C1 (v12.2): only the host sets the shared settings; throw-away Settings no longer overwrite it
-        // review H1 (v12.2): device tier for the home scene (particle count / frame interval), once per start
-        try { val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
-            val hz = try { if (Build.VERSION.SDK_INT >= 30) display?.refreshRate ?: 60f else @Suppress("DEPRECATION") windowManager.defaultDisplay.refreshRate } catch (_: Throwable) { 60f }
-            ir.nojum.calendar.gfx.ui.occasion.OccasionFx.deviceTier = ir.nojum.calendar.gfx.ui.occasion.OccasionFx.tierFor(am.isLowRamDevice, am.memoryClass, hz, Runtime.getRuntime().availableProcessors())
-        } catch (_: Throwable) {}
         Theme.systemDark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        DynamicColor.install(this)
         setupWindow()
         try { FontManager.load(this, settings) } catch (t: Throwable) { Log.e(NjApp.TAG, "font", t); settings.customFont = ""; FontManager.load(this, settings) }
         Ui.host = this
@@ -57,22 +49,19 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         app = a
         val v = UiHostView(this, a)
         view = v
-        // v10: backdrop + particles on a render thread (TextureView) behind the transparent UI view
+        // minimal look: one flat UI view paints the whole screen (no backdrop layer, no scene/particle thread)
         val root = android.widget.FrameLayout(this)
-        // v12.4 lite (default): no backdrop TextureView / render thread at all — the UI view paints a flat static background itself,
-        // which removes one full-screen layer of overdraw and a second rendering thread. Full graphics keep the backdrop.
-        if (!Ui.lite) try { val bd = BackdropView(this, a); backdrop = bd; root.addView(bd, android.widget.FrameLayout.LayoutParams(-1, -1)); SeasonFx.external = true; v.onFrame = { bd.wake(); Perf.screenNow(a.currentFeature ?: SEC[a.current.coerceIn(0, 3)], Ui.lastTouch) } }
-        catch (t: Throwable) { Log.w(NjApp.TAG, "backdrop", t); SeasonFx.external = false }
-        else { SeasonFx.external = false; v.onFrame = { Perf.screenNow(a.currentFeature ?: SEC[a.current.coerceIn(0, 3)], Ui.lastTouch) } }
+        v.onFrame = { Perf.screenNow(a.currentFeature ?: SEC[a.current.coerceIn(0, 3)], Ui.lastTouch) }
         root.addView(v, android.widget.FrameLayout.LayoutParams(-1, -1))
         try { Perf.install(this) } catch (t: Throwable) { Log.w(NjApp.TAG, "perf", t) }   // #105 recorder
         setContentView(root)
-        if (Ui.lite) try { window.setBackgroundDrawable(null) } catch (_: Throwable) {}   // v12.4: the UI view paints every pixel → no window-background overdraw
+        try { window.setBackgroundDrawable(null) } catch (_: Throwable) {}   // the UI view paints every pixel → no window-background overdraw
         // v12.3 #135: register the feat9 index (sets the extra-occasions hook for the main calendar) off the UI thread
         // review N9 (v12.4): the feat9 page index is no longer class-initialised on a raw startup thread (a class-init lock the UI
         // thread could block on). It loads lazily on the first feature lookup; the extra-occasions hook is set in NjApp.wire.
         try { imeBar = ImeBar.install(this, root, v, kv) } catch (t: Throwable) { Log.w(NjApp.TAG, "imebar", t) }   // v12.3 #136
         applyRefreshRate()
+        BackNav.install(this) { handleBack() }   // review 1-H4: targetSdk 36 delivers back only through OnBackInvokedDispatcher
         NjApp.warmUp(this) {
             // real ephemeris/calendar data arrived → rebuild screens, refresh notification & widgets
             app?.rebuild(); view?.invalidate()
@@ -151,20 +140,19 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
 
     override fun onResume() {
         super.onResume()
-        try { if (DynamicColor.install(this) && Theme.useDynamic) { app?.restyle(); Thread { Notifier.refreshAll(applicationContext) }.start() } } catch (_: Throwable) {}
         // the day may have changed while we were in the background
         val key = (System.currentTimeMillis() / 3_600_000).toString()
         val dayNow = try { ir.nojum.calendar.gfx.ui.DayCache.todayJdn(settings, System.currentTimeMillis()) } catch (_: Throwable) { 0 }
         if ((lastDayKey.isNotEmpty() && lastDayKey != key) || (ir.nojum.calendar.gfx.ui.CleanHome.builtJdn != 0 && dayNow != ir.nojum.calendar.gfx.ui.CleanHome.builtJdn)) app?.rebuild()
         lastDayKey = key
         lastFeat = null; ticker.removeCallbacksAndMessages(null); ticker.post(tick); applyFullscreen()
-        backdrop?.onResume(); try { Perf.onResume(this) } catch (_: Throwable) {}
+        try { Perf.onResume(this) } catch (_: Throwable) {}
         SettingsSync.ctx = applicationContext
         SettingsSync.onUi = { app?.liveApply() }
+        // review 1-L3: the AOD / widget-config / scene windows may have replaced the redraw hook — back on screen, it is ours again
+        Ui.host = this; Ui.poke = pokeHook
         app?.onPageChange = { ticker.removeCallbacks(tick); ticker.post(tick) }
         try { Ui.systemPowerSave = (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode; Theme.load(settings) } catch (_: Throwable) {}   // v13.1: every setting applies the same moment (no restart / «apply» button)
-        ir.nojum.calendar.gfx.ui.occasion.OccasionFx.visible = true   // #83: scenes animate only while the app is on screen
-        // (battery saver → OccasionFx.powerSave is set by Theme.load from Ui.saver)
         view?.invalidate()
     }
 
@@ -180,7 +168,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         }
     }
 
-    override fun onPause() { super.onPause(); ir.nojum.calendar.gfx.ui.occasion.OccasionFx.visible = false; backdrop?.onPause(); try { Perf.onPause(this) } catch (_: Throwable) {}; lastDayKey = (System.currentTimeMillis() / 3_600_000).toString(); ticker.removeCallbacksAndMessages(null); compass(false) }
+    override fun onPause() { super.onPause(); try { Perf.onPause(this) } catch (_: Throwable) {}; lastDayKey = (System.currentTimeMillis() / 3_600_000).toString(); ticker.removeCallbacksAndMessages(null); compass(false) }
 
     // ------------------------------------------------------------------------------------------ feature-page hooks
     // (feature pages live in gfx/ui/feat, owned by another agent → reached by reflection so their refactors can't break the build)
@@ -218,7 +206,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         val sm = getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager ?: return
         if (on && !compassOn) { val sn = sm.getDefaultSensor(android.hardware.Sensor.TYPE_ROTATION_VECTOR) ?: return; sm.registerListener(this, sn, android.hardware.SensorManager.SENSOR_DELAY_UI)
             sm.getDefaultSensor(android.hardware.Sensor.TYPE_MAGNETIC_FIELD)?.let { sm.registerListener(this, it, android.hardware.SensorManager.SENSOR_DELAY_UI) }
-            try { val s = app?.s; if (s != null) decl = android.hardware.GeomagneticField(s.lat, s.lon, s.kv.float("place.elev", 0f), System.currentTimeMillis()).declination } catch (_: Throwable) {}
+            try { val s = app?.s; if (s != null && s.hasPlace) decl = android.hardware.GeomagneticField(s.lat, s.lon, s.kv.float("place.elev", 0f), System.currentTimeMillis()).declination } catch (_: Throwable) {}
             compassOn = true }
         else if (!on && compassOn) { sm.unregisterListener(this); compassOn = false; featStatic("QiblaPage", "setHeading", null as Float?); featStatic("Qibla9", "clearSensor") }
     }
@@ -250,15 +238,17 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
             lm.getProviders(true).mapNotNull { p -> try { @Suppress("MissingPermission") lm.getLastKnownLocation(p) } catch (_: SecurityException) { null } }.maxByOrNull { it.time } } catch (_: Throwable) { null }
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        imeBar?.let { if (it.visible) { it.hide(); return } }
-        val handled = try { app?.back() ?: false } catch (t: Throwable) { false }
+    /** review 1-H4: one back handler for the system back (OnBackInvokedCallback on API 33+, onBackPressed below) and the in-app
+     *  back button ([back]); true = an in-app layer (keyboard bar, sheet, page) was closed. */
+    private fun handleBack(): Boolean {
+        imeBar?.let { if (it.visible) { it.hide(); return true } }
+        val handled = try { app?.back() ?: false } catch (t: Throwable) { Log.w(NjApp.TAG, "back", t); false }
         view?.invalidate()
-        if (!handled) @Suppress("DEPRECATION") super.onBackPressed()
+        return handled
     }
 
-    override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean = super.onKeyUp(keyCode, event)
+    @Deprecated("Deprecated in Java")   // API ≤ 32 only; 33+ uses BackNav (registered in onCreate)
+    override fun onBackPressed() { if (!handleBack()) BackNav.leave(this) }
 
     // ------------------------------------------------------------------------------------------ UiHost
     override fun haptic() { if (settings.haptics) view?.haptic() }
@@ -311,7 +301,16 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
         if ((requestCode == 62 || requestCode == 63) && resultCode == RESULT_OK) { val u = data?.data ?: return
             Thread { try {
-                if (requestCode == 62) { contentResolver.openOutputStream(u)?.use { it.write(V6Android.pendingBackup.toByteArray()) }; runOnUiThread { app?.toast("پشتیبان ذخیره شد") } }
+                if (requestCode == 62) {
+                    // review 1-M3: the process may have been killed while the picker was open → the static buffer is empty; take the copy
+                    // saved before the picker opened, else build the backup again; never write an empty file and call it saved
+                    val pf = java.io.File(cacheDir, "pending_backup.json")
+                    val txt = V6Android.pendingBackup.ifEmpty { try { if (pf.exists()) pf.readText() else "" } catch (_: Throwable) { "" } }.ifEmpty { try { V6Hooks.backup(settings.kv) } catch (_: Throwable) { "" } }
+                    if (txt.isBlank()) { runOnUiThread { app?.toast("پشتیبان ساخته نشد؛ دوباره «ذخیره‌ی فایل پشتیبان» را بزنید") }; return@Thread }
+                    val out = contentResolver.openOutputStream(u) ?: throw java.io.IOException("no output stream")
+                    out.use { it.write(txt.toByteArray()) }
+                    V6Android.pendingBackup = ""; pf.delete()
+                    runOnUiThread { app?.toast("پشتیبان ذخیره شد") } }
                 else { val txt = contentResolver.openInputStream(u)?.use { String(it.readBytes()) } ?: ""; val n = V6Hooks.restore(settings.kv, txt)
                     runOnUiThread { app?.toast(if (n > 0) "${Fa.d(n)} مورد بازیابی شد" else "فایل پشتیبان معتبر نیست"); app?.restyle(); rescheduleAlerts() } }
             } catch (t: Throwable) { runOnUiThread { app?.toast("خواندن/نوشتن فایل ممکن نشد") } } }.start(); return }
@@ -375,7 +374,8 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         name == "perfReport" -> { Perf.show(this); true }   // #105 «گزارش کندی»
         name == "aod" -> { startActivity(Intent(this, AodActivity::class.java)); true }
         name == "calendarPerm" -> { if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), 61); true }
-        name == "backupExport" -> { V6Android.pendingBackup = arg; @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, "nojum-backup-" + java.time.LocalDate.now() + ".json"), 62); true }
+        name == "backupExport" -> { V6Android.pendingBackup = arg; try { java.io.File(cacheDir, "pending_backup.json").writeText(arg) } catch (_: Throwable) {}   // review 1-M3: survives process death
+            @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, "nojum-backup-" + java.time.LocalDate.now() + ".json"), 62); true }
         name == "backupImport" -> { @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 63); true }
         name == "pickAdhan" -> { @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*"), REQ_ADHAN); true }
         name == "pickSalawat" -> { @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*"), 45); true }
@@ -412,7 +412,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
             d.setLayerType(View.LAYER_TYPE_HARDWARE, android.graphics.Paint().apply { colorFilter = android.graphics.ColorMatrixColorFilter(m) }) }
         else d.setLayerType(View.LAYER_TYPE_NONE, null)
     } catch (t: Throwable) { Log.w(NjApp.TAG, "night", t) } }
-    override fun back() { onBackPressed() }
+    override fun back() { if (!handleBack()) BackNav.leave(this) }
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         val k = event.keyCode
         if ((k == android.view.KeyEvent.KEYCODE_VOLUME_UP || k == android.view.KeyEvent.KEYCODE_VOLUME_DOWN)) {
@@ -431,7 +431,12 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
                 if (r >= android.speech.tts.TextToSpeech.LANG_AVAILABLE) { tts?.language = loc; true } else false } catch (_: Throwable) { false }
             ir.nojum.calendar.gfx.ui.Simple.ttsOk = ok
             runOnUiThread { if (ok && ir.nojum.calendar.gfx.ui.Simple.on) app?.rebuild() } } } catch (t: Throwable) { Log.w(NjApp.TAG, "tts", t) } }
-    override fun onDestroy() { try { tts?.shutdown() } catch (_: Throwable) {}; tts = null; super.onDestroy() }
+    private val pokeHook: () -> Unit = { view?.postInvalidate() }
+    override fun onDestroy() { try { tts?.shutdown() } catch (_: Throwable) {}; tts = null
+        // review 1-L3: no static reference keeps this destroyed activity (DateService can keep the process alive for days)
+        Ui.detach(this); if (Ui.poke === pokeHook) Ui.poke = null   // review 2-M6
+        SettingsSync.onUi = null; ticker.removeCallbacksAndMessages(null); compass(false)
+        super.onDestroy() }
     private fun hasLocation() = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
     /** Asked only when a feature needs the position (place picker «مکان من», automatic place). */
     private fun askLocation() { try { requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION), REQ_PERMS) } catch (_: Throwable) {} }
@@ -449,11 +454,43 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         val ok = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                  checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         if (!ok) return
-        val loc: Location? = try {
-            val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-            lm.getProviders(true).mapNotNull { p -> try { @Suppress("MissingPermission") lm.getLastKnownLocation(p) } catch (_: SecurityException) { null } }.maxByOrNull { it.time }
-        } catch (t: Throwable) { null }
-        if (loc == null || System.currentTimeMillis() - loc.time > 30 * 60_000L) { toast("موقعیت تازه‌ای در دسترس نیست؛ مکان را از فهرست انتخاب کنید"); return }
+        currentLocation { loc ->
+            if (loc == null) toast("موقعیت تازه‌ای در دسترس نیست؛ مکان را از فهرست انتخاب کنید") else applyLocation(loc)
+        }
+    }
+
+    /** review 1-M4: «مکان من» asks the phone for a CURRENT fix (getCurrentLocation on API 30+, a single update below), up to 20 s;
+     *  a cached fix is used at once only when it is ≤ 2 min old, and as the fallback only when it is ≤ 30 min old. */
+    private fun currentLocation(cb: (Location?) -> Unit) {
+        val lm = getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return cb(null)
+        val cached = lastLocation(); val age = if (cached == null) Long.MAX_VALUE else System.currentTimeMillis() - cached.time
+        if (cached != null && age <= 2 * 60_000L) return cb(cached)
+        val enabled = try { lm.getProviders(true) } catch (_: Throwable) { emptyList<String>() }
+        val prov = listOfNotNull(if (Build.VERSION.SDK_INT >= 31) LocationManager.FUSED_PROVIDER else null, LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER).firstOrNull { it in enabled }
+        val fallback = cached?.takeIf { age <= 30 * 60_000L }
+        if (prov == null) return cb(fallback)
+        toast("در حال یافتن موقعیت…")
+        var done = false; val h = android.os.Handler(mainLooper)
+        fun finish(l: Location?) { if (done) return; done = true; h.removeCallbacksAndMessages(null); cb(l ?: fallback) }
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                val cs = android.os.CancellationSignal()
+                @Suppress("MissingPermission") lm.getCurrentLocation(prov, cs, mainExecutor) { finish(it) }
+                h.postDelayed({ try { cs.cancel() } catch (_: Throwable) {}; finish(null) }, 20_000L)
+            } else {
+                val l = object : android.location.LocationListener {
+                    override fun onLocationChanged(location: Location) { finish(location) }
+                    override fun onProviderEnabled(provider: String) {}
+                    override fun onProviderDisabled(provider: String) {}
+                    @Deprecated("Deprecated in Java") override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+                }
+                @Suppress("DEPRECATION", "MissingPermission") lm.requestSingleUpdate(prov, l, mainLooper)   // API 26-29 only
+                h.postDelayed({ try { lm.removeUpdates(l) } catch (_: Throwable) {}; finish(null) }, 20_000L)
+            }
+        } catch (t: Throwable) { Log.w(NjApp.TAG, "location", t); finish(null) }
+    }
+
+    private fun applyLocation(loc: Location) {
         val lat = loc.latitude; val lon = loc.longitude
         Thread {
             val near = try { ir.nojum.calendar.places.PlaceDb.displayPlaceFor(lat, lon)?.place } catch (t: Throwable) { Log.w(NjApp.TAG, "nearest", t); null }
@@ -466,7 +503,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
                 ?: try { ir.nojum.calendar.places.PlaceDb.zoneFor(lat, lon) } catch (_: Throwable) { null } ?: ""
             val cc = near?.countryCode ?: (try { ir.nojum.calendar.places.PlaceDb.countryAt(lat, lon) } catch (_: Throwable) { null } ?: "")
             runOnUiThread {
-                val changed = kotlin.math.abs(settings.lat - lat) > 0.01 || kotlin.math.abs(settings.lon - lon) > 0.01
+                val changed = settings.lat.isNaN() || kotlin.math.abs(settings.lat - lat) > 0.01 || kotlin.math.abs(settings.lon - lon) > 0.01
                 val nm = name ?: "مکان من"
                 val renamed = nm != settings.placeName
                 settings.lat = lat.toFloat(); settings.lon = lon.toFloat(); settings.placeName = nm; kv.put("place.manual", true); kv.sp.edit().remove("place.autoName").apply()

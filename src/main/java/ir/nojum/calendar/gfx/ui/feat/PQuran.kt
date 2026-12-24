@@ -36,6 +36,8 @@ object QuranData {
     fun strip(s: String): String { val b = StringBuilder(s.length); for (c in s) if (!(c in '\u064B'..'\u065F' || c == '\u0670' || c in '\u06D6'..'\u06ED')) b.append(c); return b.toString() }
     /** Normalised for search: no diacritics, unified alef/ya/kaf. */
     fun norm(s: String) = strip(s).replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ٱ', 'ا').replace('ى', 'ي').replace('ی', 'ي').replace('ک', 'ك').replace('ة', 'ه').replace("ـ", "")
+    /** review 3-M7: the normalised search text, built once (worker thread) instead of 6,236 normalisations per keystroke. */
+    val normAr: List<String> by lazy { arabic().map { norm(it) } }
 }
 
 /**
@@ -89,7 +91,10 @@ object QuranPage : FPage() {
         else listOf(Theme.TEXT, 0xFFFFF3D6.toInt(), 0xFFD7F5E9.toInt(), 0xFFFFFFFF.toInt())).map { C.ensureContrast(it, Theme.CARD, 7.0) }
     private val TNAMES = listOf("پیش‌فرض", "کاغذی", "سبز ملایم", "پررنگ")
 
-    override fun onOpen(app: NojumApp) { this.app = app; Feat.bg("quran") { QuranData.arabic(); refreshAsync() } }
+    // v13.2 size: the display text and the chosen translation are decoded here too (worker thread), not on first draw — the APK ships
+    // them NJLZ-packed, which decodes a little slower than the old deflate
+    override fun onOpen(app: NojumApp) { this.app = app; Feat.bg("quran") { QuranData.arabic(); QuranData.uthmani()
+        QuranData.trans(QuranData.TRANS[trIdx.coerceIn(0, QuranData.TRANS.lastIndex)].second); refreshAsync() } }
 
     fun openAt(s: Int, a: Int) { sura = s; page = (a - 1) / PER; refresh() }
 
@@ -110,6 +115,7 @@ object QuranPage : FPage() {
             2 -> {
                 out += FField("یک واژه‌ی عربی یا فارسی…", query, FInput.FA, "eye", app) { query = it; refresh() }
                 if (query.trim().length >= 2) out += searchResults(query.trim())
+                else if (query.isNotBlank()) out += FW.card(FW.note("دست‌کم دو حرف بنویسید."))
             }
             else -> out += settingsCard()
         }
@@ -117,11 +123,21 @@ object QuranPage : FPage() {
         return out
     }
 
+    /** review 3-M7: the search runs on a worker, debounced 220 ms per keystroke (as the place search); a superseded query is dropped. */
+    private val srch = Async<List<Triple<Int, Int, String>>>()
     private fun searchResults(q: String): Node {
-        val nq = QuranData.norm(q); val ar = QuranData.arabic(); val tk = QuranData.TRANS[trIdx.coerceIn(0, QuranData.TRANS.lastIndex)].second.ifEmpty { "makarem" }; val tr = QuranData.trans(tk)!!
-        val hits = ArrayList<Triple<Int, Int, String>>()
-        loop@ for (s in QuranData.suras) for (a in 1..s.ayas) { val i = s.start + a - 1
-            if (QuranData.norm(ar[i]).contains(nq) || tr[i].contains(q)) { hits += Triple(s.idx, a, tr[i]); if (hits.size >= 80) break@loop } }
+        val tk = QuranData.TRANS[trIdx.coerceIn(0, QuranData.TRANS.lastIndex)].second.ifEmpty { "makarem" }; val k = "$tk|$q"
+        val work: () -> List<Triple<Int, Int, String>> = {
+            Thread.sleep(220); if (srch.key != k) throw IllegalStateException("superseded")
+            val nq = QuranData.norm(q); val ar = QuranData.normAr; val tr = QuranData.trans(tk)!!
+            val hits = ArrayList<Triple<Int, Int, String>>()
+            loop@ for (s in QuranData.suras) for (a in 1..s.ayas) { val i = s.start + a - 1
+                if (ar[i].contains(nq) || tr[i].contains(q)) { hits += Triple(s.idx, a, tr[i]); if (hits.size >= 80) break@loop } }
+            hits
+        }
+        srch.load(k, root = { root }, work = work)
+        val hits = srch.data
+        if (srch.key != k || hits == null) return if (srch.error != null && srch.key == k) FW.errorCard("جست‌وجو انجام نشد", "") { srch.load(k, true, { root }, work); refresh() } else FW.loading("در حال جست‌وجو…", 60f)
         if (hits.isEmpty()) return FW.card(FW.note("نتیجه‌ای پیدا نشد."))
         return FW.card(listOf(FW.title("${Fa.d(hits.size)}${if (hits.size >= 80) "+" else ""} نتیجه"), RowList(hits.map { RowList.Row4("${QuranData.suras[it.first - 1].name} · ${Fa.d(it.second)}", it.third, null, 0xFF5CF29A.toInt()) }, 58f) { openAt(hits[it].first, hits[it].second) }))
     }
@@ -130,12 +146,14 @@ object QuranPage : FPage() {
         FW.title("متن عربی و ترجمه", "برای قرآن؛ پیش‌نمایش پایین همین کارت"),
         FW.title("ترجمه"), SelChips(QuranData.TRANS.map { it.first }, trIdx) { trIdx = it; refresh() },
         FW.title("قلم عربی"), SelChips(listOf("امیری قرآن", "شهرزاد", "وزیرمتن"), when (font) { 10 -> 0; 11 -> 1; else -> 2 }) { font = 10 + it; refresh() },
-        FW.title("اندازه‌ی متن عربی"), Slider(size, 16f, 44f, 1f, format = { Fa.d(it.toInt()) }) { size = it; Ui.frame() },
-        FW.title("اندازه‌ی ترجمه"), Slider(trSize, 11f, 24f, 1f, format = { Fa.d(it.toInt()) }) { trSize = it; Ui.frame() },
+        FW.title("اندازه‌ی متن عربی"), Slider(size, 16f, 44f, 1f, format = { Fa.d(it.toInt()) }) { size = it; refresh() }   /* v13.1.1 fix: the preview follows the size (it was built with the old one) */,
+        FW.title("اندازه‌ی ترجمه"), Slider(trSize, 11f, 24f, 1f, format = { Fa.d(it.toInt()) }) { trSize = it; refresh() },
         ListItem("رنگی کردن اعراب", "حرکات، تنوین، تشدید و سکون با رنگ جداگانه", "palette", trailing = Switch(harakatOn) { harakatOn = it; refresh() }),
         FW.title("رنگ اعراب"), SelChips(HNAMES, harakatHue, HCOL[harakatHue]) { harakatHue = it; refresh() },
         FW.title("رنگ متن"), SelChips(TNAMES, textHue) { textHue = it; refresh() },
-        FW.title("پیش‌نمایش"), ArabicFrame(TashkeelLabel(QuranData.withMarker(QuranData.aya(1, 1), 1), size, TCOL[textHue], if (harakatOn) HCOL[harakatHue] else TCOL[textHue], font)))
+        FW.title("پیش‌نمایش"), ArabicFrame(TashkeelLabel(QuranData.withMarker(QuranData.aya(1, 1), 1), size, TCOL[textHue], if (harakatOn) HCOL[harakatHue] else TCOL[textHue], font)),
+        // the translation size / choice are previewed too (they were set here with nothing showing their effect)
+        QuranData.trans(QuranData.TRANS[trIdx.coerceIn(0, QuranData.TRANS.lastIndex)].second)?.let { Label(it[0], trSize, Theme.TEXT2, 0, 1, 1.8f) } ?: Spacer(0f))
 
     private fun reader(app: NojumApp): List<Node> {
         val s = QuranData.suras[sura - 1]; val pages = (s.ayas + PER - 1) / PER; page = page.coerceIn(0, pages - 1)

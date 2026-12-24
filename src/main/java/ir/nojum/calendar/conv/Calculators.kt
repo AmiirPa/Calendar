@@ -26,6 +26,8 @@ object Calculators {
     fun bmi(weightKg: Double, heightCm: Double): Bmi {
         val h = heightCm / 100.0
         val b = weightKg / (h * h)
+        // review 5-L1: height 0 / NaN input gave Infinity/NaN, classed as «چاقی درجه ۳»
+        if (!b.isFinite() || h <= 0 || weightKg <= 0) return Bmi(Double.NaN, "نامعتبر", "Invalid", Double.NaN, Double.NaN, Double.NaN)
         val (fa, en) = when {
             b < 16 -> "لاغری شدید" to "Severe thinness"
             b < 17 -> "لاغری متوسط" to "Moderate thinness"

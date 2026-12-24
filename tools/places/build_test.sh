@@ -1,9 +1,10 @@
 #!/bin/bash
 # compile module C (pure Kotlin) + test main on the JVM and run it
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../nj_env.sh"   # NJ_ROOT + NJ_TOOLS, relative defaults
 set -e
-export JAVA_HOME=/workspace/work/tools/jdk-17.0.21+9; export PATH=$JAVA_HOME/bin:$PATH
-NJ=/workspace/work/nj; OUT=$NJ/tools/places/build
+export JAVA_HOME=$NJ_TOOLS/jdk-17.0.21+9; export PATH=$JAVA_HOME/bin:$PATH
+NJ=$NJ_ROOT; OUT=$NJ/tools/places/build
 mkdir -p $OUT
-/workspace/work/tools/kotlinc/kotlinc/bin/kotlinc -nowarn -d $OUT \
+$NJ_TOOLS/kotlinc/kotlinc/bin/kotlinc -nowarn -d $OUT \
   $NJ/src/main/java/ir/nojum/calendar/core/Res.kt $NJ/src/main/java/ir/nojum/calendar/places/*.kt $NJ/test/places/PlacesTest.kt 2>&1 | grep -v '^warning' || true
-java -Xmx512m -cp $OUT:/workspace/work/tools/kotlinc/kotlinc/lib/kotlin-stdlib.jar placestest.PlacesTestKt
+java -Xmx512m -cp $OUT:$NJ_TOOLS/kotlinc/kotlinc/lib/kotlin-stdlib.jar placestest.PlacesTestKt

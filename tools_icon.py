@@ -1,7 +1,8 @@
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '.'))
 from PIL import Image, ImageDraw, ImageFilter, ImageChops
 import math, random, os
 S=432
-R='/workspace/work/nj/res'
+R=NJ_ROOT + '/res'
 # background: deep space gradient + nebula
 bg=Image.new('RGB',(S,S),(0,0,0)); px=bg.load()
 for y in range(S):
@@ -18,7 +19,7 @@ for i in range(140):
     d.ellipse([x-s,y-s,x+s,y+s],fill=(a,a,min(255,a+20)))
 # foreground: textured crescent moon + gold ring + star, centred inside 66/108 safe zone
 fg=Image.new('RGBA',(S,S),(0,0,0,0))
-tex=Image.open('/workspace/work/nj/assets/tex/moon.jpg').convert('L')
+tex=Image.open(NJ_ROOT + '/assets/tex/moon.jpg').convert('L')
 cx=cy=S/2; rad=S*0.24
 tw,th=tex.size
 moon=Image.new('RGBA',(S,S),(0,0,0,0)); mp=moon.load(); tp=tex.load()
@@ -70,5 +71,5 @@ for k,f in dens.items():
     out=Image.new('RGBA',(m,m),(0,0,0,0)); out.paste(crop,(0,0),maskr); out.save(R+f'/mipmap-{k}/ic_launcher_round.png')
 # preview
 prev=Image.alpha_composite(bg.convert('RGBA'),fg); m2=Image.new('L',(S,S),0); ImageDraw.Draw(m2).ellipse([0,0,S-1,S-1],fill=255)
-o=Image.new('RGBA',(S,S),(255,255,255,255)); o.paste(prev,(0,0),m2); o.save('/workspace/work/nj/test/app_icon_preview.png')
+o=Image.new('RGBA',(S,S),(255,255,255,255)); o.paste(prev,(0,0),m2); o.save(NJ_ROOT + '/test/app_icon_preview.png')
 print('ok')

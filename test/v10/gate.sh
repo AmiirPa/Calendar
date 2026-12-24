@@ -7,12 +7,13 @@ if [ "$1" != "collect" ]; then
   NJ_COMPILE_ONLY=1 $N/test/v9/run.sh $O   # compile the harness ONCE (parallel runs used to race on rm -rf + kotlinc of the same dir)
   for W in ${WIDTHS:-320 360 412}; do for F in ${SCALES:-1.0 1.3}; do for M in light dark; do
     rm -f $O/check/g_${W}_${F}_$M.txt   # v11: a crashed run must not leave a stale passing result behind
-    ( CHECK=g_${W}_${F}_$M timeout 1500 $N/test/v9/run.sh $O "w $W;kv font.scale $F;$M;wait 300;$PAGES" > $O/log_${W}_${F}_$M.txt 2>&1 ) &
+    ( CHECK=g_${W}_${F}_$M NJ_JOPTS="-Dpxw=$(( W * 3 > 2400 ? W * 2 : W * 3 )) -Dpxh=$(( W * 3 > 2400 ? 2400 : 2340 )) -Ddp=$W" timeout 1500 $N/test/v9/run.sh $O "w $W;kv font.scale $F;$M;wait 300;$PAGES" > $O/log_${W}_${F}_$M.txt 2>&1 ) &
   done; done; wait; done
 fi
 fail=0; tot=0
 for f in $O/check/g_*.txt; do n=$(grep -c "^  " $f); tot=$((tot+n)); [ $n -gt 0 ] && { fail=1; echo "FAIL $(basename $f .txt): $n"; grep "^  " $f | sort | uniq -c | sort -rn | head -8; }; done
 c=$(ls $O/check/g_*.txt 2>/dev/null | wc -l)
 echo "gate: $c configurations, $tot issue(s)"
-[ $c -eq 12 ] && [ $fail -eq 0 ] && { date > $N/test/v10/gate.ok; echo GATE PASS; exit 0; }
+want=$(( $(echo ${WIDTHS:-320 360 412} | wc -w) * $(echo ${SCALES:-1.0 1.3} | wc -w) * 2 ))   # responsive pass: any width set
+[ $c -eq $want ] && [ $fail -eq 0 ] && { date > $N/test/v10/gate.ok; echo GATE PASS; exit 0; }
 rm -f $N/test/v10/gate.ok; echo GATE FAIL; exit 1

@@ -93,7 +93,9 @@ object NumberSystems {
             val rest = t.substring(idx + 1)
             val b = fromRoman(big) ?: return null
             val r = if (rest.isEmpty()) 0 else fromRoman(rest) ?: return null
-            return b * 1000 + r
+            // review 5-L10: canonical only — «I̅» (1000) must be written «M»; the vinculum form is for 4 000 and above
+            val v = b * 1000 + r
+            return if (v in 4000..3_999_999 && toRoman(v) == t) v else null
         }
         val map = mapOf('I' to 1, 'V' to 5, 'X' to 10, 'L' to 50, 'C' to 100, 'D' to 500, 'M' to 1000)
         var total = 0
@@ -147,7 +149,9 @@ object NumberSystems {
         }
         return total + acc
     }
-    fun normalizeAbjad(s: String): String = Fa.normalizeLetters(s).replace('آ', 'ا').replace('أ', 'ا').replace('إ', 'ا')
+    /** review 5-M8: one letter table with ikh.Abjad — «ء» and «ٱ» count as alef (1), «ۀ» «ھ» «ہ» as «ه» (5), «ئ» as «ی», «ؤ» as «و». */
+    fun normalizeAbjad(s: String): String = Fa.normalizeLetters(s).replace('آ', 'ا').replace('أ', 'ا').replace('إ', 'ا').replace('ء', 'ا').replace('ٱ', 'ا')
+        .replace('ھ', 'ه').replace('ہ', 'ه')
         .replace('ؤ', 'و').replace('ئ', 'ی').replace('پ', 'ب').replace('چ', 'ج').replace('ژ', 'ز').replace('گ', 'ک')
 
     // ---------------- digit scripts

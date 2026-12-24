@@ -38,7 +38,7 @@ class SceneActivity : Activity(), SensorEventListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         NjApp.wire(this)
-        settings = Settings(AndroidKV(this)); DynamicColor.install(this); Theme.load(settings)
+        settings = Settings(AndroidKV(this)); Theme.load(settings)
         try { FontManager.load(this, settings) } catch (_: Throwable) {}
         window.statusBarColor = Color.TRANSPARENT; window.navigationBarColor = Color.TRANSPARENT
         window.decorView.setBackgroundColor(Color.BLACK)
@@ -64,7 +64,8 @@ class SceneActivity : Activity(), SensorEventListener {
         v.reduceMotion = ir.nojum.calendar.gfx.ui.Ui.reduceMotion
         val sc = v.scene
         when (sc) {
-            is SkyScene -> { sc.lat = settings.lat.toDouble(); sc.lon = settings.lon.toDouble() }
+            // v13.1.5: the sky dome needs the user's city — without one the 2D view shows «شهر را انتخاب کنید»
+            is SkyScene -> { if (!settings.hasPlace) throw IllegalStateException("no city chosen"); sc.lat = settings.lat.toDouble(); sc.lon = settings.lon.toDouble() }
             is EarthScene -> { sc.userLat = settings.lat.toDouble(); sc.userLon = settings.lon.toDouble(); sc.userName = settings.placeName }
             else -> {}
         }
@@ -145,6 +146,4 @@ class SceneActivity : Activity(), SensorEventListener {
     override fun onResume() { super.onResume(); try { gl?.onResume() } catch (_: Throwable) {}; if (sensorOn) setSensor(true) }
     override fun onPause() { super.onPause(); try { gl?.onPause() } catch (_: Throwable) {}; sensors?.unregisterListener(this) }
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() { @Suppress("DEPRECATION") super.onBackPressed() }
 }

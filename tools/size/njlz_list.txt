@@ -1,0 +1,16 @@
+# v13.2 size: assets the APK ships NJLZ-packed (raw LZMA1 + CRC-32, decoder core/Lzma.kt). The repo keeps every file unchanged;
+# tools/size/stage_assets.py packs them into $NJ_BUILD/assets_apk at build time and Res.open() decodes «name.lz» under the
+# original name. Proof of identity: test/size/njlz_gate.sh. Criteria for a file to be listed: well compressible text/data,
+# read on a worker thread or once per install, and its extra decode time small (desktop JVM figures in REPORT_size.md).
+# path [as <name>]   — «as» = the packed content is the gunzipped file, shipped as <name>.lz
+v121/occ_extra.tsv.gz as v121/occ_extra.tsv
+quran/ar.txt
+quran/quran-uthmani.txt
+quran/fa_ansarian.txt
+quran/fa_fooladvand.txt
+quran/fa_ghomshei.txt
+quran/fa_makarem.txt
+feat/coast.bin
+feat/world_holidays.txt
+v12db/mafatih.sqlite
+v12db/occasions_wiki.sqlite

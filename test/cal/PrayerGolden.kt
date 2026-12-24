@@ -27,7 +27,7 @@ fun zoneOfCity(city: String): ZoneId = ZoneId.of(when (city) {
     else -> "Asia/Tehran" })
 
 fun main(args: Array<String>) {
-    val root = args.getOrNull(0) ?: "/workspace/work/nj"
+    val root = args.getOrNull(0) ?: (System.getenv("NJ_ROOT") ?: ".")
     val keys = listOf(PrayerTime.FAJR, PrayerTime.SUNRISE, PrayerTime.DHUHR, PrayerTime.SUNSET, PrayerTime.MAGHRIB, PrayerTime.MIDNIGHT)
     val rows = File("$root/test/fixtures/prayer/ut_official_1404_1405.tsv").readLines().filter { it.isNotBlank() && !it.startsWith("#") }
     val t0 = System.currentTimeMillis()
@@ -104,8 +104,10 @@ fun main(args: Array<String>) {
         val tehran = PrayerCalc.compute(CalMath.gregorianToJdn(2026, 6, 21), 35.70, 51.42)
         gcheck("Tehran June fully valid", tehran.fullyValid)
     }
-    // Qibla untouched by #63: great-circle bearing value before this change (218.476° at 35.6961N 51.4231E)
-    gcheck("Qibla Tehran unchanged 218.476°", Math.abs(Qibla.bearing(35.6961, 51.4231) - 218.476) < 0.001, "%.4f".format(Qibla.bearing(35.6961, 51.4231)))
+    // Qibla: great-circle value kept in sphericalBearing (218.476° at 35.6961N 51.4231E); review 4-L4 (v13.1.2) the shown bearing is the
+    // WGS-84 geodesic (Vincenty α1; GeographicLib gives 218.615° here)
+    gcheck("Qibla Tehran sphere 218.476°", Math.abs(Qibla.sphericalBearing(35.6961, 51.4231) - 218.476) < 0.001, "%.4f".format(Qibla.sphericalBearing(35.6961, 51.4231)))
+    gcheck("Qibla Tehran geodesic 218.615°", Math.abs(Qibla.bearing(35.6961, 51.4231) - 218.615) < 0.002, "%.4f".format(Qibla.bearing(35.6961, 51.4231)))
 
     println("PRAYER GOLDEN: pass=$gp fail=$gf")
     if (gf > 0) System.exit(1)

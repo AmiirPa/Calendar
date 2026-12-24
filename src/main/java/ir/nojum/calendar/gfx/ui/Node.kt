@@ -14,12 +14,10 @@ object Ui {
     var needFrame = false
     /** Background-only animation (twinkle, clock hands): redrawn at a capped rate instead of every vsync. */
     var needAmbient = false
-    /** v13.1.1: weather particles were drawn in this frame (lets the lite host keep its ≤ 30 fps ambient loop for them only). */
-    @JvmStatic var needParticles = false
     /** v13.1.2: a [Motion] loop asked for an ambient frame this frame (host: allowed in lite, stops 20 s after the last touch). */
     @JvmStatic var needMotion = false
-    /** Lite mode (v12.4: ON by default): no glow/blur/shadow/gradients, flat static backdrop drawn by the UI view itself (no backdrop
-     *  render thread), static occasion banner, no ambient motion. Clocks still tick through [second]. */
+    /** Lite mode (v12.4: ON by default): no ambient motion. Clocks still tick through [second]. (The minimal look has no backdrop,
+     *  gradients, glows or shadows in either mode.) */
     @JvmStatic var lite = true
     /** A clock face wants one redraw at the next second boundary (honoured in lite mode too, unlike [ambient]). */
     var needSecond = false
@@ -74,6 +72,8 @@ object Ui {
     /** Wakes the render loop from a worker thread (set by the Android host view). */
     @JvmStatic var poke: (() -> Unit)? = null
     fun haptic() { host?.haptic() }
+    /** review 2-M6: the Activity calls this from onDestroy so the static toolkit does not keep a destroyed Activity / view alive. */
+    fun detach(h: UiHost) { if (host === h) { host = null; poke = null } }
 }
 
 /** Services the platform provides to the pure UI (Android Activity or JVM harness). */
@@ -155,7 +155,7 @@ abstract class Node {
     open fun intercept(e: TouchEvent): Boolean = false
     /** Called on every node under the finger at DOWN (before targeting), so scroll containers can track the gesture start. */
     open fun preDown(e: TouchEvent) {}
-    fun hit(px: Float, py: Float) = px >= 0 && py >= 0 && px <= w && py <= h
+    open fun hit(px: Float, py: Float) = px >= 0 && py >= 0 && px <= w && py <= h
 
     fun drawKids(g: G2) {
         val sy = scrollY
@@ -209,6 +209,8 @@ class TouchRouter(val root: () -> Node) {
                 return target != null
             }
             else -> {
+                // a gesture no node took still ends here: the finger is up (else a card keeps refusing its cache)
+                if (e.type == Ev.UP || e.type == Ev.CANCEL) Ui.pointerDown = false
                 val t = target ?: return false
                 if (e.type == Ev.MOVE) {
                     val ti = chain.indexOf(t)

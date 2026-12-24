@@ -113,13 +113,14 @@ object WorldClockPage : FPage() {
                 out += GlassCard(Custom(170f) { g, w, h ->
                     val t = FT.zdt(Feat.now, myZ)
                     ClockArt.analog(g, w - 80f, h / 2, 72f, t.hour, t.minute, t.second + t.nano / 1e9f, 0, Theme.accent)
-                    g.text(PlaceStore.current.name, w - 170f, 40f, 20f, Theme.TEXT, 1, 2)
+                    val has = PlaceStore.has   // v13.1.5: no city → no name and no hemisphere season (the zone is the phone's)
+                    g.text(if (has) PlaceStore.current.name else "ساعت گوشی", w - 170f, 40f, 20f, Theme.TEXT, 1, 2)
                     g.text("${myZ.id} · UTC${Cities.offStr(myZ.rules.getOffset(Instant.now()).totalSeconds)}", w - 170f, 70f, 12f, Theme.TEXT2, 1, 0)
-                    g.text("فصل: ${Cities.season(PlaceStore.current.lat, Feat.now)}", w - 170f, 98f, 13f, Theme.accent2, 1, 1)
+                    if (has) g.text("فصل: ${Cities.season(PlaceStore.current.lat, Feat.now)}", w - 170f, 98f, 13f, Theme.accent2, 1, 1)
                     g.text(FT.jLong(FT.todayJdn()), w - 170f, 126f, 12f, Theme.TEXT3, 1, 0)
                     Ui.ambient()
                 }, pad = 12f, glow = Theme.accent)
-                for (i in list) out += cityCard(Cities.all[i], now, myZ) { list = list - i; refresh() }
+                for (i in list) out += cityCard(Cities.all[i], now, myZ) { Feat.showDialog(app, Dialog("حذف ${Cities.all[i].fa}؟", Label("این شهر از ساعت جهانی برداشته شود؟", 14f, Theme.TEXT2), listOf("حذف" to { list = list - i; refresh() }, "انصراف" to {}))) }   // review 3 (info): no removal on a single accidental tap
                 out += FW.pills(listOf("افزودن شهر" to { pick = 0; refresh() }))
                 if (pick == 0) out += cityPicker { idx -> list = (list + idx).distinct(); pick = -1; refresh() }
                 out += FW.card(FW.title("همه‌ی مناطق زمانی جهان", "اکنون"), RowList(ir.nojum.calendar.conv.TimeZones.zones(Instant.now(), majorOnly = true).take(40).map {
@@ -154,7 +155,7 @@ object WorldClockPage : FPage() {
             else -> {
                 val cur = kv?.str("tz.override", "") ?: ""
                 out += FW.card(FW.title("منطقه‌ی زمانی برنامه", "برای اوقات شرعی، تقویم، اعلان‌ها و ساعات کواکب"),
-                    FW.kv(listOf("حالت" to (if (cur.isEmpty()) "خودکار از مکان (${PlaceStore.current.tz})" else cur))),
+                    FW.kv(listOf("حالت" to (if (cur.isEmpty()) (if (PlaceStore.has) "خودکار از مکان (${PlaceStore.current.tz})" else "خودکار از ساعت گوشی (${PlaceStore.current.tz})") else cur))),
                     FW.pills(listOf("خودکار" to { kv?.put("tz.override", ""); FT.override = ""; app.host.rescheduleAlerts(); refresh() })))
                 out += FField("جست‌وجوی منطقه (مثلاً Europe یا Tehran)", q, FInput.EN, "globe", app) { q = it; refresh() }
                 val zs = (if (q.isBlank()) ir.nojum.calendar.conv.TimeZones.zones(Instant.now(), majorOnly = true) else ir.nojum.calendar.conv.TimeZones.search(q)).take(60)
@@ -251,7 +252,7 @@ object AstrolabePage : FPage() {
         val eps = 23.44; val req = (R / tan(Math.toRadians((90 + eps) / 2))).toFloat()
         fun rad(dec: Double) = (req * tan(Math.toRadians((90 - dec) / 2))).toFloat()
         val gold = 0xFFFFD54F.toInt(); val brass = 0xFFCFA54A.toInt()
-        g.cached("astrolabePlate|${FT.num(phi, 2)}|${w.toInt()}|${h.toInt()}|${Theme.fontScale}", 0f, 0f, w, h) { q ->
+        g.cached("astrolabePlate|${FT.num(phi, 2)}|${w.toInt()}|${h.toInt()}|${Theme.ts(1f)}", 0f, 0f, w, h) { q ->
             q.radial(cx, cy, R + 28f, intArrayOf(0xFF2A2210.toInt(), 0xFF120E06.toInt()))
             q.strokeCircle(cx, cy, R + 26f, 5f, brass); q.strokeCircle(cx, cy, R, 1.5f, gold)
             // limb: 5° ticks (long every 30° = 2 h) inside R..R+11, hour numerals in the clear band at R+18

@@ -96,7 +96,7 @@ object DayChange {
  * Restart/clock receiver. Direct boot (LOCKED_BOOT_COMPLETED, before the first unlock): credential storage is unavailable,
  * so only a minimal date notification is posted from the device-protected mirror; the full refresh follows at BOOT_COMPLETED.
  */
-class RestartReceiver : BroadcastReceiver() {
+open class RestartReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val a = intent.action ?: return
         if (a == Intent.ACTION_LOCKED_BOOT_COMPLETED) { val pr = goAsync(); Thread { try { DirectBootAdhan.scheduleNext(ctx) } catch (t: Throwable) { Log.w(NjApp.TAG, "direct boot adhan", t) }   // review 1-H2
@@ -114,5 +114,17 @@ class RestartReceiver : BroadcastReceiver() {
                 val i = Intent(ctx, DateService::class.java); if (android.os.Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i) }
         } catch (t: Throwable) { Log.w(NjApp.TAG, "boot fgs", t) }
         Notifier.async(this, ctx) { Notifier.channels(ctx); Notifier.refreshAll(ctx, a.substringAfterLast('.').lowercase(), widgets = !boot) }
+    }
+}
+
+/** review 1-L1: OEM «quick boot» broadcasts are not protected (any app can send them explicitly), so they get their own receiver
+ *  that runs the boot path at most once per 10 minutes instead of on every external trigger. */
+class QuickbootReceiver : RestartReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        if (!(intent.action ?: "").endsWith("QUICKBOOT_POWERON")) return
+        val sp = DayChange.sp(ctx); val now = System.currentTimeMillis(); val last = sp.getLong("diag.quickboot", 0L)
+        if (now in last..(last + 10 * 60_000L)) return
+        sp.edit().putLong("diag.quickboot", now).apply()
+        super.onReceive(ctx, intent)
     }
 }

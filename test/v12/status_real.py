@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 """v12.0.3 REAL status-bar icons: same algorithm as app/StatusBmp.kt bitmap()/textBitmap() (12.0.3 source):
 white on transparent, Vazirmatn Black (style 0/1, default) or Bold (style 2), ink box fitted to <= 98% width x 94% height of a
 24 dp square, centred on the ink box. Density 2.8125 (test phone, 450 dpi) -> 67 px. Weekday = one letter ش ی د س چ پ ج.
 The system tints only the alpha channel; here: white on a dark bar, near-black on a light bar.
 Output: v12shots/v1204/status_real_<w>.png (360/412 dp bars) + status_real_alpha.png (raw alpha sheet) + check text."""
 from PIL import Image, ImageDraw, ImageFont
-N='/workspace/work/nj'; D=2.8125; px=int(24*D)
+N=NJ_ROOT; D=2.8125; px=int(24*D)
 def fa(n): return ''.join(chr(0x6F0+int(c)) for c in str(n))
 FONT={0:'Vazirmatn-Black.ttf',1:'Vazirmatn-Black.ttf',2:'Vazirmatn-Bold.ttf'}
 def glyph(t, style=1):

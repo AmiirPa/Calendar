@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 """#105 static half of openperf_gate. FAILS on 12.0.15 sources. Checks:
  1 per-frame allocations in draw paths (UiHostView.onDraw, BackdropView.render/schedule, AndroidG2 text/glowText/tashkeel/textBlock/
    shadow 9-slice): no `.fontMetrics` getter (allocates), no Rect()/RectF()/Paint(/floatArrayOf/intArrayOf/Path() per call,
@@ -11,7 +12,7 @@
  5 the «گزارش کندی» recorder is wired (Perf.install/onResume/onPause, settings action perfReport)
 """
 import re, sys, os, glob
-R = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] else '/workspace/work/nj/src/main/java/ir/nojum/calendar'
+R = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] else NJ_ROOT + '/src/main/java/ir/nojum/calendar'
 fails = []; checks = 0
 def rd(p):
     p = os.path.join(R, p); return open(p, encoding='utf-8').read() if os.path.exists(p) else ''

@@ -104,7 +104,7 @@ object Notifier {
     /** Settings + theme (incl. Material You palette) + data-layer configuration, for code running outside the UI. */
     fun prefs(ctx: Context): Settings {
         val s = settings(ctx)
-        DynamicColor.install(ctx); Theme.load(s)
+        Theme.load(s)
         try { ir.nojum.calendar.gfx.data.Real.configure(s.hijriMethod, s.prayerMethod, s.showIntlDays, s.showAstroEvents); ir.nojum.calendar.gfx.data.Real.hijriAtMaghrib = s.kv.bool("cal.hijriMaghrib", false)
             ir.nojum.calendar.gfx.data.Real.setHijriAdjust(s.kv.int("cal.hijriAdj", 0), s.kv.str("cal.hijriStarts", "")) } catch (_: Throwable) {}
         // v12.1 (#133): the background process used the method defaults (no user Fajr/Isha/Asr/offsets, no elevation) while the
@@ -194,10 +194,11 @@ object Notifier {
         val line2 = others.joinToString(" · ")
         val parts = ArrayList<String>()
         if (kv.bool("notif.moon", true)) parts += "ماه در ${t.moonSignFa}" + (if (t.qamarDarAqrab) " (قمر در عقرب)" else "") + " · ${t.moonPhaseName}"
-        if (s.notifShowHour) parts += "ساعت ${t.planetaryHourFa} · روز ${t.saadNahsFa}"
+        if (s.notifShowHour) parts += if (s.hasPlace) "ساعت ${t.planetaryHourFa} · روز ${t.saadNahsFa}" else "روز ${t.saadNahsFa}"
         val np = if (kv.bool("notif.prayerLine", true)) try { PrayerPlan.nextMain(s, now)?.let { "${it.first.titleFa} ${Alerts.fmt(it.second)}" } ?: "" } catch (_: Throwable) { "" } else ""
         if (np.isNotEmpty()) parts += np
-        val sunL = if (kv.bool("notif.sun", true)) "طلوع ${minFa(t.sunrise)} · ظهر ${minFa(t.noon)} · غروب ${minFa(t.sunset)}" else ""
+        // v13.1.5: no city chosen → no sunrise/sunset line (no value for a place never picked)
+        val sunL = if (kv.bool("notif.sun", true) && s.hasPlace) "طلوع ${minFa(t.sunrise)} · ظهر ${minFa(t.noon)} · غروب ${minFa(t.sunset)}" else ""
         val occ = if (kv.bool("notif.occasion", true)) t.occasions.firstOrNull { it.kind != 3 }?.title ?: "" else ""
         val cd = if (kv.bool("notif.countdown", true)) try {
             val z = AppZone.of(s); val off = z.rules.getOffset(java.time.Instant.ofEpochMilli(now)).totalSeconds / 60; val today = ir.nojum.calendar.cal.CalMath.jdnOfMillis(now, off)
@@ -248,7 +249,7 @@ object Notifier {
             val iT = rid("s_title"); val iS = rid("s_sub")
             for (r in listOf(big, small)) { r.setTextViewText(iT, titleS); r.setTextViewText(iS, subS); NText.style(r, kv, iT, NText.TITLE_SP); NText.style(r, kv, iS, NText.BODY_SP)
  }   // v13.1.2: no hard-coded red ink (unreadable on dark shades) — the sub line starts with «تعطیل»
-            val acc = kv.int("notif.color", 0).takeIf { it != 0 } ?: Theme.CLEAN_INDIGO
+            val acc = kv.int("notif.color", 0).takeIf { it != 0 } ?: Theme.accent
             // ≤ 6 prayer cells in one row; at the two largest text sizes (or > 6 items) they split into rows of 3 so each time keeps its width
             val split = NText.k(kv) >= 1.12f
             // #70: 7 times (with «غروب») → 4 + 3 on two rows; ≤ 6 keep the single row unless the text is large
@@ -296,10 +297,10 @@ object Notifier {
             val sub8 = DateFmt.digits(others.joinToString(" · "))
             val lines = HashMap<String, String>()
             lines["moon"] = DateFmt.digits("ماه در ${t.moonSignFa}" + (if (t.qamarDarAqrab) " · قمر در عقرب" else "") + " · ${t.moonPhaseName}")
-            lines["saad"] = DateFmt.digits("امروز ${t.saadNahsFa} · ساعت ${t.planetaryHourFa}")
-            if (sunL.isNotEmpty() || true) lines["sun"] = DateFmt.digits("طلوع ${minFa(t.sunrise)} · ظهر ${minFa(t.noon)} · غروب ${minFa(t.sunset)}")
+            lines["saad"] = DateFmt.digits("امروز ${t.saadNahsFa}" + if (s.hasPlace) " · ساعت ${t.planetaryHourFa}" else "")
+            if (s.hasPlace) lines["sun"] = DateFmt.digits("طلوع ${minFa(t.sunrise)} · ظهر ${minFa(t.noon)} · غروب ${minFa(t.sunset)}")
             if (cd.isNotEmpty()) lines["countdown"] = DateFmt.digits(cd)
-            kv.str("n8.wx", "").let { if (it.isNotEmpty()) lines["weather"] = DateFmt.digits(it) }
+            kv.str("n8.wx", "").let { if (it.isNotEmpty() && s.hasPlace) lines["weather"] = DateFmt.digits(it) }
             kv.str("n8.fx", "").let { if (it.isNotEmpty()) lines["currency"] = DateFmt.digits(it) }
             run { val y = t.jalali.y; val a = ir.nojum.calendar.cal.Jalali.toJdn(y, 1, 1); val len = ir.nojum.calendar.cal.Jalali.yearLength(y)
                 val today = ir.nojum.calendar.cal.Jalali.toJdn(y, t.jalali.m, t.jalali.d); val done = today - a + 1
@@ -314,9 +315,9 @@ object Notifier {
             val st = V6Android.style(kv, t.isHolidayToday)
             val d = ctx.resources.displayMetrics.density; val wDp = (ctx.resources.displayMetrics.widthPixels / d - 56f).coerceIn(220f, 460f)
             val line1 = nextP?.let { DateFmt.digits(NotifV8.countdown(it, now)) } ?: sub8
-            val sm = art(ctx, (wDp * d).toInt(), (NotifV8.COLLAPSED_MAX * d).toInt()) { g -> Measure.g = g; NotifV8.collapsed(g, wDp, NotifV8.COLLAPSED_MAX, st, data, line1) }
+            val sm = art(ctx, (wDp * d).toInt(), (NotifV8.COLLAPSED_MAX * d).toInt()) { g -> Measure.using(g) { NotifV8.collapsed(g, wDp, NotifV8.COLLAPSED_MAX, st, data, line1) } }   // review 2-M6
             val (_, hB) = NotifV8.plan(null, wDp, st, data)
-            val bg = art(ctx, (wDp * d).toInt(), (hB * d).toInt()) { g -> Measure.g = g; NotifV8.expanded(g, wDp, hB, st, data) }
+            val bg = art(ctx, (wDp * d).toInt(), (hB * d).toInt()) { g -> Measure.using(g) { NotifV8.expanded(g, wDp, hB, st, data) } }
             val rv = RemoteViews(ctx.packageName, R.layout.notif_body); rv.setImageViewBitmap(R.id.notif_image, sm)
             val rb = RemoteViews(ctx.packageName, R.layout.notif_body); rb.setImageViewBitmap(R.id.notif_image, bg)
             b.setContentTitle(title8).setContentText(line1)
@@ -473,15 +474,12 @@ class DailyReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) { Notifier.async(this, ctx) { Notifier.refreshAll(ctx, if (intent.action == DayChange.ACTION_MIDNIGHT) "midnight" else "refresh") } }
 }
 
-/** BOOT_COMPLETED / package replaced / exact-alarm permission granted → reschedule. */
-class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(ctx: Context, intent: Intent) { Notifier.async(this, ctx) { Notifier.channels(ctx); Notifier.refreshAll(ctx) } }
-}
-
 /** Home-screen date widget; artwork drawn by the same toolkit as the app (WidgetArt). */
 class DateWidget : AppWidgetProvider() {
-    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) { Notifier.async(this, ctx) { for (id in ids) update(ctx, mgr, id); Notifier.scheduleDaily(ctx) } }
-    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, o: android.os.Bundle?) { Notifier.async(this, ctx) { update(ctx, mgr, id) } }
+    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) { for (id in ids) forget(id); Notifier.async(this, ctx) { for (id in ids) update(ctx, mgr, id); Notifier.scheduleDaily(ctx) } }
+    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, o: android.os.Bundle?) { forget(id); Notifier.async(this, ctx) { update(ctx, mgr, id) } }
+    override fun onDeleted(ctx: Context, ids: IntArray) { for (id in ids) forget(id); WidgetPrefs.deleted(ctx, ids) }   // review 1-L5
+    override fun onRestored(ctx: Context, oldIds: IntArray, newIds: IntArray) { WidgetPrefs.restored(ctx, oldIds, newIds) }
     companion object {
         fun updateAll(ctx: Context) {
             val mgr = AppWidgetManager.getInstance(ctx); for (id in mgr.getAppWidgetIds(ComponentName(ctx, DateWidget::class.java))) update(ctx, mgr, id)
@@ -490,8 +488,8 @@ class DateWidget : AppWidgetProvider() {
             val s = Notifier.prefs(ctx)
             val o = mgr.getAppWidgetOptions(id)
             val (wDp, hDp) = WSize.of(ctx, o, 300, 140)
-            val d = ctx.resources.displayMetrics.density
-            val bmp = Bitmap.createBitmap((wDp * d).toInt(), (hDp * d).toInt(), Bitmap.Config.ARGB_8888)
+            val d = ArtWidget.budgetDensity(ctx.resources.displayMetrics.density, wDp, hDp)   // review 1-L4: same pixel budget as ArtWidget
+            val bmp = Bitmap.createBitmap((wDp * d).toInt().coerceAtLeast(1), (hDp * d).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp); c.scale(d, d)
             val g = AndroidG2(ctx, c, d, wDp.toFloat(), hDp.toFloat())
             val ws = Settings(WidgetKV(s.kv, id))
@@ -500,8 +498,12 @@ class DateWidget : AppWidgetProvider() {
             val rv = RemoteViews(ctx.packageName, R.layout.widget_date)
             rv.setImageViewBitmap(R.id.widget_image, bmp)
             rv.setOnClickPendingIntent(R.id.widget_image, PendingIntent.getActivity(ctx, 1, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
-            mgr.updateAppWidget(id, rv)
+            val sig = 31 * ArtWidget.pixelHash(bmp) + (bmp.width * 13 + bmp.height)   // review 1-L4: identical pixels → no RemoteViews IPC
+            if (drawn[id] == sig) { bmp.recycle(); return }
+            mgr.updateAppWidget(id, rv); drawn[id] = sig
         }
+        private val drawn = java.util.concurrent.ConcurrentHashMap<Int, Int>()
+        fun forget(id: Int) { drawn.remove(id) }
     }
 }
 

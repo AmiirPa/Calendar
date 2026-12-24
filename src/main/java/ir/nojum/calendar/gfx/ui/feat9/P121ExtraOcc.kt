@@ -18,7 +18,10 @@ object ExtraOccData {
     @Volatile var tree: Map<String, Int> = emptyMap()
     fun load(): List<E> = all ?: synchronized(this) { all ?: run {
         val l = ArrayList<E>(23000)
-        java.util.zip.GZIPInputStream(Res.open("v121/occ_extra.tsv.gz")).bufferedReader(Charsets.UTF_8).forEachLine { s -> if (s.startsWith("#")) return@forEachLine
+        // v13.2 size: the APK ships the same rows NJLZ-packed as «occ_extra.tsv.lz» (opened as occ_extra.tsv through Res, byte-identical
+        // to the gunzipped repo file — test/size/njlz_gate.sh); the JVM tests and older layouts read the repo's .gz.
+        val src = try { Res.open("v121/occ_extra.tsv") } catch (_: java.io.FileNotFoundException) { java.util.zip.GZIPInputStream(Res.open("v121/occ_extra.tsv.gz")) }
+        src.bufferedReader(Charsets.UTF_8).forEachLine { s -> if (s.startsWith("#")) return@forEachLine
             val p = s.split('\t'); if (p.size < 12) return@forEachLine
             // v12.4 (review L9/N10): a malformed row is skipped instead of aborting the whole load
             val i0 = p[0].toIntOrNull() ?: return@forEachLine; val i1 = p[1].toIntOrNull() ?: return@forEachLine; val i2 = p[2].toIntOrNull() ?: return@forEachLine
@@ -133,6 +136,10 @@ object ExtraOccMain {
         return null
     }
     private fun pretty(p: String) = p.split('>').filter { it != "فاقد نمایه" }.joinToString(" › ")
+    /** v13.1.4: semantic keys of the day's official occasions — a supplementary row that repeats one of them is not shown again
+     *  (every reader of ExtraOccasions: month dots, day lists, occasions page). */
+    private fun officialKeys(jdn: Int): Set<String> = try { val j = ir.nojum.calendar.cal.Jalali.fromJdn(jdn)
+        ir.nojum.calendar.gfx.data.Providers.today.month(j.year, j.month).events[j.day]?.mapTo(HashSet()) { ir.nojum.calendar.cal.OccNorm.key(it.title) } ?: emptySet() } catch (_: Throwable) { emptySet() }
     fun of(jdn: Int): List<ir.nojum.calendar.gfx.data.Occasion> {
         if (!enabled()) return emptyList()
         val ix = ensure() ?: return emptyList()
@@ -144,7 +151,9 @@ object ExtraOccMain {
         val off = off()
         val r = cand.mapNotNull { e -> val vis = e.paths.filter { pa -> pa.substringBefore('>') !in off }
             if (vis.isEmpty()) null else ir.nojum.calendar.gfx.data.Occasion(e.event.lineSequence().first().trim(), false, 4, e.id, if (e.month == 0) 3 else e.ty, pretty(vis[0]), e.manba, e.dsc, e.year, if (e.day == 0) 30 else maxOf(1, e.tekrar)) }
-            .distinctBy { it.title }.sortedWith(compareBy({ if (it.year == 0) 0 else 1 }, { it.year }))
+            .distinctBy { ir.nojum.calendar.cal.OccNorm.key(it.title) + '|' + it.year }   // v13.1.4: same occasion from two categories («رسمی» … (تعطیل) / «اسلام») listed once; other years stay
+            .let { rows -> val o = officialKeys(jdn); if (o.isEmpty()) rows else rows.filter { ir.nojum.calendar.cal.OccNorm.key(it.title) !in o } }
+            .sortedWith(compareBy({ if (it.year == 0) 0 else 1 }, { it.year }))
         synchronized(cache) { if (cache.size > 800) cache.clear(); cache[jdn] = r }
         return r
     }

@@ -34,53 +34,22 @@ class WidgetKV(private val base: KV, private val id: Int) : KV {
     override fun put(k: String, v: Any?) = base.put(k, v)
 }
 
+/** review 1-L5: per-widget settings («wcfg.<id>.*») follow the widget's life — deleted with it, and moved to the new id when the
+ *  launcher restores widgets onto another device (ids are remapped there). */
+object WidgetPrefs {
+    fun deleted(ctx: Context, ids: IntArray) { try { val sp = DayChange.sp(ctx); val e = sp.edit()
+        for (id in ids) for (k in sp.all.keys) if (k.startsWith("wcfg.$id.")) e.remove(k)
+        e.apply() } catch (t: Throwable) { Log.w(NjApp.TAG, "wcfg delete", t) } }
+    fun restored(ctx: Context, oldIds: IntArray, newIds: IntArray) { try { val sp = DayChange.sp(ctx); val all = sp.all; val e = sp.edit()
+        val moved = HashMap<String, Any?>()
+        for ((i, o) in oldIds.withIndex()) { val n = newIds.getOrNull(i) ?: continue; if (n == o) continue
+            for ((k, v) in all) if (k.startsWith("wcfg.$o.")) { moved["wcfg.$n." + k.removePrefix("wcfg.$o.")] = v; e.remove(k) } }
+        for ((k, v) in moved) when (v) { is Int -> e.putInt(k, v); is Float -> e.putFloat(k, v); is Boolean -> e.putBoolean(k, v); is Long -> e.putLong(k, v); is String -> e.putString(k, v); else -> {} }
+        e.apply() } catch (t: Throwable) { Log.w(NjApp.TAG, "wcfg restore", t) } }
+}
+
 // ------------------------------------------------------------------------------------------------ full-screen adhan
 
-/** Spectacular full-screen adhan: animated sky by prayer time, rising crescent / sun, rotating geometric star, stop button. Shows over the lock screen. */
-class AdhanSurface(val title: String, val sub: String, val prayer: Int, val onStop: () -> Unit) : UiSurface {
-    private var w = 0f; private var h = 0f; private val t0 = System.currentTimeMillis()
-    private val stars = List(220) { floatArrayOf(Math.random().toFloat(), Math.random().toFloat(), (Math.random() * 1.6 + .3).toFloat(), (Math.random() * 6.28).toFloat()) }
-    override fun layout(wDp: Float, hDp: Float, top: Float, bottom: Float) { w = wDp; h = hDp }
-    override fun draw(g: G2) {
-        val t = (System.currentTimeMillis() - t0) / 1000f
-        // sky by prayer: fajr dawn, dhuhr/asr day-gold, maghrib sunset, isha night
-        val sky = when (prayer) { 0 -> intArrayOf(0xFF0B1030.toInt(), 0xFF2A2A6E.toInt(), 0xFFE08A5A.toInt()); 1, 2 -> intArrayOf(0xFF0E2A55.toInt(), 0xFF2E6DB0.toInt(), 0xFFF2C46B.toInt())
-            3 -> intArrayOf(0xFF1A0E2E.toInt(), 0xFF7A2E55.toInt(), 0xFFFF8A4C.toInt()); else -> intArrayOf(0xFF02030C.toInt(), 0xFF0B0F2A.toInt(), 0xFF1E1A4A.toInt()) }
-        g.gradRRect(0f, 0f, w, h, 0f, 0f, 0f, 0f, h, sky)
-        for (s in stars) { val a = (.4f + .6f * sin(t * s[2] + s[3])) * (if (prayer == 1 || prayer == 2) .25f else 1f); g.circle(s[0] * w, s[1] * h * .7f, s[2] * .7f, C.a(-1, a.coerceIn(0f, 1f))) }
-        // rotating 8-point star (shamseh) rosette
-        val cx = w / 2; val cy = h * .36f; val R = min(w, h) * .3f
-        for (k in 0 until 3) { val rr = R * (1f - k * .22f); val rot = t * (if (k % 2 == 0) 8f else -6f)
-            val p = Path2(); for (i in 0 until 16) { val a = Math.toRadians(rot + 22.5 * i - 90); val r2 = if (i % 2 == 0) rr else rr * .78f
-                val x = cx + r2 * cos(a).toFloat(); val y = cy + r2 * sin(a).toFloat(); if (i == 0) p.moveTo(x, y) else p.lineTo(x, y) }; p.close()
-            g.strokePath(p, 1.6f, C.a(0xFFFFD27A.toInt(), .55f - k * .12f)) }
-        val pulse = .5f + .5f * sin(t * 2.2f)
-        g.radial(cx, cy, R * 1.25f, intArrayOf(C.a(0xFFFFD27A.toInt(), .28f + .15f * pulse), 0x00FFD27A))
-        // crescent (night/dawn) or sun disc (day)
-        if (prayer == 1 || prayer == 2) { g.radial(cx, cy, R * .45f, intArrayOf(0xFFFFF4D6.toInt(), 0xFFFFC24A.toInt(), 0x00FFC24A), floatArrayOf(0f, .6f, 1f)) }
-        else { g.circle(cx, cy, R * .32f, 0xFFFFF1C9.toInt()); g.circle(cx + R * .14f, cy - R * .06f, R * .29f, sky[1]) }
-        // minaret & dome silhouette
-        val base = h * .78f; val sil = 0xFF05060F.toInt()
-        val dome = Path2().moveTo(cx - w * .26f, base).cubicTo(cx - w * .26f, base - h * .2f, cx + w * .26f, base - h * .2f, cx + w * .26f, base).close(); g.fillPath(dome, sil)
-        g.rect(cx - 1.5f, base - h * .2f - 26f, 3f, 26f, sil); g.circle(cx, base - h * .2f - 30f, 5f, sil)
-        for (sx in listOf(cx - w * .36f, cx + w * .36f)) { g.rect(sx - 9f, base - h * .32f, 18f, h * .32f, sil); g.rect(sx - 13f, base - h * .25f, 26f, 6f, sil)
-            val cap = Path2().moveTo(sx - 10f, base - h * .32f).lineTo(sx, base - h * .38f).lineTo(sx + 10f, base - h * .32f).close(); g.fillPath(cap, sil) }
-        g.rect(0f, base, w, h - base, sil)
-        // text
-        val a = (t / 1.2f).coerceIn(0f, 1f)
-        g.save(); g.alphaLayer(a)
-        g.glowText(title, cx, h * .62f, 38f, 0xFFFFF1C9.toInt(), 0x88FFD27A.toInt(), 22f, 0, 2)
-        g.text(sub, cx, h * .62f + 46f, 16f, 0xCCFFFFFF.toInt(), 0, 1)
-        g.text("حَیَّ عَلَى الصَّلَاة", cx, h * .62f + 84f, 22f, C.a(0xFFFFD27A.toInt(), .6f + .4f * pulse), 0, 11)
-        g.restore()
-        // stop button
-        val by = h - 110f; g.rrect(cx - 110f, by, 220f, 60f, 30f, 0x33FFFFFF); g.strokeRRect(cx - 110f, by, 220f, 60f, 30f, 1.5f, 0x88FFD27A.toInt())
-        g.text("قطع اذان", cx, by + 30f, 18f, -1, 0, 2)
-        Ui.frame()
-    }
-    override fun touch(e: TouchEvent): Boolean { if (e.type == Ev.UP && e.y > h - 120f && abs(e.x - w / 2) < 120f) onStop(); return true }
-    override fun back(): Boolean { onStop(); return true }
-}
 
 class AdhanActivity : Activity() {
     override fun onCreate(b: Bundle?) {
@@ -96,15 +65,17 @@ class AdhanActivity : Activity() {
         // v12.2 battery (review M8): the full-screen adhan never keeps the screen lit and animating indefinitely —
         // it closes itself after 5 minutes (an adhan recording is 3-5 min; the audio service stops on its own completion).
         h.postDelayed(end, 5 * 60_000L)
+        BackNav.install(this) { AdhanService.stop(this); finish(); true }   // review 1-H4
     }
     private val h = android.os.Handler(android.os.Looper.getMainLooper())
     private val end = Runnable { try { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) } catch (_: Throwable) {}; finish() }
     override fun onNewIntent(i: Intent?) { super.onNewIntent(i); if (i != null) { setIntent(i); recreate() } }   // a second adhan shows its own title
     override fun onPause() { super.onPause(); if (isFinishing) h.removeCallbacks(end) }
-    override fun onDestroy() { h.removeCallbacks(end); super.onDestroy() }
+    override fun onDestroy() { h.removeCallbacks(end); if (isFinishing) try { getSystemService(NotificationManager::class.java).cancel(NID) } catch (_: Throwable) {}; super.onDestroy() }   // review 1-L7
+    @Deprecated("Deprecated in Java")   // API ≤ 32; 33+ through BackNav
     override fun onBackPressed() { AdhanService.stop(this); finish() }
     companion object {
-        const val CH = "adhan_fullscreen"
+        const val CH = "adhan_fullscreen"; const val NID = 78
         /** Posts a high-priority notification whose full-screen intent opens the adhan screen (over the lock screen). */
         fun show(ctx: Context, title: String, text: String, prayerIdx: Int) {
             val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -115,7 +86,7 @@ class AdhanActivity : Activity() {
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setShowWhen(false).setWhen(0L).setContentTitle(title).setContentText(text).setCategory(Notification.CATEGORY_ALARM)
                 .setFullScreenIntent(pi, true).setContentIntent(pi).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PUBLIC)
                 .also { b -> NFont.plain(ctx, b, title, text, "adhan") }.build()
-            try { nm.notify(78, n) } catch (t: Throwable) { Log.w(NjApp.TAG, "adhan fs", t) }
+            try { nm.notify(NID, n) } catch (t: Throwable) { Log.w(NjApp.TAG, "adhan fs", t) }
             try { ctx.startActivity(i) } catch (_: Throwable) { /* background start blocked → the full-screen intent handles it */ }
         }
     }
@@ -130,17 +101,19 @@ class WidgetConfigActivity : Activity() {
         id = intent?.extras?.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID) ?: AppWidgetManager.INVALID_APPWIDGET_ID
         setResult(RESULT_CANCELED, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
         if (id == AppWidgetManager.INVALID_APPWIDGET_ID) { finish(); return }
+        // review 1-L2: exported for the launcher, so only an id that is really one of OUR widgets is configured
+        val info = try { AppWidgetManager.getInstance(this).getAppWidgetInfo(id) } catch (_: Throwable) { null }
+        if (info?.provider?.packageName != packageName) { finish(); return }
         val kv = AndroidKV(this); val base = Settings(kv)
         Theme.systemDark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         WStyle.sysNight = Theme.systemDark
-        try { DynamicColor.install(this) } catch (_: Throwable) {}
         try { Theme.load(base) } catch (_: Throwable) {}
         try { FontManager.load(this, base) } catch (_: Throwable) {}
-        Ui.host = null
+        // review 1-L2: Ui.host is left alone (it belongs to MainActivity; clearing it disabled haptics there until a restart)
         // the real painter of THIS widget (v9 designs, original art widgets, or the classic date widget)
-        val cls = try { AppWidgetManager.getInstance(this).getAppWidgetInfo(id)?.provider?.className } catch (_: Throwable) { null }
-        val art: ArtWidget? = try { if (cls != null) Class.forName(cls).newInstance() as? ArtWidget else null } catch (_: Throwable) { null }
-        val label = try { AppWidgetManager.getInstance(this).getAppWidgetInfo(id)?.loadLabel(packageManager) } catch (_: Throwable) { null } ?: "ویجت"
+        val cls = info.provider?.className
+        val art: ArtWidget? = try { if (cls != null) Class.forName(cls).getDeclaredConstructor().newInstance() as? ArtWidget else null } catch (_: Throwable) { null }
+        val label = try { info.loadLabel(packageManager) } catch (_: Throwable) { null } ?: "ویجت"
         ArtWidget.lastCtx = applicationContext
         val painter: (G2, Float, Float, Settings) -> Unit = if (art != null) { g, w, h, s -> art.previewPaint(g, w, h, s) } else { g, w, h, s -> WArt5.date(g, w, h, s, false) }
         val ui = WidgetConfigUi(label, (art?.defW ?: 300).toFloat(), (art?.defH ?: 130).toFloat(), WidgetKV(kv, id), art is W9, painter,
@@ -155,7 +128,7 @@ class WidgetConfigActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         setContentView(v)
     }
-    @Deprecated("system back") override fun onBackPressed() { finish() }
+    @Deprecated("Deprecated in Java") override fun onBackPressed() { finish() }   // API ≤ 32; on 33+ the system default (finish) applies
 }
 
 // ------------------------------------------------------------------------------------------------ new widgets
@@ -177,8 +150,8 @@ object WArt3 {
         val x = w - 14f; var y = 20f; val lh = if (h > 150) 24f else 20f
         g.text("ماه در ${t.moonSignFa} · ${t.moonPhaseName}", x, y, 14f, Theme.TEXT, 1, 2); y += lh
         g.text(if (t.qamarDarAqrab) "⚠ قمر در عقرب است" else "قمر در عقرب نیست", x, y, 13f, if (t.qamarDarAqrab) Theme.RED else Theme.GREEN, 1, 1); y += lh
-        g.text("ساعت ${t.planetaryHourFa} · روز ${t.saadNahsFa}", x, y, 12.5f, ac, 1, 1); y += lh
-        if (detail(s) >= 1 && y < h - 10) { g.text("طلوع ${mf(t.sunrise)} · ظهر ${mf(t.noon)} · غروب ${mf(t.sunset)}", x, y, 11.5f, Theme.TEXT2, 1, 0); y += lh }
+        g.text(if (s.hasPlace) "ساعت ${t.planetaryHourFa} · روز ${t.saadNahsFa}" else "روز ${t.saadNahsFa}", x, y, 12.5f, ac, 1, 1); y += lh
+        if (detail(s) >= 1 && y < h - 10) { g.text(if (s.hasPlace) "طلوع ${mf(t.sunrise)} · ظهر ${mf(t.noon)} · غروب ${mf(t.sunset)}" else "طلوع و غروب: ${ir.nojum.calendar.gfx.ui.NoCity.TITLE}", x, y, 11.5f, Theme.TEXT2, 1, 0); y += lh }
         if (detail(s) >= 2 && y < h - 10 && t.visiblePlanets.isNotEmpty()) g.text("امشب: " + t.visiblePlanets.take(4).joinToString("، "), x, y, 11f, Theme.TEXT3, 1, 0)
     }
     /** Three calendars + this week's strip + next occasion. */
@@ -203,9 +176,10 @@ object WArt3 {
      *  older than 6 h is labelled «قدیمی» (older than 3 days: values hidden). */
     fun weather(ctx: Context, g: G2, w: Float, h: Float, s: Settings) {
         bg(g, w, h, s); val ac = tint(s)
+        if (!s.hasPlace) { g.text("آب‌وهوا", w / 2, h * .4f, 14f, Theme.TEXT, 0, 2); g.text(ir.nojum.calendar.gfx.ui.NoCity.TITLE, w / 2, h * .65f, 12f, Theme.TEXT2, 0, 1); return }   // v13.1.5
         val f = try { OpenMeteo({ _ -> throw java.io.IOException("v12.2: widgets never use the network") }, FileCache(java.io.File(ctx.cacheDir, "nojum_net")), Long.MAX_VALUE / 4).forecast(s.lat.toDouble(), s.lon.toDouble()) } catch (t: Throwable) { null }
         val nowMs = System.currentTimeMillis(); val age = if (f == null) Long.MAX_VALUE else nowMs - f.fetchedAtMs
-        val rep = if (f == null || age > 3 * 86_400_000L) null else f.data
+        val rep = if (f == null || age !in 0L..3 * 86_400_000L) null else f.data   // review 5-M7: a future file time (clock skew) is not fresh
         val c = rep?.current
         if (rep == null || c == null) { g.text("آب‌وهوا · ${s.placeName}", w / 2, h * .4f, 14f, Theme.TEXT, 0, 2); g.text("برای دریافت، برنامه را با اینترنت باز کنید", w / 2, h * .65f, 11f, Theme.TEXT3, 0, 0); return }
         val ic = c.info.icon; val cx = 44f; val cy = h * .42f

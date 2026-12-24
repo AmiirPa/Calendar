@@ -93,16 +93,14 @@ class UiHostView(ctx: Context, var surface: UiSurface, private val transparent: 
         Ui.needFrame = false
         Ui.needAmbient = false
         Ui.needSecond = false
-        Ui.needParticles = false; Ui.needMotion = false
+        Ui.needMotion = false
         val cur = g
         val gg = if (cur != null && cur.width == width / density && cur.height == height / density) cur.also { it.canvas = canvas } else AndroidG2(context, canvas, density, width / density, height / density)
         g = gg; Measure.g = gg
         canvas.save(); canvas.scale(density, density)
         surface.draw(gg)
         canvas.restore()
-        // v9: weather particles fade out (still moving) after 20 s without touch or in battery saver, then stop; a touch fades them back in
         if (now - psAt > 5000L) { psAt = now; powerSave = try { (context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode } catch (_: Throwable) { false } }
-        if (!SeasonFx.external) SeasonFx.target = if (powerSave || Ui.reduceMotion || now - Ui.lastTouch > 20_000L) 0f else 1f
         onFrame?.invoke()
         // v13.1.1 battery: an always-animating host (2D sky fallback, full-screen adhan) runs at ≤ 30 fps and stops 60 s after the last touch
         if (Ui.needFrame) postInvalidateOnAnimation()
@@ -116,10 +114,8 @@ class UiHostView(ctx: Context, var surface: UiSurface, private val transparent: 
             // v12.2 battery («no redraw when idle»): ambient motion runs only while the user is interacting; after 10 s without a touch
             // (immediately in battery saver / lite) the view stops redrawing entirely. Minute-level content is refreshed by the single
             // minute-boundary invalidate in MainActivity's ticker; a touch restarts the motion.
-            // v13.1.1: weather particles are exempt from the 10 s idle stop: they keep ≤ 30 fps until the 20 s fade-out above has finished
-            // (SeasonFx.draw stops asking for frames at fade 0), so rain never freezes mid-air
             // v13.1.2: «پویانمایی» loops (Ui.needMotion) run in lite too and carry their own 20 s idle stop (Motion.live)
-            val stop = powerSave || Ui.saver || (Ui.lite && !Ui.needParticles && !Ui.needMotion) || Ui.reduceMotion || (Ui.idleStopMs > 0 && idleMs > Ui.idleStopMs && !Ui.needParticles && !(Ui.needMotion && idleMs < 20_000L))
+            val stop = powerSave || Ui.saver || (Ui.lite && !Ui.needMotion) || Ui.reduceMotion || (Ui.idleStopMs > 0 && idleMs > Ui.idleStopMs && !(Ui.needMotion && idleMs < 20_000L))
             if (!stop) postInvalidateDelayed(1000L / Ui.ambientFps.coerceIn(5, 30)) /* #83: ≤ 30 fps (hard cap) */
             else if (Ui.needSecond) postInvalidateDelayed(1005L - now % 1000L)
             lastFrame = 0L
@@ -165,6 +161,9 @@ object SettingsSync {
     private val runUi = Runnable { val f = onUi ?: return@Runnable; applying = true; try { f() } catch (t: Throwable) { android.util.Log.w(NjApp.TAG, "live apply", t) } finally { applying = false } }
     fun changed(k: String) {
         if (!applying && UI_PREFIX.any { k.startsWith(it) }) { h.removeCallbacks(runUi); h.postDelayed(runUi, 120L) }   // one-shot debounce on a settings change, not a loop
+        // review 1-L11: n8.wx* / n8.fx* are fetched DATA (hourly weather, currency), not settings — the weather job redraws its own
+        // widget and the notification line; a data write must not run a full refreshAll (all widgets, alarm re-plan, icon, jobs)
+        if (k.startsWith("n8.wx") || k.startsWith("n8.fx")) return
         if (ctx == null || PREFIX.none { k.startsWith(it) }) return
         h.removeCallbacks(run); h.postDelayed(run, maxOf(250L, 600L - (System.currentTimeMillis() - last)))
     }

@@ -35,7 +35,10 @@ object ShiftsPage : FPage() {
     var y = 0; var m = 0
     override fun onOpen(app: NojumApp) { this.app = app }
     fun pattern(kv: KV) = kv.str("shift.pattern", PRESETS[0].first)
-    fun start(kv: KV) = kv.int("shift.start", FT.todayJdn())
+    /** review 3-M4: the first day the tool is used is stored as the cycle start, so the rotation advances day by day
+     *  (the default used to be «today» on every call → always the first shift). */
+    fun start(kv: KV): Int { val v = kv.int("shift.start", Int.MIN_VALUE); if (v != Int.MIN_VALUE) return v
+        val t = FT.todayJdn(); kv.put("shift.start", t); return t }
     fun at(kv: KV, jdn: Int): Char { val p = pattern(kv); if (p.isEmpty()) return '‌'; return p[Math.floorMod(jdn - start(kv), p.length)] }
     override fun content(app: NojumApp): List<Node> {
         this.app = app; val kv = app.s.kv; if (y == 0) { val j = Jalali.fromJdn(FT.todayJdn()); y = j.year; m = j.month }
@@ -70,7 +73,7 @@ object InstallmentsPage : FPage() {
         val out = ArrayList<Node>(); val today = FT.todayJdn()
         fun due(r: List<String>, k: Int): Int { val f = Jalali.fromJdn(r[3].toInt()); var mm = f.month - 1 + k; val yy = f.year + mm / 12; mm = mm % 12 + 1; return Jalali.toJdn(yy, mm, min(f.day, Jalali.monthLength(yy, mm))) }
         var sumLeft = 0L; var nextDue: Pair<Int, String>? = null
-        for (r in items) { val tot = r[1].toLongOrNull() ?: 0; val n = r[2].toIntOrNull() ?: 1; val paid = r[4].toIntOrNull() ?: 0; sumLeft += tot / n * (n - paid)
+        for (r in items) { val tot = r[1].toLongOrNull() ?: 0; val n = r[2].toIntOrNull() ?: 1; val paid = r[4].toIntOrNull() ?: 0; sumLeft += if (paid < n) tot - tot / max(1, n) * paid else 0L   // review 3-L17: the remainder of tot / n is paid with the last installment
             if (paid < n) { val d = due(r, paid); if (nextDue == null || d < nextDue.first) nextDue = d to r[0] } }
         out += FW.tiles(listOf(Triple("مانده‌ی کل", Rec.money(sumLeft), Theme.RED), Triple("قسط بعدی", nextDue?.let { "${Fa.d(it.first - today)} روز" } ?: "—", FW.AMBER), Triple("اقساط فعال", Fa.d(items.count { (it[4].toIntOrNull() ?: 0) < (it[2].toIntOrNull() ?: 1) }), Theme.GREEN)), 3, 66f, 15f)
         for ((i, r) in items.withIndex()) { val tot = r[1].toLongOrNull() ?: 0; val n = r[2].toIntOrNull() ?: 1; val paid = r[4].toIntOrNull() ?: 0; val per = tot / max(1, n)
@@ -78,7 +81,7 @@ object InstallmentsPage : FPage() {
             out += GlassCard(Column(arrayListOf(Custom(92f) { g, w, h ->
                 val f = paid / n.toFloat(); g.strokeCircle(46f, h / 2, 34f, 7f, 0x22FFFFFF); g.strokeArc(46f, h / 2, 34f, -90f, 360f * f, 7f, if (f >= 1f) Theme.GREEN else Theme.accent)
                 g.text("${Fa.d(paid)}/${Fa.d(n)}", 46f, h / 2, 14f, Theme.TEXT, 0, 2)
-                g.text(r[0], w, 18f, 16f, Theme.TEXT, 1, 2); g.text("هر قسط ${Rec.money(per)} · کل ${Rec.money(tot)}", w, 44f, 12f, Theme.TEXT2, 1, 0)
+                g.text(r[0], w, 18f, 16f, Theme.TEXT, 1, 2); g.text("هر قسط ${Rec.money(per)}" + (if (n > 1 && tot % n != 0L) " (آخری ${Rec.money(tot - per * (n - 1))})" else "") + " · کل ${Rec.money(tot)}", w, 44f, 12f, Theme.TEXT2, 1, 0)
                 g.text(if (nd == 0) "تسویه شد ✓" else "سررسید: ${FT.jShort(nd)} (${if (nd >= today) "${Fa.d(nd - today)} روز مانده" else "${Fa.d(today - nd)} روز گذشته!"})", w, 70f, 12f, if (nd in 1 until today) Theme.RED else FW.AMBER, 1, 1)
             }, FW.pills(listOf("پرداخت شد ✓" to { val l = items.toMutableList(); l[i] = r.toMutableList().also { it[4] = min(n, paid + 1).toString() }; Rec.save(kv, "inst.items", l); refresh() },
                 "برگشت" to { val l = items.toMutableList(); l[i] = r.toMutableList().also { it[4] = max(0, paid - 1).toString() }; Rec.save(kv, "inst.items", l); refresh() },
@@ -151,7 +154,7 @@ object TimetablePage : FPage() {
             for ((d, dn) in DAYS.withIndex()) { val yy = 28f + d * 56f
                 g.text(dn, w, yy + 26f, 12f, if (d == today) Theme.accent else Theme.TEXT2, 1, if (d == today) 2 else 0)
                 for (p in 0 until periods) { val t = kv.str("tt.$d.$p", ""); val x = w - lw - cw * (p + 1)
-                    val col = if (t.isEmpty()) 0x0CFFFFFF else C.a(Theme.presets[(t.hashCode() and 0xFFFF) % Theme.presets.size].accent, .28f)
+                    val col = if (t.isEmpty()) 0x0CFFFFFF else C.a(Theme.accent, .16f)
                     g.rrect(x + 2f, yy + 2f, cw - 4f, 50f, 10f, col); if (d == today) g.strokeRRect(x + 2f, yy + 2f, cw - 4f, 50f, 10f, 1f, C.a(Theme.accent, .5f))
                     if (t.isNotEmpty()) { val lines = g.wrap(t, cw - 8f, 10.5f); var ly = yy + 27f - (min(lines.size, 2) - 1) * 7f; for (l in lines.take(2)) { g.text(l, x + cw / 2, ly, 10.5f, Theme.TEXT, 0, 1); ly += 14f } } } }
         }.also { n -> n.onTapAt = { tx, ty -> val lw = 62f; val cw = (n.w - lw) / periods; val d = ((ty - 28f) / 56f).toInt(); val p = ((n.w - lw - tx) / cw).toInt()
@@ -172,8 +175,8 @@ object Compass6Page : FPage() {
         val c = PlaceStore.current; val obs = Observer(c.lat, c.lon, 0.0); val qb = Qibla.bearing(c.lat, c.lon)
         out += GlassCard(Custom(380f) { g, w, h ->
             val cx = w / 2; val cy = h / 2 + 6f; val R = min(w, h) / 2 - 18f
-            val hd = V6Hooks.heading?.invoke() ?: QiblaPage.heading?.toFloat()
-            val target = hd ?: ((Ui.now / 120f) % 360f)
+            val hd = V6Hooks.heading?.invoke()   // true heading only (QiblaPage.heading is magnetic, review 3-H1)
+            val target = hd ?: ((Ui.sec() * 8.33f) % 360f)   // review 3-L1: Ui.sec() (a Float of epoch ms cannot step)
             var d = target - smooth; while (d > 180) d -= 360; while (d < -180) d += 360; smooth += d * .15f
             val rot = -smooth
             g.radial(cx, cy, R + 14f, intArrayOf(0x33203050, 0x00000000))

@@ -12,11 +12,11 @@ object FirstRun {
         for (e in apk.entries().toList().filter { it.name.startsWith("assets/v12db/") }) {
             val name = e.name.removePrefix("assets/v12db/"); val tmp = File(dir, "$name.part"); val f = File(dir, name)
             Res.open("v12db/$name").use { i -> tmp.outputStream().use { o -> i.copyTo(o, 1 shl 16) } }; tmp.renameTo(f)
-            val same = f.readBytes().contentEquals(File("/workspace/work/nj/assets/v12db/$name").readBytes())
+            val same = f.readBytes().contentEquals(File((System.getenv("NJ_ROOT") ?: ".") + "/assets/v12db/$name").readBytes())
             println((if (same) "ok   " else "FAIL ") + "first-run copy $name method=${if (e.method == 8) "DEFLATED" else "STORED"} ${f.length()} B identical=$same"); if (!same) fail++
         }
         for (e in apk.entries().toList().filter { it.name.startsWith("assets/") && (it.name.endsWith(".bin") || it.name.endsWith(".njhm")) }) {
-            val b = Res.bytes(e.name.removePrefix("assets/")); val ok = b.contentEquals(File("/workspace/work/nj/" + e.name).readBytes())
+            val b = Res.bytes(e.name.removePrefix("assets/")); val ok = b.contentEquals(File((System.getenv("NJ_ROOT") ?: ".") + "/" + e.name).readBytes())
             println((if (ok) "ok   " else "FAIL ") + "stream ${e.name} method=${if (e.method == 8) "DEFLATED" else "STORED"} ${b.size} B"); if (!ok) fail++
         }
         val p = ir.nojum.calendar.places.PlaceDb.search("تهران").firstOrNull(); println((if (p != null) "ok   " else "FAIL ") + "PlaceDb(ir.bin from APK) تهران -> ${p}"); if (p == null) fail++

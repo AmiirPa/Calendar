@@ -36,8 +36,8 @@ object Events {
     private val byGreg = HashMap<Int, MutableList<EventDef>>()
     private val ruled = ArrayList<EventDef>()
     private val astro = ArrayList<EventDef>()
-    /** zone used to place astronomical instants onto civil days */
-    @JvmStatic var zone: ZoneId = ZoneId.of("Asia/Tehran")
+    /** zone used to place astronomical instants onto civil days (set from the UI thread, read by workers: review 4-L2) */
+    @Volatile @JvmStatic var zone: ZoneId = ZoneId.of("Asia/Tehran")
 
     @Suppress("UNCHECKED_CAST")
     @Synchronized fun load(path: String = "cal/events.json"): List<EventDef> {
@@ -105,7 +105,8 @@ object Events {
         byGreg[g[1] * 32 + g[2]]?.forEach { out.add(Occasion(it, jdn)) }
         for (e in ruled) if (matchesRule(e, jdn, j, g, h, hijriMode)) out.add(Occasion(e, jdn))
         if (includeAstronomical) out.addAll(astronomical(jdn))
-        return out.filter { it.type in types }.sortedWith(compareBy({ !it.holiday }, { it.type.ordinal }))
+        // v13.1.4: one row per occasion — same-key titles (OccNorm) from the fixed table and the rules are listed once, holiday row first
+        return OccNorm.dedupe(out.filter { it.type in types }.sortedWith(compareBy({ !it.holiday }, { it.type.ordinal }))) { it.title }
     }
 
     /** Official public holiday (excludes ordinary Fridays). */
@@ -167,9 +168,23 @@ object Events {
 
     private fun localJdn(jdUT: Double): Int {
         val ms = CalMath.jdToMillis(jdUT)
-        val off = zone.rules.getOffset(java.time.Instant.ofEpochMilli(ms)).totalSeconds / 60
+        val off = PrayerCalc.utcOffsetSec(zone, java.time.Instant.ofEpochMilli(ms)) / 60   // review 4-M4: Iran pinned to +03:30 (no DST) on old tzdata
         return CalMath.jdnOfMillis(ms, off)
     }
+
+    // review 4-M6: the month grid asks for every day cell; the per-year instants are computed once per Gregorian year
+    private val seasonMemo = HashMap<Int, DoubleArray>()
+    private val kaabaMemo = HashMap<Int, List<Double>>()
+    /** review 4-M1: the same true-apparent-longitude equinox/solstice as astro/Seasons (was the Meeus mean series, up to 40 s off). */
+    private fun seasonJd(gy: Int, kind: Int): Double =
+        synchronized(seasonMemo) { seasonMemo.getOrPut(gy) { DoubleArray(4) { SunPrecise.seasonJdUT(gy, it) } } }[kind and 3]
+    private fun kaabaJd(gy: Int): List<Double> = synchronized(kaabaMemo) { kaabaMemo.getOrPut(gy) { Qibla.sunOverKaabaJdUT(gy) } }
+    private val phaseMemo = HashMap<Int, Array<DoubleArray>>()
+    /** Every principal Moon phase instant (JD UT) of Gregorian year [gy] ± 3 days, per kind (0 new … 3 last quarter). */
+    private fun phasesOf(gy: Int): Array<DoubleArray> = synchronized(phaseMemo) { phaseMemo.getOrPut(gy) {
+        val a = CalMath.gregorianToJdn(gy, 1, 1) - 3.0; val b = CalMath.gregorianToJdn(gy + 1, 1, 1) + 3.0
+        Array(4) { k -> val l = ArrayList<Double>(); var t = MoonCalc.phaseNear(a, k * 90.0); if (t < a - 1) t = MoonCalc.phaseNear(t + 29.53, k * 90.0)
+            while (t < b) { l.add(t); t = MoonCalc.phaseNear(t + 29.53, k * 90.0) }; l.toDoubleArray() } } }
 
     /** Computed astronomical occasions falling on civil day [jdn] (in [zone]). */
     fun astronomical(jdn: Int): List<Occasion> {
@@ -179,14 +194,13 @@ object Events {
         for (e in astro) {
             when (e.rule) {
                 "season" -> {
-                    val t = SolarCalc.seasonJdUT(gy, e.kind)
+                    val t = seasonJd(gy, e.kind)
                     if (localJdn(t) == jdn) out.add(Occasion(e, jdn, CalMath.jdToMillis(t)))
                 }
                 "moon_phase" -> {
-                    val t = MoonCalc.phaseNear(jdn.toDouble(), e.kind * 90.0)
-                    if (localJdn(t) == jdn) out.add(Occasion(e, jdn, CalMath.jdToMillis(t)))
+                    for (t in phasesOf(gy)[e.kind and 3]) if (Math.abs(t - jdn) < 1.5 && localJdn(t) == jdn) out.add(Occasion(e, jdn, CalMath.jdToMillis(t)))
                 }
-                "qibla_sun" -> for (t in Qibla.sunOverKaabaJdUT(gy)) if (localJdn(t) == jdn) out.add(Occasion(e, jdn, CalMath.jdToMillis(t)))
+                "qibla_sun" -> for (t in kaabaJd(gy)) if (localJdn(t) == jdn) out.add(Occasion(e, jdn, CalMath.jdToMillis(t)))
             }
         }
         return out

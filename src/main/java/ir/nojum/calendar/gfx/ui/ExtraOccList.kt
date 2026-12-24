@@ -15,7 +15,7 @@ object ExtraOccList {
         val rows = ArrayList<Node>()
         rows += SectionTitle("مناسبت‌های تکمیلی", "${Fa.d(list.size)} مورد · دسته‌ها در تنظیمات قابل خاموش‌کردن")
         val single = list.filter { !isMonthLong(it) }; val grp = list.filter { isMonthLong(it) }
-        for (o in single.take(max)) rows += ListItem(o.title, sub(o), "calendar", 0xFF2F9E62.toInt(), chevron = true) { detail(app, o) }
+        for (o in single.take(max)) rows += ListItem(o.title, sub(o), "calendar", 0xFF2F9E62.toInt(), chevron = true) { detail(app, o) }.also { it.tag = OccTag.of(o) }
         if (grp.isNotEmpty()) { val t = groupTitle(grp); rows += ListItem("$t (${Fa.d(grp.size)})", "دعاها، ذکرها، نمازها و روزه‌های همه‌ی ماه · برای دیدن بزنید", "book", 0xFF2F9E62.toInt(), chevron = true) { openGroup(app, t, grp) } }
         val more = single.size - max
         rows += ListItem(if (more > 0) "${Fa.d(more)} مورد دیگر در صفحه‌ی مناسبت‌های تکمیلی" else "صفحه‌ی مناسبت‌های تکمیلی", "جست‌وجو، روزی در تاریخ، دسته‌ها", "book", chevron = true) {
@@ -28,6 +28,9 @@ object ExtraOccList {
     fun label(o: Occasion): String = when { o.holiday -> "تعطیل رسمی"
         o.kind == 4 -> "تکمیلی" + (o.cat.substringBefore('›').substringBefore('>').trim().takeIf { it.isNotEmpty() }?.let { " · $it" } ?: "")
         else -> Tri.kindName[o.kind.coerceIn(0, 4)] }
+    /** Supporting text next to an occasion's category tag: only what the tag does not already say (the extra dataset's
+     *  top category), else none. */
+    fun detail(o: Occasion): String? = if (o.kind == 4) o.cat.substringBefore('›').substringBefore('>').trim().takeIf { it.isNotEmpty() } else null
     /** Display order: official holidays, then official solar/lunar/Gregorian occasions, astronomical, then extra entries. */
     fun rank(o: Occasion) = when { o.holiday -> 0; o.kind in 0..2 -> 1; o.kind == 3 -> 2; else -> 3 }
     /** Month-long devotional entries (repeat ≥ 7 days) are collapsed into one row per day list. */
@@ -50,7 +53,7 @@ object ExtraOccList {
         app.openPage("xgrp${title.hashCode()}${g.size}", title, "${Fa.d(g.size)} مورد · مناسبت‌های تکمیلی") { a ->
             val l = ArrayList<Node>()
             for ((cat, items) in g.groupBy { it.cat.ifEmpty { "سایر" } }) { l += SectionTitle(cat, "${Fa.d(items.size)} مورد")
-                for (o in items) l += ListItem(ir.nojum.calendar.gfx.data.Terms.plain(o.title), if (o.src.isNotEmpty()) "منبع: ${o.src}" else "منبع: ذکر نشده", "calendar", 0xFF2F9E62.toInt(), chevron = true) { detail(a, o) } }
+                for (o in items) l += ListItem(ir.nojum.calendar.gfx.data.Terms.plain(o.title), if (o.src.isNotEmpty()) "منبع: ${o.src}" else "منبع: ذکر نشده", "calendar", 0xFF2F9E62.toInt(), chevron = true) { detail(a, o) }.also { it.tag = OccTag.of(o) } }
             l } }
 
     /** v13.1: opens ANY occasion row (was: day-card rows in the calendar tab had no tap target → «زیارت / دعا / غسل …» did nothing).

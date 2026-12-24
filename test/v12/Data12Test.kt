@@ -10,10 +10,10 @@ object Data12Test {
         fun check(c: Boolean, m: String) { if (!c) { fail++; println("FAIL $m") } else println("ok   $m") }
         // 1. normalizer: every vector
         var n = 0; var bad = 0
-        File("/workspace/work/nj/assets_v12/validation/norm_vectors.tsv").forEachLine { l -> val p = l.split('\t'); if (p.size >= 2) { n++; if (NjNorm.norm(p[0]) != p[1]) { bad++; if (bad < 5) println("  norm mismatch: ${p[0]} -> ${NjNorm.norm(p[0])} want ${p[1]}") } } }
+        File((System.getenv("NJ_ROOT") ?: ".") + "/assets_v12/validation/norm_vectors.tsv").forEachLine { l -> val p = l.split('\t'); if (p.size >= 2) { n++; if (NjNorm.norm(p[0]) != p[1]) { bad++; if (bad < 5) println("  norm mismatch: ${p[0]} -> ${NjNorm.norm(p[0])} want ${p[1]}") } } }
         check(bad == 0 && n > 29000, "NjNorm: $n vectors, $bad mismatches")
         check(NjNorm.norm("خرم\u200cآباد") == "خرم اباد" && NjNorm.norm("كرمانشاه") == "کرمانشاه", "NjNorm samples")
-        Sql12.backend = SqlJvm(System.getProperty("nj.db12") ?: "/workspace/work/nj/assets/v12db")
+        Sql12.backend = SqlJvm(System.getProperty("nj.db12") ?: (System.getenv("NJ_ROOT") ?: ".") + "/assets/v12db")
         // 2. places
         fun top(q: String) = Places12.search(q).firstOrNull()
         check(top("تهران")?.cc == "IR", "places: تهران -> ${top("تهران")?.display}")

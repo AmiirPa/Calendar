@@ -13,8 +13,11 @@ object Shots {
     @JvmStatic fun main(args: Array<String>) {
         val out = File(args.getOrElse(0) { "$NJ/v9shots" }); out.mkdirs()
         Real.install(); Real.warmUp(); ir.nojum.calendar.places.Sql12.backend = ir.nojum.calendar.test.v12.SqlJvm()
-        val pxW = 1080; val pxH = 2340; val dpW = System.getProperty("dp")?.toFloat() ?: 412f; val sc = pxW / dpW
-        val kv = MemKV(); kv.put("place.name", "تهران"); kv.put("place.lat", 35.6892f); kv.put("place.lon", 51.3890f); kv.put("place.tz", "Asia/Tehran"); kv.put("n8.wx", "تهران: ۶° قسمتی ابری")
+        val pxW = System.getProperty("pxw")?.toInt() ?: 1080; val pxH = System.getProperty("pxh")?.toInt() ?: 2340;   // -Dpxw/-Dpxh: other screens (tablet, landscape)
+        val dpW = System.getProperty("dp")?.toFloat() ?: 412f; val sc = pxW / dpW
+        // test fixture: a chosen city (the app itself has none); -Dnocity=1 renders a fresh install with no city chosen (v13.1.5)
+        val noCity = System.getProperty("nocity") != null
+        val kv = MemKV(); if (!noCity) { kv.put("place.name", "تهران"); kv.put("place.lat", 35.6892f); kv.put("place.lon", 51.3890f); kv.put("place.tz", "Asia/Tehran"); kv.put("n8.wx", "تهران: ۶° قسمتی ابری") }
         val host = Host(Settings(kv)); Ui.host = host
         val fixed = 1763506800000L + 2 * 3600_000L  // 2025-11-19 ~ local morning
         val clock = (System.getProperty("now")?.toLong()) ?: System.currentTimeMillis()
@@ -67,14 +70,16 @@ object Shots {
                 "kv" -> { val v = a[2]; kv.put(a[1], v.toIntOrNull() ?: v.toFloatOrNull() ?: v.toBooleanStrictOrNull() ?: v); app.restyle() }
                 "dark" -> { kv.put("ui.mode", 2); app.restyle() }
                 "light" -> { kv.put("ui.mode", 1); app.restyle() }
-                "astral" -> { kv.put("ui.style", 1); app.restyle() }
-                "clean" -> { kv.put("ui.style", 0); app.restyle() }
                 // v12.0.12 test fixture: a sample Android-12 system palette (green seed, tones as Alerts.kt reads them) so Material You can be rendered on the JVM
-                "dyn" -> { Theme.dynamicPalette = intArrayOf(0xFFA6D396.toInt(), 0xFFA0CFD2.toInt(), 0xFF1B4E1A.toInt(), 0xFF3A4C36.toInt(), 0xFF1E4D50.toInt(), 0xFF1A1C19.toInt(), 0xFFC1F0B0.toInt(), 0xFF3D6A33.toInt(), 0xFF38656A.toInt()); kv.put("theme.dynamic", true); app.restyle() }
                 "scroll" -> { val d = a[1].toFloat(); val x = 200f; var y = 700f
                     app.touch(TouchEvent(Ev.DOWN, x, y, Ui.now)); for (i in 1..12) { frame(16); y -= d / 12; app.touch(TouchEvent(Ev.MOVE, x, y, Ui.now)) }; Ui.now += 400; app.touch(TouchEvent(Ev.UP, x, y, Ui.now)); frame(1500) }
                 "tap" -> { val x = a[1].toFloat(); val y = a[2].toFloat(); app.touch(TouchEvent(Ev.DOWN, x, y, Ui.now)); frame(50); app.touch(TouchEvent(Ev.UP, x, y, Ui.now)); frame(200) }
                 "back" -> app.back()
+                // raw pointer steps (pager / sheet gesture tests): down x y · move x y · up x y
+                "down" -> { app.touch(TouchEvent(Ev.DOWN, a[1].toFloat(), a[2].toFloat(), Ui.now)); frame(16) }
+                "move" -> { app.touch(TouchEvent(Ev.MOVE, a[1].toFloat(), a[2].toFloat(), Ui.now)); frame(16) }
+                "up" -> { app.touch(TouchEvent(Ev.UP, a[1].toFloat(), a[2].toFloat(), Ui.now)); frame(16) }
+                "state" -> println("state ${a.getOrElse(1) { "-" }} moving=${MonthGrid.isMoving} pointerDown=${Ui.pointerDown} dialogs=${app.dialogCount} page=${app.currentFeature} shown=${CleanHome.shownY}/${CleanHome.shownM}")
                 "sysfont" -> { Simple.sysFont = a[1].toFloat(); app.rebuild() }   // v13.1.1 «حالت ساده» follows the phone font size
                 // v13.1.2 occasion-tap harness: open the day bottom sheet, tap the n-th tappable occasion row of the top surface, assert the top surface
                 "daysheet" -> { Cal13.daySheet(app, DayCache.todayJdn(host.settings, clock) + (a.getOrNull(1)?.toInt() ?: 0)); frame(400) }
@@ -86,7 +91,7 @@ object Shots {
                 "simpleday" -> Simple.openDay(app, DayCache.todayJdn(host.settings, clock) + (a.getOrNull(1)?.toInt() ?: 0))
                 "home" -> { a.getOrNull(1)?.let { CleanHome.view = it.toInt() }; a.getOrNull(2)?.let { CleanHome.cal = it.toInt(); CleanHome.shownY = 0 }; app.rebuild() }
                 "simplew" -> {   // v13.1.1 «حالت ساده»: widgets 2×2 / 4×2 and the notification line, light + dark (+ launcher previews)
-                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, 35.6892, 51.3890, "Asia/Tehran"); val k2 = 3f
+                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, host.settings.lat.toDouble(), host.settings.lon.toDouble(), WLegacy.zone(host.settings).id); val k2 = 3f
                     for (dark in listOf(false, true)) { kv.put("ui.mode", if (dark) 2 else 1); app.restyle()
                         for ((nm, ww, hh) in listOf(Triple("w2", 160f, 160f), Triple("w4", 320f, 160f), Triple("notif", 360f, ir.nojum.calendar.gfx.ui.Simple.NOTIF_H))) {
                             val im = BufferedImage((ww * k2).toInt(), (hh * k2).toInt(), BufferedImage.TYPE_INT_ARGB); val gg = AwtG2(im, k2); Measure.g = gg
@@ -96,7 +101,7 @@ object Shots {
                             if (!dark && nm != "notif") ImageIO.write(im, "png", File("$NJ/res/drawable-nodpi", "wprev_simple${if (nm == "w2") 2 else 4}.png")) } }
                     println("simplew done") }
                 "widgets" -> {   // launcher previews (res/drawable-nodpi/wprev_*.png) + a contact sheet of every scheme
-                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, 35.6892, 51.3890, "Asia/Tehran")
+                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, host.settings.lat.toDouble(), host.settings.lon.toDouble(), WLegacy.zone(host.settings).id)
                     val res = File("$NJ/res/drawable-nodpi"); res.mkdirs()
                     val k2 = 2.5f; kv.put("widget.bg", true); kv.put("widget.alpha", 100)   // #72: opaque card → readable on any picker background
                     for (k in WidgetsV9.KINDS) {
@@ -113,7 +118,7 @@ object Shots {
                 // v13.1 widget gate: every widget kind × Samsung-like cell sizes × light/dark → PNG contact sheet + overlap checker +
                 // text-vs-refresh-corner + text-outside-widget. args: [kinds csv]
                 "wsizes" -> {
-                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, 35.6892, 51.3890, "Asia/Tehran")
+                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, host.settings.lat.toDouble(), host.settings.lon.toDouble(), WLegacy.zone(host.settings).id)
                     val st = host.settings; kv.put("widget.colors", 0)
                     val sizes = listOf("2x1" to (170f to 56f), "3x1" to (260f to 56f), "4x1" to (357f to 56f), "5x1" to (412f to 62f), "4x2s" to (357f to 85f),
                         "2x2" to (170f to 150f), "3x2" to (260f to 120f), "4x2" to (357f to 150f), "5x2" to (412f to 110f), "4x3" to (357f to 230f))
@@ -148,15 +153,17 @@ object Shots {
                 "contrast" -> { var fails = 0; var n = 0
                     fun runSet(tag: String) { for (light in listOf(true, false)) { val m = M3.scheme(light)
                         for ((nm, r, need) in M3.contrastPairs(m)) { n++; if (r < need) { fails++; println("contrast FAIL $tag ${if (light) "light" else "dark"} $nm ${"%.2f".format(r)} < $need") } } } }
-                    Theme.dynamicPalette = null; kv.put("theme.dynamic", false); app.restyle(); runSet("static")
-                    Theme.dynamicPalette = intArrayOf(0xFFA6D396.toInt(), 0xFFA0CFD2.toInt(), 0xFF1B4E1A.toInt(), 0xFF3A4C36.toInt(), 0xFF1E4D50.toInt(), 0xFF1A1C19.toInt(), 0xFFC1F0B0.toInt(), 0xFF3D6A33.toInt(), 0xFF38656A.toInt()); kv.put("theme.dynamic", true); app.restyle(); runSet("dynamic")
+                    app.restyle(); runSet("minimal")
+                    // occasion category tags (OccTag): tag ink on its container ≥ 4.5, light and dark
+                    for (light in listOf(true, false)) { kv.put("ui.mode", if (light) 1 else 2); app.restyle()
+                        for ((nm, r) in OccTag.contrastPairs()) { n++; if (r < 4.5) { fails++; println("contrast FAIL tag ${if (light) "light" else "dark"} $nm ${"%.2f".format(r)} < 4.5") } } }
                     for (sc in 0..3) { val pp = WidgetsV9.pal(sc); val bg = if (pp.transparent) 0xFF505050.toInt() else pp.bg
                         fun chk(nm: String, fg: Int, b: Int, need: Double) { n++; val r = C.contrast(fg, b); if (r < need) { fails++; println("contrast FAIL widget scheme $sc $nm ${"%.2f".format(r)} < $need") } }
                         chk("text/bg", pp.text, bg, 4.5); chk("text2/bg", pp.text2, bg, 4.5); chk("onAccent/accent", pp.onAccent, pp.accent, 4.5); chk("text/chip", pp.text, C.mix(bg, pp.chip or 0xFF000000.toInt(), (pp.chip ushr 24) / 255f), 4.5) }
                     println("contrast checked $n pairs, failures: $fails") }
                 "wconfig" -> {   // v12 item 86: widget configuration screen (args: kind light|dark scroll)
                     val kind = a.getOrElse(1) { "day" }; val k = WidgetsV9.KINDS.firstOrNull { it.id == kind }
-                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, 35.6892, 51.3890, "Asia/Tehran")
+                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, host.settings.lat.toDouble(), host.settings.lon.toDouble(), WLegacy.zone(host.settings).id)
                     val st = host.settings
                     val painter: (ir.nojum.calendar.gfx.ui.G2, Float, Float, Settings) -> Unit = if (k != null) { g, w, h, ss -> WidgetsV9.paint(kind, g, w, h, ss, t) } else { g, w, h, ss -> WArt5.triple(g, w, h, ss) }
                     val ui = WidgetConfigUi(k?.fa ?: "سه تقویم", (k?.w ?: 300).toFloat(), (k?.h ?: 130).toFloat(), kv, k != null, painter, { println("saved $it") }, {})
@@ -324,6 +331,60 @@ object Shots {
                 "audit" -> { val all = ToolsScreen.v9Groups + ToolsScreen.groups; var miss = 0
                     for ((g0, l) in all) for (t in l) if (!app.hasFeature(t.id)) { miss++; println("MISSING tool ${t.id} «${t.title}» in «$g0»") }
                     println("audit: ${all.sumOf { it.second.size }} tools, $miss missing") }
+                // minimal pass: inventory of every route / entry point (feature pages, Tools entries and their tabs, Sky tab, sections,
+                // widget kinds) so before/after counts can be compared; writes routes.txt
+                "routes" -> { val sb = StringBuilder()
+                    fun ids(cn: String): List<String> = try { val c = Class.forName(cn); val i = c.getField("INSTANCE").get(null)
+                        (c.getMethod("getAll").invoke(i) as List<*>).map { f -> f!!.javaClass.getMethod("getId").invoke(f) as String } } catch (_: Throwable) { emptyList() }
+                    val f1 = ids("ir.nojum.calendar.gfx.ui.feat.FeatureIndex"); val f9 = ids("ir.nojum.calendar.gfx.ui.feat9.Index9")
+                    val pagesAll = (f1 + f9).distinct().sorted()
+                    sb.append("feature pages (FeatureIndex + Index9, distinct): ${pagesAll.size}\n"); pagesAll.forEach { sb.append("  page ").append(it).append(" open=").append(app.hasFeature(it)).append('\n') }
+                    val t13 = ToolsScreen.TOOLS13.flatMap { it.second }; sb.append("Tools entries: ${t13.size} (+tabs ${t13.sumOf { it.tabs.size }})\n")
+                    t13.forEach { e -> sb.append("  tool ").append(e.id).append(" tabs=").append(e.tabs.joinToString(",")).append('\n') }
+                    val tg = (ToolsScreen.v9Groups + ToolsScreen.groups).flatMap { it.second }; sb.append("tool tiles (groups): ${tg.size}\n"); tg.forEach { sb.append("  tile ").append(it.id).append('\n') }
+                    sb.append("sections: ${app.sections.map { it.first }}\nsimple sections: ${app.simpleSections.map { it.first }}\n")
+                    sb.append("widget kinds: ${WidgetsV9.KINDS.size} ${WidgetsV9.KINDS.map { it.id }}\n")
+                    val unreachable = (t13.flatMap { listOf(it.id) + it.tabs } + tg.map { it.id }).distinct().filter { !app.hasFeature(it) }
+                    sb.append("entry ids that do not open a page: ${unreachable.size} $unreachable\n")
+                    File(out, "routes.txt").writeText(sb.toString()); println(sb.lines().filter { !it.startsWith("  ") }.joinToString("\n")) }
+                // responsive gate: every route (feature pages, Tools entries incl. merged tabs, main tabs) — open, page through ≤ 4
+                // screens, and report horizontal overflow: a node laid out past the window's left/right edge, a text outside the
+                // window or cut by its clip, and (touch) a tappable control smaller than 48 dp in its hit area. args: [from] [count]
+                "resp" -> { fstep = 150L; val W = app.w; val rep = StringBuilder(); var bad = 0; var routes = 0; var touchSmall = 0
+                    fun ids(cn: String): List<String> = try { val c = Class.forName(cn); val i = c.getField("INSTANCE").get(null)
+                        (c.getMethod("getAll").invoke(i) as List<*>).map { f -> f!!.javaClass.getMethod("getId").invoke(f) as String } } catch (_: Throwable) { emptyList() }
+                    val pages = (ids("ir.nojum.calendar.gfx.ui.feat.FeatureIndex") + ids("ir.nojum.calendar.gfx.ui.feat9.Index9")).distinct().sorted()
+                    val entries = ToolsScreen.TOOLS13.flatMap { it.second }.filter { it.tabs.isNotEmpty() }
+                    val all = (0..4).map { "tab:$it" } + entries.flatMap { e -> e.tabs.indices.map { "entry:${e.id}:$it" } } + pages.map { "page:$it" }
+                    val from = a.getOrNull(1)?.toInt() ?: 0; val cnt = a.getOrNull(2)?.toInt() ?: all.size
+                    fun walk(n: Node, ox: Float, out: MutableList<String>) { if (!n.visible) return
+                        val x0 = ox + n.x; if (n.w > 0f && (x0 < -1.5f || x0 + n.w > W + 1.5f) && n !is ScrollView) out += "NODE ${n.javaClass.simpleName} x=${"%.0f".format(x0)} w=${"%.0f".format(n.w)}"
+                        val tap = n is Button || n is ListItem || n is Switch || (n is Custom && n.onTap != null) || (n is GlassCard && n.onTap != null) || (n is Tile && n.onTap != null)
+                        if (tap && n.w > 0f && n.h > 0f) { var lo = 0f; while (lo > -12f && n.hit(n.w / 2, lo - 1f)) lo -= 1f; var hi = n.h; while (hi < n.h + 12f && n.hit(n.w / 2, hi + 1f)) hi += 1f
+                            if (hi - lo < 47.5f) { touchSmall++; out += "TOUCH ${n.javaClass.simpleName} h=${"%.0f".format(hi - lo)}" } }
+                        for (k in n.kids) walk(k, x0, out) }
+                    for (r in all.drop(from).take(cnt)) { routes++; val issues = LinkedHashSet<String>()
+                        try { val p = r.split(':')
+                            when (p[0]) { "tab" -> { app.select(p[1].toInt()); frame(600) }
+                                "entry" -> { val e = entries.first { it.id == p[1] }; @Suppress("UNCHECKED_CAST") val sel = Merged::class.java.getDeclaredField("sel").also { it.isAccessible = true }.get(null) as HashMap<String, Int>
+                                    sel[e.id] = p[2].toInt(); ToolsScreen.open(app, e); frame(1500) }
+                                else -> { app.openFeature(p[1]); frame(1500) } }
+                            var t0 = System.currentTimeMillis(); while (System.currentTimeMillis() - t0 < 1500 && Thread.activeCount() > 3) Thread.sleep(40); frame(300)
+                            for (k in 0 until 3) { val gg = g(); Measure.g = gg; AwtG2.Check.reset(); AwtG2.Check.on = true; app.draw(gg); gg.g2.dispose(); AwtG2.Check.on = false
+                                val bottom = if (app.currentFeature == null) app.nav.y.toDouble() * sc else pxH.toDouble()
+                                for (t in AwtG2.Check.texts) { if (t.r.maxY < 30 * sc || t.r.minY > bottom) continue; val c = t.clip; if (c != null && !c.intersects(t.r)) continue
+                                    if (t.r.minX < -2 || t.r.maxX > pxW + 2) issues += "OFFSCREEN «${t.s.take(30)}»"
+                                    if (c != null && (t.r.minX < c.minX - 3 || t.r.maxX > c.maxX + 3) && c.width < pxW - 4) issues += "CLIPPED «${t.s.take(30)}»" }
+                                val ns = ArrayList<String>(); walk(app.topNode, 0f, ns); issues += ns
+                                if (k == 0 && System.getProperty("rshot") != null) shot("r_" + r.replace(':', '_'))
+                                app.touch(TouchEvent(Ev.DOWN, W / 2, pxH / sc * .75f, Ui.now)); var y = pxH / sc * .75f
+                                for (q in 1..10) { Ui.now += 16; y -= pxH / sc * .05f; app.touch(TouchEvent(Ev.MOVE, W / 2, y, Ui.now)) }; Ui.now += 600; app.touch(TouchEvent(Ev.UP, W / 2, y, Ui.now)); frame(900) }
+                        } catch (t: Throwable) { issues += "CRASH $t" }
+                        while (app.currentFeature != null) { app.back(); frame(200) }; while (app.dialogCount > 0) { app.back(); frame(200) }
+                        val real = issues.filter { !it.startsWith("TOUCH") }; if (real.isNotEmpty()) bad++
+                        rep.append("$r\t${real.size}\t${issues.joinToString(" | ")}\n"); println("RESP $r ${real.size} ${issues.take(3)}") }
+                    File(out, "resp_${System.getProperty("rtag") ?: "x"}_$from.tsv").writeText(rep.toString())
+                    println("resp: $routes routes, $bad with horizontal overflow, touch<48: $touchSmall") }
                 "w" -> { val wd = a[1].toFloat(); run { val gg = g(); Measure.g = gg; app.layout(wd, pxH / sc, 30f, 18f); gg.g2.dispose() } }
                 else -> println("?? $cmd")
             }
@@ -365,7 +426,8 @@ object Checker {
                 if (!g.stroke && g.shape.contains(box)) continue      // background / container, or an opaque overlay that fully hides it
                 if (!g.stroke && gb.width < 6.0 && gb.height < 6.0) continue   // v12: a sub-2 dp speck (faint star) behind a name does not impair it
                 // v13.1: an opaque full-width bar drawn AFTER the text (sticky page header / bottom bar) only clips text scrolled beneath it
-                if (!g.stroke && g.alpha >= .9f && g.seq > t.seq && gb.width >= W * .9 && gb.height < H * .2) continue
+                // (minimal pass: «full width» = from the left edge across ≥ 75 % of the canvas, so 320/360 dp layouts on the 1080 px canvas count)
+                if (!g.stroke && g.alpha >= .9f && g.seq > t.seq && gb.width >= W * .75 && gb.minX <= 2.0 && gb.height < H * .2) continue
                 // v12: a line drawn BEFORE an opaque label backing that covers the whole label (and is itself drawn before the label) is masked
                 if (opaque.any { it.seq > g.seq && it.seq < t.seq && it.shape.contains(box) }) continue
                 if (g.shape.intersects(box)) out += "TEXT×${if (g.stroke) "LINE" else "SHAPE"} «$label» @(${gb.x.toInt()},${gb.y.toInt()},${gb.width.toInt()}x${gb.height.toInt()})"

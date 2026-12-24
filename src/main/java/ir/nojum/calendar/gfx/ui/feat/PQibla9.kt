@@ -222,7 +222,7 @@ object Qibla9 : FPage() {
         for (k in 0 until 4) { val a = Math.toRadians(k * 90.0 - 90); val r = R - 34f
             g.save(); g.translate((cos(a) * r).toFloat(), (sin(a) * r).toFloat()); g.rotate(rot); g.text(names[k], 0f, 0f, 13f, if (k == 0) Theme.RED else Theme.TEXT2, 0, 2); g.restore() }
         // magnetic north marker (small) when declination is known
-        if (!declination.isNaN()) { val a = Math.toRadians(-declination.toDouble() - 90); val r = R - 4f
+        if (!declination.isNaN()) { val a = Math.toRadians(declination.toDouble() - 90)   /* review 3-L2: magnetic north lies at true azimuth +D (east positive) */; val r = R - 4f
             g.circle((cos(a) * r).toFloat(), (sin(a) * r).toFloat(), 4f, Theme.TEXT3) }
         // qibla arrow from the centre to the bearing
         g.save(); g.rotate(brg.toFloat())
@@ -281,7 +281,7 @@ object Qibla9 : FPage() {
                 for (la in -80..80 step 10) { val p = Path2(); var st = false; for (lo in -180..180 step 3) { val qq = GeoMap.aeqd(lat, lon, la.toDouble(), lo.toDouble(), R / scale * 1.3) ; if (qq == null) { st = false; continue }; val x = cx + (qq[0] * scale).toFloat(); val y = cy + (qq[1] * scale).toFloat(); if (!st) { p.moveTo(x, y); st = true } else p.lineTo(x, y) }; c.strokePath(p, .5f, C.a(Theme.accent, .12f)) }
                 for (lo in -180..170 step 10) { val p = Path2(); var st = false; for (la in -88..88 step 2) { val qq = GeoMap.aeqd(lat, lon, la.toDouble(), lo.toDouble(), R / scale * 1.3); if (qq == null) { st = false; continue }; val x = cx + (qq[0] * scale).toFloat(); val y = cy + (qq[1] * scale).toFloat(); if (!st) { p.moveTo(x, y); st = true } else p.lineTo(x, y) }; c.strokePath(p, .5f, C.a(Theme.accent, .12f)) }
                 val cands = GeoMap.drawAeqd(c, lat, lon, cx, cy, R, scale, if (L) 0xFFF4F1E6.toInt() else 0xFF2C3446.toInt(), if (L) 0xFFA7A58F.toInt() else 0xFF56607A.toInt(), true,
-                    shade = if (L) 0x33506070 else 0x66000000, home = if (L) C.mix(0xFFF4F1E6.toInt(), Theme.accent, .16f) else C.mix(0xFF2C3446.toInt(), Theme.accent, .22f), homeIso = app.s.kv.str("place.cc", "IR"))
+                    shade = if (L) 0x33506070 else 0x66000000, home = if (L) C.mix(0xFFF4F1E6.toInt(), Theme.accent, .16f) else C.mix(0xFF2C3446.toInt(), Theme.accent, .22f), homeIso = app.s.kv.str("place.cc", ""))
                 // rim vignette + inner glow for a globe-like finish
                 c.radial(cx, cy, R, intArrayOf(0x00000000, 0x00000000, if (L) 0x22304060 else 0x55000000), floatArrayOf(0f, .82f, 1f))
                 c.restore()

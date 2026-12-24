@@ -9,7 +9,7 @@ import javax.imageio.ImageIO
 
 /** v12.0.9: renders the export lambdas (day image 3 styles, photo-with-text without photo, month PDF pages) with AwtG2 → v12shots/v1209/export/. */
 fun main(args: Array<String>) {
-    val o = File("/workspace/work/nj/v12shots/v1209/export"); o.mkdirs()
+    val o = File((System.getenv("NJ_ROOT") ?: ".") + "/v12shots/v1209/export"); o.mkdirs()
     fun out(name: String, w: Float, h: Float, sc: Float, d: (ir.nojum.calendar.gfx.ui.G2, Float, Float) -> Unit) {
         val img = BufferedImage((w * sc).toInt(), (h * sc).toInt(), BufferedImage.TYPE_INT_ARGB); val g = AwtG2(img, sc); d(g, w, h); ImageIO.write(img, "png", File(o, "$name.png")); println("wrote $name") }
     val t = ShareStudio.today(); val place = PlaceStore.current.name

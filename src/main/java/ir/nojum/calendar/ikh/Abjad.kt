@@ -25,7 +25,9 @@ object Abjad {
         for (c in s) {
             if (c in '\u064B'..'\u065F' || c == '\u0670' || c == 'ـ' || c == '\u200C' || c == '\u200F' || c == '\u200E') continue
             if (!includePersianLetters && c in PERSIAN_EXTRA) continue
-            if (kabirMap.containsKey(c)) append(c)
+            // review 5-M8: same letter table as conv.NumberSystems.normalizeAbjad — «ۀ» «ھ» «ہ» are «ه», alef-wasla «ٱ» is «ا» (they were dropped)
+            val m = when (c) { 'ۀ', 'ھ', 'ہ' -> 'ه'; 'ٱ' -> 'ا'; else -> c }
+            if (kabirMap.containsKey(m)) append(m)
         }
     }
 

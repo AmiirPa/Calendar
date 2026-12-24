@@ -21,7 +21,8 @@ object WStyle {
     val SIZES = listOf("کوچک", "معمولی", "بزرگ", "خیلی بزرگ")
     val ALIGNS = listOf("راست", "وسط", "چپ")
     val TAPS = listOf("باز کردن برنامه", "تقویم ماه", "اوقات شرعی", "هیچ")
-    val SWATCHES = intArrayOf(0xFF3446B4.toInt(), 0xFF1E9BE0.toInt(), 0xFF00897B.toInt(), 0xFF2E7D32.toInt(), 0xFFF9A825.toInt(), 0xFFEF6C00.toInt(),
+    val SWATCHES = intArrayOf(M3.Min.ACCENT_L,   // first swatch = the minimal accent (default custom colour)
+        0xFF1E9BE0.toInt(), 0xFF00897B.toInt(), 0xFF2E7D32.toInt(), 0xFFF9A825.toInt(), 0xFFEF6C00.toInt(),
         0xFFC62828.toInt(), 0xFFAD1457.toInt(), 0xFF6A1B9A.toInt(), 0xFF37474F.toInt(), 0xFF000000.toInt(), 0xFFFFFFFF.toInt())
 
     fun bg(s: Settings) = s.kv.bool("widget.bg", true)
@@ -34,16 +35,16 @@ object WStyle {
     fun custom(s: Settings) = s.kv.int("widget.custom", SWATCHES[0])
     fun shape(s: Settings, def: Int = 2) = s.kv.int("widget.shape", def).coerceIn(0, 4)
     fun font(s: Settings) = s.kv.int("widget.font", 0).coerceIn(0, 3)
-    fun glass(s: Settings) = s.kv.int("widget.glass", 1) >= 1
+    /** Minimal: widgets never draw the old glass sheen (the key now only says «no background» when it is 3). */
+    @Suppress("UNUSED_PARAMETER") fun glass(s: Settings) = false
     fun lum(c: Int): Double = C.lum(c or 0xFF000000.toInt())
     /** Light (dark text) or dark (light text) content for this widget. */
     fun isLight(s: Settings, v9: Boolean = false): Boolean = when (colors(s, v9)) {
         0 -> !sysNight; 1 -> true; 2 -> false; 3 -> false; else -> lum(custom(s)) > .45 }
     /** Background base colour (opaque) for the colour mode. */
     fun base(s: Settings, v9: Boolean = false): Int = when (colors(s, v9)) {
-        0 -> if (sysNight) Theme.dynamicPalette?.getOrNull(3)?.let { C.mix(it, 0xFF101218.toInt(), .55f) } ?: 0xFF1B1D2B.toInt()
-             else Theme.dynamicPalette?.getOrNull(1)?.let { C.mix(it, -1, .86f) } ?: 0xFFFFFFFF.toInt()
-        1 -> 0xFFFFFFFF.toInt(); 2 -> 0xFF1B1D2B.toInt(); 3 -> 0xFF3446B4.toInt(); else -> custom(s) or 0xFF000000.toInt() }
+        0 -> if (sysNight) M3.Min.BG_D else M3.Min.BG_L
+        1 -> M3.Min.BG_L; 2 -> M3.Min.BG_D; 3 -> M3.Min.ACCENT_L; else -> custom(s) or 0xFF000000.toInt() }
     /** Corner radii (top-right, top-left, bottom-left, bottom-right) for the shape — RTL-first naming, symmetric where it matters. */
     fun radii(shape: Int, w: Float, h: Float): FloatArray { val m = min(w, h) / 2
         return when (shape) { 0 -> floatArrayOf(4f, 4f, 4f, 4f); 1 -> floatArrayOf(min(30f, m), 8f, min(30f, m), 8f); 2 -> FloatArray(4) { if (sysRadius > 0f) min(sysRadius, m) else 18f }

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..'))
 """Audit assets/places/ir.bin (NJPL v1): records whose Persian name is missing/Latin, and look up given names."""
 import struct, sys, re
-P='/workspace/work/nj/assets/places/ir.bin'
+P=NJ_ROOT + '/assets/places/ir.bin'
 d=open(P,'rb').read()
 assert d[:4]==b'NJPL'
 cnt=struct.unpack_from('<i',d,8)[0]; ns=struct.unpack_from('<i',d,12)[0]

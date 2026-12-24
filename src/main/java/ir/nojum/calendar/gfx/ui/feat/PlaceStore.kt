@@ -14,13 +14,23 @@ private fun abs(x: Float) = kotlin.math.abs(x)
 object PlaceStore {
     data class Cur(val id: Long, val name: String, val sub: String, val lat: Double, val lon: Double, val elev: Double, val tz: String, val countryCode: String = "IR")
 
-    @Volatile private var cur0: Cur = Cur(0, "تهران", "استان تهران", 35.6892, 51.3890, 1190.0, "Asia/Tehran")
+    /** v13.1.5: no built-in place — until the user picks a city the name is empty and the coordinates are NaN ([has] false). */
+    @Volatile private var cur0: Cur = NONE
+    val NONE: Cur get() = Cur(0, "", "", Double.NaN, Double.NaN, 0.0, java.time.ZoneId.systemDefault().id, "")
+    /** True once the user has chosen a city. */
+    val has: Boolean get() { val c = sync(); return c.name.isNotEmpty() && !c.lat.isNaN() && !c.lon.isNaN() }
     /** v8: single source of truth = Settings. If the app shell changed the place (e.g. automatic GPS location), re-sync here. */
+    private fun sync(): Cur { val s = settings ?: Settings.last?.also { init(it) }; val c = cur0
+        if (s != null && (s.placeName != c.name || s.lat.isNaN() != c.lat.isNaN() || abs(s.lat - c.lat) > 1e-4 || abs(s.lon - c.lon) > 1e-4)) { inited = false; init(s) }
+        return cur0 }
+    /** The chosen place; NaN coordinates while none is chosen (reading it then marks the page as location-based, see NoCity). */
     var current: Cur
-        get() { val s = settings ?: Settings.last?.also { init(it) }; val c = cur0
-            if (s != null && (s.placeName != c.name || abs(s.lat - c.lat) > 1e-4 || abs(s.lon - c.lon) > 1e-4)) { inited = false; init(s) }
-            return cur0 }
+        get() { val r = sync(); if (r.lat.isNaN()) ir.nojum.calendar.gfx.ui.NoCity.touched = true; return r }
         private set(v) { cur0 = v }
+    /** The place without marking the page as location-based: for the time zone (device zone while no city) or a country hint. */
+    val peek: Cur get() = sync()
+    /** «به وقت …» label: the city, or «ساعت گوشی» (the device zone) while none is chosen. */
+    val zoneLabel: String get() = if (has) peek.name else "ساعت گوشی"
     private val listeners = ArrayList<(Cur) -> Unit>()
     private var settings: Settings? = null
     private var inited = false
@@ -34,8 +44,8 @@ object PlaceStore {
         settings = s; inited = true
         val kv = s.kv
         FT.override = kv.str("tz.override", "")
-        current = Cur(kv.str("place.id", "0").toLongOrNull() ?: 0L, s.placeName, kv.str("place.sub", if (s.placeName == "تهران") "استان تهران" else ""),
-            s.lat.toDouble(), s.lon.toDouble(), kv.float("place.elev", if (s.placeName == "تهران") 1190f else 0f).toDouble(), kv.str("place.tz", "").ifEmpty { ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id }, kv.str("place.cc", "IR"))
+        current = Cur(kv.str("place.id", "0").toLongOrNull() ?: 0L, s.placeName, kv.str("place.sub", ""),
+            s.lat.toDouble(), s.lon.toDouble(), kv.float("place.elev", 0f).toDouble(), kv.str("place.tz", "").ifEmpty { ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id }, kv.str("place.cc", ""))
     }
 
     fun set(p: Place) = set(Cur(p.id, p.displayName, p.subtitleFa, p.lat, p.lon, (p.elevation ?: 0).toDouble(), p.tz.ifEmpty { java.time.ZoneId.systemDefault().id }, p.countryCode))

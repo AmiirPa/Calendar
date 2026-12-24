@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..'))
 """v12.0.7: marks REQUESTS_MASTER rows finished in this run (status + evidence). Keeps a backup."""
 import csv, shutil, sys, collections
-N='/workspace/work/nj'; P=f'{N}/docs/REQUESTS_MASTER.tsv'; shutil.copy(P, f'{N}/removed_assets/REQUESTS_MASTER.pre1207.tsv')
+N=NJ_ROOT; P=f'{N}/docs/REQUESTS_MASTER.tsv'; shutil.copy(P, f'{N}/removed_assets/REQUESTS_MASTER.pre1207.tsv')
 E={  # id: (new status, evidence)
  'R0710':('DONE','12.0.7 feat9/Pages1206.kt SunMoonCharts «مسیر خورشید در چهار فصل» (Seasons.year + RiseSet.horizontal هر ۱۰ دقیقه)؛ v12shots/v1207/*_smc1.png؛ checker v12shots/v1207/check/'),
  'R0715':('DONE','12.0.7 Pages1206 «سمت خورشید امروز»؛ v12shots/v1207/*_smc2.png'),

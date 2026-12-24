@@ -6,7 +6,7 @@ import kotlin.math.*
 import io.github.cosinekitty.astronomy.Body as AEB
 
 /** v12.1 engine tests against independent references: astronomy-engine (MIT, cosinekitty, compiled from
- *  /workspace/work/ref_nojumi_v3), Meeus worked examples, Vallado SGP4 verification set, JPL Horizons, NASA eclipse pages, IMO 2026 table. */
+ *  a local copy of the reference app), Meeus worked examples, Vallado SGP4 verification set, JPL Horizons, NASA eclipse pages, IMO 2026 table. */
 var fails = 0; var passes = 0
 val log = StringBuilder()
 fun check(name: String, ok: Boolean, msg: String) { if (ok) passes++ else fails++; val l = (if (ok) "PASS " else "FAIL ") + name + " — " + msg; println(l); log.append(l).append('\n') }
@@ -58,7 +58,7 @@ fun main() {
         for (e in my) { val r = searchMaxElongation(b.second, t(e.ms - 20 * 86_400_000L)); w = max(w, abs(r.time.toMillisecondsSince1970() - e.ms) / 3600000.0); we = max(we, abs(r.elongation - e.elongDeg)) }
         check("greatest elongation ${b.first.en}", w < 1.0 && we < 0.02 && my.isNotEmpty(), "${my.size} events, worst |Δt| ${"%.2f".format(w)} h, |Δelong| ${"%.4f".format(we)}°") }
     // 6 minor bodies vs JPL Horizons (astrometric J2000 RA/Dec, 0h UT)
-    val hz = java.io.File("/workspace/work/nj/dl121/horizons_minor.txt").readLines().map { it.split(",").map { s -> s.trim() } }
+    val hz = java.io.File((System.getenv("NJ_ROOT") ?: ".") + "/dl121/horizons_minor.txt").readLines().map { it.split(",").map { s -> s.trim() } }
     val key = mapOf("1" to "Ceres", "136199" to "Eris", "4" to "Vesta", "90377" to "Sedna")
     for (r in hz) { val o = Planets121.MINOR.first { it.key == key[r[0]] }
         val tm = java.time.LocalDate.parse(r[1].substring(0, 11), java.time.format.DateTimeFormatter.ofPattern("yyyy-MMM-dd", java.util.Locale.US)).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
@@ -114,5 +114,5 @@ fun main() {
     val t0 = System.currentTimeMillis(); val evs = Events121.generate(from, from + 31L * 86_400_000L, obs); val dt = System.currentTimeMillis() - t0
     check("event generator (Jan 2026)", evs.any { it.title.contains("بدر") } && evs.any { it.cat == EvCat.METEOR }, "${evs.size} events in ${dt} ms: " + evs.groupBy { it.cat }.map { "${it.key}=${it.value.size}" })
     println("RESULT passes=$passes fails=$fails")
-    java.io.File("/workspace/work/nj/test/v121/ref121_result.txt").writeText(log.toString() + "RESULT passes=$passes fails=$fails\n")
+    java.io.File((System.getenv("NJ_ROOT") ?: ".") + "/test/v121/ref121_result.txt").writeText(log.toString() + "RESULT passes=$passes fails=$fails\n")
 }

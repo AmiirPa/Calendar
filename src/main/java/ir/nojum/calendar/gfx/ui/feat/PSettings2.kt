@@ -23,7 +23,7 @@ object AdhanPage : FPage() {
             ListItem("پیش‌اذان مستقل", "هشدار قبل از اذان حتی وقتی اذان خاموش است", "clock", trailing = Switch(kv.bool("adhan.preAlone", false)) { kv.put("adhan.preAlone", it); changed() }))
         for ((i, p) in ALL.withIndex()) {
             val mm = day.minutes[p]; val adj = kv.int("adhan.adj.${p.name}", 0); val pre = kv.int("adhan.pre.${p.name}", 0)
-            val t = if (mm == null) "—" else (mm + adj).let { Fa.time((it / 60 + 24) % 24, (it % 60 + 60) % 60) }
+            val t = if (mm == null) "—" else Math.floorMod(mm + adj, 1440).let { Fa.time(it / 60, it % 60) }   /* review 3-L6 */
             val items = ArrayList<Node>()
             items += ListItem(p.titleFa, "$t" + (if (pre > 0) " · هشدار ${Fa.d(pre)} دقیقه قبل" else "") + (if (adj != 0) " · تصحیح ${if (adj > 0) "+" else "−"}${Fa.d(kotlin.math.abs(adj))}" else ""), "clock",
                 trailing = Switch(on(p)) { kv.put("adhan.on.${p.name}", it); changed() }, onTap = { open = if (open == i) -1 else i; refresh() })
@@ -114,14 +114,6 @@ object AppearancePage : FPage() {
     override fun content(app: NojumApp): List<Node> {
         this.app = app; val kv = app.s.kv
         val out = ArrayList<Node>()
-        val shape = kv.int("ui.badge", 7)
-        out += FW.card(FW.title("شکل عدد تاریخ", "در بالای صفحه‌ی امروز و تقویم"),
-            Custom(86f) { g, w, h -> for (i in SHAPES.indices) { val cx = w - 26f - i * ((w - 52f) / 7f); DateBadge.draw(g, cx, 34f, 22f, i, Theme.accent, "۲۵"); if (i == shape) g.circle(cx, 72f, 3f, Theme.accent) } }.also { n -> n.onTapAt = { x, _ -> val i = ((n.w - 26f - x) / ((n.w - 52f) / 7f) + .5f).toInt().coerceIn(0, 7); kv.put("ui.badge", i); app.rebuild(); refresh() } },
-            SelChips(SHAPES, shape) { kv.put("ui.badge", it); app.rebuild(); refresh() })
-        out += FW.card(FW.title("شیشه‌ای و مات (Liquid Glass)"),
-            FW.title("شدت شیشه‌ای کارت‌ها"), Slider(kv.float("ui.glass", 1f), 0f, 2f, .1f, format = { FT.num(it.toDouble(), 1) }) { kv.put("ui.glass", it); GlassCard.strength = it; Ui.frame() },
-            FW.title("مات‌شدگی پس‌زمینه"), Slider(kv.float("ui.blur", .2f), 0f, 1f, .05f) { kv.put("ui.blur", it); GlassCard.frost = it; Ui.frame() },
-            FW.note("نمای شیشه‌ای با لایه‌های نور، لبه‌ی درخشان و مات‌شدگی شبیه‌سازی می‌شود و روی همه‌ی گوشی‌ها (حتی بدون تاری سیستمی) کار می‌کند.", 1))
         // v6 fix: a per-widget override (saved by the widget's own config screen) used to win over these global values, so
         // changes here seemed to do nothing. Changing a value here now clears that key's overrides on every widget.
         fun glob(k: String, v: Any) { kv.put(k, v); val suf = "." + k.removePrefix("widget."); for (key in kv.keys()) if (key.startsWith("wcfg.") && key.endsWith(suf)) kv.put(key, null) }
@@ -134,22 +126,20 @@ object AppearancePage : FPage() {
             FW.title("تقویم اصلی (عدد بزرگ)"), wch("widget.cal", listOf("شمسی", "قمری", "میلادی"), app.s.calPrimary),
             wsw("نمایش شمسی", "widget.cal.j", true), wsw("نمایش قمری", "widget.cal.h", true), wsw("نمایش میلادی", "widget.cal.g", true), wsw("تصویر ماه در ویجت تاریخ", "widget.moon", true),
             FW.title("جزئیات"), wch("widget.detail", listOf("کم", "معمولی", "زیاد"), 1),
-            FW.title("رنگ تأکید"), wch("widget.tint", listOf("رنگ تم", "طلایی", "فیروزه‌ای", "صورتی", "سفید"), 0),
             FW.title("شفافیت پس‌زمینه"), Slider(kv.int("widget.alpha", 78).toFloat(), 0f, 100f, 5f, format = { Fa.d(it.toInt()) + "٪" }) { glob("widget.alpha", it.toInt()); push() },
             FW.title("گردی گوشه‌ها"), Slider(kv.int("widget.radius", 28).toFloat(), 0f, 40f, 2f, format = { Fa.d(it.toInt()) }) { glob("widget.radius", it.toInt()); push() },
-            FW.title("سبک"), wch("widget.glass", listOf("ساده", "شیشه‌ای", "شیشه‌ای درخشان", "بدون پس‌زمینه"), 1),
+            FW.title("پس‌زمینه"), SelChips(listOf("کارت ساده", "بدون پس‌زمینه"), if (kv.int("widget.glass", 0) == 3) 1 else 0, Theme.accent, 12.5f) { glob("widget.glass", if (it == 1) 3 else 0); app.host.action("widgets"); refresh() },
             FW.note("ویجت‌ها در اندازه‌ی واقعی صفحه رسم می‌شوند تا متن تیز بماند. برای تنظیم جدا برای هر ویجت، ویجت را نگه دارید و «تنظیمات ویجت» را بزنید.", 1),
             FW.pills(listOf("اعمال روی ویجت‌ها" to { app.host.action("widgets"); app.toast("ویجت‌ها به‌روز شدند") }, "حذف تنظیمات جداگانه‌ی ویجت‌ها" to { for (key in kv.keys()) if (key.startsWith("wcfg.")) kv.put(key, null); app.host.action("widgets"); app.toast("همه‌ی ویجت‌ها از این تنظیمات پیروی می‌کنند") })))
         fun hsw(t: String, k: String, def: Boolean) = ListItem(t, null, "eye", trailing = Switch(kv.bool(k, def)) { kv.put(k, it); Ui.frame() })
-        out += FW.card(FW.title("صفحه‌ی اول", "آسمان زنده و انیمیشن‌ها"),
-            hsw("خطوط و نام صورت‌های فلکی در آسمان زنده", "home.sky.lines", true), hsw("ابرهای متحرک", "home.sky.clouds", true), hsw("شهاب‌ها", "home.sky.meteor", true),
-            FW.title("شدت انیمیشن‌ها"), Slider(app.s.animIntensity, 0f, 2f, .1f, format = { FT.num(it.toDouble(), 1) }) { app.s.animIntensity = it; Theme.animIntensity = it; Ui.frame() },
+        out += FW.card(FW.title("صفحه‌ی اول", "آسمان زنده"),
+            hsw("خطوط و نام صورت‌های فلکی در آسمان زنده", "home.sky.lines", true),   // review 3-L5: the «شهاب‌ها» switch removed (sky meteors are disabled: not real data)
             FW.note("ترتیب و نمایش کارت‌های صفحه‌ی اول از «تنظیمات › صفحه‌ی امروز» تغییر می‌کند.", 1))
         out += FW.card(FW.title("آیکون برنامه"), SelChips(listOf("هماهنگ با حالت روشن/تیره‌ی گوشی", "پویا: روز و شب", "همیشه روشن", "عدد روز امروز (پویا)"), kv.int("icon.mode", 0)) { kv.put("icon.mode", it); app.host.action("iconMode"); app.host.rescheduleAlerts(); refresh() },
             SelChips(listOf("روز شمسی", "روز قمری", "روز میلادی"), kv.int("icon.dayCal", 0), Theme.accent2) { kv.put("icon.dayCal", it); app.host.action("iconMode") },
             SelChips(listOf("کلاسیک", "اسطرلاب شب، ارقام فارسی", "اسطرلاب روز، ارقام فارسی", "اسطرلاب شب، ارقام لاتین"), kv.int("icon.dayStyle", 0), Theme.accent2) { kv.put("icon.dayStyle", it); app.host.action("iconMode"); refresh() },
             FW.note("سبک آیکون عدد روز. در اندروید ۱۳ به بالا با روشن کردن «آیکون‌های تم‌دار» در تنظیمات صفحه‌ی اصلی، رنگ آیکون از رنگ‌های والپیپر (رنگ پویا) گرفته می‌شود."),
-            FW.note("حالت «عدد روز» آیکون برنامه را هر نیمه‌شب با عدد امروز (۱ تا ۳۱) عوض می‌کند. در حالت پویا آیکون هنگام طلوع و غروب خورشید عوض می‌شود. برخی لانچرها چند ثانیه طول می‌کشد تا آیکون تازه را نشان دهند.", 1))
+            FW.note("حالت «عدد روز» آیکون برنامه را هر نیمه‌شب با عدد امروز (۱ تا ۳۱) عوض می‌کند. در حالت پویا آیکون هنگام طلوع و غروب خورشید عوض می‌شود. برخی لانچرها چند ثانیه طول می‌کشد تا آیکون تازه را نشان دهند. هشدار: بعضی لانچرها (از جمله Pixel و Launcher3) با هر تعویض، میان‌بر برنامه را از صفحه‌ی اصلی برمی‌دارند؛ اگر چنین شد، از کشوی برنامه‌ها دوباره اضافه کنید یا یکی از دو حالت ثابت را انتخاب کنید.", 1))   /* review 1-M6 */
         out += FW.card(ListItem("نام کشورها روی کره‌ی زمین", "نقشه‌ی فارسی روی زمین سه‌بعدی", "globe", trailing = Switch(kv.bool("earth.labels", true)) { kv.put("earth.labels", it); ir.nojum.calendar.gfx.data.EarthTex.labels = it }))
         return out
     }

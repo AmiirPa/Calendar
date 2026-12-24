@@ -121,15 +121,8 @@ object NotifFontGate {
         for (ty in NotifTypes.TYPES) { val g = LRec(AwtG2(BufferedImage(720, 120, BufferedImage.TYPE_INT_ARGB), 2f))
             Notif13.paintAlertCollapsed(g, 300f, "ساعت تیر · خنثی  •  06:00", "از 06:00 تا 07:12 · 2 آذر 1405", 0, 1f, 1, -1, -1, ty.accent)
             for ((s, l, r) in g.ls) ok(kotlin.math.abs((l + r) / 2 - 150f) <= 2f, "#111 alert ${ty.id} centre «${s.take(24)}» centre ${(l + r) / 2} vs 150") }
-        // ---- v12.0.17 #113: home «اختیارات» tile — no text crosses the ring (short verdict) or the card content width, for every verdict
-        for (v in listOf("سعد", "نحس", "ممتزج", "سعد (خوش‌یمن)", "نحس (بدیمن)", "ممتزج (خنثی)", "سعد بزرگ (بسیار خوش‌یمن)", "نحس بزرگ (بسیار بدیمن)", "نحس اصغر (بدیمن)"))
-            for (w in listOf(130f, 150f, 170f)) {
-                val g = AwtG2(BufferedImage(400, 400, BufferedImage.TYPE_INT_ARGB), 2f)
-                val ls = TodayScreen.ikhLines(g, w, 176f, v, "ساعت مشتری · $v (بسیار خوش‌یمن)")
-                for ((k, l) in ls.withIndex()) { val tw = g.textWidth(l.s, l.size, l.wt)
-                    if (k == 0) ok(tw <= (TodayScreen.IKH_R - 4f) * 2f + .5f && !l.s.contains("("), "#113 verdict «${l.s}» ${tw}dp wider than ring inner ${(TodayScreen.IKH_R - 4f) * 2f} (w=$w)")
-                    else ok(tw <= w - 4f + .5f && l.y + l.size / 2 <= 176f, "#113 line «${l.s}» ${tw}dp crosses card (w=$w)")
-                    if (k == 1 && v.contains("(")) ok(l.y - l.size / 2 >= 72f + TodayScreen.IKH_R, "#113 paren line overlaps ring") } }
+        // (v12.0.17 #113 checked the ring tile of the old astral home «TodayScreen»; that design was removed in the minimal pass —
+        //  the same values are on the minimal home as plain text rows, covered by the v10 overlap gate)
         // default notification font must be the app font
         ok(NotifTypes.font(MemKV(), "hour") == 0 && Notif13.cfg(MemKV()).font == 0, "default notification font is not 0 («فونت برنامه»)")
         ok(Notif13.FONTS[0] == "فونت برنامه", "font option 0 is not labelled «فونت برنامه»: ${Notif13.FONTS[0]}")

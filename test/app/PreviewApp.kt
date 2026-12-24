@@ -11,7 +11,7 @@ import javax.imageio.ImageIO
 object PreviewApp {
     class Host(override val settings: Settings) : UiHost { override fun toast(s: String) { println("toast: $s") }; override fun openScene(id: String) { println("scene $id") } }
     @JvmStatic fun main(args: Array<String>) {
-        val out = File(args.getOrElse(0) { "/workspace/work/nj/test/app/out" }); out.mkdirs()
+        val out = File(args.getOrElse(0) { (System.getenv("NJ_ROOT") ?: ".") + "/test/app/out" }); out.mkdirs()
         if (System.getProperty("placeholder") == null) { Real.install(); Real.warmUp() }
         val pxW = 1080; val pxH = 2340; val sc = pxW / 412f
         val host = Host(Settings(MemKV())); Ui.host = host

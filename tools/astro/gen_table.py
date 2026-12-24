@@ -1,10 +1,11 @@
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 """Assemble assets/astro/scorpio_table.bin from tools/astro/out/sc_*.tsv (output of GenScorpio = MoonInScorpio.intervalsExact).
 Format (see ScorpioTable in MoonInScorpio.kt): b"NJSC", i32 version=1, i64 coverFrom, i64 coverTo, then per mode (0 SIGN, 1 CONSTELLATION)
 i32 n + n x (i64 start, i64 end), little-endian, sorted by start."""
 import glob, struct, datetime, os, sys
-OUT = '/workspace/work/nj/assets/astro/scorpio_table.bin'
+OUT = NJ_ROOT + '/assets/astro/scorpio_table.bin'
 ms = lambda y: int(datetime.datetime(y, 1, 1, tzinfo=datetime.timezone.utc).timestamp() * 1000)
-files = sorted(glob.glob('/workspace/work/nj/tools/astro/out/sc_*.tsv'))
+files = sorted(glob.glob(NJ_ROOT + '/tools/astro/out/sc_*.tsv'))
 years = sorted(int(os.path.basename(f)[3:7]) for f in files)
 # coverage must be contiguous: chunks are [y, y+20) except the last [2121, 2123)
 exp = list(range(1921, 2122, 20))

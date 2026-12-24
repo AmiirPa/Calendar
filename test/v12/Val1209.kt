@@ -6,7 +6,7 @@ import ir.nojum.calendar.gfx.ui.feat9.Calc1209
 /** v12.0.9: prints Calc1209 results (UTC ms) for tools12/val1209.py (astronomy-engine + NASA comparison). Tehran observer. */
 fun main() {
     val o = Observer(35.6892, 51.389, 1190.0)
-    val dump = java.io.File("/workspace/work/nj/docs/astro_val_1209_stars.tsv").printWriter()
+    val dump = java.io.File((System.getenv("NJ_ROOT") ?: ".") + "/docs/astro_val_1209_stars.tsv").printWriter()
     for (s in Calc1209.zodiacStars() + listOf(StarCatalog.byHip(32349)!!, StarCatalog.byHip(91262)!!)) dump.println("${Calc1209.starLabel(s)}\t${s.hip}\t${s.raDeg}\t${s.decDeg}\t${s.pmRaMasYr}\t${s.pmDecMasYr}")
     dump.close()
     val from = 1795132800000L // 2026-11-21 00:00 UTC

@@ -12,7 +12,6 @@ class CountG2(override val width: Float, override val height: Float) : G2 {
     override fun gradRRect(x: Float, y: Float, w: Float, h: Float, r: Float, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray, stops: FloatArray?) = n("gradient")
     override fun gradStrokeRRect(x: Float, y: Float, w: Float, h: Float, r: Float, sw: Float, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray) = n("gradient")
     override fun radial(cx: Float, cy: Float, r: Float, colors: IntArray, stops: FloatArray?) = n("radial")
-    override fun shadowRRect(x: Float, y: Float, w: Float, h: Float, r: Float, blur: Float, color: Int, dy: Float) = n("shadow")
     override fun circle(cx: Float, cy: Float, r: Float, color: Int) = n("circle")
     override fun strokeCircle(cx: Float, cy: Float, r: Float, sw: Float, color: Int) = n("stroke")
     override fun strokeArc(cx: Float, cy: Float, r: Float, startDeg: Float, sweepDeg: Float, sw: Float, color: Int, round: Boolean) = n("stroke")
@@ -21,7 +20,6 @@ class CountG2(override val width: Float, override val height: Float) : G2 {
     override fun strokePath(p: Path2, sw: Float, color: Int) = n("path")
     override fun text(s: String, x: Float, y: Float, size: Float, color: Int, align: Int, weight: Int) = n("text")
     override fun textWidth(s: String, size: Float, weight: Int): Float = s.length * size * .52f
-    override fun glowText(s: String, x: Float, y: Float, size: Float, color: Int, glow: Int, radius: Float, align: Int, weight: Int) = n("glowText")
     override fun image(asset: String, x: Float, y: Float, w: Float, h: Float, alpha: Float, circle: Boolean) = n("image")
     override fun planet(asset: String, cx: Float, cy: Float, r: Float, lightDeg: Float, phase: Float, rotDeg: Float) = n("planet")
     override fun cached(key: String, x: Float, y: Float, w: Float, h: Float, draw: (G2) -> Unit) { if (layers.add(key)) { n("layerRaster"); draw(this) } else n("layerBlit") }
@@ -43,7 +41,6 @@ fun main(args: Array<String>) {
     val kv = MemKV(); args.drop(1).forEach { a -> val (k, v) = a.split('='); if (v == "true" || v == "false") kv.put(k, v.toBoolean()) else kv.put(k, v.toIntOrNull() ?: v.toFloatOrNull() ?: v) }
     val t0 = System.nanoTime()
     val host = Host(Settings(kv)); Ui.host = host; Settings.primary = host.settings
-    SeasonFx.external = false
     val app = NojumApp(host)
     val g0 = CountG2(412f, 892f); Measure.g = g0
     app.layout(412f, 892f, 30f, 18f)
@@ -87,7 +84,7 @@ fun main(args: Array<String>) {
         Ui.needFrame = false; Ui.needAmbient = false; Ui.needSecond = false; try { npSet?.invoke(null, false); nmSet?.invoke(null, false) } catch (_: Throwable) {}
         if (idle > 20_000L && ambOnly) late++; if (ambOnly && lastF > 0L) minGap = minOf(minGap, t - lastF); lastF = t
         val g = CountG2(412f, 892f); Measure.g = g
-        val a = System.nanoTime(); app.draw(g); val fns = System.nanoTime() - a; if (fns > maxFrameNs) maxFrameNs = fns; if (fns > 16_000_000L) slowFrames++; if (fadeHost && !SeasonFx.external) SeasonFx.target = if (Ui.reduceMotion || t - Ui.lastTouch > 20_000L) 0f else 1f; drawNs += System.nanoTime() - a
+        val a = System.nanoTime(); app.draw(g); val fns = System.nanoTime() - a; if (fns > maxFrameNs) maxFrameNs = fns; if (fns > 16_000_000L) slowFrames++; drawNs += System.nanoTime() - a
         frames++; ops += g.ops; if (System.getProperty("seq") != null) print("${t}:${g.ops} "); for ((k, v) in g.c) tot[k] = (tot[k] ?: 0) + v
     }
     // scroll scenario: a 700 dp drag-fling on the home screen, then 3 s of settling

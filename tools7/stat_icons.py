@@ -1,13 +1,14 @@
 # Generates status-bar small icons ic_stat_{fa,en}_{1..31} (+ ring variants ic_statr_*) as VectorDrawables from Vazirmatn Black outlines.
 # Monochrome white on transparent: the system tints them; works in the status bar, the shade and on AOD.
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..'))
 from fontTools.ttLib import TTFont
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.boundsPen import BoundsPen
 import os
-F='/workspace/work/nj/assets/fonts/Vazirmatn-Black.ttf'
+F=NJ_ROOT + '/assets/fonts/Vazirmatn-Black.ttf'
 f=TTFont(F); gs=f.getGlyphSet(); cmap=f.getBestCmap()
-OUT='/workspace/work/nj/res/drawable'; os.makedirs(OUT,exist_ok=True)
+OUT=NJ_ROOT + '/res/drawable'; os.makedirs(OUT,exist_ok=True)
 FA='۰۱۲۳۴۵۶۷۸۹'
 def outline(text, box, cx, cy, maxh, maxw):
     names=[cmap[ord(ch)] for ch in text]
@@ -41,7 +42,7 @@ print('ok')
 # v8: filled-circle (digits cut out), filled squircle, and lighter weights (Bold / Medium) for the number-only icon
 circ='M12,0.8A11.2,11.2 0 1,1 11.99,0.8Z '
 sq='M7,1H17A6,6 0 0 1 23,7V17A6,6 0 0 1 17,23H7A6,6 0 0 1 1,17V7A6,6 0 0 1 7,1Z '
-FB=TTFont('/workspace/work/nj/assets/fonts/Vazirmatn-Bold.ttf'); FM=TTFont('/workspace/work/nj/assets/fonts/Vazirmatn-Regular.ttf')
+FB=TTFont(NJ_ROOT + '/assets/fonts/Vazirmatn-Bold.ttf'); FM=TTFont(NJ_ROOT + '/assets/fonts/Vazirmatn-Regular.ttf')
 def withfont(ft, fn):
     global gs, cmap
     o=(gs,cmap); gs=ft.getGlyphSet(); cmap=ft.getBestCmap()

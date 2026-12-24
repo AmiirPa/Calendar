@@ -96,7 +96,7 @@ object Notif13 {
             " • " + Fa.d((t.moonIllum * 100).toInt().coerceIn(0, 100)) + "٪ روشن") else ""
         if (c.occasion) t.occasions.filter { it.kind != 3 }.take(3).forEach { lines += DateFmt.digits((if (it.holiday) "تعطیل: " else "") + it.title) to (it.holiday && c.holidayRed) }
         if (c.personal && personal.isNotEmpty()) lines += DateFmt.digits(personal) to false
-        if (c.sun) lines += DateFmt.digits("طلوع ${hm(t.sunrise)} • ظهر ${hm(t.noon)} • غروب ${hm(t.sunset)}") to false
+        if (c.sun && t.noon >= 0) lines += DateFmt.digits("طلوع ${hm(t.sunrise)} • ظهر ${hm(t.noon)} • غروب ${hm(t.sunset)}") to false
         return Model(day, title, sub, t.isHolidayToday && c.holidayRed, vs, ps, next, nextLine, tgt?.third ?: 0L, lines, moon)
     }
     /** Clock time of [ms] in the app zone. */
@@ -144,7 +144,7 @@ object Notif13 {
     fun wB(font: Int) = when (font) { 1 -> 14; 2 -> 16; else -> 1 }   // #103: 0 = app font (FontManager faces, live), not fixed Vazirmatn 13
     fun wR(font: Int) = when (font) { 1 -> 11; 2 -> 15; else -> 0 }
     /** Size in dp, neutralising the in-app «font.scale» that G2 backends apply (notifications follow the phone, not the app). */
-    private fun sz(v: Float) = v / Theme.fontScale.coerceAtLeast(.5f)
+    private fun sz(v: Float) = v / Theme.ts(1f).coerceAtLeast(.5f)
 
     /** Fits [s] in [maxW]: shrink ≥ 82 %, then drop trailing «•» clauses, then cut at a word + «…». Returns (text, size). */
     fun fit(g: G2, s0: String, maxW: Float, size: Float, w: Int): Pair<String, Float> {
@@ -259,7 +259,9 @@ object Notif13 {
     }
 
     /** In-app preview: a phone-like card (header row like the system's, then the body) — the same painters the phone posts. */
-    fun preview(g: G2, w: Float, c: Cfg, m: Model, p: Pal, expanded: Boolean, draw: Boolean = true): Float {
+    /** In-app previews of a notification keep factor 1 (as posted), like widgets ([Rs.raw]). */
+    fun preview(g: G2, w: Float, c: Cfg, m: Model, p: Pal, expanded: Boolean, draw: Boolean = true): Float = Rs.raw { preview0(g, w, c, m, p, expanded, draw) }
+    private fun preview0(g: G2, w: Float, c: Cfg, m: Model, p: Pal, expanded: Boolean, draw: Boolean): Float {
         val pad = 16f; val inner = w - pad * 2; val head = 26f
         val body = if (expanded) paintExpanded(g, inner, c, m, p, false) else paintCollapsed(g, inner - 34f, c, m, p, false)
         val h = head + body + 14f

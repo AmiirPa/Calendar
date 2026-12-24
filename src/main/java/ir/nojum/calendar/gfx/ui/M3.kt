@@ -103,76 +103,101 @@ object M3 {
         const val DISABLED = .38f; const val DISABLED_CONTAINER = .12f
         fun layer(base: Int, on: Int, a: Float) = C.mix(base, on or 0xFF000000.toInt(), a.coerceIn(0f, 1f)) }
 
-    /** One M3 tonal palette (hue + chroma); tones are cached. */
+    /** One tonal palette (hue + chroma); tones are cached. */
     class Tonal(val hue: Double, val chroma: Double) {
         private val cache = HashMap<Int, Int>()
         fun t(tone: Int): Int = synchronized(cache) { cache.getOrPut(tone) { lch(tone.toDouble(), chroma, hue) } }
     }
 
-    /** Every M3 colour role of one scheme. White is written as [Theme.ON_WHITE] so the light colour adapter never re-inks it. */
-    class Scheme(val dark: Boolean, val p: Tonal, val s: Tonal, val t: Tonal, val n: Tonal, val nv: Tonal, val e: Tonal, val hc: Boolean = false) {
-        private fun w(c: Int) = if (c == -1) Theme.ON_WHITE else c
-        private fun tone(pl: Tonal, light: Int, dk: Int) = w(pl.t(if (dark) dk else light))
-        val primary = tone(p, 40, 80); val onPrimary = tone(p, 100, 20); val primaryContainer = tone(p, 90, 30); val onPrimaryContainer = tone(p, 10, 90)
-        val secondary = tone(s, 40, 80); val onSecondary = tone(s, 100, 20); val secondaryContainer = tone(s, 90, 30); val onSecondaryContainer = tone(s, 10, 90)
-        val tertiary = tone(t, 40, 80); val onTertiary = tone(t, 100, 20); val tertiaryContainer = tone(t, 90, 30); val onTertiaryContainer = tone(t, 10, 90)
-        val error = tone(e, 40, 80); val onError = tone(e, 100, 20); val errorContainer = tone(e, 90, 30); val onErrorContainer = tone(e, 10, 90)
-        val surface = tone(n, 98, 6); val surfaceDim = tone(n, 87, 6); val surfaceBright = tone(n, 98, 24)
-        val surfaceContainerLowest = tone(n, 100, 4); val surfaceContainerLow = tone(n, 96, 10); val surfaceContainer = tone(n, 94, 12)
-        val surfaceContainerHigh = tone(n, 92, 17); val surfaceContainerHighest = tone(n, 90, 22)
-        // v13.1.2 «کنتراست بالا» (ui.hiContrast): secondary text = primary text (≥ 7:1), outlines and hairlines one step stronger
-        val onSurface = tone(n, if (hc) 0 else 10, if (hc) 100 else 90); val onSurfaceVariant = if (hc) onSurface else tone(nv, 30, 80)
-        val outline = if (hc) tone(nv, 30, 80) else tone(nv, 50, 60); val outlineVariant = if (hc) tone(nv, 50, 60) else tone(nv, 80, 30)
-        val inverseSurface = tone(n, 20, 90); val inverseOnSurface = tone(n, 95, 20); val inversePrimary = tone(p, 80, 40)
+    /**
+     * Minimal design tokens (the only look of the app since the minimal pass): one neutral grey ramp, ONE accent (ink blue), the
+     * holiday red (meaning, not decoration), plus three data colours (success green, sun amber) that only mark data. Every M3 role
+     * name the screens read is kept and mapped onto these tokens, so no screen needs to know there is a single palette.
+     * Light: near-white page, near-black text. Dark: near-black page, near-white text. Surfaces are flat and soft: a "card" is the
+     * tonal container one grey step from the page, 20 dp corners, no outline or shadow; chips, inputs and segmented tracks step once more.
+     */
+    object Min {
+        // neutral ramp (light, dark)
+        const val BG_L = 0xFFFAFAFA.toInt(); const val BG_D = 0xFF121212.toInt()
+        const val C1_L = 0xFFF4F4F4.toInt(); const val C1_D = 0xFF1A1A1A.toInt()     // container low
+        const val C2_L = 0xFFEFEFEF.toInt(); const val C2_D = 0xFF1F1F1F.toInt()     // container
+        const val C3_L = 0xFFEAEAEA.toInt(); const val C3_D = 0xFF252525.toInt()     // container high
+        const val C4_L = 0xFFE3E3E3.toInt(); const val C4_D = 0xFF2C2C2C.toInt()     // container highest
+        const val INK_L = 0xFF141414.toInt(); const val INK_D = 0xFFEDEDED.toInt()   // primary text
+        const val INK2_L = 0xFF545454.toInt(); const val INK2_D = 0xFFADADAD.toInt() // secondary text
+        const val INK3_L = 0xFF616161.toInt(); const val INK3_D = 0xFF9A9A9A.toInt() // captions (≥ 4.5:1 on every container)
+        const val LINE_L = 0xFFE2E2E2.toInt(); const val LINE_D = 0xFF2C2C2C.toInt() // hairline
+        const val OUTLINE_L = 0xFF7E7E7E.toInt(); const val OUTLINE_D = 0xFF7A7A7A.toInt() // control outline (≥ 3:1)
+        // the one accent
+        const val ACCENT_L = 0xFF2A55C8.toInt(); const val ACCENT_D = 0xFF9DB5FF.toInt()
+        const val ON_ACCENT_D = 0xFF0E1A3A.toInt()
+        const val TINT_L = 0xFFD9E2F8.toInt(); const val TINT_D = 0xFF26355C.toInt()   // soft accent tint (selection, today, active pill) — visible on the tonal cards
+        const val ON_TINT_L = 0xFF1A3A8F.toInt(); const val ON_TINT_D = 0xFFDCE5FF.toInt()
+        // meaning colours
+        const val RED_L = 0xFFB71C1C.toInt(); const val RED_D = 0xFFFF8A80.toInt()
+        const val RED_C_L = 0xFFFDECEA.toInt(); const val RED_C_D = 0xFF4A1512.toInt()
+        const val ON_RED_C_L = 0xFF8C1D18.toInt(); const val ON_RED_C_D = 0xFFFFDAD6.toInt()
+        const val GREEN_L = 0xFF2E7D32.toInt(); const val GREEN_D = 0xFF81C784.toInt()
+        const val SUN_L = 0xFFA15C00.toInt(); const val SUN_D = 0xFFF2B866.toInt()
+        const val SUN_C_L = 0xFFFFF1DC.toInt(); const val SUN_C_D = 0xFF3A2A12.toInt()
+        // «سبک منوی پایین» glass looks (BottomNav 4–7): tint of the frosted bar (drawn translucent over a real blur, near-opaque
+        // without one) and the warm look's own secondary ink; minimal_gate checks the inks on these tints composited over the page
+        const val GLASS_L = 0xFFF1F2F5.toInt(); const val GLASS_D = 0xFF202124.toInt()
+        const val WARM_L = 0xFFF5EBDD.toInt(); const val WARM_D = 0xFF2B2520.toInt()
+        const val WARM_INK_L = 0xFF5A4E42.toInt(); const val WARM_INK_D = 0xFFC9BBAA.toInt()
+    }
+
+    /** Every colour role of one scheme, mapped onto [Min]. White is written as [Theme.ON_WHITE] so the light colour adapter never
+     *  re-inks it. [hc] = «کنتراست بالا»: secondary text = primary text, hairlines and outlines one step stronger. */
+    class Scheme(val dark: Boolean, val hc: Boolean = false) {
+        private fun v(l: Int, d: Int) = if (dark) d else l
+        private val white = Theme.ON_WHITE
+        val primary = v(Min.ACCENT_L, Min.ACCENT_D); val onPrimary = v(white, Min.ON_ACCENT_D)
+        val primaryContainer = v(Min.TINT_L, Min.TINT_D); val onPrimaryContainer = v(Min.ON_TINT_L, Min.ON_TINT_D)
+        val secondary = v(Min.INK2_L, Min.INK2_D); val onSecondary = v(white, Min.BG_D)
+        val secondaryContainer = primaryContainer; val onSecondaryContainer = onPrimaryContainer
+        // one accent: tertiary is the accent too
+        val tertiary = primary; val onTertiary = onPrimary; val tertiaryContainer = primaryContainer; val onTertiaryContainer = onPrimaryContainer
+        val error = v(Min.RED_L, Min.RED_D); val onError = v(white, 0xFF3B0A08.toInt()); val errorContainer = v(Min.RED_C_L, Min.RED_C_D); val onErrorContainer = v(Min.ON_RED_C_L, Min.ON_RED_C_D)
+        val surface = v(Min.BG_L, Min.BG_D); val surfaceDim = v(Min.C3_L, Min.BG_D); val surfaceBright = v(Min.BG_L, Min.C3_D)
+        val surfaceContainerLowest = surface; val surfaceContainerLow = v(Min.C1_L, Min.C1_D); val surfaceContainer = v(Min.C2_L, Min.C2_D)
+        val surfaceContainerHigh = v(Min.C3_L, Min.C3_D); val surfaceContainerHighest = v(Min.C4_L, Min.C4_D)
+        val onSurface = if (hc) v(0xFF000000.toInt(), white) else v(Min.INK_L, Min.INK_D)
+        val onSurfaceVariant = if (hc) onSurface else v(Min.INK2_L, Min.INK2_D)
+        val outline = if (hc) v(Min.INK2_L, Min.INK2_D) else v(Min.OUTLINE_L, Min.OUTLINE_D)
+        val outlineVariant = if (hc) v(Min.OUTLINE_L, Min.OUTLINE_D) else v(Min.LINE_L, Min.LINE_D)
+        /** Caption tone (Theme.TEXT3). */
+        val caption = if (hc) onSurfaceVariant else v(Min.INK3_L, Min.INK3_D)
+        val inverseSurface = v(0xFF2A2A2A.toInt(), 0xFFE6E6E6.toInt()); val inverseOnSurface = v(0xFFF2F2F2.toInt(), 0xFF1E1E1E.toInt()); val inversePrimary = v(Min.ACCENT_D, Min.ACCENT_L)
         val scrim = 0xFF000000.toInt(); val shadow = 0xFF000000.toInt()
         val surfaceVariant = surfaceContainerHighest; val surfaceTint = primary
-        val secondaryFixed = w(s.t(90)); val secondaryFixedDim = s.t(80); val onSecondaryFixed = s.t(10); val onSecondaryFixedVariant = s.t(30)
-        val onPrimaryFixedVariant = p.t(30); val onTertiaryFixedVariant = t.t(30)
-        /** Fixed accents (same in light and dark) for the sun / gold details. */
-        val primaryFixed = w(p.t(90)); val primaryFixedDim = p.t(80); val onPrimaryFixed = p.t(10)
-        val tertiaryFixed = w(t.t(90)); val tertiaryFixedDim = t.t(80); val onTertiaryFixed = t.t(10)
-        /** App backdrop (bento: tiles on a slightly darker field) and tile colour. */
-        val background = if (dark) n.t(6) else w(n.t(94))
-        val tile = if (dark) n.t(17) else w(n.t(100))
-        val tileHigh = if (dark) n.t(22) else w(n.t(96))
-        /** Holiday / Friday red that stays AA on [tile] and [surface] (error palette). */
-        val holiday = tone(e, 40, 80)
-        /** Extended roles (custom colours harmonised as M3 does: own HCT hue, tone 40 / 80 like primary). */
-        val success = if (dark) hct(150.0, 40.0, 80.0) else hct(150.0, 48.0, 40.0)
-        val sun = if (dark) hct(70.0, 56.0, 80.0) else hct(60.0, 60.0, 50.0)
-        val sunContainer = if (dark) hct(70.0, 40.0, 30.0) else w(hct(75.0, 40.0, 90.0))
-        val sunGlow = 0xFFFFA726.toInt()
+        val primaryFixed = Min.TINT_L; val primaryFixedDim = 0xFFC9D6F8.toInt(); val onPrimaryFixed = Min.ON_ACCENT_D
+        val secondaryFixed = primaryFixed; val secondaryFixedDim = primaryFixedDim; val onSecondaryFixed = onPrimaryFixed; val onSecondaryFixedVariant = Min.ON_TINT_L
+        val onPrimaryFixedVariant = Min.ON_TINT_L; val onTertiaryFixedVariant = Min.ON_TINT_L
+        val tertiaryFixed = primaryFixed; val tertiaryFixedDim = primaryFixedDim; val onTertiaryFixed = onPrimaryFixed
+        /** Page colour and the (flat) card colour — the same tone: cards are separated by a hairline and whitespace, not by a fill. */
+        val background = surface
+        val tile = surfaceContainer          // modern minimal: cards are a soft tonal surface one step from the page (no outline)
+        val tileHigh = surfaceContainerHigh
+        /** Holiday / Friday red (AA on every surface). */
+        val holiday = error
+        /** Data colours: success (green), the Sun (amber). Never decoration. */
+        val success = v(Min.GREEN_L, Min.GREEN_D)
+        val sun = v(Min.SUN_L, Min.SUN_D)
+        val sunContainer = v(Min.SUN_C_L, Min.SUN_C_D)
+        val sunGlow = sun
     }
 
     // ------------------------------------------------------------------ scheme selection
-    /** Fallback seed (no wallpaper colour): a calm night-sky blue; tertiary is a warm amber for sun / gold details. */
-    const val SEED = 0xFF2B5BE0.toInt()
-    const val SEED_TERTIARY = 0xFFC88A2E.toInt()
-    /** Wallpaper seeds from the Android host (accent1, accent2, accent3, neutral1, neutral2 at tone 500), or null. */
-    @Volatile @JvmStatic var wallpaper: IntArray? = null
-    /** User-picked seed from the theme studio (0 = none). */
-    @Volatile @JvmStatic var userSeed = 0
-    private var cacheKey = ""; private var cacheLight: Scheme? = null; private var cacheDark: Scheme? = null
-
-    private fun build(dark: Boolean): Scheme {
-        val wp = if (Theme.useDynamic) wallpaper else null
-        val seed = if (userSeed != 0) userSeed else wp?.getOrNull(0) ?: SEED
-        val (h, c) = hueChroma(seed).let { it[0] to it[1] }
-        val pc = max(c, 48.0).coerceAtMost(72.0)   // expressive: livelier primary than tonal-spot's 36
-        val p = Tonal(h, pc)
-        val s = if (wp != null && userSeed == 0) hueChroma(wp[1]).let { Tonal(it[0], it[1].coerceIn(12.0, 24.0)) } else Tonal(h, 20.0)
-        val t = if (wp != null && userSeed == 0) hueChroma(wp[2]).let { Tonal(it[0], max(it[1], 26.0).coerceAtMost(48.0)) } else hueChroma(SEED_TERTIARY).let { Tonal(it[0], 44.0) }
-        val n = Tonal(h, if (wp != null) 6.0 else 4.0); val nv = Tonal(h, if (wp != null) 10.0 else 8.0)
-        val e = Tonal(25.0, 84.0)
-        return Scheme(dark, p, s, t, n, nv, e, Theme.hiContrast)
+    private class Cache(val hc: Boolean, val light: Scheme, val dark: Scheme)
+    @Volatile private var cache: Cache? = null
+    private fun current(): Cache {
+        cache?.let { if (it.hc == Theme.hiContrast) return it }
+        synchronized(this) { cache?.let { if (it.hc == Theme.hiContrast) return it }
+            val k = Cache(Theme.hiContrast, Scheme(false, Theme.hiContrast), Scheme(true, Theme.hiContrast)); cache = k; return k }
     }
-    /** The active scheme (follows Theme.light and the dynamic-colour switch). */
-    val c: Scheme get() {
-        val key = "${Theme.useDynamic}|${wallpaper?.contentHashCode()}|$userSeed|${Theme.hiContrast}"
-        if (key != cacheKey) { synchronized(this) { cacheLight = build(false); cacheDark = build(true); cacheKey = key } }
-        return if (Theme.light) cacheLight!! else cacheDark!!
-    }
-    fun scheme(light: Boolean): Scheme { c; return if (light) cacheLight!! else cacheDark!! }
+    val c: Scheme get() { val k = current(); return if (Theme.light) k.light else k.dark }
+    fun scheme(light: Boolean): Scheme { val k = current(); return if (light) k.light else k.dark }
 
     /** Text / icon pairs every screen relies on, with the WCAG level each must reach (4.5 text, 3.0 large text / UI parts). */
     fun contrastPairs(m: Scheme): List<Triple<String, Double, Double>> {
@@ -182,7 +207,7 @@ object M3 {
         val out = ArrayList<Triple<String, Double, Double>>()
         for ((n, b) in bgs) { out += r("onSurface/$n", m.onSurface, b, 4.5); out += r("onSurfaceVariant/$n", m.onSurfaceVariant, b, 4.5)
             out += r("primary/$n", m.primary, b, 4.5); out += r("tertiary/$n", m.tertiary, b, 3.0); out += r("holiday/$n", m.holiday, b, 4.5)
-            out += r("outline/$n", m.outline, b, 3.0); out += r("sun/$n", m.sun, b, 3.0); out += r("success/$n", m.success, b, 3.0) }
+            out += r("outline/$n", m.outline, b, 3.0); out += r("sun/$n", m.sun, b, 3.0); out += r("success/$n", m.success, b, 3.0); out += r("caption/$n", m.caption, b, 4.5) }
         out += r("onPrimary/primary", m.onPrimary, m.primary, 4.5); out += r("onPrimaryContainer/primaryContainer", m.onPrimaryContainer, m.primaryContainer, 4.5)
         out += r("onSecondary/secondary", m.onSecondary, m.secondary, 4.5); out += r("onSecondaryContainer/secondaryContainer", m.onSecondaryContainer, m.secondaryContainer, 4.5)
         out += r("onTertiary/tertiary", m.onTertiary, m.tertiary, 4.5); out += r("onTertiaryContainer/tertiaryContainer", m.onTertiaryContainer, m.tertiaryContainer, 4.5)
@@ -198,25 +223,26 @@ object M3 {
      *  (display / headline → 700, title / label → 700, body → 500). Persian glyphs sit smaller than Latin at the same size, so body /
      *  label sizes are +1 sp over the Latin spec. Line heights are the M3 values scaled by the same factor (LH_*). */
     object T {
-        const val DISPLAY_L = 57f; const val DISPLAY_M = 45f; const val DISPLAY_S = 36f
-        const val HEADLINE_L = 32f; const val HEADLINE_M = 28f; const val HEADLINE_S = 24f
-        const val TITLE_L = 22f; const val TITLE_M = 17f; const val TITLE_S = 15f
-        const val BODY_L = 16.5f; const val BODY_M = 14.5f; const val BODY_S = 12.5f
-        const val LABEL_L = 14.5f; const val LABEL_M = 12.5f; const val LABEL_S = 11.5f
-        /** Weights. */
-        const val W_REGULAR = 0; const val W_MEDIUM = 3; const val W_BOLD = 1; const val W_BLACK = 2
+        // minimal type scale: 12 · 14 · 16 · 20 · 24 · 32 · 44 (sp), every role maps onto one of these seven sizes
+        const val DISPLAY_L = 44f; const val DISPLAY_M = 32f; const val DISPLAY_S = 32f
+        const val HEADLINE_L = 24f; const val HEADLINE_M = 24f; const val HEADLINE_S = 20f
+        const val TITLE_L = 20f; const val TITLE_M = 16f; const val TITLE_S = 16f
+        const val BODY_L = 16f; const val BODY_M = 14f; const val BODY_S = 12f
+        const val LABEL_L = 14f; const val LABEL_M = 12f; const val LABEL_S = 12f
+        /** Weights: regular, medium and bold only (black is drawn as bold, see Theme.w). */
+        const val W_REGULAR = 0; const val W_MEDIUM = 3; const val W_BOLD = 1; const val W_BLACK = 1
         const val W_DISPLAY = 0; const val W_HEADLINE = 0; const val W_TITLE = 3; const val W_BODY = 0; const val W_LABEL = 3
-        const val W_DISPLAY_EMPH = 1; const val W_HEADLINE_EMPH = 1; const val W_TITLE_EMPH = 1; const val W_BODY_EMPH = 3; const val W_LABEL_EMPH = 1
-        /** Line-height multipliers (M3 line height / size; Persian needs a touch more for dots and kasra). */
+        const val W_DISPLAY_EMPH = 3; const val W_HEADLINE_EMPH = 3; const val W_TITLE_EMPH = 3; const val W_BODY_EMPH = 3; const val W_LABEL_EMPH = 3
+        /** Line-height multipliers (Persian needs a touch more for dots and kasra). */
         const val LH_DISPLAY = 1.16f; const val LH_HEADLINE = 1.30f; const val LH_TITLE = 1.40f; const val LH_BODY = 1.62f; const val LH_LABEL = 1.45f
     }
 
     // ------------------------------------------------------------------ shape scale (dp) — the M3E corner tokens
     object R {
-        const val NONE = 0f; const val XS = 4f; const val S = 8f; const val M = 12f; const val L = 16f; const val LI = 20f
-        const val XL = 28f; const val XLI = 32f; const val XXL = 48f
+        // modern minimal corner scale: soft, generous radii (cards 20 dp, sheets 24 dp)
+        const val NONE = 0f; const val XS = 4f; const val S = 8f; const val M = 12f; const val L = 16f; const val LI = 18f
+        const val XL = 20f; const val XLI = 22f; const val XXL = 28f
         fun full(h: Float) = h / 2f
-        /** Connected groups (button groups, list groups): outer corners [outer], inner corners XS (4 dp) — M3E segmented look. */
         const val INNER = 4f
     }
 
@@ -225,19 +251,20 @@ object M3 {
     private fun sp(v: Float, k: Float, z: Float) = Spring(v, k, 2f * z * sqrt(k))
     object Motion {
         /** Expressive spatial (position / size / shape) — slight overshoot: fast 800 / 0.6, default 380 / 0.8, slow 200 / 0.8. */
-        fun fastSpatial(v: Float = 0f) = sp(v, 800f, .6f)
-        fun spatial(v: Float = 0f) = sp(v, 380f, .8f)
-        fun slowSpatial(v: Float = 0f) = sp(v, 200f, .8f)
+        // minimal motion: every spatial spring is critically damped (no bounce, no overshoot)
+        fun fastSpatial(v: Float = 0f) = sp(v, 800f, 1f)
+        fun spatial(v: Float = 0f) = sp(v, 380f, 1f)
+        fun slowSpatial(v: Float = 0f) = sp(v, 200f, 1f)
         /** Standard spatial (no visible bounce: page-level moves): fast 1400 / 0.9, default 700 / 0.9, slow 300 / 0.9. */
-        fun stdFastSpatial(v: Float = 0f) = sp(v, 1400f, .9f)
-        fun stdSpatial(v: Float = 0f) = sp(v, 700f, .9f)
-        fun stdSlowSpatial(v: Float = 0f) = sp(v, 300f, .9f)
+        fun stdFastSpatial(v: Float = 0f) = sp(v, 1400f, 1f)
+        fun stdSpatial(v: Float = 0f) = sp(v, 700f, 1f)
+        fun stdSlowSpatial(v: Float = 0f) = sp(v, 300f, 1f)
         /** Effects (colour / opacity) — critically damped: fast 3800, default 1600, slow 800. */
         fun fastEffects(v: Float = 0f) = sp(v, 3800f, 1f)
         fun effects(v: Float = 0f) = sp(v, 1600f, 1f)
         fun slowEffects(v: Float = 0f) = sp(v, 800f, 1f)
         /** Stagger between list items entering (ms) and their travel (dp). */
-        const val STAGGER_MS = 28L; const val ENTER_DP = 22f
+        const val STAGGER_MS = 20L; const val ENTER_DP = 8f
     }
 }
 

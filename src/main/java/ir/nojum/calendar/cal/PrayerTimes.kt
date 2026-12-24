@@ -101,6 +101,8 @@ object PrayerCalc {
     /** Prayer times for local civil date [jdn] at (lat, lon, elevation m) in [zone]. */
     fun compute(jdn: Int, lat: Double, lon: Double, elevM: Double = 0.0,
                 zone: ZoneId = ZoneId.of("Asia/Tehran"), s: PrayerSettings = PrayerSettings()): PrayerDay {
+        // v13.1.5 (no default city): no place chosen (NaN coordinates) → no time at all (never a value for a place the user did not pick)
+        if (lat.isNaN() || lon.isNaN()) return PrayerDay(jdn, zone, PrayerTime.values().associateWith { Long.MIN_VALUE }, emptyMap())
         val g = CalMath.jdnToGregorian(jdn)
         val ld = LocalDate.of(g[0], g[1], g[2])
         val offsetSec = utcOffsetSec(zone, ld.atStartOfDay(zone).toInstant().plusSeconds(43200))
@@ -116,12 +118,15 @@ object PrayerCalc {
         val sunrise = eventJd(transit, lat, lon, riseAlt, morning = true)
         val sunset = eventJd(transit, lat, lon, riseAlt, morning = false)
         var fajr = eventJd(transit, lat, lon, -fajrA, true)
-        val maghrib = if (maghA.isNaN()) sunset else eventJd(transit, lat, lon, -maghA, false)
+        // review 4-M3: polar night (the Sun never rises): no Asr and no Maghrib (both are defined from a day with a sunset);
+        // Fajr / Isha stay (twilight angles) and the high-latitude rule labels what it substitutes.
+        val polarNight = sunrise.isNaN() && sunset.isNaN() && SunPrecise.position(transit).dec.let { d -> 90.0 - abs(lat - d) < riseAlt }
+        val maghrib = if (polarNight) Double.NaN else if (maghA.isNaN()) sunset else eventJd(transit, lat, lon, -maghA, false)
         var isha = when {
             !ishaA.isNaN() -> eventJd(transit, lat, lon, -ishaA, false)
             else -> maghrib + m.ishaMinutesAfterMaghrib / 1440.0
         }
-        val asr = asrJd(transit, lat, lon, s.asr.shadow)
+        val asr = if (polarNight) Double.NaN else asrJd(transit, lat, lon, s.asr.shadow)
 
         val fajr0 = fajr; val isha0 = isha
         val utRule = s.utWhiteNights && m == PrayerMethod.TEHRAN && s.fajrAngle.isNaN()
@@ -261,6 +266,7 @@ object PrayerCalc {
         var t = transit + 0.15
         repeat(5) {
             val p = SunPrecise.position(t)
+            if (abs(lat - p.dec) >= 90.0) return Double.NaN   // review 4-M3: the Sun is below the horizon at noon — no Asr
             val alt = atan(1.0 / (factor + tan(abs(lat - p.dec) * DEG))) * RAD
             val h = hourAngle(lat, p.dec, alt)
             if (h.isNaN()) return Double.NaN
@@ -275,10 +281,39 @@ object Qibla {
     const val KAABA_LAT = 21.422487
     const val KAABA_LON = 39.826206
 
-    /** Initial great-circle bearing from (lat, lon) to the Kaaba, degrees 0–360 from true north. */
-    fun bearing(lat: Double, lon: Double): Double {
+    /** Initial bearing from (lat, lon) to the Kaaba, degrees 0–360 from true north: WGS-84 geodesic (Vincenty forward azimuth α1,
+     *  review 4-L4 — the sphere was up to ~0.15° off), the great circle as a fallback (antipodal / not converged). */
+    fun bearing(lat: Double, lon: Double): Double = vincentyAzimuth(lat, lon, KAABA_LAT, KAABA_LON) ?: sphericalBearing(lat, lon)
+
+    /** Great-circle initial bearing (sphere). */
+    fun sphericalBearing(lat: Double, lon: Double): Double {
         val f1 = lat * DEG; val f2 = KAABA_LAT * DEG; val dl = (KAABA_LON - lon) * DEG
         return CalMath.norm360(atan2(sin(dl) * cos(f2), cos(f1) * sin(f2) - sin(f1) * cos(f2) * cos(dl)) * RAD)
+    }
+
+    /** Vincenty inverse forward azimuth (degrees 0–360) from point 1 to point 2 on WGS-84, or null when it does not converge. */
+    fun vincentyAzimuth(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double? {
+        val f = 1 / 298.257223563
+        val l = (lon2 - lon1) * DEG
+        val u1 = atan((1 - f) * tan(lat1 * DEG)); val u2 = atan((1 - f) * tan(lat2 * DEG))
+        val su1 = sin(u1); val cu1 = cos(u1); val su2 = sin(u2); val cu2 = cos(u2)
+        var lam = l
+        repeat(200) {
+            val sl = sin(lam); val cl = cos(lam)
+            val ss = sqrt((cu2 * sl).pow(2) + (cu1 * su2 - su1 * cu2 * cl).pow(2))
+            if (ss == 0.0) return null
+            val cs = su1 * su2 + cu1 * cu2 * cl
+            val sig = atan2(ss, cs)
+            val sa = cu1 * cu2 * sl / ss
+            val c2a = 1 - sa * sa
+            val c2sm = if (c2a != 0.0) cs - 2 * su1 * su2 / c2a else 0.0
+            val c = f / 16 * c2a * (4 + f * (4 - 3 * c2a))
+            val lp = lam
+            lam = l + (1 - c) * f * sa * (sig + c * ss * (c2sm + c * cs * (-1 + 2 * c2sm * c2sm)))
+            if (abs(lam - lp) < 1e-12)
+                return CalMath.norm360(atan2(cu2 * sin(lam), cu1 * su2 - su1 * cu2 * cos(lam)) * RAD)
+        }
+        return null
     }
 
     /** Geodesic distance in km on WGS-84 (Vincenty inverse; falls back to haversine if not converged). */

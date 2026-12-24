@@ -5,9 +5,10 @@
 #   NOCOMPILE=1 test/feat/preview.sh   only render
 # Domain modules (core, astro, cal, places, ikh, conv) are taken from the shell's build/jars (copied to $B/jars),
 # falling back to compiling them once.
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../nj_env.sh"   # NJ_ROOT + NJ_TOOLS, relative defaults
 set -e
-T=/workspace/work/tools; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
-N=/workspace/work/nj; S=$N/src/main/java/ir/nojum/calendar; B=/tmp/featbuild; KC=$T/kotlinc/kotlinc/bin/kotlinc
+T=$NJ_TOOLS; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
+N=$NJ_ROOT; S=$N/src/main/java/ir/nojum/calendar; B=/tmp/featbuild; KC=$T/kotlinc/kotlinc/bin/kotlinc
 STD=$T/kotlinc/kotlinc/lib/kotlin-stdlib.jar
 mkdir -p $B/jars
 if [ ! -f $B/jars/ikh.jar ]; then cp $N/build/jars/*.jar $B/jars/ 2>/dev/null || true; fi

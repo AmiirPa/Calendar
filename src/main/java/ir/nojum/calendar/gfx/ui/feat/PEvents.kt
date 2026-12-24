@@ -13,6 +13,9 @@ class Occ(val jdn: Int, val title: String, val holiday: Boolean, val cat: Int, v
 object EvCat {
     const val ALL = 0; const val HOLIDAY = 1; const val RELIGIOUS = 2; const val NATIONAL = 3; const val DEFENSE = 4; const val CULTURAL = 5; const val ANCIENT = 6; const val WORLD = 7; const val ASTRO = 8; const val EXTRA = 9
     val names = listOf("همه", "تعطیلات رسمی", "مذهبی", "ملی و انقلابی", "دفاع مقدس", "فرهنگی و مفاخر", "جشن‌های باستانی", "روزهای جهانی", "نجومی", "تکمیلی")
+    /** Category tag (name + calm hue, [OccTag]) of a category index. */
+    private val HUE = doubleArrayOf(255.0, 25.0, 150.0, 255.0, 45.0, 175.0, 320.0, 305.0, 75.0, 195.0)
+    fun tag(c: Int): Pair<String, Double> = names[c.coerceIn(0, names.size - 1)] to HUE[c.coerceIn(0, HUE.size - 1)]
     val colors: IntArray get() = intArrayOf(Theme.accent, Theme.RED, Theme.GREEN, 0xFFFFC24A.toInt(), 0xFFFF8A5C.toInt(), 0xFF7CE0C8.toInt(), 0xFFE47CFF.toInt(), 0xFF6FB6FF.toInt(), 0xFFB18CFF.toInt(), 0xFF2F9E62.toInt())
     private val DEF = listOf("دفاع مقدس", "عملیات", "آزادسازی", "خرمشهر", "بسیج", "سپاه", "ارتش", "جانباز", "آزادگان", "مقاومت", "قطعنامه", "حلبچه", "سردشت", "هویزه", "ایثار", "مدافع حرم", "جنگ", "شیمیایی", "فرماندهان", "رزمنده", "شهید چمران", "چمران", "صیاد", "نیروی دریایی", "نیروی هوایی", "پدافند")
     private val CUL = listOf("بزرگداشت", "زادروز", "روز شعر", "ادب", "روز کتاب", "روز هنر", "سینما", "موسیقی", "روز فرهنگ", "میراث", "زبان فارسی", "خوشنویسی", "روز معلم")
@@ -80,12 +83,13 @@ object EventsPage : FPage() {
         val oc = DayOccs.of(sel).filter { EvCat.matches(it, cat) }
         val h = HijriCache.of(sel)
         out += FW.card(FW.title(FT.jLong(sel), "${FT.gLong(sel)} · ${FT.hLong(h)}"),
-            if (oc.isEmpty()) FW.note("مناسبتی در این دسته برای این روز ثبت نشده است.", 1) else RowList(oc.map { RowList.Row4(it.title, EvCat.names[it.cat], if (it.holiday) "تعطیل" else null, it.color, Theme.RED) }, 58f), gap = 6f)
+            if (oc.isEmpty()) FW.note("مناسبتی در این دسته برای این روز ثبت نشده است.", 1) else RowList(oc.map { RowList.Row4(it.title, null, if (it.holiday) "تعطیل" else null, it.color, Theme.RED, tag = EvCat.tag(it.cat)) }, 58f), gap = 6f)
     }
 
     private fun list(app: NojumApp, out: ArrayList<Node>) {
         out += FW.stepper("سال ${Fa.d(year)}", if (Jalali.isLeap(year)) "کبیسه · ${Fa.d(366)} روز" else "${Fa.d(365)} روز", { year--; refresh() }, { year++; refresh() })
         out += FField("جست‌وجوی مناسبت", query, FInput.FA, "star", app) { query = it; refresh() }
+        out += TagLegend((1 until EvCat.names.size).map { EvCat.tag(it) })   // category legend (the tags on every row)
         out += SelChips(listOf("از امروز به بعد", "تمام سال"), if (fromToday) 0 else 1, Theme.accent2) { fromToday = it == 0; refresh() }
         val y = year
         yearData.load(y, root = { root }) { val a = Jalali.nowruzJdn(y); val b = Jalali.nowruzJdn(y + 1); (a until b).flatMap { DayOccs.of(it) } }
@@ -98,7 +102,7 @@ object EventsPage : FPage() {
         for ((m, l) in items.take(400).groupBy { Jalali.fromJdn(it.jdn).month }) {
             out += FW.card(FW.title("${Fa.months[m - 1]} ${Fa.d(Jalali.fromJdn(l[0].jdn).year)}", "${Fa.d(l.size)} مناسبت"), RowList(l.map { o ->
                 val dd = o.jdn - t
-                RowList.Row4(o.title, "${FT.jLong(o.jdn).substringBeforeLast(' ')} · ${EvCat.names[o.cat]}", when { dd == 0 -> "امروز"; dd > 0 -> "${Fa.d(dd)} روز دیگر"; else -> null }, o.color, if (o.holiday) Theme.RED else Theme.TEXT2, false)
+                RowList.Row4(o.title, FT.jLong(o.jdn).substringBeforeLast(' '), when { dd == 0 -> "امروز"; dd > 0 -> "${Fa.d(dd)} روز دیگر"; else -> null }, o.color, if (o.holiday) Theme.RED else Theme.TEXT2, false, EvCat.tag(o.cat))
             }, 58f) { i -> sel = l[i].jdn; vm = m; tab = 0; refresh() }, gap = 6f)
         }
     }

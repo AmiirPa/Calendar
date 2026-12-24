@@ -71,7 +71,7 @@ object FW {
 
     fun errorCard(title: String, msg: String, retry: (() -> Unit)? = null): Node {
         val items = arrayListOf<Node>(Custom(40f) { g, w, h ->
-            g.radial(w - 20f, h / 2, 26f, intArrayOf(C.a(Theme.RED, .4f), C.a(Theme.RED, 0f))); g.strokeCircle(w - 20f, h / 2, 13f, 2f, Theme.RED)
+            g.strokeCircle(w - 20f, h / 2, 13f, 2f, Theme.RED)
             g.line(w - 20f, h / 2 - 6f, w - 20f, h / 2 + 2f, 2.2f, Theme.RED); g.circle(w - 20f, h / 2 + 7f, 1.6f, Theme.RED)
             g.text(title, w - 44f, h / 2, 15f, Theme.TEXT, 1, 2)
         }, Label(msg, 12.5f, Theme.TEXT2))
@@ -79,54 +79,55 @@ object FW {
         return GlassCard(Column(items, gap = 8f), pad = 14f, glow = Theme.RED)
     }
 
-    /** Animated loading card. */
+    /** Loading card: the minimal turning arc and a caption. */
     fun loading(text: String, hgt: Float = 92f) = GlassCard(Custom(hgt) { g, w, h ->
-        val t = Ui.sec(); val cx = w / 2; val cy = h / 2 - 12f
-        for (i in 0 until 12) { val a = i * 30f + t * 240f; val al = ((i + 1) / 12f)
-            val r = Math.toRadians(a.toDouble()); g.circle(cx + (cos(r) * 16).toFloat(), cy + (sin(r) * 16).toFloat(), 2.4f, C.a(Theme.accent, al)) }
-        g.text(text, cx, h - 14f, 12.5f, Theme.TEXT2, 0, 1); if (Ui.lite) Ui.second() else Ui.frame()
+        Paint13.loading(g, w / 2, h / 2 - 12f, 16f, Theme.accent)
+        g.text(text, w / 2, h - 14f, 12.5f, Theme.TEXT2, 0, 0)
     }, pad = 12f)
 
-    /** Hero header card used at the top of feature pages. */
-    fun hero(title: String, sub: String, icon: String, color: Int, hgt: Float = 112f, extra: ((G2, Float, Float) -> Unit)? = null) = GlassCard(Custom(hgt) { g, w, h ->
-        if (Theme.clean) {   // v13 M3E page hero: icon on a tonal cookie shape, headline title, supporting text
-            val m = M3.c; Paint13.badge(g, w - 32f, 34f, 28f, icon, 1, m.primaryContainer, m.onPrimaryContainer)
-            // v13.1.2 vector art at the end side, only when the title and the subtitle still fit beside it (no overlap, ≤ 3 lines)
-            val art = if (extra == null) VecArt.forIcon(icon) else null
-            val withArt = art != null && w >= 300f && g.wrap(sub, w - 80f - 92f, 12.5f).size <= 3 && g.textWidth(title, M3.T.TITLE_L, 2) <= w - 80f - 92f
-            if (withArt) VecArt.draw(g, art!!, 10f, (h - 56f) / 2 + 4f, 84f, 56f)
-            val tw = if (withArt) w - 80f - 92f else w - 80f
-            g.exact { e -> e.textFit(title, w - 74f, 26f, tw, M3.T.TITLE_L, m.onSurface, 1, 2) }
-            val lines = g.wrap(sub, tw, 12.5f)
-            var y = 56f; for (l in lines.take(3)) { g.text(l, w - 74f, y, 12.5f, Theme.TEXT2, 1, 0); y += 20f }
-            extra?.invoke(g, w, h); return@Custom
-        }
-        g.radial(w - 34f, 34f, 70f, intArrayOf(C.a(color, .38f), C.a(color, 0f)))
-        g.rrect(w - 60f, 6f, 56f, 56f, 18f, C.a(color, .16f)); g.strokeRRect(w - 59.5f, 6.5f, 55f, 55f, 18f, 1f, C.a(color, .5f))
-        Icons.draw(g, icon, w - 32f, 34f, 30f, color, 2.2f)
-        g.glowText(title, w - 74f, 26f, 21f, Theme.TEXT, C.a(color, .5f), 10f, 1, 2)
-        val lines = g.wrap(sub, w - 80f - (if (extra != null) 0f else 0f), 12.5f)
-        var y = 56f; for (l in lines.take(3)) { g.text(l, w - 74f, y, 12.5f, Theme.TEXT2, 1, 0); y += 20f }
-        extra?.invoke(g, w, h)
-    }, pad = 14f, glow = color)
+    /** Page header card (minimal): line icon, title and supporting text; no illustration, no glow, no tinted shape. */
+    fun hero(title: String, sub: String, icon: String, @Suppress("UNUSED_PARAMETER") color: Int, hgt: Float = 112f, extra: ((G2, Float, Float) -> Unit)? = null): Node = GlassCard(Hero(title, sub, icon, hgt, extra), pad = 14f)
+    /** Responsive pass: measured header card — icon + title, the supporting text on the title's row when it fits (owner: no
+     *  stacking), else wrapped under it; a card with its own art ([extra]) keeps at least the (responsive) height it asked for. */
+    class Hero(val title: String, val sub: String, val icon: String, val hgt: Float, val extra: ((G2, Float, Float) -> Unit)?) : Node() {
+        private var one = false; private var lines: List<String> = emptyList()
+        private fun tlh() = maxOf(32f, Theme.ts(M3.T.TITLE_L) * 1.4f)
+        private fun slh() = Theme.ts(12.5f) * 1.55f
+        override fun measure(width: Float): Float { w = width; val g = Measure.g
+            one = g != null && g.textWidth(title, M3.T.TITLE_L, 3) + 52f + 16f + g.textWidth(sub, 12.5f, 0) <= w
+            lines = if (one || sub.isEmpty()) emptyList() else g?.wrap(sub, w - 8f, 12.5f) ?: listOf(sub)
+            val need = tlh() + (if (lines.isEmpty()) 0f else 6f + lines.size * slh())
+            h = if (extra != null) maxOf(need, Rs.hero(hgt)) else need; return h }
+        override fun draw(g: G2) { val m = M3.c; val cy = tlh() / 2
+            g.exact { e -> Icons.draw(e, icon, w - 14f, cy, Rs.icon(24f), m.onSurfaceVariant, 1.8f)
+                e.textFit(title, w - 40f, cy, w - 48f, M3.T.TITLE_L, m.onSurface, 1, 3)
+                if (one) e.text(sub, w - 40f - e.textWidth(title, M3.T.TITLE_L, 3) - 16f, cy + 1f, 12.5f, Theme.TEXT2, 1, 0) }
+            var y = tlh() + 6f + slh() / 2; for (l in lines) { g.text(l, w - 4f, y, 12.5f, Theme.TEXT2, 1, 0); y += slh() }
+            extra?.invoke(g, w, h) }
+    }
 
     /** Rows of «label … value» drawn in one node. */
     /** Label/value rows. v10: measured — a value that does not fit beside its label moves to its own line(s) under it (no «…»). */
     fun kv(rows: List<Pair<String, String>>, valueColor: Int = Theme.TEXT, rowH: Float = 38f): Node = KV(rows, valueColor, rowH)
     class KV(val rows: List<Pair<String, String>>, val valueColor: Int, val rowH: Float) : Node() {
-        private class L(val y: Float, val h: Float, val lines: List<String>?)
+        /** One row: label lines (right), value lines (left, beside the label) or [under] = value lines under the label. */
+        private class L(val y: Float, val h: Float, val lab: List<String>, val vals: List<String>, val under: Boolean)
         private val ls = ArrayList<L>()
+        // responsive pass: the label wraps (never runs off screen); the value stays on the label's row whenever it fits beside it
         override fun measure(width: Float): Float { w = width; ls.clear(); var y = 0f; val g = Measure.g
-            for (r in rows) { val lw = (g?.textWidth(r.first, 13f) ?: 60f) + 14f; val vw = g?.textWidth(rtl(r.second), 13.5f, 1) ?: 0f
-                if (vw <= w - lw || g == null) { ls += L(y, rowH, null); y += rowH }
-                else { val lines = g.wrap(r.second, w, 13.5f, 1); val hh = 10f + 18f + lines.size * 21f + 8f; ls += L(y, hh, lines); y += hh } }
+            val la = Theme.ts(13f) * 1.45f; val va = Theme.ts(13.5f) * 1.45f; val rh = Rs.sp(rowH)
+            for (r in rows) { val v = rtl(r.second); val lw = g?.textWidth(r.first, 13f) ?: 60f; val vw = g?.textWidth(v, 13.5f, 1) ?: 0f
+                if (g == null || lw + 14f + vw <= w) { ls += L(y, maxOf(rh, va + 10f), listOf(r.first), listOf(v), false); y += ls.last().h }
+                else if (vw <= w * .5f) { val lab = g.wrap(r.first, w - vw - 14f, 13f, 0); val hh = maxOf(rh, lab.size * la + 12f); ls += L(y, hh, lab, listOf(v), false); y += hh }
+                else { val lab = g.wrap(r.first, w, 13f, 0); val vals = g.wrap(r.second, w, 13.5f, 1); val hh = 10f + lab.size * la + vals.size * va + 8f; ls += L(y, hh, lab, vals, true); y += hh } }
             h = y; return h }
         override fun draw(g: G2) {
-            for ((i, r) in rows.withIndex()) { val l = ls.getOrNull(i) ?: continue
-                if (i > 0) { if (Theme.clean) g.rect(0f, l.y, w, 1f, Theme.HAIRLINE) else g.gradRRect(0f, l.y, w, 1f, 0f, 0f, 0f, w, 0f, intArrayOf(0x00FFFFFF, Theme.HAIRLINE, 0x00FFFFFF)) }
-                if (l.lines == null) { val y = l.y + rowH / 2; g.text(r.first, w, y, 13f, Theme.TEXT2, 1, 0); g.text(rtl(r.second), 0f, y, 13.5f, valueColor, -1, 1) }
-                else { g.text(r.first, w, l.y + 10f + 9f, 13f, Theme.TEXT2, 1, 0); var y = l.y + 10f + 18f + 10.5f
-                    for (t in l.lines) { g.text(rtl(t), w, y, 13.5f, valueColor, 1, 1); y += 21f } } }
+            val la = Theme.ts(13f) * 1.45f; val va = Theme.ts(13.5f) * 1.45f
+            for ((i, l) in ls.withIndex()) { if (i > 0) g.rect(0f, l.y, w, 1f, Theme.HAIRLINE)
+                if (!l.under) { var y = l.y + (l.h - l.lab.size * la) / 2 + la / 2; for (t in l.lab) { g.text(t, w, y, 13f, Theme.TEXT2, 1, 0); y += la }
+                    g.text(l.vals[0], 0f, l.y + l.h / 2, 13.5f, valueColor, -1, 1) }
+                else { var y = l.y + 10f + la / 2; for (t in l.lab) { g.text(t, w, y, 13f, Theme.TEXT2, 1, 0); y += la }
+                    y += (va - la) / 2; for (t in l.vals) { g.text(rtl(t), w, y, 13.5f, valueColor, 1, 1); y += va } } }
         }
     }
 
@@ -135,7 +136,9 @@ object FW {
     fun tiles(items: List<Triple<String, String, Int>>, cols: Int = 3, th: Float = 70f, valueSize: Float = 17f): Node = Tiles(items, cols, th, valueSize)
     class Tiles(val items: List<Triple<String, String, Int>>, val maxCols: Int, val th: Float, val valueSize: Float) : Node() {
         private var cols = maxCols
-        override fun measure(width: Float): Float { w = width; val g = Measure.g; cols = maxCols
+        override fun measure(width: Float): Float { w = width; val g = Measure.g
+            // responsive: a wide window fits more columns (≥ 150 dp each), never more than there are tiles
+            cols = if (Rs.expanded) maxOf(maxCols, Rs.cols(w, 150f, 8f)).coerceAtMost(maxOf(1, items.size)) else maxCols
             if (g != null) while (cols > 1) { val cw = (w - (cols - 1) * 8f) / cols
                 if (items.all { g.textWidth(it.first, 11f) <= cw - 12f && g.textWidth(it.second, maxOf(12f, valueSize * .8f), 2) <= cw - 12f }) break; cols-- }
             val rows = (items.size + cols - 1) / cols; h = rows * th + (rows - 1) * 8f; return h }
@@ -143,8 +146,7 @@ object FW {
             val cw = (w - (cols - 1) * 8f) / cols
             for ((i, t) in items.withIndex()) {
                 val c = i % cols; val r = i / cols; val x = w - (c + 1) * cw - c * 8f; val y = r * (th + 8f)
-                if (Theme.clean) g.rrect(x, y, cw, th, M3.R.L, C.mix(Theme.CHIP, t.third, .08f))   // v13: tonal stat tile
-                else { g.rrect(x, y, cw, th, 16f, C.a(t.third, .09f)); g.strokeRRect(x + .5f, y + .5f, cw - 1, th - 1, 16f, 1f, C.a(t.third, .28f)) }
+                g.rrect(x, y, cw, th, M3.R.L, M3.c.surfaceContainerHigh)   // modern minimal stat tile: soft tonal block, the value keeps its meaning colour
                 g.text(t.first, x + cw / 2, y + 20f, 11f, Theme.TEXT3, 0, 0)
                 var vs = valueSize; while (vs > 12f && g.textWidth(t.second, vs, 2) > cw - 12f) vs -= 0.5f
                 g.text(rtl(t.second), x + cw / 2, y + th - 24f, vs, t.third, 0, 2)
@@ -165,34 +167,33 @@ object FW {
         override fun measure(width: Float): Float { lay(width); return super.measure(width) }
         override fun draw(g: G2) { if (rects.size != items.size) lay(w)
             for ((i, r) in rects.withIndex()) { val (x, y, tw, ph) = r.let { listOf(it[0], it[1], it[2], it[3]) }
-                if (Theme.clean) { val m = M3.c   // v13: M3 tonal suggestion chips (secondaryContainer, 8 dp corners)
-                    g.exact { e -> e.rrect(x, y + 1f, tw, ph - 2f, M3.R.S, m.secondaryContainer); e.text(items[i].first, x + tw / 2, y + ph / 2, 12.5f, m.onSecondaryContainer, 0, 1) }; continue }
-                g.rrect(x, y + 1f, tw, ph - 2f, (ph - 2f) / 2, C.a(color, .14f)); g.strokeRRect(x + .5f, y + 1.5f, tw - 1, ph - 3f, (ph - 2f) / 2, 1f, C.a(color, .5f))
-                g.text(items[i].first, x + tw / 2, y + ph / 2, 12.5f, color, 0, 1) } }
+                val m = M3.c   // modern minimal action chip: soft tonal pill, accent text
+                g.exact { e -> e.rrect(x, y + 1f, tw, ph - 2f, (ph - 2f) / 2, m.surfaceContainerHigh); e.text(items[i].first, x + tw / 2, y + ph / 2, 12.5f, m.primary, 0, 3) } } }
         init { onTapAt = { tx, ty -> for ((i, r) in rects.withIndex()) if (tx in r[0]..(r[0] + r[2]) && ty in r[1]..(r[1] + r[3])) { items[i].second(); break } } }
     }
 
     /** A tappable field showing [label] and [value] (opens a picker). */
-    fun field(label: String, value: String, icon: String = "calendar", color: Int = Theme.accent, onTap: () -> Unit) = Custom(58f, onTap) { g, w, h ->
-        if (Theme.clean) g.exact { e -> val m = M3.c   // v13: M3 outlined field
-            e.rrect(0f, 0f, w, h, M3.R.L, m.surfaceContainerLow); e.strokeRRect(.5f, .5f, w - 1, h - 1, M3.R.L, 1f, m.outline)
-            e.rrect(w - 46f, 9f, 40f, 40f, M3.R.M, m.secondaryContainer); Icons.draw(e, icon, w - 26f, h / 2, 21f, m.onSecondaryContainer, 1.9f) }
-        else { g.rrect(0f, 0f, w, h, 18f, 0x14FFFFFF); g.strokeRRect(.5f, .5f, w - 1, h - 1, 18f, 1f, C.a(color, .45f))
-        g.rrect(w - 46f, 9f, 40f, 40f, 13f, C.a(color, .14f)); Icons.draw(g, icon, w - 26f, h / 2, 21f, color, 1.9f) }
-        g.text(label, w - 56f, 18f, 11f, Theme.TEXT3, 1, 0)
-        g.text(g.ellip(value, w - 90f, 15f, 1), w - 56f, 39f, 15f, Theme.TEXT, 1, 1)
-        Icons.draw(g, "chevron", 18f, h / 2, 16f, Theme.TEXT3, 1.8f)
+    fun field(label: String, value: String, icon: String = "calendar", color: Int = Theme.accent, onTap: () -> Unit): Node = Field(label, value, icon, onTap)
+    /** Responsive pass: a measured filled field — a long value wraps inside a taller field instead of running off screen. */
+    class Field(val label: String, val value: String, val icon: String, onTap: () -> Unit) : Custom(58f, onTap, { _, _, _ -> }) {
+        private var ll: List<String> = emptyList(); private var vl: List<String> = emptyList()
+        override fun measure(width: Float): Float { w = width; val g = Measure.g
+            ll = g?.wrap(label, w - 90f, 11f, 0) ?: listOf(label); vl = g?.wrap(value, w - 90f, 15f, 1) ?: listOf(value)
+            h = maxOf(Rs.touch(Rs.sp(58f)), 10f + ll.size * Theme.ts(11f) * 1.45f + vl.size * Theme.ts(15f) * 1.4f + 10f); fixedH = h; return h }
+        override fun draw(g: G2) { val m = M3.c
+            g.exact { e -> e.rrect(0f, 0f, w, h, M3.R.L, m.surfaceContainerHigh); Icons.draw(e, icon, w - 26f, h / 2, Rs.icon(21f), m.onSurfaceVariant, 1.8f) }
+            val a = Theme.ts(11f) * 1.45f; val b = Theme.ts(15f) * 1.4f; var y = (h - ll.size * a - vl.size * b) / 2 + a / 2
+            for (l in ll) { g.text(l, w - 56f, y, 11f, Theme.TEXT3, 1, 0); y += a }; y += (b - a) / 2
+            for (l in vl) { g.text(l, w - 56f, y, 15f, Theme.TEXT, 1, 1); y += b }
+            Icons.draw(g, "chevron", 18f, h / 2, 16f, Theme.TEXT3, 1.8f) }
     }
 
     /** ‹ value › stepper (RTL: right arrow = previous). */
     fun stepper(value: String, sub: String? = null, onPrev: () -> Unit, onNext: () -> Unit) = Custom(if (sub != null) 56f else 46f) { g, w, h ->
-        if (Theme.clean) g.exact { e -> val m = M3.c   // v13: tonal pill with two icon buttons
-            e.rrect(0f, 0f, w, h, h / 2, m.surfaceContainerHigh); e.circle(24f, h / 2, 18f, m.secondaryContainer); e.circle(w - 24f, h / 2, 18f, m.secondaryContainer)
-            e.save(); e.translate(w - 24f, h / 2); e.rotate(180f); Icons.draw(e, "chevron", 0f, 0f, 20f, m.onSecondaryContainer, 2f); e.restore()
-            Icons.draw(e, "chevron", 24f, h / 2, 20f, m.onSecondaryContainer, 2f) }
-        else { g.rrect(0f, 0f, w, h, h / 2, 0x12FFFFFF); g.strokeRRect(.5f, .5f, w - 1, h - 1, h / 2, 1f, Theme.HAIRLINE)
-        g.save(); g.translate(w - 24f, h / 2); g.rotate(180f); Icons.draw(g, "chevron", 0f, 0f, 20f, Theme.accent, 2f); g.restore()
-        Icons.draw(g, "chevron", 24f, h / 2, 20f, Theme.accent, 2f) }
+        g.exact { e -> val m = M3.c   // modern minimal stepper: soft tonal pill with two chevrons
+            e.rrect(0f, 0f, w, h, h / 2, m.surfaceContainerHigh)
+            e.save(); e.translate(w - 24f, h / 2); e.rotate(180f); Icons.draw(e, "chevron", 0f, 0f, 20f, m.onSurfaceVariant, 1.8f); e.restore()
+            Icons.draw(e, "chevron", 24f, h / 2, 20f, m.onSurfaceVariant, 1.8f) }
         if (sub != null) { g.text(value, w / 2, h / 2 - 9f, 15.5f, Theme.TEXT, 0, 2); g.text(sub, w / 2, h / 2 + 13f, 11f, Theme.TEXT3, 0, 0) }
         else g.text(value, w / 2, h / 2, 15.5f, Theme.TEXT, 0, 2)
     }.also { n -> n.onTapAt = { x, _ -> if (x > n.w - 70f) onPrev() else if (x < 70f) onNext() } }
@@ -204,9 +205,8 @@ object FW {
     fun textCard(title: String, paras: List<String>, badge: Boolean = true, color: Int = Theme.accent): Node {
         val items = ArrayList<Node>()
         items += Custom(30f) { g, w, h ->
-            g.rrect(w - 4f, 6f, 4f, 18f, 2f, color); g.shadowRRect(w - 4f, 6f, 4f, 18f, 2f, 8f, C.a(color, .8f))
             val bw = if (badge) tradBadge(g, 92f, h / 2) else 0f
-            g.text(g.ellip(title, w - 14f - (if (badge) 100f else 0f), 15.5f, 2), w - 14f, h / 2, 15.5f, Theme.TEXT, 1, 2)
+            g.text(g.ellip(title, w - 4f - (if (badge) 100f else 0f), 15.5f, 3), w - 4f, h / 2, 15.5f, Theme.TEXT, 1, 3)
             if (bw > 92f) {}
         }
         for (p in paras) if (p.isNotBlank()) items += Label(p, 13.5f, Theme.TEXT2, 0, 1, 1.75f)
@@ -236,17 +236,9 @@ class SelChips(var items: List<String>, var sel: Int, val color: Int = Theme.acc
     override fun draw(g: G2) {
         for ((i, b) in boxes.withIndex()) {
             val on = i == sel; val r = b[3] / 2
-            if (Theme.clean) { val m = M3.c   // v13 M3 filter chip: selected = secondaryContainer + check, else outlined (8 dp corners)
-                g.exact { e -> if (on) e.rrect(b[0], b[1], b[2], b[3], M3.R.S, m.secondaryContainer) else e.strokeRRect(b[0] + .5f, b[1] + .5f, b[2] - 1, b[3] - 1, M3.R.S, 1f, m.outlineVariant)
-                    val label = e.ellip(items[i], b[2] - (if (on) 30f else 16f), size, 1)
-                    if (on) { val tw = e.textWidth(label, size, 1); val cx = b[0] + b[2] / 2 + tw / 2 + 4f; val cy = b[1] + b[3] / 2
-                        e.line(cx, cy, cx + 3f, cy + 3f, 1.8f, m.onSecondaryContainer); e.line(cx + 3f, cy + 3f, cx + 8.5f, cy - 3.5f, 1.8f, m.onSecondaryContainer)
-                        e.text(label, b[0] + b[2] / 2 - 6f, cy, size, m.onSecondaryContainer, 0, 1) }
-                    else e.text(label, b[0] + b[2] / 2, b[1] + b[3] / 2, size, m.onSurfaceVariant, 0, 1) }
-                continue }
-            if (on) { g.shadowRRect(b[0], b[1], b[2], b[3], r, 10f, C.a(color, .45f)); g.gradRRect(b[0], b[1], b[2], b[3], r, b[0], b[1], b[0] + b[2], b[1] + b[3], intArrayOf(C.a(color, .95f), C.mix(color, Theme.accent2, .45f))) }
-            else { g.rrect(b[0], b[1], b[2], b[3], r, 0x12FFFFFF); g.strokeRRect(b[0] + .5f, b[1] + .5f, b[2] - 1, b[3] - 1, r, 1f, Theme.HAIRLINE) }
-            g.text(g.ellip(items[i], b[2] - 16f, size, 1), b[0] + b[2] / 2, b[1] + b[3] / 2, size, if (on) Theme.ON_ACCENT else Theme.TEXT2, 0, 1)
+            val m = M3.c   // modern minimal filter chip: a pill — selected = soft accent tint + accent text, else soft tonal fill
+            g.exact { e -> e.rrect(b[0], b[1], b[2], b[3], r, if (on) m.primaryContainer else m.surfaceContainerHigh)
+                e.text(e.ellip(items[i], b[2] - 16f, size, 1), b[0] + b[2] / 2, b[1] + b[3] / 2, size, if (on) m.onPrimaryContainer else m.onSurfaceVariant, 0, if (on) 3 else 0) }
         }
     }
     override fun onTouch(e: TouchEvent): Boolean {
@@ -261,7 +253,7 @@ class SelChips(var items: List<String>, var sel: Int, val color: Int = Theme.acc
  * under the title (row grows). Subtitles wrap rather than truncate. Row heights are measured per row.
  */
 class RowList(val rows: List<Row4>, val rowH: Float = 58f, val oneLine: Boolean = false, val onTap: ((Int) -> Unit)? = null) : Node() {
-    class Row4(val title: String, val sub: String? = null, val value: String? = null, val color: Int = Theme.accent, val valueColor: Int = Theme.TEXT2, val strong: Boolean = false)
+    class Row4(val title: String, val sub: String? = null, val value: String? = null, val color: Int = Theme.accent, val valueColor: Int = Theme.TEXT2, val strong: Boolean = false, val tag: Pair<String, Double>? = null)
     private class L(var y: Float = 0f, var h: Float = 0f, var stacked: Boolean = false, var tLines: List<String> = emptyList(), var sLines: List<String> = emptyList(), var vW: Float = 0f, var tSize: Float = 14f)
     /**
      * v11 one-line titles: the title never wraps. If it does not fit next to the value column, the clause after the
@@ -326,7 +318,8 @@ class RowList(val rows: List<Row4>, val rowH: Float = 58f, val oneLine: Boolean 
             val tW = g?.textWidth(r.title, 14f, 1) ?: r.title.length * 7f
             l.vW = if (r.value != null) (g?.textWidth(r.value, 12.5f, 1) ?: r.value.length * 7f) + 14f else 0f
             l.stacked = r.value != null && tW + l.vW > avail
-            l.tLines = if (l.stacked || r.value == null) wrapW(g, r.title, 14f, 1, avail) else listOf(r.title)
+            val tgW = r.tag?.let { t -> g?.let { OccTag.w(it, t.first) + 8f } } ?: 0f   // category tag on the title's row
+            l.tLines = if (l.stacked || r.value == null) wrapW(g, r.title, 14f, 1, avail - tgW) else listOf(r.title)
             l.sLines = r.sub?.let { wrapW(g, it, 12f, 0, avail - (if (l.stacked) 0f else l.vW)) } ?: emptyList()
             val content = l.tLines.size * 21f + l.sLines.size * 18f + (if (l.stacked) 30f else 0f)
             l.h = maxOf(rowH, content + 20f); l.y = y; y += l.h; ls += l
@@ -342,7 +335,8 @@ class RowList(val rows: List<Row4>, val rowH: Float = 58f, val oneLine: Boolean 
             val content = l.tLines.size * 21f + l.sLines.size * 18f + (if (l.stacked) 30f else 0f)
             var cy = y + (rh - content) / 2 + 10.5f
             g.circle(w - 12f, cy, 4f, r.color)
-            for (t in l.tLines) { g.text(rtl(t), w - 26f, cy, l.tSize, Theme.TEXT, 1, 1); cy += 21f }
+            for ((ti, t) in l.tLines.withIndex()) { g.text(rtl(t), w - 26f, cy, l.tSize, Theme.TEXT, 1, 1)
+                if (ti == 0) r.tag?.let { OccTag.draw(g, w - 26f - g.textWidth(rtl(t), l.tSize, 1) - 8f, cy, it) }; cy += 21f }
             cy -= 1.5f
             for (t in l.sLines) { g.text(rtl(t), w - 26f, cy, 12f, Theme.TEXT3, 1, 0); cy += 18f }
             if (r.value != null && oneLine) {

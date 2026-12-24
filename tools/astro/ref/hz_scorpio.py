@@ -1,9 +1,10 @@
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../../..'))
 """Compare Nojum's Moon-in-Scorpio (tropical sign) ingress/egress times with JPL Horizons.
 For each of 50 ingresses (and their egresses) 1395–1410 SH from test/astro/out/ingress_1395_1410.tsv, Horizons gives the Moon's
 apparent geocentric ecliptic longitude of date (QUANTITIES 31, ObsEcLon, centre 500@399) at t-120 s, t, t+120 s (UT); the
 crossing of 210° / 240° is found by quadratic interpolation and compared with Nojum's time. Output: test/astro/out/horizons_scorpio.txt"""
 import urllib.request, urllib.parse, json, re, sys, time
-L = [tuple(map(int, l.split())) for l in open('/workspace/work/nj/test/astro/out/ingress_1395_1410.tsv') if l.strip()]
+L = [tuple(map(int, l.split())) for l in open(NJ_ROOT + '/test/astro/out/ingress_1395_1410.tsv') if l.strip()]
 step = max(1, len(L) // 50)
 sel = L[::step][:50]
 def jd(ms): return ms / 86400000.0 + 2440587.5
@@ -40,7 +41,7 @@ for i in range(0, len(pts), 20):
         for _ in range(5): x -= (A * x * x + B * x + C) / (2 * A * x + B)
         res.append((t, target, x * 120.0))
     time.sleep(1)
-with open('/workspace/work/nj/test/astro/out/horizons_scorpio.txt', 'w') as w:
+with open(NJ_ROOT + '/test/astro/out/horizons_scorpio.txt', 'w') as w:
     w.write('# Nojum Moon-in-Scorpio edges vs JPL Horizons (DE441, apparent ecliptic of date). dt = Horizons - Nojum, seconds\n')
     for t, target, d in res:
         w.write('%s\t%s\t%+.2f\n' % (time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(t / 1000)), 'ingress 210' if target == 210 else 'egress 240', d))

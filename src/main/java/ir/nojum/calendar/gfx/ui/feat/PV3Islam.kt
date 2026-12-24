@@ -161,9 +161,9 @@ object TasbihPro : FPage() {
         pulse.snap(1f); pulse.target = 0f; spinS.target = spinS.target + 1f
         if (z.key == "zahra" && (c == 34 || c == 67)) { Ui.haptic(); Ui.haptic() }
         if (z.target > 0 && c >= z.target) { kv?.put("tasbih2.r.${z.key}", (kv?.int("tasbih2.r.${z.key}", 0) ?: 0) + 1); if (autoNext) setCnt(z, 0); Ui.haptic(); app?.toast("یک دور کامل شد · ${z.text.take(24)}") }
-        if (vib) Ui.haptic(); Ui.frame()
+        if (vib) Ui.haptic(); Ui.frame(); refreshAsync()   // review 3-L13: «امروز / کل این ذکر / دورها» follow each tap
     }
-    private fun undo() { val l = all(); val z = l[sel.coerceIn(0, l.size - 1)]; val c = cnt(z); if (c > 0) setCnt(z, c - 1); Ui.frame() }
+    private fun undo() { val l = all(); val z = l[sel.coerceIn(0, l.size - 1)]; val c = cnt(z); if (c > 0) setCnt(z, c - 1); Ui.frame(); refreshAsync() }
     override fun onOpen(app: NojumApp) { this.app = app }
     override fun content(app: NojumApp): List<Node> {
         this.app = app
@@ -212,7 +212,8 @@ object TasbihPro : FPage() {
             FInput.edit(app, "متن ذکر (مثلاً: یا حسین|۱۰۰)", "", FInput.FA) { t -> if (t.isNotBlank()) {
                 val parts = t.split('|'); val tg = parts.getOrNull(1)?.let { FInput.parse(it)?.toInt() } ?: 0
                 val cur = kv?.str("tasbih.custom", "") ?: ""; kv?.put("tasbih.custom", (cur + "\n" + parts[0].trim() + "|" + tg).trim()) } }
-        }, "حذف ذکرهای من" to { kv?.put("tasbih.custom", ""); sel = 0; refresh() }))
+        }, "حذف ذکرهای من" to { kv?.let { k -> for (key in k.keys()) if (Regex("tasbih2\\.[ctr]\\.c\\d+").matches(key)) k.put(key, null) }   // review 3-L13: a new custom dhikr no longer inherits old counts
+            kv?.put("tasbih.custom", ""); sel = 0; refresh() }))
         out += FW.card(FW.title("جنس دانه‌ها"), SelChips(BNAME, style, col[1]) { style = it; refresh() },
             ListItem("لرزش با هر شمارش", null, "sensor", trailing = Switch(vib) { vib = it }),
             ListItem("شروع خودکار دور بعد", "پس از رسیدن به هدف، شمارنده صفر می‌شود", "star", trailing = Switch(autoNext) { autoNext = it }),

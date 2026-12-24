@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 """v12.0.13 #62 — settlements missing from ir.bin -> additions_ir.tsv (consumed by apply_ir.py).
 A. SCI 1404 cities/abadis (Statistical Centre of Iran divisions file 1404, via Hameds/IranCountryDivisions) that no ir.bin record
    represents (the v11 build dropped 28,630 that were uninhabited in census 1395 AND matched no map point).
@@ -18,7 +19,7 @@ from njpl_rw import Njpl
 from fanorm import disp, fix_abad, faKey, skelFa
 from shapely import wkb as swkb, STRtree
 from shapely.geometry import Point
-N = '/workspace/work/nj'
+N = NJ_ROOT
 ir = Njpl(N + '/assets/places/ir.bin')
 pk = pickle.load(open(N + '/tools/places/work/ir_places.pkl', 'rb'))
 prov, county = pk['prov'], pk['county']

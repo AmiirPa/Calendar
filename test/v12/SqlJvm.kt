@@ -5,7 +5,7 @@ import java.io.File
 import java.sql.DriverManager
 
 /** JVM test backend for the bundled SQLite files (sqlite-jdbc), reading straight from nj/assets/v12db. */
-class SqlJvm(val dir: String = "/workspace/work/nj/assets/v12db") : SqlBackend {
+class SqlJvm(val dir: String = (System.getenv("NJ_ROOT") ?: ".") + "/assets/v12db") : SqlBackend {
     private val cons = HashMap<String, java.sql.Connection>()
     override fun has(db: String) = File(dir, db).exists()
     @Synchronized override fun query(db: String, sql: String, args: List<Any?>): List<Array<Any?>> {

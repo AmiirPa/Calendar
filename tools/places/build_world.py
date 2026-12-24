@@ -1,3 +1,4 @@
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 """World cities (GeoNames cities500, CC-BY 4.0) minus Iran -> work/world_places.pkl
 
 Persian names, in order of trust:
@@ -13,7 +14,7 @@ from norm import fixFa, hasFa
 import latfa
 
 R = 'raw/'
-DOC = '/workspace/work/nj/docs/'; os.makedirs(DOC, exist_ok=True)
+DOC = NJ_ROOT + '/docs/'; os.makedirs(DOC, exist_ok=True)
 
 def clean(lab):
     lab = fixFa(lab)

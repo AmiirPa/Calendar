@@ -1,5 +1,6 @@
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 import re, collections, json
-L = open('/workspace/work/nj/assets/feat/world_holidays.txt', encoding='utf-8').read().split('\n')
+L = open(NJ_ROOT + '/assets/feat/world_holidays.txt', encoding='utf-8').read().split('\n')
 names = {}
 for l in L:
     if l.startswith('#N'):

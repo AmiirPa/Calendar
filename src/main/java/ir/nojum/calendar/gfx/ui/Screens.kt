@@ -6,26 +6,26 @@ import ir.nojum.calendar.gfx.data.TodayInfo
 import kotlin.math.*
 
 /** Big screen title with subtitle (RTL). */
-class Header(val title: String, val sub: String, val trailingIcon: String? = null, private val trailingText0: String? = null, val liveTrailing: (() -> String)? = null, val onTrailing: (() -> Unit)? = null) : Node() {
-    override fun measure(width: Float): Float { w = width; h = 74f; return h }
+class Header(val title: String, val sub: String, val trailingIcon: String? = null, private val trailingText0: String? = null, val liveTrailing: (() -> String)? = null, val onTrailing: (() -> Unit)? = null) : Node(), FullSpan {
+    // responsive pass: measured from the type scale; the subtitle sits on the title's row when both fit (owner: no stacking),
+    // else it wraps under it — never runs off screen
+    private var one = false; private var sl: List<String> = emptyList()
+    private fun tlh() = Theme.ts(M3.T.HEADLINE_M) * 1.3f
+    private fun slh() = Theme.ts(M3.T.BODY_M) * 1.45f
+    override fun measure(width: Float): Float { w = width; val g = Measure.g
+        val tw = g?.textWidth(title, M3.T.HEADLINE_M, 3) ?: 120f
+        one = trailingText0 == null && g != null && sub.isNotEmpty() && tw + 16f + g.textWidth(sub, M3.T.BODY_M, 0) <= w - 4f
+        sl = if (one || sub.isEmpty()) emptyList() else g?.wrap(sub, w - 4f, M3.T.BODY_M, 0) ?: listOf(sub)
+        h = Rs.sp(10f) + maxOf(tlh(), if (trailingText0 != null) 40f else 0f) + sl.size * slh() + Rs.sp(10f); return h }
     override fun draw(g: G2) {
         val trailingText = if (trailingText0 != null) (liveTrailing?.invoke() ?: trailingText0) else null
-        if (Theme.clean) {
-            val m = M3.c   // v13: M3 headline title in onSurface, supporting text, assist chip (left in RTL)
-            g.exact { e -> e.textFit(title, w, 30f, w * .64f, M3.T.HEADLINE_M, m.onSurface, 1, 2)
-                if (trailingText != null) { val tw = minOf(w * .36f, e.textWidth(trailingText, M3.T.LABEL_L, 1) + 48f)
-                    e.rrect(0f, 12f, tw, 40f, 20f, m.surfaceContainerHigh); Icons.draw(e, trailingIcon ?: "pin", tw - 21f, 32f, 19f, m.primary, 2f); e.textFit(trailingText, tw - 37f, 32f, tw - 46f, M3.T.LABEL_L, m.onSurface, 1, 1) } }
-            g.text(sub, w, 62f, M3.T.BODY_M, Theme.TEXT3, 1, 0)
-            return
-        }
-        g.glowText(title, w, 30f, 28f, Theme.TEXT, C.a(Theme.accent, .55f), 14f, 1, 2)
-        g.text(sub, w, 60f, 13f, Theme.TEXT2, 1, 0)
-        if (trailingText != null) {
-            val tw = g.textWidth(trailingText, 12.5f, 1) + 44f
-            g.rrect(0f, 14f, tw, 34f, 17f, 0x1AFFFFFF); g.strokeRRect(.5f, 14.5f, tw - 1, 33f, 17f, 1f, Theme.HAIRLINE)
-            Icons.draw(g, trailingIcon ?: "pin", tw - 18f, 31f, 18f, Theme.accent, 1.7f)
-            g.text(trailingText, tw - 32f, 31f, 12.5f, Theme.TEXT, 1, 1)
-        }
+        val m = M3.c; val ty = Rs.sp(10f) + maxOf(tlh(), if (trailingText != null) 40f else 0f) / 2
+        g.exact { e -> e.textFit(title, w, ty, w * .64f, M3.T.HEADLINE_M, m.onSurface, 1, 3)
+            if (one) e.text(sub, w - e.textWidth(title, M3.T.HEADLINE_M, 3) - 16f, ty + 2f, M3.T.BODY_M, Theme.TEXT3, 1, 0)
+            if (trailingText != null) { val tw = minOf(w * .36f, e.textWidth(trailingText, M3.T.LABEL_L, 3) + 44f)
+                e.rrect(0f, ty - 20f, tw, 40f, 20f, m.surfaceContainerHigh); Icons.draw(e, trailingIcon ?: "pin", tw - 20f, ty, 18f, m.onSurfaceVariant, 1.6f)
+                e.textFit(trailingText, tw - 34f, ty, tw - 42f, M3.T.LABEL_L, m.onSurface, 1, 3) }
+            var y = ty + tlh() / 2 + slh() / 2; for (l in sl) { e.text(l, w, y, M3.T.BODY_M, Theme.TEXT3, 1, 0); y += slh() } }
     }
     override fun onTouch(e: TouchEvent): Boolean { if (onTrailing != null && e.x < 160f) { if (e.type == Ev.UP) onTrailing.invoke(); return true }; return false }
 }
@@ -38,330 +38,8 @@ fun openOr(app: NojumApp, id: String, fallback: String) { if (app.hasFeature(id)
 
 fun minToFa(m: Int) = if (m < 0) "—" else Fa.time((m / 60) % 24, m % 60)
 
-object TodayScreen {
-    fun build(app: NojumApp): MutableList<Node> {
-        val t = app.today
-        val out = ArrayList<Node>()
-        out += Header("امروز", "تقویم نجومی · ${Fa.weekdays[t.weekday]}", "pin", app.s.placeName, { app.s.placeName }) { openOr(app, "places", "انتخاب مکان") }
-        if (app.s.kv.bool("fmt.school", false)) try { out += schoolCard(t) } catch (_: Throwable) {}
-        val hidden = TodayCards.hidden(app.s)
-        if (HomeHooks.liveSky == null) app.hasFeature("planetarium")
-        for (id in TodayCards.order(app.s)) {
-            if (id in hidden) continue
-            when (id) {
-                "livesky" -> HomeHooks.liveSky?.let { out += it(app) }
-                "hero" -> { out += hero(app, t); if (app.s.kv.bool("home.classicCal", true)) try { out += CleanHome.monthCalendar(app) } catch (_: Throwable) {} }
-                "sun" -> out += sunArc(app, t)
-                "prayer" -> out += prayers(app, t)
-                "moonikh" -> out += Row(listOf(moonCard(app, t), ikhCard(app, t)), floatArrayOf(1f, 1f), gap = 12f)
-                "events" -> if (t.occasions.isNotEmpty()) out += GlassCard(Column(arrayListOf(SectionTitle("مناسبت‌ها و رویدادها"),
-                    Chips(t.occasions.map { it.title to if (it.holiday) Theme.RED else if (it.kind == 3) Theme.accent2 else Theme.accent })), gap = 8f), pad = 14f)
-                "planets" -> out += planetsCard(app, t)
-                "sky" -> out += Button("مشاهده آسمان امشب در سه‌بعدی", "eye") { app.host.openScene("sky") }
-                else -> HomeHooks.extra[id]?.let { f -> try { out += f(app) } catch (_: Throwable) {} }
-            }
-        }
-        return out
-    }
-
-    /** v8: school-year card (Iran: 1 Mehr → 31 Khordad classes; summer otherwise). */
-    private fun schoolCard(t: TodayInfo): Node {
-        val J = ir.nojum.calendar.cal.Jalali
-        val y = t.jalali.y; val m = t.jalali.m; val today = J.toJdn(y, m, t.jalali.d)
-        val sy = if (m >= 7) y else y - 1
-        val start = J.toJdn(sy, 7, 1); val end = J.toJdn(sy + 1, 3, 31)
-        val line = if (today in start..end) {
-            val wk = (today - start) / 7 + 1; val left = end - today
-            "سال تحصیلی ${Fa.d(sy)}–${Fa.d(sy + 1)} · هفته‌ی ${Fa.d(wk)} · ${Fa.d(left)} روز تا پایان خرداد · ${if (today < J.toJdn(sy, 11, 1)) "نیم‌سال اول" else "نیم‌سال دوم"}"
-        } else { val next = J.toJdn(y, 7, 1); "تعطیلات تابستان · ${Fa.d(next - today)} روز تا آغاز سال تحصیلی ${Fa.d(y)}–${Fa.d(y + 1)} (۱ مهر)" }
-        return GlassCard(Column(arrayListOf(SectionTitle("سال تحصیلی"), Label(line, 13.5f, Theme.TEXT, 0, 1, 1.7f)), gap = 6f), pad = 14f)
-    }
-
-    private fun hero(app: NojumApp, t: TodayInfo) = GlassCard(Custom(236f) { g, w, h ->
-        val day = Fa.d(t.jalali.d)
-        // ornamental orbit rings behind the moon
-        val mx = 92f; val my = h / 2 - 4f
-        g.strokeCircle(mx, my, 84f, 1f, C.a(Theme.accent, .18f)); g.strokeArc(mx, my, 84f, -40f, 120f, 1.6f, C.a(Theme.accent, .7f))
-        g.strokeCircle(mx, my, 70f, .8f, C.a(Theme.accent2, .15f))
-        val anim = app.s.animIntensity > 0.01f && app.s.particles && !Ui.lite
-        val orb = if (anim) (Ui.now / 1000.0 * 12.0 * app.s.animIntensity).toFloat() % 360f else 80f
-        g.circle(mx + 84f * cos(orb * PI.toFloat() / 180f), my + 84f * sin(orb * PI.toFloat() / 180f), 3.5f, Theme.accent)
-        g.circle(mx + 70f * cos(-orb * 1.7f * PI.toFloat() / 180f), my + 70f * sin(-orb * 1.7f * PI.toFloat() / 180f), 2f, Theme.accent2)
-        g.radial(mx, my, 80f, intArrayOf(0x30FFFFFF, 0x00FFFFFF))
-        val waxDeg = if (t.moonWaxing) 0f else 180f // Iran (north hemisphere): waxing lit on the right
-        g.planet("tex/moon.webp", mx, my, 58f, waxDeg, t.moonIllum.toFloat())
-        g.text(t.moonPhaseName, mx, h - 18f, 12f, Theme.TEXT2, 0, 1)
-        if (anim) Ui.ambient()
-        // date block (right): primary calendar big, the others below (each toggleable)
-        val s = app.s
-        val jal = Fa.d(t.jalali.d) to (Fa.months[t.jalali.m - 1] + " " + Fa.d(t.jalali.y))
-        val greg = Fa.d(t.gregorian.d) to (Fa.gMonths[t.gregorian.m - 1] + " " + Fa.d(t.gregorian.y))
-        val hij = Fa.d(t.hijri.d) to (Fa.hMonths[t.hijri.m - 1] + " " + Fa.d(t.hijri.y))
-        val prim = when (s.calPrimary) { 1 -> hij; 2 -> greg; else -> jal }
-        val shape = s.kv.int("ui.badge", 7)
-        if (shape == 7) g.glowText(prim.first, w - 6f, 72f, 82f, Theme.accent, C.a(Theme.accent, .7f), 22f, 1, 2)
-        else DateBadge.draw(g, w - 52f, 70f, 46f, shape, Theme.accent, prim.first, if (prim.first.length > 1) 50f else 58f)
-        g.text(prim.second, w - 6f, 136f, 22f, Theme.TEXT, 1, 2)
-        g.text(Fa.weekdays[t.weekday], w - 6f, 166f, 15f, if (t.isHolidayToday) Theme.RED else Theme.TEXT2, 1, 1)
-        val sec = ArrayList<String>()
-        if (s.calPrimary != 0 && s.showJalali) sec += jal.first + " " + jal.second
-        if (s.calPrimary != 2 && s.showGregorian) sec += greg.first + " " + greg.second
-        if (s.calPrimary != 1 && s.showHijri) sec += hij.first + " " + hij.second
-        for ((i, l) in sec.take(2).withIndex()) g.text(l, w - 6f, 196f + i * 22f, 12.5f, Theme.TEXT3, 1, 0)
-        if (t.isHolidayToday) { g.rrect(w - 190f, 16f, 54f, 24f, 12f, C.a(Theme.RED, .18f)); g.text("تعطیل", w - 163f, 28f, 11.5f, Theme.RED, 0, 1) }
-    }, pad = 14f, glow = Theme.accent)
-
-    private fun sunArc(app: NojumApp, t: TodayInfo) = GlassCard(Custom(132f) { g, w, h ->
-        val now = CleanHome.nowMinutes(app)
-        val cx = w / 2; val base = h - 34f; val rx = w / 2 - 34f; val ry = 74f
-        val p = ((now - t.sunrise).toFloat() / max(1, t.sunset - t.sunrise)).coerceIn(-0.05f, 1.05f)
-        // horizon + dotted arc
-        g.line(10f, base, w - 10f, base, 1f, Theme.HAIRLINE)
-        val path = Path2(); val n = 60
-        for (i in 0..n) { val a = PI * i / n; val x = cx + (rx * cos(a)).toFloat(); val y = base - (ry * sin(a)).toFloat(); if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
-        g.strokePath(path, 1.4f, C.a(Theme.accent, .35f))
-        // travelled part (RTL: sun rises on the right = east)
-        val done = Path2(); val pc = p.coerceIn(0f, 1f)
-        for (i in 0..(n * pc).toInt()) { val a = PI * i / n; val x = cx + (rx * cos(a)).toFloat(); val y = base - (ry * sin(a)).toFloat(); if (i == 0) done.moveTo(x, y) else done.lineTo(x, y) }
-        g.strokePath(done, 3f, Theme.accent)
-        val sa = PI * pc; val sx = cx + (rx * cos(sa)).toFloat(); val sy = base - (ry * sin(sa)).toFloat()
-        if (p in 0f..1f) { g.radial(sx, sy, 30f, intArrayOf(C.a(0xFFFFD27A.toInt(), .9f), C.a(0xFFFF9A3A.toInt(), .35f), 0x00FF9A3A), floatArrayOf(0f, .35f, 1f)); g.circle(sx, sy, 8f, 0xFFFFF4D6.toInt()) }
-        else { g.circle(cx, base - ry * .55f, 3f, Theme.TEXT3) }
-        g.text("طلوع " + minToFa(t.sunrise), w - 10f, h - 14f, 12.5f, Theme.TEXT2, 1, 1)
-        g.text("ظهر " + minToFa(t.noon), cx, h - 14f, 12.5f, Theme.accent, 0, 1)
-        g.text("غروب " + minToFa(t.sunset), 10f, h - 14f, 12.5f, Theme.TEXT2, -1, 1)
-        val dl = t.sunset - t.sunrise
-        g.text("طول روز ${Fa.d(dl / 60)} ساعت و ${Fa.d(dl % 60)} دقیقه", w - 10f, 14f, 12f, Theme.TEXT3, 1, 0)
-    }, pad = 14f)
-
-    private fun prayers(app: NojumApp, t: TodayInfo): Node {
-        val now = CleanHome.nowMinutes(app)
-        val next = t.prayer.indexOfFirst { it.minutesOfDay > now }.let { if (it < 0) 0 else it }
-        return GlassCard(Column(arrayListOf(SectionTitle("اوقات شرعی", "به افق ${app.s.placeName} · روش ${CleanHome.METHOD_SHORT.getOrElse(app.s.kv.int("prayer.method", 0)) { CleanHome.METHOD_SHORT[0] }}"), Custom(172f) { g, w, h ->
-            val cols = 3; val cw = (w - 16f) / cols; val ch = 68f
-            for ((i, r) in t.prayer.withIndex()) {
-                val x = w - (i % cols + 1) * cw - (i % cols) * 8f; val y = (i / cols) * (ch + 10f)
-                val hot = i == next
-                if (hot) { g.shadowRRect(x, y, cw, ch, 16f, 14f, C.a(Theme.accent, .5f)); g.gradRRect(x, y, cw, ch, 16f, x, y, x + cw, y + ch, intArrayOf(C.a(Theme.accent, .30f), C.a(Theme.accent2, .12f))) }
-                else g.rrect(x, y, cw, ch, 16f, 0x10FFFFFF)
-                g.strokeRRect(x + .5f, y + .5f, cw - 1, ch - 1, 16f, 1f, if (hot) C.a(Theme.accent, .8f) else Theme.HAIRLINE)
-                g.text(r.name, x + cw / 2, y + 22f, 12f, if (hot) Theme.TEXT else Theme.TEXT2, 0, 1)
-                g.text(minToFa(r.minutesOfDay), x + cw / 2, y + 47f, 19f, if (hot) Theme.accent else Theme.TEXT, 0, 2)
-                if (r.note.isNotEmpty()) g.textFit(r.note, x + cw / 2, y + 62f, cw - 8f, 9.5f, Theme.TEXT3, 0, 0)
-            }
-            val left = (t.prayer[next].minutesOfDay - now + 1440) % 1440
-            g.text("تا ${t.prayer[next].name}: ${Fa.d(left / 60)} ساعت و ${Fa.d(left % 60)} دقیقه", w / 2, h - 6f, 12f, Theme.accent, 0, 1)
-        }), gap = 6f), pad = 14f)
-    }
-
-    private fun moonCard(app: NojumApp, t: TodayInfo) = GlassCard(Custom(176f, { app.host.openScene("moon") }) { g, w, h ->
-        g.text("ماه", w, 14f, 15f, Theme.TEXT, 1, 2)
-        g.planet("tex/moon.webp", w / 2, 70f, 34f, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat())
-        g.text("روشنایی ${Fa.d((t.moonIllum * 100).roundToInt())}٪", w / 2, 122f, 12.5f, Theme.TEXT2, 0, 1)
-        g.text("سن ${Fa.d(String.format("%.1f", t.moonAgeDays))} روز · ${t.moonSignFa}", w / 2, 144f, 11.5f, Theme.TEXT3, 0, 0)
-        if (t.qamarDarAqrab) { g.rrect(4f, h - 22f, w - 8f, 22f, 11f, C.a(Theme.RED, .2f)); g.text("قمر در عقرب", w / 2, h - 11f, 11.5f, Theme.RED, 0, 2) }
-        else g.text("قمر در عقرب نیست", w / 2, h - 11f, 11f, Theme.GREEN, 0, 1)
-    }, pad = 12f)
-
-    private fun ikhCard(app: NojumApp, t: TodayInfo) = GlassCard(Custom(176f) { g, w, h ->
-        g.text("اختیارات", w, 14f, 15f, Theme.TEXT, 1, 2)
-        val c = Theme.saadColor(t.saadNahsFa)   // #97: نحس red, ممتزج amber, سعد green
-        g.radial(w / 2, 72f, 44f, intArrayOf(C.a(c, .35f), C.a(c, 0f)))
-        g.strokeCircle(w / 2, 72f, IKH_R, 2f, C.a(c, .8f))
-        for (it in ikhLines(g, w, h, t.saadNahsFa, t.planetaryHourFa))
-            if (it.glow) g.glowText(it.s, w / 2, it.y, it.size, c, C.a(c, .6f), 8f, 0, it.wt)
-            else g.text(it.s, w / 2, it.y, it.size, if (it.paren) C.a(c, .85f) else it.col, 0, it.wt)
-    }, pad = 12f)
-    /** v12.0.17 #113: the ring holds only the short verdict (fitted to the ring's inner width); «(بدیمن)» etc. sits under the ring;
-     *  every other line is shrunk (then ellipsised) to the card's content width. Pure layout so the gate can measure it. */
-    const val IKH_R = 30f
-    class IkhLine(val s: String, val y: Float, val size: Float, val wt: Int, val maxW: Float, val glow: Boolean = false, val paren: Boolean = false, val col: Int = 0)
-    fun ikhLines(g: G2, w: Float, h: Float, verdict: String, hour: String): List<IkhLine> {
-        fun fit(s0: String, size: Float, wt: Int, maxW: Float, min: Float): Pair<String, Float> {
-            var z = size; while (z > min && g.textWidth(s0, z, wt) > maxW) z -= .5f
-            if (g.textWidth(s0, z, wt) <= maxW) return s0 to z
-            var t = s0; while (t.length > 1 && g.textWidth("$t…", z, wt) > maxW) t = t.substring(0, t.length - 1).trimEnd()
-            return "$t…" to z }
-        val v = verdict.trim(); val i = v.indexOf(" (")
-        val short = if (i > 0) v.substring(0, i) else v; val paren = if (i > 0) v.substring(i + 1) else ""
-        val inner = (IKH_R - 4f) * 2f; val cw = w - 4f
-        val out = ArrayList<IkhLine>()
-        fit(short, 22f, 2, inner, 9f).let { (s, z) -> out += IkhLine(s, 72f, z, 2, inner, glow = true) }
-        if (paren.isNotEmpty()) fit(paren, 11f, 1, cw, 8f).let { (s, z) -> out += IkhLine(s, 72f + IKH_R + 10f, z, 1, cw, paren = true) }
-        fit(hour, 13f, 1, cw, 9f).let { (s, z) -> out += IkhLine(s, 130f, z, 1, cw, col = Theme.TEXT) }
-        fit("ساعت سیاره‌ای (کلدانی)", 11f, 0, cw, 8f).let { (s, z) -> out += IkhLine(s, 149f, z, 0, cw, col = Theme.TEXT3) }
-        fit("تفسیر سنتی", 10.5f, 0, cw, 8f).let { (s, z) -> out += IkhLine(s, h - 9f, z, 0, cw, col = Theme.TEXT3) }
-        return out
-    }
-
-    private fun planetsCard(app: NojumApp, t: TodayInfo): Node {
-        val vis = Body.values().filter { it != Body.EARTH }
-        return GlassCard(Column(arrayListOf(SectionTitle("سیارات امشب", "قابل رؤیت با چشم غیرمسلح پررنگ‌ترند"), Custom(92f, { app.host.openScene("solar") }) { g, w, h ->
-            val cw = w / vis.size
-            for ((i, b) in vis.withIndex()) {
-                val cx = w - (i + .5f) * cw; val on = b.fa in t.visiblePlanets
-                val r = when (b) { Body.JUPITER, Body.SATURN -> 18f; Body.URANUS, Body.NEPTUNE -> 14f; else -> 12f }
-                if (on) g.radial(cx, 34f, r * 2.2f, intArrayOf(C.a(Theme.accent, .25f), C.a(Theme.accent, 0f)))
-                fun ring(a0: Float) { if (b == Body.SATURN) { g.save(); g.translate(cx, 34f); g.rotate(-18f); g.scale(1f, .28f); g.strokeArc(0f, 0f, r * 1.75f, a0, 180f, 3.2f, 0xAAD8C9A0.toInt(), false); g.restore() } }
-                ring(180f); g.planet(b.tex, cx, 34f, r, 200f, .92f); ring(0f)
-                g.text(b.fa, cx, 74f, 11f, if (on) Theme.TEXT else Theme.TEXT3, 0, if (on) 1 else 0)
-            }
-        }), gap = 6f), pad = 14f)
-    }
-}
-
-object CalendarScreen {
-    var viewY = 0; var viewM = 0; var selDay = 0; var tab = 0
-    fun build(app: NojumApp): MutableList<Node> {
-        val t = app.today
-        if (viewY == 0) { viewY = t.jalali.y; viewM = t.jalali.m; selDay = t.jalali.d }
-        val out = ArrayList<Node>()
-        out += Header("تقویم", "خورشیدی · قمری · میلادی", "calendar", "برو به تاریخ") { datePicker(app) }
-        out += TabBar(listOf("ماه", "سال", "مناسبت‌ها"), tab) { tab = it; app.rebuild() }
-        when (tab) {
-            0 -> { out += monthCard(app, t); out += dayDetail(app) }
-            1 -> out += yearGrid(app, t)
-            else -> out += upcoming(app, t)
-        }
-        return out
-    }
-
-    /** Occasions of the next ~3 Jalali months (real data from the calendar module). */
-    private fun upcoming(app: NojumApp, t: TodayInfo): Node {
-        val rows = ArrayList<Node>()
-        var y = t.jalali.y; var m = t.jalali.m
-        for (k in 0 until 3) {
-            val mi = Providers.today.month(y, m)
-            for (d in 1..mi.days) {
-                if (k == 0 && d < t.jalali.d) continue
-                for (o in mi.events[d] ?: emptyList()) if (rows.size < 40)
-                    rows += ListItem(o.title, "${Fa.d(d)} ${Fa.months[m - 1]}" + if (o.holiday) " · تعطیل رسمی" else "", if (o.kind == 1) "moon" else if (o.kind == 3) "star" else "sun", if (o.holiday) Theme.RED else 0, chevron = true) { ExtraOccList.open(app, o) }
-            }
-            m++; if (m > 12) { m = 1; y++ }
-        }
-        if (rows.isEmpty()) rows += EmptyArt("art_search", "مناسبتی یافت نشد")
-        return ListCard(rows, "مناسبت‌های پیش‌رو")
-    }
-
-    private fun monthCard(app: NojumApp, t: TodayInfo): Node {
-        val mi = Providers.today.month(viewY, viewM)
-        val ws = app.s.weekStart.coerceIn(0, 2); val fw = (mi.firstWeekday - ws + 7) % 7
-        val rows = (fw + mi.days + 6) / 7
-        return GlassCard(Custom(64f + rows * 58f) { g, w, h ->
-            g.text("${Fa.months[viewM - 1]} ${Fa.d(viewY)}", w / 2, 16f, 19f, Theme.TEXT, 0, 2)
-            Icons.draw(g, "chevron", 18f, 16f, 22f, Theme.accent, 2f)
-            g.save(); g.translate(w - 18f, 16f); g.rotate(180f); Icons.draw(g, "chevron", 0f, 0f, 22f, Theme.accent, 2f); g.restore()
-            val cw = w / 7
-            val wd = arrayOf("ش", "ی", "د", "س", "چ", "پ", "ج")
-            for (i in 0 until 7) g.text(wd[(i + ws) % 7], w - (i + .5f) * cw, 48f, 12f, if ((i + ws) % 7 == 6) Theme.RED else Theme.TEXT3, 0, 1)
-            for (d in 1..mi.days) {
-                val idx = fw + d - 1; val col = idx % 7; val row = idx / 7
-                val cx = w - (col + .5f) * cw; val cy = 88f + row * 58f
-                val isToday = viewY == t.jalali.y && viewM == t.jalali.m && d == t.jalali.d
-                val sel = d == selDay
-                if (sel) { g.shadowRRect(cx - cw / 2 + 4, cy - 25f, cw - 8, 50f, 14f, 12f, C.a(Theme.accent, .5f)); g.gradRRect(cx - cw / 2 + 4, cy - 25f, cw - 8, 50f, 14f, cx, cy - 25f, cx, cy + 25f, intArrayOf(C.a(Theme.accent, .45f), C.a(Theme.accent2, .2f))) }
-                if (isToday) g.strokeRRect(cx - cw / 2 + 4, cy - 25f, cw - 8, 50f, 14f, 1.6f, Theme.accent)
-                val c = if (mi.holidays[d]) Theme.RED else Theme.TEXT
-                g.text(Fa.d(d), cx, cy - 5f, 17f, c, 0, if (sel || isToday) 2 else 1)
-                val gd = ir.nojum.calendar.gfx.data.Placeholder.d2g(ir.nojum.calendar.gfx.data.Placeholder.j2d(viewY, viewM, d))
-                g.text(Fa.d(gd.d), cx, cy + 15f, 9.5f, Theme.TEXT3, 0, 0)
-                if (mi.events.containsKey(d)) g.circle(cx + cw / 2 - 12f, cy - 17f, 2.6f, if (mi.holidays[d]) Theme.RED else Theme.accent2)
-                else if (ir.nojum.calendar.gfx.data.ExtraOccasions.of(mi.jdn1 + d - 1).isNotEmpty()) g.circle(cx + cw / 2 - 12f, cy - 17f, 2.2f, 0xFF2F9E62.toInt())   // v12.3 #135
-            }
-        }.also { n -> n.onTapAt = { x, y -> tapGrid(app, x, y, n.w, fw, mi.days) } }, pad = 14f, glow = Theme.accent2)
-    }
-
-    private fun tapGrid(app: NojumApp, x: Float, y: Float, w: Float, first: Int, days: Int) {
-        if (y < 32f) { if (x < 50f) step(app, 1) else if (x > w - 50f) step(app, -1); return }
-        val cw = w / 7; val col = ((w - x) / cw).toInt(); val row = ((y - 63f) / 58f).toInt()
-        val d = row * 7 + col - first + 1
-        if (d in 1..days) { selDay = d; app.rebuild() }
-    }
-    private fun step(app: NojumApp, k: Int) { viewM += k; if (viewM > 12) { viewM = 1; viewY++ }; if (viewM < 1) { viewM = 12; viewY-- }; selDay = 1; app.rebuild() }
-
-    private fun dayDetail(app: NojumApp): Node {
-        val mi = Providers.today.month(viewY, viewM)
-        val ev = mi.events[selDay] ?: emptyList()
-        val wd = (mi.firstWeekday + selDay - 1) % 7 // weekday name index (Sat = 0), independent of week start
-        val rows = ArrayList<Node>()
-        rows += ListItem("${Fa.weekdays[wd]} ${Fa.d(selDay)} ${Fa.months[viewM - 1]}", if (mi.holidays[selDay]) "تعطیل" else "روز کاری", "calendar", if (mi.holidays[selDay]) Theme.RED else 0)
-        val diff = try { ir.nojum.calendar.cal.Jalali.toJdn(viewY, viewM, selDay) - (java.time.LocalDate.now().toEpochDay() + 2440588).toInt() } catch (_: Exception) { 0 }
-        rows += ListItem(daysLabel(diff), daysDetail(diff), "clock", if (diff == 0) Theme.accent else if (diff > 0) Theme.GREEN else Theme.TEXT3)
-        for (o in ev) rows += ListItem(o.title, (if (o.holiday) "تعطیل رسمی" else "مناسبت") + " · " + daysLabel(diff) + (if (o.kind != 3) " · توضیحات" else ""), "star", if (o.holiday) Theme.RED else Theme.accent2,
-            chevron = true, onTap = { ExtraOccList.open(app, o) })   // occasion tap fix: one path for every row (astro rows open the events page)
-        val rz = ir.nojum.calendar.gfx.data.ExtraOccasions.of(mi.jdn1 + selDay - 1)   // v12.3 #135
-        if (ev.isEmpty() && rz.isEmpty()) rows += ListItem("مناسبتی ثبت نشده", "داده‌های کامل از ماژول تقویم", "book", Theme.TEXT3)
-        if (rz.isNotEmpty()) return Column(arrayListOf(ListCard(rows), GlassCard(ExtraOccList.of(app, rz, 25), pad = 14f)), gap = 12f)
-        return ListCard(rows)
-    }
-
-    /** «۱۲ روز مانده» / «امروز» / «۵ روز گذشته» */
-    fun daysLabel(d: Int): String = when { d == 0 -> "همین امروز"; d == 1 -> "فردا"; d == -1 -> "دیروز"; d > 0 -> "${Fa.d(d)} روز مانده"; else -> "${Fa.d(-d)} روز گذشته" }
-    fun daysDetail(d: Int): String {
-        val a = kotlin.math.abs(d); if (a < 7) return if (d >= 0) "تا این روز" else "از این روز"
-        val parts = ArrayList<String>()
-        val y = a / 365; val m = (a % 365) / 30; val r = (a % 365) % 30
-        if (y > 0) parts += "${Fa.d(y)} سال"; if (m > 0) parts += "${Fa.d(m)} ماه"; if (r > 0) parts += "${Fa.d(r)} روز"
-        return "≈ " + parts.joinToString(" و ") + " · ${Fa.d(a / 7)} هفته و ${Fa.d(a % 7)} روز" + (if (d > 0) " مانده" else " گذشته")
-    }
-
-    private fun yearGrid(app: NojumApp, t: TodayInfo) = GlassCard(Custom(4 * 150f) { g, w, h ->
-        val cw = w / 3; val chh = 150f
-        for (m in 1..12) {
-            val mi = Providers.today.month(viewY, m); val col = (m - 1) % 3; val row = (m - 1) / 3
-            val x0 = w - (col + 1) * cw; val y0 = row * chh
-            g.text(Fa.months[m - 1], x0 + cw / 2, y0 + 14f, 13f, if (m == t.jalali.m && viewY == t.jalali.y) Theme.accent else Theme.TEXT, 0, 2)
-            val dw = (cw - 10f) / 7
-            val fw = (mi.firstWeekday - app.s.weekStart.coerceIn(0, 2) + 7) % 7
-            for (d in 1..mi.days) { val idx = fw + d - 1; val cx = x0 + cw - 5f - (idx % 7 + .5f) * dw; val cy = y0 + 36f + (idx / 7) * 18f
-                val today = m == t.jalali.m && d == t.jalali.d && viewY == t.jalali.y
-                if (today) g.circle(cx, cy, 8f, Theme.accent)
-                g.text(Fa.d(d), cx, cy, 8.5f, if (today) 0xFF000000.toInt() else if (mi.holidays[d]) Theme.RED else Theme.TEXT2, 0, 0) }
-        }
-    }, pad = 10f)
-
-    fun datePicker(app: NojumApp) {
-        var y = viewY; var m = viewM; var d = selDay
-        val years = (1..3000).map { Fa.d(it) }   // v12.0.9: was 1300–1500
-        val row = Row(listOf(WheelPicker((1..31).map { Fa.d(it) }, d - 1) { d = it + 1 }, WheelPicker(Fa.months.toList(), m - 1) { m = it + 1 }, WheelPicker(years, (y - 1).coerceIn(0, 2999)) { y = it + 1 }), floatArrayOf(1f, 1.6f, 1.2f), gap = 6f)
-        app.showDialog(Dialog("برو به تاریخ", row, listOf("برو" to { viewY = y; viewM = m; selDay = d.coerceAtMost(Providers.today.month(y, m).days); tab = 0; app.rebuild() }, "انصراف" to {})))
-    }
-}
-
-object AstroScreen {
-    fun build(app: NojumApp): MutableList<Node> {
-        val out = ArrayList<Node>()
-        out += Header("نجوم", "رصدخانه‌ی جیبی · سه‌بعدی و بلادرنگ")
-        out += scene(app, "solar", "منظومه شمسی", "موقعیت واقعی سیارات · جابه‌جایی در زمان", "tex/saturn.webp", 0xFFE8C27A.toInt(), true)
-        out += Row(listOf(small(app, "moon", "ماه", "فاز دقیق و رقص ماه", "tex/moon.webp", 0xFFCFD6E6.toInt()), small(app, "earth", "زمین", "شب و روز زنده", "tex/earth_day.webp", 0xFF5CB8FF.toInt())), gap = 12f)
-        out += scene(app, "sky", "افلاک‌نما", "گوشی را به آسمان بگیرید · صورت‌های فلکی", "tex/milkyway.webp", 0xFF9C8CFF.toInt(), false)
-        out += ListCard(listOf(ListItem("فاصله‌ها", "فاصله‌ی لحظه‌ای خورشید، ماه و سیارات از شهر شما", "sun", 0xFFFFB84A.toInt(), chevron = true) { openOr(app, "distance", "") },
-            ListItem("رویدادهای نجومی", "کسوف، خسوف، مقارنه‌ها و بارش شهابی", "star", chevron = true) { openOr(app, "events", "رویدادهای نجومی") },
-            ListItem("ستارگان و صورت‌های فلکی", "نام فارسی ستاره‌ها و ۸۸ صورت فلکی", "moon", chevron = true) { openOr(app, "stars", "") }, ListItem("اسطرلاب و ساعت نجومی", "اسطرلاب زنده برای عرض جغرافیایی شما", "compass", chevron = true) { openOr(app, "astrolabe", "") }, ListItem("تاریخچه‌ی گرفتگی‌ها", "خورشید و ماه‌گرفتگی‌ها از ۱۹۰۰ تا ۲۱۰۰", "sun", chevron = true) { openOr(app, "eclipses", "") }, ListItem("واژه‌نامه‌ی نجوم", "معنی فارسی اصطلاحات نجومی", "abjad", chevron = true) { openOr(app, "glossary", "") }), "ابزارهای رصدی")
-        return out
-    }
-    private fun scene(app: NojumApp, id: String, t: String, sub: String, tex: String, glow: Int, planet: Boolean) = GlassCard(Custom(170f) { g, w, h ->
-        if (planet) {
-            val cx = 92f; val cy = h / 2
-            g.radial(cx, cy, 110f, intArrayOf(C.a(glow, .35f), C.a(glow, 0f)))
-            for (k in 0..3) g.strokeCircle(cx, cy, 30f + k * 18f, .8f, C.a(glow, .18f))
-            fun ring(a0: Float) { g.save(); g.translate(cx, cy); g.rotate(-20f); g.scale(1f, .26f); g.strokeArc(0f, 0f, 68f, a0, 180f, 9f, 0x99D8C9A0.toInt(), false); g.strokeArc(0f, 0f, 56f, a0, 180f, 5f, 0x66C9B48A, false); g.restore() }
-            ring(180f); g.planet(tex, cx, cy, 40f, 210f, .95f); ring(0f)
-        } else {
-            g.save(); g.clipRRect(-14f, -14f, w + 28f, h + 28f, 24f); g.image(tex, -14f, -14f, w + 28f, h + 28f, .85f); g.restore()
-            g.gradRRect(-14f, -14f, w + 28f, h + 28f, 24f, 0f, 0f, w, 0f, intArrayOf(0x00000000, 0xCC000000.toInt()))
-            Icons.draw(g, "sensor", 70f, h / 2, 58f, C.a(glow, .9f), 2.4f)
-        }
-        g.text(t, w - 4f, 52f, 24f, Theme.TEXT, 1, 2); g.text(sub, w - 4f, 86f, 12.5f, Theme.TEXT2, 1, 0)
-        g.rrect(w - 112f, 112f, 108f, 34f, 17f, C.a(glow, .2f)); g.strokeRRect(w - 112f, 112f, 108f, 34f, 17f, 1f, C.a(glow, .7f))
-        g.text("ورود ←", w - 58f, 129f, 13f, glow, 0, 2)
-    }, pad = 14f, glow = glow, onTap = { app.host.openScene(id) })
-    private fun small(app: NojumApp, id: String, t: String, sub: String, tex: String, glow: Int) = GlassCard(Custom(168f) { g, w, h ->
-        g.radial(w / 2, 62f, 70f, intArrayOf(C.a(glow, .3f), C.a(glow, 0f)))
-        g.planet(tex, w / 2, 62f, 44f, 200f, .8f, 0f)
-        g.text(t, w / 2, 126f, 17f, Theme.TEXT, 0, 2); g.text(sub, w / 2, 150f, 11.5f, Theme.TEXT2, 0, 0)
-    }, pad = 12f, glow = glow, onTap = { app.host.openScene(id) })
-}
+// minimal pass: the old astral home (TodayScreen), the old calendar tab (CalendarScreen) and the old astronomy tab (AstroScreen)
+// were unreachable since v13 (the M3 tabs replaced them) and are deleted with the old styles.
 
 object ToolsScreen {
     class Tool(val id: String, val icon: String, val title: String, val sub: String)
@@ -397,15 +75,7 @@ object ToolsScreen {
             Tool("glossary", "abjad", "اصطلاحات ساده", "حوت ← برج ماهی"), Tool("appearance", "palette", "ظاهر و ویجت‌ها", "رنگ، ویجت، نماد"), Tool("credits", "book", "منابع و مجوزها", "داده‌های آفلاین"), Tool("share-studio", "share", "اشتراک و خروجی", "تصویر روز، PDF، عکس‌نوشته، تقویم گوشی")))
     fun build(app: NojumApp): MutableList<Node> {
         val out = ArrayList<Node>()
-        if (Theme.clean) return buildClean(app)
-        out += Header("ابزارها", "${Fa.d(tools.size)} ابزار در ${Fa.d(groups.size)} دسته")
-        var ci = 0
-        for ((title, list) in groups) {
-            out += SectionTitle(title)
-            for (i in list.indices step 2) out += Row(listOfNotNull(tile(app, list[i], ci + i), if (i + 1 < list.size) tile(app, list[i + 1], ci + i + 1) else Spacer(118f)), gap = 12f)
-            ci += list.size
-        }
-        return out
+        return buildClean(app)
     }
     // ---------------------------------------------------------------- v13.1 information architecture (real-phone review)
     /** One Tools entry: a single page, or a MERGED page whose related pages become tabs. Every original page id still opens
@@ -465,21 +135,6 @@ object ToolsScreen {
         for ((title, list) in TOOLS13) out += ListCard(rows(app, list), title)
         return out
     }
-    private fun cleanTile(app: NojumApp, tl: Tool): Node = GlassCard(Custom(104f) { g, w, h ->
-        // v13: icon on an M3E shape (cookie / clover / sunny / circle, varied by tool) in the secondary container tone
-        val m = M3.c; Paint13.badge(g, w / 2, 22f, 23f, tl.icon, (tl.id.hashCode() and 3), m.secondaryContainer, m.onSecondaryContainer)
-        var sz = 13f; while (sz > 10f && g.textWidth(tl.title, sz, 2) > w) sz -= .5f
-        g.text(tl.title, w / 2, 64f, sz, Theme.TEXT, 0, 2)
-        g.textFit(tl.sub, w / 2, 88f, w, 10.5f, Theme.TEXT3, 0, 0)
-    }, pad = 10f, radius = 22f, onTap = { if (app.hasFeature(tl.id)) app.openFeature(tl.id) else app.toast("${tl.title} — در دسترس نیست") })
-    private fun tile(app: NojumApp, tl: Tool, i: Int): Node {
-        val col = Theme.presets[i % Theme.presets.size].accent
-        return GlassCard(Custom(112f) { g, w, h ->
-            g.radial(w - 26f, 26f, 40f, intArrayOf(C.a(col, .35f), C.a(col, 0f)))
-            g.rrect(w - 48f, 4f, 44f, 44f, 14f, C.a(col, .16f)); Icons.draw(g, tl.icon, w - 26f, 26f, 26f, col, 2f)
-            g.text(tl.title, w - 4f, 70f, 15f, Theme.TEXT, 1, 2); g.text(tl.sub, w - 4f, 94f, 11.5f, Theme.TEXT3, 1, 0)
-        }, pad = 14f, onTap = { if (app.hasFeature(tl.id)) app.openFeature(tl.id) else app.toast("${tl.title} — در دسترس نیست") })
-    }
 }
 
 object SettingsScreen {
@@ -491,32 +146,23 @@ object SettingsScreen {
         val s = app.s; val h = app.host
         val out = ArrayList<Node>()
         out += Header("تنظیمات", "ظاهر، قلم، تقویم، اعلان‌ها و مکان")
-        if (Theme.clean) out += Custom(76f) { g, w, h -> VecArt.draw(g, "art_settings", w / 2 - 60f, 2f, 120f, 72f) }   // v13.1.2 vector art
         // v13.1.1 «حالت ساده»: first row of Settings
         out += GlassCard(Column(arrayListOf(ListItem("حالت ساده (درشت و آسان)", "تاریخ، مناسبت و اوقات اذان با نوشته‌ی خیلی درشت؛ برای سالمندان و کم‌سوها", "eye", Theme.accent,
             trailing = Switch(Simple.on) { Simple.setOn(app, it) }),
             Button("روشن کردن حالت ساده", "eye", filled = true) { Simple.setOn(app, true) }), gap = 10f), pad = 14f)
         LaunchPolicy.placeCard(app)?.let { out += it }   // v13.1.2: quiet place confirmation (was a launch dialog)
-        // v9: clean / classic style and light / dark / follow the phone
-        out += card("ظاهر برنامه", "سبک متریال ۳ اکسپرسیو (پیش‌فرض) یا سبک نجومی کلاسیک · روشن، تیره یا مطابق گوشی؛ همه‌ی بخش‌ها در هر دو سبک در دسترس‌اند", listOf(
-            Seg(listOf("متریال ۳ (پیش‌فرض)", "نجومی کلاسیک"), s.kv.int("ui.style", 0)) { s.kv.put("ui.style", it); app.restyle(); h.refreshNotification() },
-            *(if (s.kv.int("ui.style", 0) == 1) arrayOf<Node>(Seg(listOf("پارسی کلاسیک (تازه)", "کلاسیک قدیمی"), s.kv.int("astral.palette", 0)) { s.kv.put("astral.palette", it); app.restyle(); h.refreshNotification() }) else emptyArray()),
-            *(if (s.kv.int("ui.style", 0) == 1) arrayOf<Node>(ListItem("تزئینات نجومی", "کاغذ کهنه (روشن) یا بافت آسمان شب (تیره)، حلقه‌ی اسطرلاب و منطقةالبروج، قاب‌های طلایی", "sun",
-                trailing = Switch(s.kv.bool("astral.ornate", true)) { s.kv.put("astral.ornate", it); app.restyle() })) else emptyArray()),
+        NoCity.firstRunCard(app)?.let { out += it }   // v13.1.5: no default city — a quiet, skippable offer (never a dialog)
+        // minimal pass: one look; only light / dark / follow the phone (the old style, palette, ornament, seasonal-effect and scene
+        // switches were removed with the designs they chose between)
+        out += card("ظاهر برنامه", "روشن، تیره یا مطابق گوشی", listOf(
             Seg(listOf("مطابق گوشی", "روشن", "تیره"), s.kv.int("ui.mode", 0)) { s.kv.put("ui.mode", it); app.restyle(); h.refreshNotification() },
-            Label("جلوه‌های فصلی (برف، باران، برگ)", 13f, Theme.TEXT2, 1, 1),
-            Seg(listOf("روشن", "کاهش‌یافته", "خاموش"), s.kv.int("fx.mode", 0)) { s.kv.put("fx.mode", it); SeasonFx.configure(s.kv); Ui.frame() },
-            // #64/#66: occasion & daily scenes (home banner)
-            ListItem("پویانمایی صفحه‌ی اول", "صحنه‌ی متحرک یلدا، نوروز و مناسبت‌های دیگر بالای صفحه‌ی اول", "star",
-                trailing = Switch(s.kv.bool("fx.occasion", true)) { s.kv.put("fx.occasion", it); ir.nojum.calendar.gfx.ui.occasion.OccasionFx.configure(s.kv); app.rebuild() }),
-            ListItem("صحنه برای روزهای عادی هم", "منظره‌ی روز با آسمان و ماه واقعی", "sun",
-                trailing = Switch(s.kv.bool("fx.occasion.daily", true)) { s.kv.put("fx.occasion.daily", it); ir.nojum.calendar.gfx.ui.occasion.OccasionFx.configure(s.kv); app.rebuild() })))
+            sw("کنتراست بالا", "متن‌های کم‌رنگ هم‌رنگ متن اصلی و خط‌ها پررنگ‌تر", "eye", s.kv.bool("ui.hiContrast", false)) { s.kv.put("ui.hiContrast", it); Theme.load(s); app.restyle(); h.refreshNotification() }))
         // #105: on-device jank/freeze recorder (main-thread blocks > 100 ms with stack samples, per-screen frame stats); share as text
         out += ListCard(listOf(ListItem("گزارش کندی", "۲۰ رویداد آخرِ کندی و یخ‌زدگی · ارسال به‌صورت متن (بدون اینترنت)", "clock", chevron = true) { h.action("perfReport") }))
         // ---- v6: every settings area in its own category
         out += ListCard(listOf(
             ListItem("اعلان‌ها", "هر نوع اعلان جدا: نمایش، قلم، اندازه، چینش، زمان، صدا · نوار وضعیت", "bell", chevron = true) { openOr(app, "notifs", "اعلان‌ها") },
-            ListItem("گرافیک و پویانمایی فصل‌ها", "گردی، فاصله، کدری، ستاره، شهاب، ابر، شکوفه و برف", "palette", chevron = true) { openOr(app, "graphics", "گرافیک") },
+            ListItem("نمایش و کارایی", "حالت سبک، کش رندر، ۱۲۰ هرتز، تمام‌صفحه، آسمان زنده", "palette", chevron = true) { openOr(app, "graphics", "نمایش و کارایی") },
             ListItem("قالب تاریخ و ساعت", "۱۴۰۵/۰۸/۲۵ یا ۲۵ آبان · ۱۲/۲۴ ساعته · جولای یا ژوئیه", "font", chevron = true) { openOr(app, "calfmt", "قالب تاریخ") },
             ListItem("اوقات شرعی", "روش، عصر جعفری/حنفی، شفق عشاء، مختصات دستی", "clock", chevron = true) { openOr(app, "prayerset", "اوقات شرعی") },
             ListItem("تقویم‌های مناسبت", "۲۳ دسته، تقویم شخصی، تقویم گوشی", "star", chevron = true) { openOr(app, "occasions6", "مناسبت‌ها") },
@@ -525,10 +171,10 @@ object SettingsScreen {
                 trailing = Switch(s.kv.bool("input.system", true)) { s.kv.put("input.system", it); app.rebuild() }),
             ListItem("ساعت‌ها و همیشه‌روشن", "۲۴ مدل ساعت و AOD غنی", "clock", chevron = true) { openOr(app, "clocks6", "ساعت‌ها") },
             ListItem("ظاهر، ویجت و آیکون پویا", "عدد روز روی آیکون برنامه", "palette", chevron = true) { openOr(app, "appearance", "ظاهر") },
-            ListItem("استودیوی رنگ و پوسته‌ها", "رنگ تم، پوسته‌های آماده", "palette", chevron = true) { openOr(app, "theme", "استودیوی رنگ") },
+            ListItem("ظاهر و خوانایی", "روشن و تیره، کنتراست، تراکم، اندازه و وزن قلم", "palette", chevron = true) { openOr(app, "theme", "ظاهر و خوانایی") },
             ListItem("نوار وضعیت", "عدد روز شمسی، قمری، میلادی و روز هفته", "bell", chevron = true) { openOr(app, "statusbar", "نوار وضعیت") },
             ListItem("باتری و صفحه‌ی قفل", "اجرای مطمئن اذان و اعلان", "sensor", chevron = true) { openOr(app, "battery", "باتری") },
-            ListItem("پشتیبان، بازیابی، بازنشانی و چیدمان", "فایل JSON · ترتیب کارت‌های صفحه‌ی اول", "convert", chevron = true) { openOr(app, "backup", "پشتیبان") }), "دسته‌های تنظیمات")
+            ListItem("پشتیبان، بازیابی و بازنشانی", "فایل JSON", "convert", chevron = true) { openOr(app, "backup", "پشتیبان") }), "دسته‌های تنظیمات")
         // v13.1 IA: settings-type pages that used to sit in Tools (each now lives only here)
         out += ListCard(listOf(
             ListItem("قالب اعلان، نوار وضعیت و ویجت", "تاریخ و ساعت در اعلان و ویجت‌ها با پیش‌نمایش", "font", chevron = true) { openOr(app, "datetpl", "قالب تاریخ") },
@@ -557,19 +203,6 @@ object SettingsScreen {
             sw("حالت سبک (Lite)", if (Ui.lite) "فعال: بدون درخشش، سایه و پویانمایی پس‌زمینه" else "غیرفعال: گرافیک کامل", "sensor", Ui.lite) { s.kv.put("ui.lite", it); Theme.load(s); app.restyle(); h.applyFont() },
             SectionTitle("شکل اعداد در کل برنامه"),
             TabBar(listOf("فارسی ۱۲۳", "English \u2060123"), if (s.persianDigits) 0 else 1) { s.persianDigits = it == 0; Theme.load(s); app.restyle(); h.refreshNotification() }))   // v12.0.11: duplicate «نوار وضعیت» row removed (it is in the notifications card)
-        // ---- theme
-        out += card("پوسته", "رنگ‌بندی فضای عمیق برای نمایشگر AMOLED", listOf(presetStrip(app),
-            sw("رنگ پویا (Material You)", if (Theme.dynamicAvailable) "رنگ‌ها از کاغذدیواری گوشی" else "نیازمند اندروید ۱۲ یا بالاتر", "eye", s.dynamicColor && Theme.dynamicAvailable) {
-                if (!Theme.dynamicAvailable) { app.toast("این گوشی رنگ پویا ندارد"); return@sw }; Theme.setDynamic(s, it); app.restyle(); h.refreshNotification() },
-            SectionTitle("رنگ تأکید"), AccentPicker(if (s.accent != 0) s.accent else Theme.accent) { s.accent = it; Theme.customAccent = it; Ui.frame() },
-            Row(listOf(Button("استودیوی رنگ", "plus") { openOr(app, "theme", "استودیوی رنگ") },
-                Button("رنگ‌های پیش‌فرض", filled = false) { Theme.resetCustomColors(s); app.restyle(); h.refreshNotification() }), gap = 10f),
-            Button("اعمال رنگ در کل برنامه", "check", filled = false) { app.restyle(); h.refreshNotification() }))
-        // ---- background
-        out += card("پس‌زمینه‌ی کیهانی", null, listOf(
-            sw("ستاره‌ها و شهاب‌های متحرک", null, "star", s.particles) { s.particles = it; app.applyPrefs(); Ui.frame() },
-            SectionTitle("تراکم ستاره‌ها"), Slider(s.starDensity, 0f, 2f, 0.1f, format = { Fa.d((it * 100).roundToInt()) + "٪" }) { s.starDensity = it; Theme.starDensity = it; Ui.frame() },
-            SectionTitle("شدت پویانمایی"), Slider(s.animIntensity, 0f, 1f, 0.05f) { s.animIntensity = it; app.applyPrefs(); Ui.frame() }))
         // ---- fonts
         val fonts = h.listFonts()
         val fontName = if (s.customFont.isNotEmpty()) s.customFontName.ifEmpty { "قلم دلخواه" } else "وزیرمتن (پیش‌فرض)"
@@ -598,7 +231,7 @@ object SettingsScreen {
             (0..2).flatMap { c -> val ch = Tri.WK_CHOICES[c]; val cur = s.kv.int("cal.wk.$c", Tri.WK_DEF[c])
                 seg("آخر هفته در تقویم ${Tri.calName[c]}", ch.map { it.first }, ch.indexOfFirst { it.second == cur }.coerceAtLeast(0)) { i -> s.kv.put("cal.wk.$c", ch[i].second); Tri.loadWeekend(s); app.restyle() } } +
             seg("روش تقویم قمری", listOf("رسمی ایران", "ام‌القری", "جدولی", "نجومی"), s.hijriMethod) { s.hijriMethod = it; app.restyle(); h.rescheduleAlerts() } +
-            // review 4-H3: the official Iranian table ends at 1448/10; later months are predicted (crescent visibility). A ± correction
+            // review 4-H3: the official Iranian table ends at 1449/10 (official 1406 calendar); later months are predicted (crescent visibility). A ± correction
             // lets the user match an announced start (applies to «رسمی ایران» and «نجومی»).
             (if (s.hijriMethod == 0 || s.hijriMethod == 3) seg("تصحیح تاریخ قمری", listOf("۲- روز", "۱- روز", "بدون تصحیح", "۱+ روز", "۲+ روز"), s.kv.int("cal.hijriAdj", 0).coerceIn(-2, 2) + 2) {
                 s.kv.put("cal.hijriAdj", it - 2); ir.nojum.calendar.gfx.data.Real.setHijriAdjust(it - 2, s.kv.str("cal.hijriStarts", "")); Ui.cacheGen++; app.restyle(); h.rescheduleAlerts() } else emptyList()) + listOf(
@@ -621,7 +254,7 @@ object SettingsScreen {
                 Button("رنگ‌های پیش‌فرض تقویم", "refresh", filled = false) { for (k in listOf("hol.color", "hol.wkColor", "hol.tint") + (0..6).map { "dot.k$it" }) s.kv.put(k, null); app.liveApply() }), "تعطیلات و نقطه‌ها")
         }
         // ---- v13.1 home order (the M3 home's sections, reorderable)
-        if (Theme.clean) { val order = Home13.order(s); val hidden = Home13.hidden(s); val names = Home13.SECTIONS.toMap()
+        run { val order = Home13.order(s); val hidden = Home13.hidden(s); val names = Home13.SECTIONS.toMap()
             out += ListCard(order.mapIndexed { i, id -> ListItem(names[id] ?: id, if (i == 0) "اول صفحه" else "برای بالا بردن بزنید", "list",
                 trailing = Switch(id !in hidden) { on -> s.kv.put("home13.hidden", (if (on) hidden - id else hidden + id).joinToString(",")); app.liveApply() }) {
                 if (i > 0) { val l = order.toMutableList(); l.removeAt(i); l.add(i - 1, id); s.kv.put("home13.order", l.joinToString(",")); app.liveApply() } } }, "چیدمان صفحه‌ی امروز") }
@@ -645,22 +278,13 @@ object SettingsScreen {
         // ---- widget + 3D
         out += card("ابزارک و سه‌بعدی", null, seg("سبک ابزارک صفحه‌ی اصلی", listOf("ماه و تاریخ", "فشرده", "شفاف"), s.widgetStyle) { s.widgetStyle = it; h.refreshNotification() } +
             seg("کیفیت نمای سه‌بعدی", listOf("کم", "متوسط", "زیاد", "فوق‌العاده"), s.quality3d) { s.quality3d = it })
-        // v12.0.11 (item 40b): scroll animation style (same key as Settings › ظاهر)
-        out += card("انیمیشن پیمایش", "«بدون» برای گوشی ضعیف و باتری", listOf<Node>(Chips(listOf("استاندارد", "کشسان", "فنری", "محوشدن", "پارالاکس", "بدون").mapIndexed { i, t ->
-            (if (i == Ui.scrollFx) "✓ $t" else t) to (if (i == Ui.scrollFx) Theme.accent else Theme.TEXT3) }) { i -> s.kv.put("ui.scrollFx", i); Ui.scrollFx = i; app.restyle() }))
-        // ---- home sections
-        val order = TodayCards.order(s); val hidden = TodayCards.hidden(s)
-        out += ListCard(order.mapIndexed { i, id -> ListItem(TodayCards.names[id] ?: id, if (i == 0) "اولین کارت" else "برای بالا بردن بزنید", "chevron",
-            trailing = Switch(id !in hidden) { on -> s.homeHidden = (if (on) hidden - id else hidden + id).joinToString(","); app.restyle() }) {
-            if (i > 0) { val l = order.toMutableList(); l.removeAt(i); l.add(i - 1, id); s.homeOrder = l.joinToString(","); app.restyle() } }
-        }, "کارت‌های صفحه‌ی امروز")
         // ---- display & place
         out += ListCard(listOf(
             sw("نرخ تازه‌سازی ۱۲۰ هرتز", "روان‌تر، ولی مصرف باتری بیشتر", "eye", s.highRefresh) { s.highRefresh = it; h.applyFont() },
             sw("تمام‌صفحه", "پنهان کردن نوار وضعیت و ناوبری؛ با کشیدن از لبه موقتاً دیده می‌شوند", "eye", s.fullscreen) { s.fullscreen = it; h.applyFont() },
             sw("ارقام فارسی", "۱۲۳ به‌جای 123", "abjad", s.persianDigits) { s.persianDigits = it; Theme.load(s); app.restyle(); h.refreshNotification() },
             sw("لرزش لمسی", null, "sensor", s.haptics) { s.haptics = it },
-            ListItem("مکان", s.placeName + " · " + Fa.d(String.format("%.2f", s.lat)) + "، " + Fa.d(String.format("%.2f", s.lon)), "pin", chevron = true) { openOr(app, "places", "انتخاب مکان") }), "نمایش و مکان")
+            ListItem("مکان", if (!s.hasPlace) NoCity.TITLE else s.placeName + " · " + Fa.d(String.format("%.2f", s.lat)) + "، " + Fa.d(String.format("%.2f", s.lon)), "pin", chevron = true) { openOr(app, "places", "انتخاب مکان") }), "نمایش و مکان")
         out += ListCard(listOf(ListItem("تقویم نجومی", "نسخه‌ی ۱٫۰ · کاملاً آفلاین به‌جز آب‌وهوا و نرخ ارز", "star"),
             ListItem("بافت‌های سیارات", "Solar System Scope · CC BY 4.0", "planet"), ListItem("قلم وزیرمتن", "صابر راستی‌کردار · OFL", "font"),
             ListItem("تفسیرها", "تفسیر سنتی — نه ادعای علمی", "book")), "درباره")
@@ -673,17 +297,5 @@ object SettingsScreen {
         app.showDialog(Dialog("روش اوقات شرعی", WheelPicker(prayerMethods, sel) { sel = it }, listOf("تأیید" to { app.s.prayerMethod = sel; app.restyle(); app.host.rescheduleAlerts() }, "انصراف" to {})))
     }
 
-    private fun presetStrip(app: NojumApp) = Custom(98f, null) { g, w, _ ->
-        val n = Theme.presets.size; val cw = (w - (n - 1) * 8f) / n
-        for ((i, p) in Theme.presets.withIndex()) {
-            val x = w - (i + 1) * cw - i * 8f; val sel = i == Theme.presetIdx
-            g.save(); g.clipRRect(x, 0f, cw, 74f, 14f); g.rect(x, 0f, cw, 74f, 0xFF000000.toInt())
-            g.radial(x + cw * .3f, 20f, cw, intArrayOf(C.a(p.nebula[0], .9f), C.a(p.nebula[0], 0f))); g.radial(x + cw * .8f, 60f, cw * .8f, intArrayOf(C.a(p.nebula[1], .8f), C.a(p.nebula[1], 0f)))
-            g.circle(x + cw / 2, 37f, 9f, p.accent); g.circle(x + cw / 2 + 12f, 30f, 4f, p.accent2); g.restore()
-            if (sel) { g.shadowRRect(x, 0f, cw, 74f, 14f, 12f, C.a(p.accent, .6f)); g.strokeRRect(x, 0f, cw, 74f, 14f, 2f, p.accent) }
-            else g.strokeRRect(x + .5f, .5f, cw - 1, 73f, 14f, 1f, Theme.HAIRLINE)
-            g.textFit(p.name, x + cw / 2, 88f, cw - 4f, 10.5f, if (sel) Theme.TEXT else Theme.TEXT3, 0, if (sel) 1 else 0, .7f)
-        }
-    }.also { n -> n.onTapAt = { x, _ -> val cw = n.w / Theme.presets.size; val i = ((n.w - x) / cw).toInt().coerceIn(0, Theme.presets.size - 1)
-        app.s.themePreset = i; app.s.accent = 0; app.restyle() } }
+
 }

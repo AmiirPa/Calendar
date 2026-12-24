@@ -63,7 +63,7 @@ object WorldEventsPage : FPage() {
 
     override fun onOpen(app: NojumApp) {
         PlaceStore.init(app.s)
-        if (cc.isEmpty()) cc = app.s.kv.str("world.cc", PlaceStore.current.countryCode.ifBlank { "IR" })
+        if (cc.isEmpty()) cc = app.s.kv.str("world.cc", PlaceStore.peek.countryCode.ifBlank { "IR" })
         if (gy == 0) { val g = CalMath.jdnToGregorian(FT.todayJdn()); gy = g[0]; gm = g[1] }
     }
 

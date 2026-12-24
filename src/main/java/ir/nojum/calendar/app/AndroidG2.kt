@@ -89,8 +89,6 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
     /** v10: an [isolated] G2 (render-thread backdrop) owns private shader/shadow/layer caches, so the UI thread's shared LRU maps are never
      *  touched (or their bitmaps recycled) from two threads. */
     init { installTexLoader(ctx); if (!isolated) ir.nojum.calendar.gfx.ui.Ui.pxPerDp = density }
-    private val shM: LinkedHashMap<Long, Shader> = if (isolated) object : LinkedHashMap<Long, Shader>(64, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, Shader>?) = size > 200 } else shaders
-    private val sdM: LinkedHashMap<Long, Bitmap> = if (isolated) object : LinkedHashMap<Long, Bitmap>(8, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, Bitmap>?) = size > 8 } else shadows
     private val lyM: LinkedHashMap<String, Bitmap> = if (isolated) LinkedHashMap(128, .75f, true) else layers
     private var isoPx = 0L
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
@@ -135,12 +133,6 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
         /** v13: texture pixels for the CPU globe renderer (decoded on the worker, bilinear-sampled; mip level chosen by maxW). */
         fun installTexLoader(ctx: Context) { if (ir.nojum.calendar.gfx.ui.TexPix.loader != null) return
             val app = ctx.applicationContext
-            // v13.1.2: vector art (res/drawable/art_*.xml) read from the compiled XML, drawn by gfx.ui.VecArt with the M3 roles
-            ir.nojum.calendar.gfx.ui.VecArt.source = { name -> val id = app.resources.getIdentifier(name, "drawable", app.packageName)
-                if (id == 0) null else app.resources.getXml(id).use { x -> val out = ArrayList<Map<String, String>>()
-                    while (x.next() != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) if (x.eventType == org.xmlpull.v1.XmlPullParser.START_TAG) {
-                        val a = HashMap<String, String>(); a["_tag"] = x.name; for (i in 0 until x.attributeCount) a[x.getAttributeName(i)] = x.getAttributeValue(i) ?: ""; out += a }
-                    out } }
             diskDir = java.io.File(app.cacheDir, "rcache")
             ir.nojum.calendar.gfx.ui.TexPix.loader = { asset, maxW ->
                 val probe = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -150,90 +142,22 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
                 if (b == null) null else { val a = IntArray(b.width * b.height); b.getPixels(a, 0, b.width, 0, 0, b.width, b.height); val t = ir.nojum.calendar.gfx.ui.Tex(a, b.width, b.height); b.recycle(); t }
             } }
         private val images = HashMap<String, Bitmap>()
-        private val blurs = HashMap<Int, BlurMaskFilter>()
         private val EMPTY: Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ALPHA_8)
         private val net = object : LinkedHashMap<String, Bitmap>(32, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Bitmap>?) = size > 60 }
         private val loadingNet = HashSet<String>()
         private val tlayouts = object : LinkedHashMap<String, android.text.StaticLayout>(64, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, android.text.StaticLayout>?) = size > 300 }
-        fun clearCaches() { layers.clear(); layerPx = 0; planets.clear(); shaders.clear(); shadows.clear() }
-        /** Gradient shaders are immutable and positioned in local coords, so the same card re-uses its shader every frame (no per-frame allocation → no GC hitches while scrolling). */
-        private val shaders = object : LinkedHashMap<Long, Shader>(256, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, Shader>?) = size > 600 }
-        /** Pre-blurred rounded-rect shadows drawn as 9-slices (BlurMaskFilter per frame is the most expensive call on HWUI). */
-        private val shadows = object : LinkedHashMap<Long, Bitmap>(32, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, Bitmap>?) = size > 48 }
+        fun clearCaches() { layers.clear(); layerPx = 0; planets.clear() }
     }
 
     /** #105: alpha bucket for cached text layouts — only needed when a harakat span colour differs (span colours are baked in). */
     private fun aKey(color: Int, harakat: Int, spans: Boolean = harakat != color): Int = if (!spans || alpha >= 1f) 8 else (alpha * 8f).toInt()
     private fun ca(c: Int): Int = if (alpha >= 1f) c else (((c ushr 24) * alpha).toInt().coerceIn(0, 255) shl 24) or (c and 0xFFFFFF)
-    private fun cols(c: IntArray) = IntArray(c.size) { ca(c[it]) }
-    /** v12.0.11 (items 10/40a): gradient shaders are built from the RAW colours and the current fade is applied as paint alpha, so a
-     *  fading section/page re-uses its cached shaders instead of allocating a new gradient for every alpha step of every frame. */
-    private fun pa(): Int = (alpha * 255f).toInt().coerceIn(0, 255)
-    private fun stops(c: IntArray, s: FloatArray?) = s ?: FloatArray(c.size) { if (c.size == 1) 0f else it.toFloat() / (c.size - 1) }
 
-    private fun gkey(kind: Int, a: Float, b: Float, c: Float, d: Float, cs: IntArray, st: FloatArray?): Long {
-        var h = kind.toLong() * 1_000_003L
-        h = h * 31 + a.toRawBits(); h = h * 31 + b.toRawBits(); h = h * 31 + c.toRawBits(); h = h * 31 + d.toRawBits()
-        for (x in cs) h = h * 31 + x; if (st != null) for (x in st) h = h * 31 + x.toRawBits()
-        return h
-    }
-    private fun linear(x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray, st: FloatArray?): Shader {
-        val k = gkey(1, x0, y0, x1, y1, colors, st)
-        return shM[k] ?: LinearGradient(x0, y0, x1, y1, colors.clone(), st?.let { stops(colors, it) } ?: stops(colors, null), Shader.TileMode.CLAMP).also { shM[k] = it }
-    }
     override fun visible(x: Float, y: Float, w: Float, h: Float): Boolean = !canvas.quickReject(x, y, x + w, y + h)
 
     override fun rect(x: Float, y: Float, w: Float, h: Float, color: Int) { fill.shader = null; fill.color = ca(color); canvas.drawRect(x, y, x + w, y + h, fill) }
     override fun rrect(x: Float, y: Float, w: Float, h: Float, r: Float, color: Int) { fill.shader = null; fill.color = ca(color); rf.set(x, y, x + w, y + h); canvas.drawRoundRect(rf, r, r, fill) }
     override fun strokeRRect(x: Float, y: Float, w: Float, h: Float, r: Float, sw: Float, color: Int) { stroke.shader = null; stroke.color = ca(color); stroke.strokeWidth = sw; rf.set(x, y, x + w, y + h); canvas.drawRoundRect(rf, r, r, stroke) }
-    override fun gradRRect(x: Float, y: Float, w: Float, h: Float, r: Float, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray, stops: FloatArray?) {
-        if (w <= 0 || h <= 0) return
-        fill.shader = linear(x0, y0, x1, y1, colors, stops); fill.color = -1; fill.alpha = pa()
-        rf.set(x, y, x + w, y + h); canvas.drawRoundRect(rf, r, r, fill); fill.shader = null
-    }
-    override fun gradStrokeRRect(x: Float, y: Float, w: Float, h: Float, r: Float, sw: Float, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray) {
-        stroke.shader = linear(x0, y0, x1, y1, colors, null); stroke.color = -1; stroke.alpha = pa(); stroke.strokeWidth = sw
-        rf.set(x, y, x + w, y + h); canvas.drawRoundRect(rf, r, r, stroke); stroke.shader = null
-    }
-    override fun radial(cx: Float, cy: Float, r: Float, colors: IntArray, stops: FloatArray?) {
-        if (r <= 0) return
-        // v7: one unit-radius shader per colour ramp, positioned by the canvas matrix. The old key included the centre, so every
-        // moving glow (stars, particles, Milky Way, clouds) allocated a new RadialGradient each frame → GC hitches while scrolling.
-        val k = gkey(2, 0f, 0f, 1f, 0f, colors, stops)
-        fill.shader = shM[k] ?: RadialGradient(0f, 0f, 1f, colors.clone(), stops(colors, stops), Shader.TileMode.CLAMP).also { shM[k] = it }; fill.color = -1; fill.alpha = pa()
-        canvas.save(); canvas.translate(cx, cy); canvas.scale(r, r); canvas.drawCircle(0f, 0f, 1f, fill); canvas.restore(); fill.shader = null
-    }
-    override fun shadowRRect(x: Float, y: Float, w: Float, h: Float, r: Float, blur: Float, color: Int, dy: Float) {
-        if (Ui.lite || w <= 0 || h <= 0) return
-        // 9-slice of a pre-blurred alpha mask: corner size = r + blur, tinted by the paint colour (ALPHA_8 bitmap)
-        val rr = r.coerceAtMost(minOf(w, h) / 2f); val c = rr + blur * 2f
-        val k = (Math.round(rr * 4).toLong() shl 20) or Math.round(blur * 4).toLong() or (Math.round(density * 8).toLong() shl 40)
-        val bm = sdM[k] ?: run {
-            val side = ((c * 2 + 2) * density).toInt().coerceAtLeast(4)
-            val b = Bitmap.createBitmap(side, side, Bitmap.Config.ALPHA_8); val cv = Canvas(b)
-            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = -1; maskFilter = BlurMaskFilter(blur * density, BlurMaskFilter.Blur.NORMAL) }
-            val inset = blur * 2f * density
-            cv.drawRoundRect(RectF(inset, inset, side - inset, side - inset), rr * density, rr * density, p)
-            // punch the inside out (OUTER-style) so translucent cards don't show a dark core
-            val clr = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) }
-            cv.drawRoundRect(RectF(inset, inset, side - inset, side - inset), rr * density, rr * density, clr)
-            b.also { sdM[k] = it }
-        }
-        val sp = bmpP; val oc = sp.color; sp.color = ca(color)
-        val bs = bm.width; val cs = (c * density).toInt().coerceAtMost(bs / 2)
-        val L = x - blur * 2f; val T = y + dy - blur * 2f; val R = x + w + blur * 2f; val B = y + h + dy + blur * 2f
-        val cw = minOf(c, (R - L) / 2f); val ch = minOf(c, (B - T) / 2f)
-        val xs = sXs; xs[0] = L; xs[1] = L + cw; xs[2] = R - cw; xs[3] = R; val ys = sYs; ys[0] = T; ys[1] = T + ch; ys[2] = B - ch; ys[3] = B
-        val us = sUs; us[0] = 0; us[1] = cs; us[2] = bs - cs; us[3] = bs
-        val src = sSrc; val dst = sDst   // #105: no per-frame allocation
-        for (i in 0..2) for (j in 0..2) {
-            if (i == 1 && j == 1) continue
-            if (xs[i + 1] - xs[i] <= 0f || ys[j + 1] - ys[j] <= 0f) continue
-            src.set(us[i], us[j], us[i + 1], us[j + 1]); dst.set(xs[i], ys[j], xs[i + 1], ys[j + 1])
-            canvas.drawBitmap(bm, src, dst, sp)
-        }
-        sp.color = oc; sp.alpha = 255
-    }
     override fun circle(cx: Float, cy: Float, r: Float, color: Int) { fill.shader = null; fill.color = ca(color); canvas.drawCircle(cx, cy, r, fill) }
     override fun strokeCircle(cx: Float, cy: Float, r: Float, sw: Float, color: Int) { stroke.shader = null; stroke.color = ca(color); stroke.strokeWidth = sw; canvas.drawCircle(cx, cy, r, stroke) }
     override fun strokeArc(cx: Float, cy: Float, r: Float, startDeg: Float, sweepDeg: Float, sw: Float, color: Int, round: Boolean) {
@@ -277,15 +201,10 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
         canvas.drawText(t, x, y - (fm.ascent + fm.descent) / 2f, p)
     }
     override fun textWidth(s: String, size: Float, weight: Int): Float = tp(size, weight, -1, -1).measureText(Fa.norm(s, weight))
-    override fun glowText(s: String, x: Float, y: Float, size: Float, color: Int, glow: Int, radius: Float, align: Int, weight: Int) {
-        val p = tp(size, weight, color, align); val t = fit(Fa.norm(s, weight), x, align, p); val fm = fmR; p.getFontMetrics(fm); val by = y - (fm.ascent + fm.descent) / 2f
-        if (Ui.lite) { canvas.drawText(t, x, by, p); return }
-        p.setShadowLayer(radius, 0f, 0f, ca(glow)); canvas.drawText(t, x, by, p); p.clearShadowLayer(); canvas.drawText(t, x, by, p)
-    }
 
     override fun tashkeel(s: String, x: Float, y: Float, size: Float, color: Int, harakat: Int, align: Int, weight: Int) {
         if (s.isEmpty()) return
-        val key = "$s|$size|$color|$harakat|$weight|${Theme.fontScale}|${aKey(color, harakat, true)}"   /* #105: key had the live alpha → new StaticLayout every fade frame */
+        val key = "$s|$size|$color|$harakat|$weight|${Theme.ts(1f)}|${aKey(color, harakat, true)}"   /* #105: key had the live alpha → new StaticLayout every fade frame */
         val lay = tlayouts.getOrPut(key) {
             val sp = android.text.SpannableString(s)
             var i = 0
@@ -303,7 +222,7 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
 
     override fun textBlock(s: String, x: Float, y: Float, width: Float, size: Float, color: Int, harakat: Int, weight: Int, lineMult: Float, align: Int, draw: Boolean): Float {
         if (s.isEmpty() || width < 8f) return 0f
-        val key = "B|$s|$size|$color|$harakat|$weight|${Theme.fontScale}|${aKey(color, harakat)}|${width.toInt()}|$lineMult|$align"   /* #105 */
+        val key = "B|$s|$size|$color|$harakat|$weight|${Theme.ts(1f)}|${aKey(color, harakat)}|${width.toInt()}|$lineMult|$align"   /* #105 */
         val lay = tlayouts.getOrPut(key) {
             val sp = android.text.SpannableString(s)
             if (harakat != color) { var i = 0
@@ -437,4 +356,68 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
     override fun clipRect(x: Float, y: Float, w: Float, h: Float) { canvas.clipRect(x, y, x + w, y + h) }
     override fun clipRRect(x: Float, y: Float, w: Float, h: Float, r: Float) { path.reset(); path.addRoundRect(x, y, x + w, y + h, r, r, Path.Direction.CW); canvas.clipPath(path) }
     override fun alphaLayer(a: Float) { alpha *= a }
+
+    // >>> nav-glass — «سبک منوی پایین» looks 5–8 only (minimal_gate allows a gradient / glow / blur inside this block alone)
+    private val shadeP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private fun caAll(cs: IntArray) = IntArray(cs.size) { ca(cs[it]) }
+    override fun shade(p: Path2, x0: Float, y0: Float, x1: Float, y1: Float, colors: IntArray, stops: FloatArray?) {
+        if (colors.size < 2) { if (colors.isNotEmpty()) fillPath(p, colors[0]); return }
+        shadeP.shader = LinearGradient(x0, y0, x1, y1, caAll(colors), stops, Shader.TileMode.CLAMP); canvas.drawPath(toPath(p), shadeP); shadeP.shader = null }
+    override fun halo(cx: Float, cy: Float, rx: Float, ry: Float, color: Int, core: Float) {
+        if (rx <= 0f || ry <= 0f) return
+        shadeP.shader = if (core <= 0f) RadialGradient(0f, 0f, 1f, intArrayOf(ca(color), ca(color and 0xFFFFFF or ((color ushr 24) * 45 / 100 shl 24)), ca(color and 0xFFFFFF)),
+            floatArrayOf(0f, .45f, 1f), Shader.TileMode.CLAMP)
+            else { val (cs, st) = haloRamp(color, core); RadialGradient(0f, 0f, 1f, caAll(cs), st, Shader.TileMode.CLAMP) }
+        shadeP.isDither = true
+        canvas.save(); canvas.translate(cx, cy); canvas.scale(rx, ry); canvas.drawCircle(0f, 0f, 1f, shadeP); canvas.restore(); shadeP.shader = null }
+    /** [color] to [core], then 1 − smoothstep over 12 stops to transparent at 1 (the compact halo's falloff). */
+    private fun haloRamp(color: Int, core: Float): Pair<IntArray, FloatArray> {
+        val k = 12; val c0 = core.coerceIn(0f, .98f); val a0 = color ushr 24; val rgb = color and 0xFFFFFF
+        val st = FloatArray(k + 2); val cs = IntArray(k + 2); st[0] = 0f; cs[0] = color
+        for (i in 0..k) { val s = i / k.toFloat(); val f = 1f - s * s * (3f - 2f * s)
+            st[i + 1] = c0 + (1f - c0) * s; cs[i + 1] = rgb or ((a0 * f + .5f).toInt().coerceIn(0, 255) shl 24) }
+        return cs to st }
+    // Real backdrop blur (Android 12+, hardware canvas): the page is recorded into [bdNode] and drawn normally; glass() replays the
+    // part behind the bar into [glassNode], which carries a RenderEffect blur, clipped to the bar's outline. Older devices and
+    // software canvases (widget bitmaps, screenshots) report false and the bar uses its opaque translucent fill.
+    private var bdNode: RenderNode? = null; private var glassNode: RenderNode? = null; private var bdOuter: Canvas? = null
+    private var bdReady = false; private var blurFx: RenderEffect? = null; private var blurPx = -1f
+    override fun backdropBegin(): Boolean {
+        bdReady = false
+        if (Build.VERSION.SDK_INT < 31 || isolated || bdOuter != null || !canvas.isHardwareAccelerated) return false
+        return try {
+            val wpx = (width * density).toInt().coerceAtLeast(1); val hpx = (height * density).toInt().coerceAtLeast(1)
+            val n = bdNode ?: RenderNode("nj-backdrop").also { bdNode = it }
+            n.setPosition(0, 0, wpx, hpx)
+            val rc = n.beginRecording(wpx, hpx); rc.scale(density, density)
+            bdOuter = canvas; canvas = rc; true
+        } catch (_: Throwable) { false }
+    }
+    override fun backdropEnd() {
+        val o = bdOuter ?: return; val n = bdNode ?: return
+        n.endRecording(); canvas = o; bdOuter = null
+        canvas.save(); canvas.scale(1f / density, 1f / density); canvas.drawRenderNode(n); canvas.restore()
+        bdReady = true
+    }
+    override fun glass(p: Path2, blur: Float, ox: Float, oy: Float): Boolean {
+        val src = bdNode; if (!bdReady || src == null || Build.VERSION.SDK_INT < 31 || bdOuter != null) return false
+        return try {
+            var x0 = Float.MAX_VALUE; var y0 = Float.MAX_VALUE; var x1 = -Float.MAX_VALUE; var y1 = -Float.MAX_VALUE
+            var i = 0; val o = p.ops
+            while (i < o.size) { val n = when (o[i].toInt()) { 0, 1 -> 2; 2 -> 4; 3 -> 6; else -> 0 }; var k = 0
+                while (k < n) { val x = o[i + 1 + k]; val y = o[i + 2 + k]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; k += 2 }
+                i += 1 + n }
+            if (x1 <= x0 || y1 <= y0) return false
+            val rpx = blur * density; val pad = rpx * 1.5f
+            val l = ((ox + x0) * density - pad).toInt(); val t = ((oy + y0) * density - pad).toInt()
+            val r = ((ox + x1) * density + pad).toInt() + 1; val b = ((oy + y1) * density + pad).toInt() + 1
+            val gn = glassNode ?: RenderNode("nj-glass").also { glassNode = it }
+            if (blurFx == null || blurPx != rpx) { blurFx = RenderEffect.createBlurEffect(rpx, rpx, Shader.TileMode.CLAMP); blurPx = rpx }
+            gn.setPosition(l, t, r, b); gn.setRenderEffect(blurFx)
+            val rc = gn.beginRecording(r - l, b - t); rc.translate(-l.toFloat(), -t.toFloat()); rc.drawRenderNode(src); gn.endRecording()
+            canvas.save(); canvas.clipPath(toPath(p)); canvas.translate(-ox, -oy); canvas.scale(1f / density, 1f / density); canvas.drawRenderNode(gn); canvas.restore()
+            true
+        } catch (_: Throwable) { false }
+    }
+    // <<< nav-glass
 }

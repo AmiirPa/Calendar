@@ -53,10 +53,11 @@ object PlacesPage : FPage() {
 
     override fun content(app: NojumApp): List<Node> {
         PlaceStore.init(app.s)
-        val c = PlaceStore.current
-        near.load("${c.lat},${c.lon}", root = { root }) { PlaceDb.nearest(c.lat, c.lon, 9, 60.0, includeApprox = true).filter { it.distanceKm > 0.05 }.take(8) }
+        val c = PlaceStore.current; val has = PlaceStore.has
+        if (has) near.load("${c.lat},${c.lon}", root = { root }) { PlaceDb.nearest(c.lat, c.lon, 9, 60.0, includeApprox = true).filter { it.distanceKm > 0.05 }.take(8) }
         val out = ArrayList<Node>()
-        out += currentCard(c)
+        // v13.1.5: no default city — until one is chosen the page asks for it (search below, or «مکان من» with the phone's position)
+        out += if (has) currentCard(c) else FW.card(FW.title(NoCity.TITLE, "هنوز شهری انتخاب نشده است. شهر یا روستای خود را جست‌وجو کنید یا «مکان من» را بزنید."))
         // v13.1: the position is used only when the user asks (opening this page no longer changes the place)
         out += ListCard(listOf(ListItem("مکان من", "شهر نزدیک به موقعیت فعلی گوشی (نیاز به اجازه‌ی موقعیت)", "pin", chevron = true) { app.host.action("askLocation") }))
         relPos(c)?.let { r -> out += FW.card(FW.title("موقعیت نسبی", if (r.approximate) "موقعیت تقریبی" else "از مرزهای OSM و مراکز شهرستان (ویکی‌داده)"),
@@ -82,16 +83,16 @@ object PlacesPage : FPage() {
             if (gn.isNotEmpty()) out += FW.card(FW.title("نتیجه‌های بیشتر از GeoNames", "${Fa.d(gn.size)} مورد · نام‌های تاریخی و چندزبانه"),
                 RowList(gn.map { p -> RowList.Row4(p.display, listOf(p.subtitle, if (p.display != p.name) p.name else null).filterNotNull().filter { it.isNotBlank() }.joinToString(" · "),
                     if (p.pop > 0) popText(p.pop.toInt()) else null, if (p.cc == "IR") Theme.accent else FW.BLUE) }) { i -> val p = gn[i]
-                    PlaceStore.set(PlaceStore.Cur(p.id + 9_000_000_000L, p.display, p.subtitle, p.lat, p.lon, (p.elev ?: 0).toDouble(), p.tz ?: "UTC", p.cc))
+                    PlaceStore.set(PlaceStore.Cur(p.id + 9_000_000_000L, p.display, p.subtitle, p.lat, p.lon, (p.elev ?: 0).toDouble(), p.tz ?: PlaceDb.zoneFor(p.lat, p.lon) ?: java.time.ZoneId.systemDefault().id, p.cc))   // review 3-L8: never UTC for a place with no tz row
                     app.toast("مکان: ${p.display}"); query = ""; resKey = ""; gnKey = ""; results = emptyList(); refresh() }, gap = 6f)
         }
         val rec = PlaceStore.recent().filter { it.name != c.name }
         if (rec.isNotEmpty()) out += FW.card(FW.title("مکان‌های اخیر"), SelChips(rec.map { it.name }, -1) { i -> PlaceStore.set(rec[i]); refresh() })
-        val n = near.data
+        val n = if (has) near.data else null
         out += when {
             n != null && n.isNotEmpty() -> FW.card(FW.title("آبادی‌های نزدیک", "در شعاع ۶۰ کیلومتری ${c.name}"),
                 RowList(n.map { RowList.Row4(it.place.displayName, it.place.subtitleFa, "${FT.num(it.distanceKm, 1)} کیلومتر", if (it.place.kind.isCity) Theme.accent else Theme.accent2) }) { i -> pick(app, n[i].place) }, gap = 6f)
-            near.loading -> FW.loading("یافتن آبادی‌های نزدیک…")
+            has && near.loading -> FW.loading("یافتن آبادی‌های نزدیک…")
             else -> Spacer(0f)
         }
         out += FW.attribution("داده‌های مکان: OpenStreetMap (ODbL)، GeoNames (CC BY 4.0؛ Contains data from GeoNames, www.geonames.org)، Wikidata (CC0)، مرکز آمار ایران (سرشماری ۱۳۹۵)\nنام فارسی شهرهای خارجی: Wikidata و GeoNames؛ بقیه آوانگاری شده‌اند\nنقشه: Solar System Scope (CC BY 4.0)")
@@ -125,10 +126,10 @@ object PlacesPage : FPage() {
         Triple("عرض جغرافیایی", FT.num(c.lat, 4) + "°", Theme.accent),
         Triple("طول جغرافیایی", FT.num(c.lon, 4) + "°", Theme.accent2),
         Triple("ارتفاع", if (c.elev != 0.0) "${Fa.d(c.elev.toInt())} متر" else "—", FW.BLUE),
-    ), 3, 62f, 15f), FW.kv(listOf("منطقه زمانی" to c.tz, "اختلاف با تهران" to tzDiff(c.tz)))), gap = 10f), pad = 12f, glow = Theme.accent)
+    ), 3, 62f, 15f), FW.kv(listOf("منطقه زمانی" to c.tz, "اختلاف با ساعت گوشی" to tzDiff(c.tz)))), gap = 10f), pad = 12f, glow = Theme.accent)
 
     private fun tzDiff(tz: String): String = try {
-        val now = java.time.Instant.now(); val a = java.time.ZoneId.of(tz).rules.getOffset(now).totalSeconds; val b = FT.TEHRAN.rules.getOffset(now).totalSeconds
+        val now = java.time.Instant.now(); val a = java.time.ZoneId.of(tz).rules.getOffset(now).totalSeconds; val b = java.time.ZoneId.systemDefault().rules.getOffset(now).totalSeconds
         val d = (a - b) / 60; if (d == 0) "هم‌زمان" else (if (d > 0) "+" else "−") + Fa.d(Math.abs(d) / 60) + ":" + Fa.two(Math.abs(d) % 60)
     } catch (_: Exception) { "—" }
 }

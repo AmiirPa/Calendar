@@ -67,6 +67,7 @@ object WeatherText {
     }
     /** Moon phase 0..1 (Open-Meteo daily moon_phase) → Persian name. */
     fun moonPhaseName(p: Double): String {
+        if (!p.isFinite()) return "نامشخص"   // review 5-L1: NaN was «ماه نو»
         val names = arrayOf("ماه نو", "هلال افزاینده", "تربیع اول", "احدب افزاینده", "ماه کامل (بدر)", "احدب کاهنده", "تربیع دوم", "هلال کاهنده")
         return names[((((p % 1) + 1) % 1) * 8 + 0.5).toInt() % 8]
     }
@@ -128,10 +129,10 @@ class OpenMeteo(
             "precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant"
 
         fun forecastUrl(lat: Double, lon: Double, timezone: String = "auto", hours: Int = 48, days: Int = 16): String =
-            "$FORECAST?latitude=${"%.4f".format(java.util.Locale.US, lat)}&longitude=${"%.4f".format(java.util.Locale.US, lon)}" +
+            "$FORECAST?latitude=${"%.2f".format(java.util.Locale.US, lat)}&longitude=${"%.2f".format(java.util.Locale.US, lon)}" +
             "&current=$CUR&hourly=$HOURLY&daily=$DAILY&forecast_hours=$hours&forecast_days=$days&timezone=${enc(timezone)}&timeformat=unixtime"
         fun airUrl(lat: Double, lon: Double, timezone: String = "auto", hours: Int = 48): String =
-            "$AIR?latitude=${"%.4f".format(java.util.Locale.US, lat)}&longitude=${"%.4f".format(java.util.Locale.US, lon)}" +
+            "$AIR?latitude=${"%.2f".format(java.util.Locale.US, lat)}&longitude=${"%.2f".format(java.util.Locale.US, lon)}" +
             "&current=us_aqi,european_aqi,pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,dust,uv_index,uv_index_clear_sky" +
             "&hourly=us_aqi,european_aqi,pm10,pm2_5,uv_index&forecast_hours=$hours&timezone=${enc(timezone)}&timeformat=unixtime"
     }
@@ -141,7 +142,7 @@ class OpenMeteo(
         if (n["error"].bool()) throw IllegalStateException("Open-Meteo: " + n["reason"].str())
         val c = n["current"]
         val cur = if (c.isNull) null else Current(c["time"].long(), c["temperature_2m"].dbl(), c["apparent_temperature"].dbl(), c["relative_humidity_2m"].dbl(),
-            c["is_day"].int(1) == 1, c["precipitation"].dbl(), c["rain"].dbl(), c["snowfall"].dbl(), c["weather_code"].int(), c["cloud_cover"].dbl(),
+            c["is_day"].int(1) == 1, c["precipitation"].dbl(), c["rain"].dbl(), c["snowfall"].dbl(), c["weather_code"].int(-1), c["cloud_cover"].dbl(),
             c["pressure_msl"].dbl(), c["surface_pressure"].dbl(), c["wind_speed_10m"].dbl(), c["wind_direction_10m"].dbl(), c["wind_gusts_10m"].dbl(),
             c["uv_index"].dbl(), c["dew_point_2m"].dbl(), c["visibility"].dbl())
         val h = n["hourly"]; val ht = h["time"].longs()

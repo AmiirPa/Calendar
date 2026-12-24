@@ -161,30 +161,18 @@ object AodPage : FPage() {
     }
 }
 
-// ---------------------------------------------------------------------------------------------- گرافیک یکپارچه
+// ---------------------------------------------------------------------------------------------- نمایش و کارایی
+/** «نمایش و کارایی» (route "graphics", formerly «گرافیک و فصل‌ها»). The minimal pass removed the old look controls here (corner
+ *  radius, card opacity, glass, star background, meteors, seasonal particles, seasonal skin, scroll-animation styles) with the designs
+ *  they tuned; what remains are the switches that change real behaviour. */
 object GraphicsPage : FPage() {
     override fun content(app: NojumApp): List<Node> {
         val kv = app.s.kv; val s = app.s; val out = ArrayList<Node>()
-        fun sl(t: String, k: String, def: Float, mn: Float, mx: Float, st: Float, fmt: (Float) -> String = { Fa.d((it * 100).roundToInt()) + "٪" }) = listOf<Node>(FW.title(t), Slider(kv.float(k, def), mn, mx, st, format = fmt) { kv.put(k, it); Theme.load(s); GlassCard.strength = kv.float("ui.glass", 1f); GlassCard.frost = kv.float("ui.blur", .2f); Ui.frame() })
-        out += FW.card(listOf<Node>(FW.title("کارت‌ها", "گردی، فاصله، شفافیت و شیشه")) + sl("گردی گوشه‌ها", "gfx.radius", 1f, 0f, 2f, .05f) + sl("فاصله‌ی کارت‌ها", "gfx.gap", 1f, .4f, 2f, .05f) +
-            sl("تیرگی پس‌زمینه‌ی کارت (کدری)", "gfx.cardFill", 0f, 0f, 1f, .05f) + sl("شدت شیشه‌ای", "ui.glass", 1f, 0f, 2f, .1f) + sl("مات‌شدگی", "ui.blur", .2f, 0f, 1f, .05f) +
-            listOf(Button("اعمال فاصله‌ها", "check", filled = false) { app.restyle() }))
-        out += FW.card(listOf<Node>(FW.title("پس‌زمینه‌ی کیهانی")) + sl("تعداد ستاره‌ها", "theme.stars", 1f, 0f, 2f, .1f) + sl("بسامد شهاب‌ها", "gfx.meteors", 1f, 0f, 4f, .1f, { if (it < .01f) "خاموش" else "×" + FT.num(it.toDouble(), 1) }) +
-            sl("شدت پویانمایی", "theme.anim", 1f, 0f, 2f, .05f) + listOf(ListItem("ستاره‌ها و شهاب‌های متحرک", null, "star", trailing = Switch(s.particles) { s.particles = it; app.applyPrefs() })))
-        out += FW.card(listOf<Node>(FW.title("آسمان زنده‌ی صفحه‌ی اول")) + sl("تعداد ابرها", "home.sky.cloudN", 6f, 0f, 6f, 1f, { Fa.d(it.toInt()) }) +
-            listOf(ListItem("خطوط صورت‌های فلکی", null, "star", trailing = Switch(kv.bool("home.sky.lines", true)) { kv.put("home.sky.lines", it) }), ListItem("شهاب‌ها", null, "star", trailing = Switch(kv.bool("home.sky.meteor", true)) { kv.put("home.sky.meteor", it) })))
-        out += FW.card(listOf<Node>(FW.title("پویانمایی طبیعی فصل‌ها", "شکوفه، برگ، باران و برف روی پس‌زمینه"),
-            SelChips(SeasonFx.NAMES, kv.int("fx.season", 1), FW.AMBER) { kv.put("fx.season", it); Theme.load(s); refresh() }) + sl("تراکم ذرات", "fx.density", 1f, 0f, 3f, .1f) + sl("سرعت", "fx.speed", 1f, .2f, 3f, .1f) +
-            listOf(ListItem("باران در پاییز و زمستان", null, "sun", trailing = Switch(kv.bool("fx.rain", true)) { kv.put("fx.rain", it); Theme.load(s); SeasonFx.mode = SeasonFx.mode }),
-                ListItem("پوسته‌ی فصلی خودکار", "رنگ‌ها با فصل عوض می‌شوند (بهار صورتی-سبز، تابستان طلایی، پاییز نارنجی، زمستان یخی)", "palette", trailing = Switch(kv.bool("theme.seasonAuto", false)) { kv.put("theme.seasonAuto", it); app.restyle() })))
-        // v12.0.11 (item 40b): scroll animation style — applies on the next frame to every scrollable page
-        val sfx = listOf("استاندارد", "کشسان (اندروید ۱۲)", "فنری (iOS)", "محوشدن موارد", "مقیاس و پارالاکس", "بدون انیمیشن")
-        val cur = kv.int("ui.scrollFx", 0).coerceIn(0, sfx.size - 1)
-        out += FW.card(FW.title("انیمیشن پیمایش", "${sfx[cur]} · «بدون انیمیشن» برای گوشی‌های ضعیف و صرفه‌جویی باتری"),
-            Chips(sfx.mapIndexed { i, t -> (if (i == cur) "✓ $t" else t) to (if (i == cur) Theme.accent else Theme.TEXT3) }) { i -> kv.put("ui.scrollFx", i); Ui.scrollFx = i; refresh() })
-        out += FW.card(FW.title("کارایی", "روی گوشی آزموده نشده؛ اگر کند بود حالت سبک را روشن کنید"),
-            ListItem("کش رندر کارت‌ها", "کارت‌های ثابت یک بار رسم و از حافظه نمایش داده می‌شوند (اسکرول روان‌تر)", "sensor", trailing = Switch(kv.bool("perf.cache", true)) { kv.put("perf.cache", it); Ui.renderCache = it }),
-            ListItem("حالت سبک (Lite)", "بدون درخشش، سایه و ذرات", "sensor", trailing = Switch(kv.bool("ui.lite", true)) { kv.put("ui.lite", it); app.restyle() }),
+        out += FW.card(FW.title("آسمان زنده‌ی صفحه‌ی اول"),
+            ListItem("خطوط صورت‌های فلکی", null, "star", trailing = Switch(kv.bool("home.sky.lines", true)) { kv.put("home.sky.lines", it) }))
+        out += FW.card(FW.title("کارایی", "اگر گوشی کند بود حالت سبک را روشن کنید"),
+            ListItem("کش رندر کارت‌ها", "کارت‌های ثابت یک بار رسم و از حافظه نمایش داده می‌شوند (اسکرول روان‌تر)", "sensor", trailing = Switch(kv.bool("perf.cache", true)) { kv.put("perf.cache", it); Ui.renderCache = it; app.restyle() }),
+            ListItem("حالت سبک (Lite)", "حرکت‌های پس‌زمینه کمتر، کارت‌ها از حافظه", "sensor", trailing = Switch(kv.bool("ui.lite", true)) { kv.put("ui.lite", it); app.restyle() }),
             ListItem("نرخ تازه‌سازی ۱۲۰ هرتز", "روان‌تر، ولی مصرف باتری بیشتر", "eye", trailing = Switch(s.highRefresh) { s.highRefresh = it; app.host.applyFont() }),
             ListItem("تمام‌صفحه", "نوار وضعیت و ناوبری پنهان؛ با کشیدن از لبه موقتاً دیده می‌شوند", "eye", trailing = Switch(s.fullscreen) { s.fullscreen = it; app.host.applyFont() }))
         return out
@@ -205,12 +193,6 @@ object BackupPage : FPage() {
         out += FW.card(FW.title("بازنشانی"),
             Button("بازنشانی تنظیمات (داده‌های شخصی می‌ماند)", "convert", filled = false) { Feat.showDialog(app, Dialog("بازنشانی تنظیمات؟", Label("ظاهر، اعلان‌ها، تقویم و ویجت‌ها به حالت پیش‌فرض برمی‌گردند. یادداشت‌ها، رویدادها، اقساط، حساب‌ها و مکان حفظ می‌شوند.", 13f, Theme.TEXT2), listOf("بازنشانی" to { V6Hooks.reset(kv, false); app.restyle(); app.host.rescheduleAlerts(); app.toast("بازنشانی شد") }, "انصراف" to {}))) },
             Button("پاک کردن همه‌چیز", "convert", filled = false) { Feat.showDialog(app, Dialog("همه‌چیز پاک شود؟", Label("همه‌ی تنظیمات و داده‌های شخصی پاک می‌شوند و برنامه مثل روز اول می‌شود. پیش از آن پشتیبان بگیرید.", 13f, Theme.RED), listOf("پاک کن" to { V6Hooks.reset(kv, true); app.restyle(); app.host.rescheduleAlerts() }, "انصراف" to {}))) })
-        // home cards order
-        val order = TodayCards.order(s); val hidden = TodayCards.hidden(s)
-        out += FW.card(listOf<Node>(FW.title("چیدمان کارت‌های صفحه‌ی اول", "بالا/پایین و نمایش")) + order.mapIndexed { i, id -> Row(listOf(
-            ListItem(TodayCards.names[id] ?: id, null, "chevron", trailing = Switch(id !in hidden) { on -> s.homeHidden = (if (on) hidden - id else hidden + id).joinToString(","); app.restyle() }),
-            FW.pills(listOf("بالا" to { if (i > 0) { val l = order.toMutableList(); l.removeAt(i); l.add(i - 1, id); s.homeOrder = l.joinToString(","); app.restyle(); refresh() } }, "پایین" to { if (i < order.size - 1) { val l = order.toMutableList(); l.removeAt(i); l.add(i + 1, id); s.homeOrder = l.joinToString(","); app.restyle(); refresh() } }))),
-            floatArrayOf(2.6f, 1f), gap = 4f) as Node }, gap = 4f)
         return out
     }
 }
@@ -245,8 +227,8 @@ object BatteryPage : FPage() {
             ListItem("نمایش کامل اعلان تاریخ روی صفحه‌ی قفل", "در غیر این صورت فقط عنوان دیده می‌شود", "eye", trailing = Switch(kv.bool("notif.lock", true)) { kv.put("notif.lock", it); app.host.refreshNotification() }),
             ListItem("نمایش اذان روی صفحه‌ی قفل (تمام‌صفحه)", null, "bell", trailing = Switch(kv.int("adhan.display", 0) == 1) { kv.put("adhan.display", if (it) 1 else 0); if (it) app.host.action("fullScreenPerm") }),
             ListItem("حالت همیشه‌روشن (AOD) غنی", "ساعت، تاریخ سه‌گانه، ماه، اذان و مناسبت", "eye", chevron = true) { Feat.openFeature(app, "aod") })
-        out += FW.card(FW.title("کم‌مصرف‌ترین حالت"), FW.note("حالت سبک را روشن کنید، پویانمایی فصل‌ها را خاموش کنید، اعلان ساعات سعد و نحس را بردارید و کیفیت سه‌بعدی را «متوسط» بگذارید. برنامه سرویس همیشه‌روشن ندارد و فقط در لحظه‌های لازم بیدار می‌شود.", 1),
-            Button("فعال کردن حالت کم‌مصرف", "check", filled = false) { kv.put("ui.lite", true); kv.put("fx.season", 0); kv.put("notif.hourSaad", false); kv.put("notif.hourNahs", false); kv.put("notif.hourMixed", false); kv.put("gl.quality", 1); app.restyle(); app.host.rescheduleAlerts(); app.toast("حالت کم‌مصرف فعال شد") })
+        out += FW.card(FW.title("کم‌مصرف‌ترین حالت"), FW.note("حالت سبک را روشن کنید، اعلان ساعات سعد و نحس را بردارید و کیفیت سه‌بعدی را «متوسط» بگذارید. برنامه سرویس همیشه‌روشن ندارد و فقط در لحظه‌های لازم بیدار می‌شود.", 1),
+            Button("فعال کردن حالت کم‌مصرف", "check", filled = false) { kv.put("ui.lite", true); kv.put("notif.hourSaad", false); kv.put("notif.hourNahs", false); kv.put("notif.hourMixed", false); kv.put("gl.quality", 1); app.restyle(); app.host.rescheduleAlerts(); app.toast("حالت کم‌مصرف فعال شد") })
         return out
     }
 }
@@ -268,7 +250,7 @@ object Notif6Page : FPage() {
         val lines = HashMap<String, String>()
         lines["moon"] = "ماه در ${Wheel.SIGNS[(Zodiac6.moon() / 30).toInt()]} · ${mi.phaseNameFa}"
         qamarRows(kv).getOrNull(1)?.let { lines["saad"] = it.first }
-        kv.str("n8.wx", "").let { if (it.isNotEmpty()) lines["weather"] = it }
+        kv.str("n8.wx", "").let { if (it.isNotEmpty() && PlaceStore.has) lines["weather"] = it }
         kv.str("n8.fx", "").let { if (it.isNotEmpty()) lines["currency"] = it }
         val yl = Jalali.yearLength(j.year); val done = jdn - Jalali.toJdn(j.year, 1, 1) + 1
         lines["year"] = "روز ${Fa.d(done)} از ${Fa.d(yl)} سال · ${Fa.d(done * 100 / yl)}٪ گذشته · ${Fa.d(yl - done)} روز مانده"
@@ -285,9 +267,10 @@ object Notif6Page : FPage() {
     fun style(kv: KV) = NotifArt6.St(kv.int("n6.style", 0), kv.int("notif.align", 0), NotifArt6.sizeOf(kv.int("notif.size", 1)), Theme.accent, NotifArt6.darkOf(kv.int("n6.dark", 2)), kv.bool("n6.mark", false))
     /** Prayer columns for today (shared with the preview). */
     fun prayerCols(kv: KV): Pair<List<Pair<String, String>>, Int> {
+        if (!PlaceStore.has) return emptyList<Pair<String, String>>() to -1   // v13.1.5: no city → no prayer notification
         val c = PlaceStore.current; val z = FT.zone(); val jdn = FT.todayJdn(); val pd = PrayerCalc.compute(jdn, c.lat, c.lon, c.elev, z, PrayerPrefs.settings(kv))
         val sel = PRAYERS.filter { prayerOn(kv, it) }; val now = Feat.now
-        return sel.map { it.titleFa to (pd.epochMillis[it]?.let { t -> FT.hm(t, z) } ?: "—") } to sel.indexOfFirst { (pd.epochMillis[it] ?: 0L) > now }
+        return sel.map { it.titleFa to (pd.epochMillis[it]?.takeIf { t -> t != Long.MIN_VALUE }?.let { t -> FT.hm(t, z) } ?: "—") } to sel.indexOfFirst { (pd.epochMillis[it] ?: 0L) > now }
     }
     /** Real values of today for the standard-notification preview. */
     fun previewStd(kv: KV): NotifStd.Data {
@@ -301,9 +284,10 @@ object Notif6Page : FPage() {
             V6Events.forJdn(kv, jdn).take(2).map { it.title })
     }
     fun prayerCols6(kv: KV): Pair<List<Triple<String, String, Long>>, Int> {
+        if (!PlaceStore.has) return emptyList<Triple<String, String, Long>>() to -1   // v13.1.5: no city → no prayer times
         val c = PlaceStore.current; val z = FT.zone(); val pd = PrayerCalc.compute(FT.todayJdn(), c.lat, c.lon, c.elev, z, PrayerPrefs.settings(kv))
         val sel = listOf(PrayerTime.FAJR, PrayerTime.SUNRISE, PrayerTime.DHUHR, PrayerTime.MAGHRIB, PrayerTime.ISHA, PrayerTime.MIDNIGHT); val now = Feat.now
-        return sel.map { Triple(NotifV8.SHORT[it.name] ?: it.titleFa, pd.epochMillis[it]?.let { t -> FT.hm(t, z) } ?: "—", pd.epochMillis[it] ?: 0L) } to sel.indexOfFirst { (pd.epochMillis[it] ?: 0L) > now }
+        return sel.map { Triple(NotifV8.SHORT[it.name] ?: it.titleFa, pd.epochMillis[it]?.takeIf { t -> t != Long.MIN_VALUE }?.let { t -> FT.hm(t, z) } ?: "—", pd.epochMillis[it] ?: 0L) } to sel.indexOfFirst { (pd.epochMillis[it] ?: 0L) > now }
     }
     /** v12.0.11: today's real model for the live preview (same Notif13.build the phone posts). */
     fun model13(kv: KV): Notif13.Model {
@@ -388,10 +372,13 @@ object Notif6Page : FPage() {
     }
 }
 /** Planetary hours of the planetary day containing [now] (before sunrise it is still yesterday's day). */
-private var hCache: List<ir.nojum.calendar.ikh.PlanetaryHour> = emptyList()
+// review 3-M3: the cache is keyed by place + zone (a city change no longer keeps the old city's hours) and published atomically
+// (read from the notification worker and the UI thread)
+@Volatile private var hCache: Pair<String, List<ir.nojum.calendar.ikh.PlanetaryHour>> = "" to emptyList()
 fun hoursAt(now: Long): List<ir.nojum.calendar.ikh.PlanetaryHour> {
-    hCache.let { if (it.size == 24 && now >= it[0].start && now < it[23].end) return it }
-    return hoursAt0(now).also { hCache = it }
+    val c = PlaceStore.current; val key = "${c.lat},${c.lon},${FT.zone().id}"
+    hCache.let { (k, l) -> if (k == key && l.size == 24 && now >= l[0].start && now < l[23].end) return l }
+    return hoursAt0(now).also { hCache = key to it }
 }
 private fun hoursAt0(now: Long): List<ir.nojum.calendar.ikh.PlanetaryHour> {
     val d = FT.localDate(FT.jdnOf(now)); val sd = SunDays.of(d); val use = if (sd != null && now < sd.sunrise) SunDays.of(d.minusDays(1)) else sd
@@ -414,11 +401,11 @@ object PrayerSetPage : FPage() {
         out += FW.card(FW.title("عرض‌های بالا"), ch("prayer.highlat", PrayerPrefs.HIGHLAT), FW.title("امساک پیش از اذان صبح"),
             Slider(kv.int("prayer.imsak", 10).toFloat(), 0f, 20f, 1f, format = { Fa.d(it.toInt()) + " دقیقه" }) { kv.put("prayer.imsak", it.toInt()); app.applyPrefs() })
         val c = PlaceStore.current
-        if (lat.isEmpty()) { lat = FT.num(c.lat, 4).replace('٫', '.'); lon = FT.num(c.lon, 4).replace('٫', '.') }
+        if (lat.isEmpty() && PlaceStore.has) { lat = FT.num(c.lat, 4).replace('٫', '.'); lon = FT.num(c.lon, 4).replace('٫', '.') }
         out += FW.card(FW.title("مختصات دستی", "برای جایی که در فهرست نیست"), Row(listOf(numField(app, "عرض جغرافیایی", lat) { lat = it }, numField(app, "طول جغرافیایی", lon) { lon = it }), gap = 8f),
             Button("ثبت این مختصات به‌عنوان مکان", "pin") { val la = FInput.parse(lat); val lo = FInput.parse(lon)
                 if (la == null || lo == null || abs(la) > 90 || abs(lo) > 180) { app.toast("مختصات نامعتبر است"); return@Button }
-                PlaceStore.set(PlaceStore.Cur(0, "مختصات دستی", "${FT.num(la, 3)}، ${FT.num(lo, 3)}", la, lo, 0.0, c.tz, c.countryCode)); app.restyle(); app.host.rescheduleAlerts(); app.toast("مکان ثبت شد") })
+                PlaceStore.set(PlaceStore.Cur(0, "مختصات دستی", "${FT.num(la, 3)}، ${FT.num(lo, 3)}", la, lo, 0.0, ir.nojum.calendar.places.PlaceDb.zoneFor(la, lo) ?: c.tz, ir.nojum.calendar.places.PlaceDb.countryAt(la, lo) ?: c.countryCode) /* review 3-L12: zone of the coordinates, not of the previous place */); app.restyle(); app.host.rescheduleAlerts(); app.toast("مکان ثبت شد") })
         out += ListItem("اوقات دو شهر کنار هم", null, "clock", chevron = true) { Feat.openFeature(app, "prayer2") }
         return out
     }
@@ -426,12 +413,11 @@ object PrayerSetPage : FPage() {
 
 // ---------------------------------------------------------------------------------------------- v6 home cards
 object HomeCards6 {
-    private val cardFx = SeasonParticles()
     fun install() {
         HomeHooks.extra["remain"] = { a -> RemainingPage.homeCard(a) }
         HomeHooks.extra["clock6"] = { a -> GlassCard(Custom(170f) { g, w, h -> val z = FT.zdt(Feat.now); val kv = a.s.kv
             ClockArt6.analog(g, 86f, h / 2, 72f, z.hour, z.minute, z.second + z.nano / 1e9f, kv.int("clock6.analog", 0), Theme.accent)
-            g.glowText(DateFmt.time(z.hour, z.minute), w - 6f, 50f, 34f, Theme.TEXT, C.a(Theme.accent, .5f), 10f, 1, 2)
+            g.text(DateFmt.time(z.hour, z.minute), w - 6f, 50f, 34f, Theme.TEXT, 1, 3)
             g.text(FT.jLong(FT.todayJdn()), w - 6f, 92f, 13f, Theme.TEXT2, 1, 0); g.text(PlaceStore.current.name, w - 6f, 118f, 12f, Theme.TEXT3, 1, 0); Ui.second()   // v12.4: home clock card ticks at 1 Hz (was a vsync loop forever)
         }, pad = 12f, onTap = { Feat.openFeature(a, "clocks6") }) }
         HomeHooks.extra["hourring"] = { a -> GlassCard(Custom(120f) { g, w, h ->
@@ -439,26 +425,14 @@ object HomeCards6 {
             val cur = hrs.firstOrNull { now >= it.start && now < it.end }; val cx = 60f; val cy = h / 2
             if (hrs.size == 24) { val t0 = hrs[0].start; val span = (hrs[23].end - t0).toFloat()
                 for (ph in hrs) { val a0 = -90f + (ph.start - t0) / span * 360f; val sw = (ph.end - ph.start) / span * 360f; g.strokeArc(cx, cy, 44f, a0, sw - 1f, if (ph === cur) 14f else 9f, C.a(FW.planetColor(ph.planet), if (ph === cur) 1f else .45f), false) }
-                val ang = Math.toRadians((-90f + (now - t0) / span * 360f).toDouble()); g.circle(cx + 44f * cos(ang).toFloat(), cy + 44f * sin(ang).toFloat(), 4f + sin(Ui.now / 300.0).toFloat(), -1) }
+                val ang = Math.toRadians((-90f + (now - t0) / span * 360f).toDouble()); g.circle(cx + 44f * cos(ang).toFloat(), cy + 44f * sin(ang).toFloat(), 4f, Theme.TEXT) }
             if (cur != null) { g.text("ساعت ${cur.planet.fa}", w - 4f, 30f, 17f, FW.planetColor(cur.planet), 1, 2); g.text(if (cur.isDay) "ساعت روز" else "ساعت شب", w - 4f, 58f, 13f, Theme.TEXT, 1, 1); g.text("تا ${FT.hm(cur.end)} · ${FT.dur(cur.end - now)} مانده", w - 4f, 84f, 11.5f, Theme.TEXT3, 1, 0) }
             Ui.ambient()
         }, pad = 12f, onTap = { Feat.openFeature(a, "hourwheel") }) }
         HomeHooks.extra["qamar6"] = { a -> GlassCard(Custom(92f) { g, w, h ->
             val rows = Notif6Page.qamarRows(a.s.kv).take(3); var y = 20f
             for ((t, c) in rows) { g.circle(w - 8f, y, 4f, c); g.text(g.ellip(t, w - 24f, 13f), w - 20f, y, 13f, Theme.TEXT, 1, 0); y += 26f }
-            val pulse = (sin(Ui.now / 500.0) * .5 + .5).toFloat(); g.radial(24f, h / 2, 22f + pulse * 6f, intArrayOf(C.a(Theme.RED, .35f), 0x00000000)); Icons.draw(g, "moon", 24f, h / 2, 22f, Theme.RED, 2f); Ui.ambient()
+            Icons.draw(g, "moon", 24f, h / 2, 22f, Theme.RED, 1.8f)
         }, pad = 12f, onTap = { Feat.openFeature(a, "qamar6") }) }
-        HomeHooks.extra["season"] = { a -> GlassCard(Custom(150f) { g, w, h ->
-            val se = SeasonFx.currentSeason(); val t = Ui.sec()
-            val sky = when (se) { 0 -> intArrayOf(0xFF6FB6FF.toInt(), 0xFFFFD9E8.toInt()); 1 -> intArrayOf(0xFF2E86DE.toInt(), 0xFFFFE29A.toInt()); 2 -> intArrayOf(0xFF4A3B5C.toInt(), 0xFFE8A86B.toInt()); else -> intArrayOf(0xFF27364F.toInt(), 0xFFB8C9DE.toInt()) }
-            g.save(); g.clipRRect(0f, 0f, w, h, 18f); g.gradRRect(0f, 0f, w, h, 0f, 0f, 0f, 0f, h, sky)
-            val sx = w * .2f + sin(t * .05f) * 10f; g.radial(sx, 40f, 46f, intArrayOf(0xCCFFF6DA.toInt(), 0x00FFF6DA)); g.circle(sx, 40f, 16f, 0xFFFFF3C4.toInt())
-            val hill = Path2().moveTo(0f, h).lineTo(0f, h * .7f).cubicTo(w * .3f, h * .5f, w * .6f, h * .85f, w, h * .62f).lineTo(w, h).close(); g.fillPath(hill, when (se) { 0 -> 0xFF4CAF50.toInt(); 1 -> 0xFF8BC34A.toInt(); 2 -> 0xFF8D5524.toInt(); else -> 0xFFE8EEF5.toInt() })
-            for (k in 0 until 3) { val tx = w * (.55f + k * .14f); val ty = h * .7f; g.rect(tx - 2f, ty - 6f, 4f, 22f, 0xFF4E342E.toInt())
-                g.circle(tx, ty - 14f, 15f, when (se) { 0 -> 0xFFF8BBD0.toInt(); 1 -> 0xFF2E7D32.toInt(); 2 -> 0xFFE65100.toInt(); else -> 0xFFFFFFFF.toInt() }) }
-            cardFx.draw(g, w, h, se)
-            g.text(listOf("بهار", "تابستان", "پاییز", "زمستان")[se], w - 14f, 26f, 18f, -1, 1, 2); g.text(FT.jLong(FT.todayJdn()), w - 14f, 50f, 12f, 0xDDFFFFFF.toInt(), 1, 0)
-            g.restore(); Ui.ambient()
-        }, pad = 0f, onTap = { Feat.openFeature(a, "graphics") }) }
     }
 }

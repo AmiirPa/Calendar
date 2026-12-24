@@ -29,6 +29,7 @@ class Engine(val assets: AssetManager) {
         ring = Program(Shaders.RING_VS, Shaders.RING_FS, "ring"); sky = Program(Shaders.SKY_VS, Shaders.SKY_FS, "sky"); dome = Program(Shaders.SKY_VS, Shaders.DOME_FS, "dome")
         line = Program(Shaders.LINE_VS, Shaders.LINE_FS, "line"); star = Program(Shaders.STAR_VS, Shaders.STAR_FS, "star")
         sphere = when (quality) { 0 -> Mesh.sphere(48, 96); 1 -> Mesh.sphere(96, 192); 2 -> Mesh.sphere(128, 256); else -> Mesh.sphere(192, 384) }; sphereLo = Mesh.sphere(32, 64); quad = Mesh.quad()
+        tex.clampToDevice()
         post.init()
     }
     fun resize(w: Int, h: Int) { width = w; height = h; post.resize(w, h) }

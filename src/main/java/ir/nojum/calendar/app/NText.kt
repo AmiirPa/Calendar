@@ -141,7 +141,7 @@ object NText {
     /** #108: true when the last [alertBitmap] could not fit the whole text (an explicit «ادامه…» was drawn). */
     @Volatile var lastTruncated = false
     fun alertBitmap(ctx: Context, o: ir.nojum.calendar.gfx.ui.NotifTypes.Out, font: Int, k: Float, gravity: Int, acc: Int, glyphName: String): android.graphics.Bitmap {
-        val res = ctx.resources; val dm = res.displayMetrics; val d = dm.density; val sd = dm.scaledDensity
+        val res = ctx.resources; val dm = res.displayMetrics; val d = dm.density   // review 1 warnings: sp via TypedValue (Android 14 non-linear font scaling), not the deprecated scaledDensity
         fun fid(n: String) = res.getIdentifier(n, "font", ctx.packageName)
         // #82: app font from res/font, else from assets (some OEM receivers fail res.getFont) — never the system font for f 0/1
         fun asset(n: String) = android.graphics.Typeface.createFromAsset(ctx.assets, "fonts/$n")
@@ -164,7 +164,7 @@ object NText {
             val vq = if (verdict) ir.nojum.calendar.gfx.ui.Notif13.verdictQ(t1) else ir.nojum.calendar.gfx.ui.Notif13.NO_Q
             val t: CharSequence = ir.nojum.calendar.gfx.ui.Notif13.verdictSpan(t1)?.takeIf { vq != ir.nojum.calendar.gfx.ui.Notif13.NO_Q }?.let { r ->
                 android.text.SpannableString(t1).also { it.setSpan(android.text.style.ForegroundColorSpan(ir.nojum.calendar.gfx.ui.Notif13.vText(vq, night)), r.first, r.last + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) } } ?: t1
-            val p = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; textSize = sp * k * kk * sd; color = c }
+            val p = android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp * k * kk, dm); color = c }
             return android.text.StaticLayout.Builder.obtain(t, 0, t.length, p, width).setAlignment(al)
                 .setTextDirection(android.text.TextDirectionHeuristics.RTL).setLineSpacing(0f, lsp).setIncludePad(false)
                 .setMaxLines(maxL).setEllipsize(android.text.TextUtils.TruncateAt.END).build()

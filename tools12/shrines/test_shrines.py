@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
+NJ_TOOLS = _os.environ.get('NJ_TOOLS') or next((d for d in (_os.path.join(NJ_ROOT, x) for x in ('toolchain', '../tools', '../../tools')) if _os.path.isdir(_os.path.join(d, 'jdk-17.0.21+9'))), _os.path.join(NJ_ROOT, 'toolchain'))
 """Tests for assets_v12/shrines (NJSH v2). Writes out/test_report.md. Compiles kt/ (reader + geodesic) against src NjReaders.kt (read-only)."""
 import csv, json, random, struct, subprocess, os, collections, sys
 from geographiclib.geodesic import Geodesic
@@ -23,7 +25,7 @@ check(len(b) < 1_500_000, 'bin < 1.5 MB')
 random.seed(20261122)
 pick = [r for r in R if r['tier'] in '12'][:6] + random.sample([r for r in R if r['tier'] in '34' and r['coord_q'] in '01'], 14)
 open('/tmp/shr_keys.txt', 'w').write('\n'.join(r['key'] for r in pick))
-T = '/workspace/work/tools'; env = dict(os.environ, JAVA_HOME=T + '/jdk-17.0.21+9', PATH=T + '/jdk-17.0.21+9/bin:' + os.environ['PATH'])
+T = NJ_TOOLS + ''; env = dict(os.environ, JAVA_HOME=T + '/jdk-17.0.21+9', PATH=T + '/jdk-17.0.21+9/bin:' + os.environ['PATH'])
 o = '/tmp/shr_kt'; os.makedirs(o, exist_ok=True)
 cp = subprocess.run([T + '/kotlinc/kotlinc/bin/kotlinc', '-nowarn', '-jvm-target', '17', NJ + '/src/main/java/ir/nojum/calendar/places/NjReaders.kt',
                      H + '/kt/ShrinesV2.kt', H + '/kt/ShrineTest.kt', '-d', o], env=env, capture_output=True, text=True)

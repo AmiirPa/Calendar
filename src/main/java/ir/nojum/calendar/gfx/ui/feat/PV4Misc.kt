@@ -16,22 +16,23 @@ object Prayer2Page : FPage() {
         return try { PlaceStore.Cur(0, p[0], p[1], p[2].toDouble(), p[3].toDouble(), p[4].toDouble(), p[5]) } catch (_: Exception) { def }
     }
     private fun save(k: String, c: PlaceStore.Cur) { app?.s?.kv?.put(k, listOf(c.name, c.sub.replace('|', ' '), c.lat, c.lon, c.elev, c.tz).joinToString("|")) }
-    private val MASHHAD = PlaceStore.Cur(0, "مشهد", "خراسان رضوی", 36.2972, 59.6067, 995.0, "Asia/Tehran")
+    // v13.1.5: no built-in second city (was Mashhad) — the user picks it
 
     override fun onOpen(app: NojumApp) { this.app = app; PlaceStore.init(app.s) }
 
     override fun content(app: NojumApp): List<Node> {
         this.app = app
-        val a = load("p2.a", PlaceStore.current); val b = load("p2.b", MASHHAD)
+        val a = load("p2.a", PlaceStore.current); val b = load("p2.b", PlaceStore.NONE)
         val s = PrayerPage.settings()
         val jdn = FT.todayJdn() + dayOff
-        fun day(c: PlaceStore.Cur): Pair<PrayerDay, ZoneId> { val z = try { ZoneId.of(c.tz) } catch (_: Exception) { FT.TEHRAN }; return PrayerCalc.compute(jdn, c.lat, c.lon, c.elev, z, s) to z }
+        fun day(c: PlaceStore.Cur): Pair<PrayerDay, ZoneId> { val z = try { ZoneId.of(c.tz) } catch (_: Exception) { FT.zone() }; return PrayerCalc.compute(jdn, c.lat, c.lon, c.elev, z, s) to z }
         val (da, za) = day(a); val (db, zb) = day(b)
         val out = ArrayList<Node>()
         out += FW.stepper(FT.jLong(jdn), "اوقات شرعی دو شهر هم‌زمان", { dayOff--; refresh() }, { dayOff++; refresh() })
         out += Row(listOf(
             FW.field("شهر اول", a.name, "pin") { FPick.place(app, "شهر اول") { p -> save("p2.a", PlaceStore.Cur(p.id, p.displayName, p.subtitleFa, p.lat, p.lon, (p.elevation ?: 0).toDouble(), p.tz, p.countryCode)); refresh() } },
-            FW.field("شهر دوم", b.name, "pin", Theme.accent2) { FPick.place(app, "شهر دوم") { p -> save("p2.b", PlaceStore.Cur(p.id, p.displayName, p.subtitleFa, p.lat, p.lon, (p.elevation ?: 0).toDouble(), p.tz, p.countryCode)); refresh() } }), gap = 8f)
+            FW.field("شهر دوم", b.name.ifEmpty { "انتخاب کنید" }, "pin", Theme.accent2) { FPick.place(app, "شهر دوم") { p -> save("p2.b", PlaceStore.Cur(p.id, p.displayName, p.subtitleFa, p.lat, p.lon, (p.elevation ?: 0).toDouble(), p.tz, p.countryCode)); refresh() } }), gap = 8f)
+        if (a.lat.isNaN() || b.lat.isNaN()) { out += FW.card(FW.title(if (a.lat.isNaN()) "شهر اول را انتخاب کنید" else "شهر دوم را انتخاب کنید", "برای مقایسه‌ی اوقات، هر دو شهر را از بالا انتخاب کنید.")); return out }
         val order = listOf(PrayerTime.IMSAK, PrayerTime.FAJR, PrayerTime.SUNRISE, PrayerTime.DHUHR, PrayerTime.ASR, PrayerTime.SUNSET, PrayerTime.MAGHRIB, PrayerTime.ISHA, PrayerTime.MIDNIGHT)
         out += GlassCard(Custom(84f + order.size * 46f) { g, w, h ->
             val now = Feat.now

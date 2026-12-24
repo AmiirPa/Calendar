@@ -28,7 +28,9 @@ rcv = al[al.index('class AlertReceiver'):]
 if 'Notifier.refreshAll(ctx)' in rcv[:3000]: fails.append('AlertReceiver runs the full refreshAll on every alarm')
 if 'refreshAfterAlert' not in rcv[:3000]: fails.append('AlertReceiver lacks the light refresh')
 ma = open(f'{S}/app/MainActivity.kt').read()
-if 'OccasionFx.visible = false' not in ma: fails.append('occasion scenes not paused in onPause')
+# minimal look: the occasion scenes and the backdrop render thread are deleted; if a scene ever returns it must pause in onPause
+if 'OccasionFx' in ma and 'OccasionFx.visible = false' not in ma: fails.append('occasion scenes not paused in onPause')
+if 'BackdropView' in ma: fails.append('backdrop render thread is back in MainActivity')
 if 'ticker.removeCallbacksAndMessages(null)' not in ma: fails.append('1 s UI ticker not removed in onPause')
 nt = open(f'{S}/app/NText.kt').read()
 if 'fun tagColor' not in nt or 'createFromAsset' not in nt: fails.append('#82 alert font/contrast fix missing')

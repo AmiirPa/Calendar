@@ -128,23 +128,30 @@ object OnlinePage : FPage() {
                 }
                 out += FW.pills(listOf("تازه‌سازی" to { news.load(key, true, { root }, work); refresh() },
                     (if (kv?.bool("rss.images", true) != false) "بستن تصاویر" else "نمایش تصاویر") to { kv?.put("rss.images", !(kv?.bool("rss.images", true) ?: true)); refresh() }))
-                out += FW.attribution("${Fa.d(Rss.DEFAULTS.size)} خبرخوان در ${Fa.d(Rss.CATS.size)} دسته. تاریخ و ساعت هر خبر به وقت ${PlaceStore.current.name} نمایش داده می‌شود.")
+                out += FW.attribution("${Fa.d(Rss.DEFAULTS.size)} خبرخوان در ${Fa.d(Rss.CATS.size)} دسته. تاریخ و ساعت هر خبر به وقت ${PlaceStore.current.name.ifEmpty { "گوشی" }} نمایش داده می‌شود.")
             }
             1 -> {
                 market.load("m", false, { root }) { FNet.market.latest(false) }
                 val fm = market.data; val sn = fm?.data
-                // review 5-H4: data served from the cache (network failed) is never labelled «لحظه‌ای»; its age is shown, and the home
-                // ticker (n8.fx) is written only from fresh data (< 24 h)
+                // review 5-H4: data served from the cache (network failed) is never labelled «لحظه‌ای»; its age is shown; a quote
+                // the source itself has not updated for > 3 h is shown with its own time (gldata fix pass)
                 val ageMs = if (fm != null) System.currentTimeMillis() - fm.fetchedAtMs else 0L
-                val stale = fm != null && (fm.stale || ageMs > 3 * 3_600_000L)
-                val liveLabel = if (stale) "داده‌ی ذخیره‌شده (${FNet.ago(fm!!.fetchedAtMs)})" else "قیمت لحظه‌ای بازار آزاد"
+                val stale = fm != null && (fm.stale || ageMs !in 0..3 * 3_600_000L)
+                // the source's own quote time: tgju keeps serving frozen quotes when its feed stalls (and overnight / on holidays)
+                val mkAt = sn?.marketTimeMs; val mkOld = mkAt != null && System.currentTimeMillis() - mkAt > 3 * 3_600_000L
+                fun at(ms: Long) = (if (FT.jdnOf(ms) == FT.todayJdn()) "" else FT.jNoYear(FT.jdnOf(ms)) + " ") + "ساعت " + FT.hm(ms)
+                val liveLabel = if (stale) "داده‌ی ذخیره‌شده (${FNet.ago(fm!!.fetchedAtMs)})" else if (mkOld) "آخرین نرخ منبع (${at(mkAt!!)})" else "قیمت لحظه‌ای بازار آزاد"
                 if (sn == null) out += if (market.loading) FW.loading("دریافت نرخ بازار آزاد…") else FW.errorCard("نرخ بازار در دسترس نیست", market.error ?: "") { market.load("m", true, { root }) { FNet.market.latest(true) }; refresh() }
                 else {
                     val unitT = kv?.int("fx.unit", 0) ?: 0   // 0 toman 1 rial
                     if (stale) out += FW.note("⚠ اتصال به منبع برقرار نشد؛ این نرخ‌ها ${FNet.ago(fm!!.fetchedAtMs)} ذخیره شده‌اند و ممکن است قدیمی باشند.", 1)
+                    else if (mkOld) out += FW.note("منبع از ${at(mkAt!!)} نرخ تازه‌ای منتشر نکرده است (بازار بسته یا منبع متوقف)؛ نرخ‌ها مربوط به همان زمان‌اند.", 1)
+                    // home ticker / notification (n8.fx): written only from a fresh fetch and always tagged with the quote's own time, so a
+                    // value shown later never passes for a current price; cached data older than 24 h removes it
                     if (stale && ageMs >= 24 * 3_600_000L) kv?.put("n8.fx", "")
-                    if (!stale || ageMs < 24 * 3_600_000L) try { val usd = sn.byCode("USD"); val coin = sn.byCode("COIN_EMAMI") ?: sn.byCode("COIN_BAHAR")   // review 5-M9: the real codes of market.json
-                        kv?.put("n8.fx", listOfNotNull(usd?.let { "دلار ${FT.group(Math.round(it.toman))}" }, coin?.let { "سکه ${FT.group(Math.round(it.toman))}" }).joinToString(" · ") + " تومان") } catch (_: Throwable) {}
+                    if (!stale) try { val usd = sn.byCode("USD"); val coin = sn.byCode("COIN_EMAMI") ?: sn.byCode("COIN_BAHAR")   // review 5-M9: the real codes of market.json
+                        val tag = (mkAt ?: fm!!.fetchedAtMs).let { " (${at(it)})" }
+                        kv?.put("n8.fx", listOfNotNull(usd?.let { "دلار ${FT.group(Math.round(it.toman))}" }, coin?.let { "سکه ${FT.group(Math.round(it.toman))}" }).joinToString(" · ") + " تومان" + tag) } catch (_: Throwable) {}
                     out += SelChips(listOf("مبدل", "فهرست نرخ‌ها", "کارت‌ها", "تابلوی بزرگ", "سکه و طلا"), mview, FW.AMBER, 12.5f) { mview = it; refresh() }
                     out += SelChips(listOf("به تومان", "به ریال"), unitT, Theme.accent2, 12f) { kv?.put("fx.unit", it); refresh() }
                     fun pr(q: IranMarket.Quote) = if (q.def.kind == "global") "${FT.num(q.unitPrice, 2)} دلار" else if (unitT == 0) "${FT.group(Math.round(q.toman))} تومان" else "${FT.group(Math.round(q.unitPrice))} ریال"
@@ -217,20 +224,30 @@ object WorldMoney {
         "MY" to "میلادی · هجری قمری", "ID" to "میلادی · هجری قمری · جاوه‌ای", "AE" to "میلادی · هجری قمری", "QA" to "میلادی · هجری قمری", "KW" to "میلادی · هجری قمری", "BH" to "میلادی · هجری قمری",
         "OM" to "میلادی · هجری قمری", "YE" to "میلادی · هجری قمری", "JO" to "میلادی · هجری قمری", "LB" to "میلادی · هجری قمری", "LY" to "میلادی · هجری قمری", "DZ" to "میلادی · هجری قمری · بربری",
         "MA" to "میلادی · هجری قمری · بربری", "TN" to "میلادی · هجری قمری", "SD" to "میلادی · هجری قمری", "AZ" to "میلادی · نوروز", "UZ" to "میلادی", "KZ" to "میلادی · نوروز (نوریز)")
+    @Volatile private var savedAt = 0L
+    private const val CK = "er_api_usd"
+    /** Worker thread only. Network through [FNet.http]; on failure the last saved copy (its age shown); a fresh copy is used for 3 h. */
+    private fun fetch(force: Boolean): Map<String, Double> {
+        fun parse(t: String): Map<String, Double> { val n = ir.nojum.calendar.conv.Json.node(t)["rates"]
+            return list.map { it.code }.distinct().mapNotNull { c -> n[c].dblOrNull()?.let { c to it } }.toMap().also { if (it.isEmpty()) throw java.io.IOException("پاسخ بدون نرخ") } }
+        val cached = try { FNet.cache.read(CK) } catch (_: Throwable) { null }
+        if (!force && cached != null && System.currentTimeMillis() - cached.first < 3 * 3600_000L) try { return parse(cached.second).also { savedAt = cached.first } } catch (_: Throwable) {}
+        return try { val t = FNet.http.get("https://open.er-api.com/v6/latest/USD"); parse(t).also { try { FNet.cache.write(CK, t) } catch (_: Throwable) {}; savedAt = System.currentTimeMillis() } }
+        catch (e: Throwable) { if (cached != null) try { return parse(cached.second).also { savedAt = cached.first } } catch (_: Throwable) {}; throw e }
+    }
     fun content(app: NojumApp, page: FPage): List<Node> {
         val out = ArrayList<Node>()
-        rates.load("usd", root = { page.root }) {
-            val t = java.net.URL("https://open.er-api.com/v6/latest/USD").openConnection().apply { connectTimeout = 10000; readTimeout = 15000 }.getInputStream().bufferedReader().readText()
-            val n = ir.nojum.calendar.conv.Json.node(t)["rates"]; list.map { it.code }.distinct().mapNotNull { c -> n[c].dblOrNull()?.let { c to it } }.toMap()
-        }
+        // review 3-M6: shared client (proxy, retries, connection closed), file cache for offline use, and a retry on the error card
+        rates.load("usd", root = { page.root }) { fetch(false) }
         fun nm(code: String) = list.firstOrNull { it.code == code }?.curFa ?: code
         out += numField(app, "مقدار", amount) { amount = it; page.refresh() }
         out += FW.field("از", "${nm(from)} ($from)", "convert") { pickFor = 0; q = ""; page.refresh() }
         out += FW.field("به", "${nm(to)} ($to)", "convert", Theme.accent2) { pickFor = 1; q = ""; page.refresh() }
         val r = rates.data
-        if (r == null) out += if (rates.error != null) FW.errorCard("نرخ‌ها دریافت نشد", rates.error ?: "") else FW.loading("دریافت نرخ ۱۶۰ ارز…", 60f)
+        if (r == null) out += if (rates.error != null) FW.errorCard("نرخ‌ها دریافت نشد", shortErr(rates.error).ifEmpty { "اتصال برقرار نشد؛ دوباره تلاش کنید." }) { rates.load("usd", true, { page.root }) { fetch(true) }; page.refresh() } else FW.loading("دریافت نرخ ۱۶۰ ارز…", 60f)
         else { val a = FInput.parse(amount) ?: 0.0; val f = r[from]; val t = r[to]
-            if (f != null && t != null && f > 0) out += FW.hero("${FT.num(a / f * t, if (a / f * t < 10) 4 else 2)} ${nm(to)}", "${amount} ${nm(from)} · نرخ مرجع جهانی", "convert", Theme.accent)
+            val age = if (savedAt > 0 && System.currentTimeMillis() - savedAt > 3 * 3600_000L) " · داده‌ی ذخیره‌شده ${FNet.ago(savedAt)}" else ""
+            if (f != null && t != null && f > 0) out += FW.hero("${FT.num(a / f * t, if (a / f * t < 10) 4 else 2)} ${nm(to)}", "${amount} ${nm(from)} · نرخ مرجع جهانی$age", "convert", Theme.accent)
             if (from == "IRR" || to == "IRR") out += FW.note("نرخ ریال در این منبع نرخ رسمی است؛ برای بازار آزاد از زبانه‌ی «مبدل ارز بازار» استفاده کنید.") }
         out += FField("جست‌وجوی کشور یا ارز (برای «" + (if (pickFor == 0) "از" else "به") + "»)", q, FInput.FA, "globe", app) { q = it; page.refresh() }
         val shown = list.filter { q.isBlank() || it.fa.contains(q) || it.en.contains(q, true) || it.curFa.contains(q) || it.code.contains(q, true) }.take(if (q.isBlank()) 40 else 80)

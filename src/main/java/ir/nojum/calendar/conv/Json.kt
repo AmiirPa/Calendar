@@ -7,6 +7,7 @@ package ir.nojum.calendar.conv
  */
 object Json {
     class JsonException(msg: String) : RuntimeException(msg)
+    const val MAX_DEPTH = 256
 
     fun parse(text: String): Any? {
         val p = Parser(text)
@@ -21,13 +22,15 @@ object Json {
 
     private class Parser(val s: String) {
         var i = 0
+        /** review 5-L2: nesting limit — "[[[[…" no longer overflows the stack (a StackOverflowError escaped the stale-cache fallback). */
+        var depth = 0
         fun ws() { while (i < s.length && (s[i] == ' ' || s[i] == '\n' || s[i] == '\r' || s[i] == '\t' || s[i] == '\uFEFF')) i++ }
         fun err(m: String): Nothing = throw JsonException("$m at $i")
         fun value(): Any? {
             if (i >= s.length) err("Unexpected end")
             return when (val c = s[i]) {
-                '{' -> obj()
-                '[' -> arr()
+                '{' -> { if (++depth > MAX_DEPTH) err("Nesting deeper than $MAX_DEPTH"); try { obj() } finally { depth-- } }
+                '[' -> { if (++depth > MAX_DEPTH) err("Nesting deeper than $MAX_DEPTH"); try { arr() } finally { depth-- } }
                 '"' -> str()
                 't' -> lit("true", true)
                 'f' -> lit("false", false)

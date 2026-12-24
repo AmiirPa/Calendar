@@ -50,8 +50,7 @@ class WidgetConfigUi(val title: String, val defW: Float, val defH: Float, base: 
                 val cs = 5f; for (i in 0 until 4) for (j in 0 until 4) g.rect(w - 22f + i * cs, h / 2 - 10f + j * cs, cs, cs, if ((i + j) % 2 == 0) 0xFFBDBDBD.toInt() else -1)
                 g.strokeRRect(w - 22.5f, h / 2 - 10.5f, 21f, 21f, 3f, 1f, Theme.HAIRLINE)
                 g.circle(14f, h / 2, 10f, Theme.TEXT2) },
-            Slider(WStyle.alpha(s) * 100f, 0f, 100f, 25f, format = { Fa.d(it.toInt()) + "٪" }) { kv.put("widget.alpha", it.toInt()) },
-            ListItem("جلوه‌ی شیشه‌ای", "درخشش ملایم بالای کارت", "sun", trailing = Switch(WStyle.glass(s)) { kv.put("widget.glass", if (it) 1 else 0) }))
+            Slider(WStyle.alpha(s) * 100f, 0f, 100f, 25f, format = { Fa.d(it.toInt()) + "٪" }) { kv.put("widget.alpha", it.toInt()) })
         body.items += card(SectionTitle("رنگ‌ها"), SelChipsW(WStyle.COLORS, WStyle.colors(s, v9)) { kv.put("widget.colors", it); rebuild() },
             *(if (WStyle.colors(s, v9) == 4) arrayOf<Node>(Swatches(WStyle.SWATCHES, WStyle.custom(s)) { kv.put("widget.custom", it) }) else emptyArray()))
         body.items += card(SectionTitle("شکل"), ShapePicker(WStyle.shape(s)) { kv.put("widget.shape", it); rebuild() })
@@ -113,7 +112,7 @@ class ChipWrap(val items: List<String>, var sel: Int, val onSel: (Int) -> Unit) 
             boxes += floatArrayOf(x - cw, y, cw, ch); x -= cw + 8f }
         h = if (boxes.isEmpty()) 0f else boxes.last()[1] + ch; return h }
     override fun draw(g: G2) { for ((i, b) in boxes.withIndex()) { val on = i == sel
-        if (on) SwitchPaint.rawDraw(g) { g.rrect(b[0], b[1], b[2], b[3], b[3] / 2, SwitchPaint.onTrack()) } else g.rrect(b[0], b[1], b[2], b[3], b[3] / 2, C.a(Theme.TEXT, .06f)); if (!on) g.strokeRRect(b[0] + .5f, b[1] + .5f, b[2] - 1, b[3] - 1, b[3] / 2, 1f, Theme.HAIRLINE)
+        if (on) SwitchPaint.rawDraw(g) { g.rrect(b[0], b[1], b[2], b[3], b[3] / 2, SwitchPaint.onTrack()) } else g.rrect(b[0], b[1], b[2], b[3], b[3] / 2, M3.c.surfaceContainerHigh)   // modern minimal: soft tonal pill, no outline
         if (on) SwitchPaint.rawDraw(g) { g.textFit(items[i], b[0] + b[2] / 2, b[1] + b[3] / 2, b[2] - 16f, 13f, SwitchPaint.onInk(SwitchPaint.onTrack()), 0, 2) } else g.textFit(items[i], b[0] + b[2] / 2, b[1] + b[3] / 2, b[2] - 16f, 13f, Theme.TEXT, 0, 1) } }
     override fun onTouch(e: TouchEvent): Boolean { if (e.type == Ev.UP) for ((i, b) in boxes.withIndex()) if (e.x in b[0]..(b[0] + b[2]) && e.y in b[1]..(b[1] + b[3])) { sel = i; Ui.haptic(); onSel(i); break }
         Ui.frame(); return e.type == Ev.DOWN || e.type == Ev.UP }

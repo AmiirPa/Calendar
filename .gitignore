@@ -28,3 +28,7 @@ __pycache__/
 /tools12/prayer/*.bsp
 /removed_assets/
 /v10shots/
+# review 1-L-H1 (v13.1.4): editor/merge leftovers and generator logs never belong in the tree
+*.orig
+*.rej
+*.log
