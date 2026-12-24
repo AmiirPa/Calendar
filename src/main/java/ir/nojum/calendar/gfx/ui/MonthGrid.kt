@@ -230,7 +230,8 @@ class MonthGrid(val app: NojumApp, val today: Int, top0: Float, rowH0: Float, va
             if (sel != pg.selTo) { pg.selFrom = if (pg.selTo in start until start + len) pg.selTo else sel; pg.selTo = sel; pg.selK.snap(0f); pg.selK.target = 1f }
             val k = pg.selK.step().coerceIn(-.1f, 1.1f); val a = pg.selFrom - start; val b = pg.selTo - start
             val sx = cx(md, a, cw) + (cx(md, b, cw) - cx(md, a, cw)) * k; val sy = cy(md, a) + (cy(md, b) - cy(md, a)) * k
-            e.circle(sx, sy, shR * .9f, m.surfaceContainerHigh)
+            val bh = maxOf(shR * 1.8f, Theme.ts(M3.T.TITLE_M + 1f) * 1.3f + 4f); val bw = cw - 4f
+            e.rrect(sx - bw / 2, sy - bh / 2, bw, bh, minOf(bh / 2, 14f), m.surfaceContainerHigh)
             if (k < .999f || abs(pg.selK.vel) > .01f) Ui.frame()
         }
         val dotY = rowH * .40f; val dotR = 2.2f; val dotGap = 6.5f
@@ -238,8 +239,10 @@ class MonthGrid(val app: NojumApp, val today: Int, top0: Float, rowH0: Float, va
             val jdn = start + i; val cx = cx(md, i, cw); val cy = cy(md, i)
             val isT = jdn == today; val isS = main && jdn == sel
             val offHol = md.offHol[i]; val wk = md.wkDay[i]
-            if (isT) { e.save(); e.translate(cx, cy); e.fillPath(todayPath!!, m.primaryContainer); e.restore() }   // today: a soft accent circle
-            else if (offHol && tint && !isS) { e.save(); e.translate(cx, cy); e.fillPath(holPath!!, C.a(hc, tintA)); e.restore() }
+            // today / holiday tint: a soft rounded block around the number row (number + secondary numeral side by side)
+            val bh = maxOf(shR * 1.8f, Theme.ts(M3.T.TITLE_M + 1f) * 1.3f + 4f); val bw = cw - 4f
+            if (isT) e.rrect(cx - bw / 2, cy - bh / 2, bw, bh, minOf(bh / 2, 14f), m.primaryContainer)
+            else if (offHol && tint && !isS) e.rrect(cx - bw / 2, cy - bh / 2, bw, bh, minOf(bh / 2, 14f), C.a(hc, tintA))
             val nc = if (isT) m.onPrimaryContainer else if (isS) m.onSurface else if (offHol) (if (tint) hcOnTint else hc) else if (wk) Holi.weekend() else m.onSurface
             // responsive pass (owner): no stacking — the day number and the small secondary date share ONE row
             // (number at the start side, the secondary numeral at the opposite corner; its month's first day in the accent)
@@ -250,7 +253,7 @@ class MonthGrid(val app: NojumApp, val today: Int, top0: Float, rowH0: Float, va
             // occasion dots by type (≤ 3, centred under the cell; category colours as the occasion tags)
             val types = md.types[i]; val dx0 = cx + (types.size - 1) * dotGap / 2
             for (k in types.indices) e.circle(dx0 - k * dotGap, cy + dotY, dotR, Holi.dot(types[k]))
-            if (ph != null) ph[jdn]?.let { q -> PhaseIcon.draw(e, cx + cw * .36f, cy - rowH * .23f, 4.5f, q, m.onSurfaceVariant) }
+            if (ph != null) ph[jdn]?.let { q -> PhaseIcon.draw(e, cx + cw * .34f, cy + dotY, 4f, q, m.onSurfaceVariant) }   // moon quarter: bottom corner, on the dots row
         }
     }
 
