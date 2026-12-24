@@ -402,7 +402,7 @@ class SkyView(val hgt: Float, val cam: SkyCam, val opt: SkyPainter.Opt, val time
         val hud = "سمت ${Fa.d(cam.az0.roundToInt())}° · ارتفاع ${Fa.d(cam.alt0.roundToInt())}° · دید ${Fa.d(cam.fov.roundToInt())}°"
         val hw = g.textWidth(hud, 10f) + 20f; val hh = Theme.ts(10f) * 1.3f + 8f
         SkyPainter.reserved.clear(); SkyPainter.reserved += floatArrayOf(6f, h - 10f - hh - 4f, 14f + hw, h - 6f)
-        if (still && !Ui.inCache) g.cached("gcSkyView|${w.toInt()}x${h.toInt()}|$sig|${tt / 1000L}|${optSig()}|${Theme.fontScale}", 0f, 0f, w, h) { c -> SkyPainter.paint(c, w, h, tt, obs(), cam, opt, 22f) }
+        if (still && !Ui.inCache) g.cached("gcSkyView|${w.toInt()}x${h.toInt()}|$sig|${tt / 1000L}|${optSig()}|${Theme.ts(1f)}", 0f, 0f, w, h) { c -> SkyPainter.paint(c, w, h, tt, obs(), cam, opt, 22f) }
         else SkyPainter.paint(g, w, h, tt, obs(), cam, opt, 22f)
         SkyPainter.reserved.clear()
         // HUD: view direction + field of view (opaque chip; the painter keeps labels out of its rectangle)

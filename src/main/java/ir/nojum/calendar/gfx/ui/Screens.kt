@@ -6,16 +6,26 @@ import ir.nojum.calendar.gfx.data.TodayInfo
 import kotlin.math.*
 
 /** Big screen title with subtitle (RTL). */
-class Header(val title: String, val sub: String, val trailingIcon: String? = null, private val trailingText0: String? = null, val liveTrailing: (() -> String)? = null, val onTrailing: (() -> Unit)? = null) : Node() {
-    override fun measure(width: Float): Float { w = width; h = 74f; return h }
+class Header(val title: String, val sub: String, val trailingIcon: String? = null, private val trailingText0: String? = null, val liveTrailing: (() -> String)? = null, val onTrailing: (() -> Unit)? = null) : Node(), FullSpan {
+    // responsive pass: measured from the type scale; the subtitle sits on the title's row when both fit (owner: no stacking),
+    // else it wraps under it — never runs off screen
+    private var one = false; private var sl: List<String> = emptyList()
+    private fun tlh() = Theme.ts(M3.T.HEADLINE_M) * 1.3f
+    private fun slh() = Theme.ts(M3.T.BODY_M) * 1.45f
+    override fun measure(width: Float): Float { w = width; val g = Measure.g
+        val tw = g?.textWidth(title, M3.T.HEADLINE_M, 3) ?: 120f
+        one = trailingText0 == null && g != null && sub.isNotEmpty() && tw + 16f + g.textWidth(sub, M3.T.BODY_M, 0) <= w - 4f
+        sl = if (one || sub.isEmpty()) emptyList() else g?.wrap(sub, w - 4f, M3.T.BODY_M, 0) ?: listOf(sub)
+        h = Rs.sp(10f) + maxOf(tlh(), if (trailingText0 != null) 40f else 0f) + sl.size * slh() + Rs.sp(10f); return h }
     override fun draw(g: G2) {
         val trailingText = if (trailingText0 != null) (liveTrailing?.invoke() ?: trailingText0) else null
-        val m = M3.c   // modern minimal: headline title, caption line, a soft tonal pill (left in RTL)
-        g.exact { e -> e.textFit(title, w, 30f, w * .64f, M3.T.HEADLINE_M, m.onSurface, 1, 3)
+        val m = M3.c; val ty = Rs.sp(10f) + maxOf(tlh(), if (trailingText != null) 40f else 0f) / 2
+        g.exact { e -> e.textFit(title, w, ty, w * .64f, M3.T.HEADLINE_M, m.onSurface, 1, 3)
+            if (one) e.text(sub, w - e.textWidth(title, M3.T.HEADLINE_M, 3) - 16f, ty + 2f, M3.T.BODY_M, Theme.TEXT3, 1, 0)
             if (trailingText != null) { val tw = minOf(w * .36f, e.textWidth(trailingText, M3.T.LABEL_L, 3) + 44f)
-                e.rrect(0f, 14f, tw, 36f, 18f, m.surfaceContainerHigh); Icons.draw(e, trailingIcon ?: "pin", tw - 20f, 32f, 18f, m.onSurfaceVariant, 1.6f)
-                e.textFit(trailingText, tw - 34f, 32f, tw - 42f, M3.T.LABEL_L, m.onSurface, 1, 3) } }
-        g.text(sub, w, 62f, M3.T.BODY_M, Theme.TEXT3, 1, 0)
+                e.rrect(0f, ty - 20f, tw, 40f, 20f, m.surfaceContainerHigh); Icons.draw(e, trailingIcon ?: "pin", tw - 20f, ty, 18f, m.onSurfaceVariant, 1.6f)
+                e.textFit(trailingText, tw - 34f, ty, tw - 42f, M3.T.LABEL_L, m.onSurface, 1, 3) }
+            var y = ty + tlh() / 2 + slh() / 2; for (l in sl) { e.text(l, w, y, M3.T.BODY_M, Theme.TEXT3, 1, 0); y += slh() } }
     }
     override fun onTouch(e: TouchEvent): Boolean { if (onTrailing != null && e.x < 160f) { if (e.type == Ev.UP) onTrailing.invoke(); return true }; return false }
 }

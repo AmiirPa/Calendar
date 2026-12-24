@@ -45,7 +45,7 @@ class NojumApp(val host: UiHost) : UiSurface {
     private fun lookup(id0: String): FeatRef? { dynPages[id0]?.let { return it }; val id = ALIAS[id0] ?: id0; return lookup0(id) }
     /** v13: pages built by the shell itself (day details, reminders) — opened like feature pages, with the same back header. */
     private val dynPages = HashMap<String, FeatRef>()
-    fun openPage(id: String, title: String, sub: String, build: (NojumApp) -> MutableList<Node>) { dynPages[id] = FeatRef(title, sub, build); openFeature(id) }
+    fun openPage(id: String, title: String, sub: String, build: (NojumApp) -> MutableList<Node>) { Rs.app { dynPages[id] = FeatRef(title, sub, build); openFeature(id) } }
     private fun lookup0(id: String): FeatRef? = featCache.getOrPut(id) {
         try {   // v9 pages first (feat9 unit), then the classic index
             val c9 = Class.forName("ir.nojum.calendar.gfx.ui.feat9.Index9"); val i9 = c9.getField("INSTANCE").get(null)
@@ -85,7 +85,7 @@ class NojumApp(val host: UiHost) : UiSurface {
 
     private fun buildPage(id: String, title: String, sub: String, content: List<Node>, stagger: Boolean = false): ScrollView {
         val items = ArrayList<Node>(); items += PageHeader(title, sub) { back() }; items.addAll(content)
-        val col = Column(items, gap = 14f * Theme.gapK, pad = 16f, padTop = 8f, padBottom = 8f); if (stagger) col.enterAt = Ui.now
+        val col = RCol(items, gap = 14f * Theme.gapK, section = false); if (stagger) col.enterAt = Ui.now   // responsive: margins / centred ≥ 600 dp
         val sv = ScrollView(col, topInset = topInset, bottomInset = bottomInset + 24f)
         sv.viewportH = h; sv.measure(w); return sv
     }
@@ -93,7 +93,7 @@ class NojumApp(val host: UiHost) : UiSurface {
     /** Opens feature [id] (see feat/FeatureIndex) as a full-screen page over the current section.
      *  v13.1: the transition starts on the tap's own frame with the page header and an M3E skeleton; the content is built on the
      *  next frame and fades / rises in (staggered). Open latency to first visual response = one frame. */
-    fun openFeature(id: String) {
+    fun openFeature(id: String) { Rs.app {
         val f = lookup(id)
         if (f == null) { toast("این بخش در دسترس نیست"); return }
         val pg = Page(id, f.title, f.sub, buildPage(id, f.title, f.sub, listOf(Skeleton())))
@@ -101,7 +101,7 @@ class NojumApp(val host: UiHost) : UiSurface {
         // come back when this page is closed (unless the sheet itself was dismissed by the button that opened the page)
         if (dialogs.isNotEmpty()) { pg.underDialogs = ArrayList(dialogs); dialogs.clear() }
         pg.loading = true; pg.openedAt = Ui.now; pages += pg; Ui.frame(); onPageChange?.invoke()
-    }
+    } }
     /** Host hook: the page on top changed (sensors / location / bars follow it; replaces the old 1 Hz poll). */
     var onPageChange: (() -> Unit)? = null
     /** Builds the content of a page that opened with a skeleton (called from draw, after the first transition frame). */
@@ -119,15 +119,15 @@ class NojumApp(val host: UiHost) : UiSurface {
     val pageLoading: Boolean get() = pages.lastOrNull()?.loading == true
 
     /** Rebuilds the feature page on top (keeps the scroll position). */
-    fun rebuildFeature() {
+    fun rebuildFeature() { Rs.app {
         val p = pages.lastOrNull() ?: return
         val f = lookup(p.id) ?: return
         val pos = p.sv.pos
         val content = try { f.build(this) } catch (t: Throwable) { onError?.invoke("feature ${p.id}", t); return }
         p.sv = buildPage(p.id, p.title, p.sub, content); p.sv.pos = pos; Ui.frame()
-    }
-    fun closeFeature(): Boolean { val p = pages.removeLastOrNull() ?: return false; closing = p
-        p.underDialogs?.filter { !it.closing }?.forEach { d -> d.w = w; d.h = h; d.measure(w); dialogs += d }; p.underDialogs = null; p.anim.target = 0f; Ui.frame(); onPageChange?.invoke(); return true }
+    } }
+    fun closeFeature(): Boolean { Rs.app { val p = pages.removeLastOrNull() ?: return false; closing = p
+        p.underDialogs?.filter { !it.closing }?.forEach { d -> d.w = w; d.h = h; d.measure(w); dialogs += d }; p.underDialogs = null; p.anim.target = 0f; Ui.frame(); onPageChange?.invoke(); return true } }
     /** Error sink (Android host logs it). */
     var onError: ((String, Throwable) -> Unit)? = null
 
@@ -148,12 +148,12 @@ class NojumApp(val host: UiHost) : UiSurface {
         if (w > 0f) { nav.x = 0f; nav.measure(w); nav.y = h - bottomInset - nav.h }   // «سبک منوی پایین»: each look has its own height
     }
 
-    fun select(i: Int) { if (i == current) return; prev = current; current = i; nav.selected = i; trans.snap(0f); trans.target = 1f; ensure(i)
-        (screens[i]?.content as? Column)?.enterAt = Ui.now; onSection?.invoke(i); Ui.frame() }
+    fun select(i: Int) { Rs.app { if (i == current) return; prev = current; current = i; nav.selected = i; trans.snap(0f); trans.target = 1f; ensure(i)
+        (screens[i]?.content as? Column)?.enterAt = Ui.now; onSection?.invoke(i); Ui.frame() } }
     /** Host hook: the visible section changed (cancels / prewarms off-thread work, e.g. sky renders). */
     var onSection: ((Int) -> Unit)? = null
 
-    fun rebuild() { val pos = screens[current]?.pos ?: 0f; for (i in screens.indices) screens[i] = null; ensure(current); screens[current]?.pos = pos; if (pages.isNotEmpty()) rebuildFeature(); Ui.frame() }
+    fun rebuild() { Rs.app { val pos = screens[current]?.pos ?: 0f; for (i in screens.indices) screens[i] = null; ensure(current); screens[current]?.pos = pos; if (pages.isNotEmpty()) rebuildFeature(); Ui.frame() } }
 
     private fun ensure(i: Int) {
         if (screens[i] == null) {
@@ -167,15 +167,15 @@ class NojumApp(val host: UiHost) : UiSurface {
             val navBand = bottomInset + nav.h + nav.clipGap   // «سبک منوی پایین»: cut by a flat bar's hairline, 12–16 dp (with the window width) above a floating look
             // glass looks: the page runs under the bar (not clipped — the glass shows it blurred); its padding still ends 16 dp above
             // the bar's highest point (hump / circle), so the last card can always be scrolled clear of it
-            screens[i] = ScrollView(Column(content, gap = 12f, pad = 16f, padTop = 8f, padBottom = 8f).also { if (Motion.on("enter")) it.enterAt = Ui.now }, topInset = topInset, bottomInset = navBand + 6f, clipBottom = if (nav.seeThrough) 0f else navBand)   // v13.1: 16 dp margins, 12 dp gutters (one grid)
+            screens[i] = ScrollView(RCol(content, gap = 12f * Theme.gapK, section = true).also { if (Motion.on("enter")) it.enterAt = Ui.now }, topInset = topInset, bottomInset = navBand + 6f, clipBottom = if (nav.seeThrough) 0f else navBand)   // v13.1: 16 dp margins, 12 dp gutters (one grid)
             if (i == 0) screens[i]!!.let { sv -> sv.onRefresh = { Home13.refreshWeather(this); Ui.cacheGen++; rebuild() }; sv.refreshing = { Home13.wxBusy } }
         }
         val sv = screens[i]!!; sv.viewportH = h; sv.measure(w)
     }
 
-    override fun layout(wDp: Float, hDp: Float, top: Float, bottom: Float) {
+    override fun layout(wDp: Float, hDp: Float, top: Float, bottom: Float) { Rs.app {
         val changed = wDp != w || hDp != h || top != topInset || bottom != bottomInset
-        w = wDp; h = hDp; topInset = top; bottomInset = bottom; rootNode.w = w; rootNode.h = h
+        w = wDp; h = hDp; topInset = top; bottomInset = bottom; rootNode.w = w; rootNode.h = h; Rs.winW = w; Rs.winH = h
         if (changed) for (i in screens.indices) screens[i] = null
         nav.x = 0f; nav.measure(w); nav.y = h - bottomInset - nav.h   // the bar sits on the gesture-bar inset (floating looks keep their own gap above it). v12.2: nav measured first → the screens' nav band uses its real height
         ensure(current)
@@ -184,11 +184,11 @@ class NojumApp(val host: UiHost) : UiSurface {
             val content = try { f?.build?.invoke(this) } catch (t: Throwable) { null }
             if (content != null) { p.sv = buildPage(p.id, p.title, p.sub, content); p.sv.pos = pos } else { p.sv.viewportH = h; p.sv.measure(w) } }
         else for (p in pages) { p.sv.viewportH = h; p.sv.measure(w) }   // content changed height (Feat.relayoutNow)
-    }
+    } }
 
-    fun relayoutCurrent() { screens[current]?.let { it.measure(w) } }
+    fun relayoutCurrent() { Rs.app { screens[current]?.let { it.measure(w) } } }
 
-    override fun draw(g0: G2) {
+    override fun draw(g0: G2) { Rs.app {
         val g: G2 = if (Theme.isLight) LightAdapt(g0) else DarkAdapt(g0)   // v12.0.12 bug 18
         Measure.g = g
         // v13.1 perf: the tap's first frame shows the page with its skeleton (tap-to-first-frame stays short); the content is built
@@ -226,7 +226,7 @@ class NojumApp(val host: UiHost) : UiSurface {
         val list = ArrayList(dialogs)
         for (d in list) d.draw(g)
         drawToast(g)
-    }
+    } }
 
     private fun drawToast(g: G2) {
         pendingToast?.let { toastText = it; toastT = 0f; pendingToast = null }
@@ -268,7 +268,7 @@ class NojumApp(val host: UiHost) : UiSurface {
     private var fx = 0f; private var fy = 0f; private var ft = 0L
     private var claimed = false
     private var pinnedDown = false
-    override fun touch(e: TouchEvent): Boolean {
+    override fun touch(e: TouchEvent): Boolean { Rs.app {
         if (pages.isNotEmpty() && dialogs.isEmpty() && pinnedK > .5f) {   // collapsed app bar back button
             if (e.type == Ev.DOWN) pinnedDown = e.y in topInset..(topInset + 56f) && e.x > w - 60f
             if (pinnedDown) { if (e.type == Ev.UP) { pinnedDown = false; Ui.haptic(); back() }; if (e.type == Ev.CANCEL) pinnedDown = false; return true }
@@ -285,50 +285,57 @@ class NojumApp(val host: UiHost) : UiSurface {
             else -> {}
         }
         return r
-    }
+    } }
 
-    fun showDialog(d: Dialog) { d.onClosed = { dialogs.remove(d); Ui.frame() }; d.w = w; d.h = h; d.measure(w); dialogs += d; Ui.frame() }
+    fun showDialog(d: Dialog) { Rs.app { d.onClosed = { dialogs.remove(d); Ui.frame() }; d.w = w; d.h = h; d.measure(w); dialogs += d; Ui.frame() } }
     /** review 2-L8: callable from any thread — the text is handed over to the draw (UI) thread, which owns toastText / toastT. */
     @Volatile private var pendingToast: String? = null
     fun toast(t: String) { pendingToast = t; Ui.frame(); Ui.poke?.invoke() }
 
     /** Back press: closes a dialog, else returns to Today; false = let the system finish. */
-    override fun back(): Boolean {
+    override fun back(): Boolean { Rs.app {
         if (dialogs.isNotEmpty()) { dialogs.last().dismiss(); return true }
         if (closeFeature()) return true
         if (current != 0) { select(0); return true }
         return false
-    }
+    } }
 
     /** Called after the user's font, theme or size changed. */
-    fun restyle() { applyPrefs(); val pos = screens[current]?.pos ?: 0f; for (i in screens.indices) screens[i] = null; ensure(current); screens[current]?.pos = pos; if (pages.isNotEmpty()) rebuildFeature(); Ui.frame() }
+    fun restyle() { Rs.app { applyPrefs(); val pos = screens[current]?.pos ?: 0f; for (i in screens.indices) screens[i] = null; ensure(current); screens[current]?.pos = pos; if (pages.isNotEmpty()) rebuildFeature(); Ui.frame() } }
 
     val today get() = Providers.today.today(nowMs(), s.lat.toDouble(), s.lon.toDouble(), WLegacy.zone(s).id)
 }
 
 /** Back header of a feature page: back icon (right, RTL) + title and subtitle. */
-class PageHeader(val title: String, val sub: String, val onBack: () -> Unit) : Node() {
+class PageHeader(val title: String, val sub: String, val onBack: () -> Unit) : Node(), FullSpan {
     private var down = false
     private val ps = M3.Motion.fastSpatial(0f)
     /** v10: a subtitle that does not fit on one line wraps (measured) instead of running off-screen or being truncated. */
     private var subLines: List<String> = listOf(sub); private var titleLines: List<String> = listOf(title)
+    /** Back row height (responsive, ≥ 48 dp touch target). */
+    private fun bar() = Rs.touch(Rs.sp(56f))
+    private var one = false
     override fun measure(width: Float): Float { w = width; val g = Measure.g
-        // minimal page bar: 56 dp row with a plain back icon, then the headline title + caption subtitle
+        // minimal page bar: back row, then the headline title; the subtitle shares the title's row when both fit (owner: no
+        // stacking), else it wraps under it
+        one = g != null && sub.isNotEmpty() && g.textWidth(title, M3.T.HEADLINE_M, 3) + 16f + g.textWidth(sub, M3.T.BODY_M, 0) <= w - 8f
         titleLines = if (g == null) listOf(title) else g.wrap(title, w - 8f, M3.T.HEADLINE_M, 3).take(3)
-        subLines = if (sub.isEmpty()) emptyList() else if (g == null) listOf(sub) else g.wrap(sub, w - 8f, M3.T.BODY_M, 0)
-        h = 56f + titleLines.size * Theme.ts(M3.T.HEADLINE_M) * M3.T.LH_HEADLINE + subLines.size * Theme.ts(M3.T.BODY_M) * 1.5f + 10f; return h }
+        subLines = if (sub.isEmpty() || one) emptyList() else if (g == null) listOf(sub) else g.wrap(sub, w - 8f, M3.T.BODY_M, 0)
+        h = bar() + titleLines.size * Theme.ts(M3.T.HEADLINE_M) * M3.T.LH_HEADLINE + subLines.size * Theme.ts(M3.T.BODY_M) * 1.5f + Rs.sp(10f); return h }
     override fun draw(g: G2) {
         val m = M3.c; ps.target = if (down) 1f else 0f; val k = ps.step(); if (abs(ps.vel) > .01f || abs(k - ps.target) > .003f) Ui.frame()
+        val b = bar()
         g.exact { e ->
-            if (k > .01f) e.circle(w - 24f, 28f, 22f, C.a(m.onSurface, .06f * k.coerceIn(0f, 1f)))
-            Icons.draw(e, "back", w - 24f, 28f, 24f, m.onSurface, 1.8f)
-            val tlh = Theme.ts(M3.T.HEADLINE_M) * M3.T.LH_HEADLINE; var y = 56f + tlh / 2
+            if (k > .01f) e.circle(w - 24f, b / 2, 22f, C.a(m.onSurface, .06f * k.coerceIn(0f, 1f)))
+            Icons.draw(e, "back", w - 24f, b / 2, Rs.icon(24f), m.onSurface, 1.8f)
+            val tlh = Theme.ts(M3.T.HEADLINE_M) * M3.T.LH_HEADLINE; var y = b + tlh / 2
             for (l in titleLines) { e.textFit(l, w - 4f, y, w - 8f, M3.T.HEADLINE_M, m.onSurface, 1, 3); y += tlh }
+            if (one) e.text(sub, w - 4f - e.textWidth(title, M3.T.HEADLINE_M, 3) - 16f, b + tlh / 2 + 2f, M3.T.BODY_M, Theme.TEXT3, 1, 0)
             val slh = Theme.ts(M3.T.BODY_M) * 1.5f; y += slh / 2 - tlh / 2 + 2f
             for (l in subLines) { e.text(l, w - 4f, y, M3.T.BODY_M, Theme.TEXT3, 1, 0); y += slh } }
     }
     override fun onTouch(e: TouchEvent): Boolean {
-        if (e.x < w - 60f || (e.y > 56f)) return false
+        if (e.x < w - 60f || (e.y > bar())) return false
         when (e.type) { Ev.DOWN -> down = true; Ev.UP -> { if (down) { Ui.haptic(); onBack() }; down = false }; Ev.CANCEL -> down = false; else -> {} }
         Ui.frame(); return true
     }

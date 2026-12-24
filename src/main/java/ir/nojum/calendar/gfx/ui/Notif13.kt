@@ -144,7 +144,7 @@ object Notif13 {
     fun wB(font: Int) = when (font) { 1 -> 14; 2 -> 16; else -> 1 }   // #103: 0 = app font (FontManager faces, live), not fixed Vazirmatn 13
     fun wR(font: Int) = when (font) { 1 -> 11; 2 -> 15; else -> 0 }
     /** Size in dp, neutralising the in-app «font.scale» that G2 backends apply (notifications follow the phone, not the app). */
-    private fun sz(v: Float) = v / Theme.fontScale.coerceAtLeast(.5f)
+    private fun sz(v: Float) = v / Theme.ts(1f).coerceAtLeast(.5f)
 
     /** Fits [s] in [maxW]: shrink ≥ 82 %, then drop trailing «•» clauses, then cut at a word + «…». Returns (text, size). */
     fun fit(g: G2, s0: String, maxW: Float, size: Float, w: Int): Pair<String, Float> {

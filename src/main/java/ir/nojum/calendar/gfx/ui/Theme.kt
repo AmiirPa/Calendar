@@ -108,7 +108,8 @@ object Theme {
     @Volatile private var lightBase = true
     /** v12: per-thread override (widget bitmaps are drawn on worker threads with their own light/dark choice). */
     private val lightTl = ThreadLocal<Boolean?>()
-    fun <T> withLight(v: Boolean, block: () -> T): T { val was = lightTl.get(); lightTl.set(v); try { return block() } finally { lightTl.set(was) } }
+    /** Responsive pass: widget art drawn this way (widgets, their previews in the app) keeps its fixed sizes ([Rs.raw]). */
+    fun <T> withLight(v: Boolean, block: () -> T): T { val was = lightTl.get(); lightTl.set(v); try { return Rs.raw(block) } finally { lightTl.set(was) } }
     /** Set by the host from the phone's night mode. */
     @JvmStatic var systemDark = false
     val isLight get() = light
@@ -146,7 +147,8 @@ object Theme {
     /** Typography scale (dp before user font scale). */
     var fontScale = 1f
     var weightShift = 0
-    fun ts(s: Float) = s * fontScale
+    /** Drawn text size: [s] × the user's font size × the responsive type factor (smaller on phones, 1 outside the app UI — see [Rs]). */
+    fun ts(s: Float) = s * fontScale * Rs.typeK
     /** Weight codes: 0 regular, 3 medium, 1 bold, 2 black. Minimal type uses three weights only: black is drawn as bold. */
     fun w(weight: Int): Int { val b = if (weight == 2) 1 else weight
         return if (b == 3) (if (weightShift == 0) 3 else if (weightShift > 0) 1 else 0) else (b + weightShift).coerceIn(0, 1) }

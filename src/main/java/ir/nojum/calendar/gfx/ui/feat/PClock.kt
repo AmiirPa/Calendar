@@ -251,7 +251,7 @@ object AstrolabePage : FPage() {
         val eps = 23.44; val req = (R / tan(Math.toRadians((90 + eps) / 2))).toFloat()
         fun rad(dec: Double) = (req * tan(Math.toRadians((90 - dec) / 2))).toFloat()
         val gold = 0xFFFFD54F.toInt(); val brass = 0xFFCFA54A.toInt()
-        g.cached("astrolabePlate|${FT.num(phi, 2)}|${w.toInt()}|${h.toInt()}|${Theme.fontScale}", 0f, 0f, w, h) { q ->
+        g.cached("astrolabePlate|${FT.num(phi, 2)}|${w.toInt()}|${h.toInt()}|${Theme.ts(1f)}", 0f, 0f, w, h) { q ->
             q.radial(cx, cy, R + 28f, intArrayOf(0xFF2A2210.toInt(), 0xFF120E06.toInt()))
             q.strokeCircle(cx, cy, R + 26f, 5f, brass); q.strokeCircle(cx, cy, R, 1.5f, gold)
             // limb: 5° ticks (long every 30° = 2 h) inside R..R+11, hour numerals in the clear band at R+18

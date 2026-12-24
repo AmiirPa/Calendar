@@ -16,9 +16,9 @@ open class Column(val items: MutableList<Node> = ArrayList(), var gap: Float = 1
     /** v13.1 staggered entry (M3E): when set, the first visible children fade in and rise [M3.Motion.ENTER_DP] one after another. */
     var enterAt = 0L
     override fun measure(width: Float): Float {
-        w = width; var cy = padTop
-        for (k in items) { if (!k.visible) continue; k.x = pad; k.y = cy; cy += k.measure(width - pad * 2) + gap }
-        h = cy - (if (items.any { it.visible }) gap else 0f) + padBottom; return h
+        w = width; var cy = padTop; val gp = Rs.sp(gap)   // responsive: gaps follow the spacing scale
+        for (k in items) { if (!k.visible) continue; k.x = pad; k.y = cy; cy += k.measure(width - pad * 2) + gp }
+        h = cy - (if (items.any { it.visible }) gp else 0f) + padBottom; return h
     }
     override fun draw(g: G2) {
         val el = Ui.now - enterAt
@@ -58,7 +58,7 @@ open class Row(val items: List<Node>, val weights: FloatArray? = null, val gap: 
     override fun measure(width: Float): Float {
         w = width
         val ws = weights ?: FloatArray(items.size) { 1f }; val tot = ws.sum()
-        val avail = width - gap * (items.size - 1)
+        val gap = Rs.sp(gap); val avail = width - gap * (items.size - 1)
         var cx = 0f; var mh = 0f
         for ((i, k) in items.withIndex()) {
             val kw = avail * ws[i] / tot
@@ -286,6 +286,7 @@ open class GlassCard(val content: Node?, var pad: Float = 16f, var radius: Float
     var cardFill: (() -> Int)? = null
     override fun measure(width: Float): Float {
         w = width
+        val pad = Rs.pad(pad)   // responsive card padding
         if (content != null) { content.x = pad; content.y = pad; h = content.measure(width - pad * 2) + pad * 2 }
         mver++; staticFrames = 0
         return h
@@ -294,7 +295,7 @@ open class GlassCard(val content: Node?, var pad: Float = 16f, var radius: Float
         press = approach(press, if (down) 1f else 0f, 20f)
         g.save()
         // modern minimal: a soft tonal card (no outline, no shadow), 20 dp corners; pressed = a faint state layer
-        val r = minOf(radius, M3.R.XL)
+        val r = Rs.r(minOf(radius, M3.R.XL))
         clean(g, 0f, 0f, w, h, r, cardFill?.invoke() ?: Theme.CARD)
         if (press > .01f) g.exact { e -> e.rrect(0f, 0f, w, h, r, C.a(Theme.TEXT, .06f * press)) }
         drawContent(g)
@@ -339,7 +340,7 @@ open class GlassCard(val content: Node?, var pad: Float = 16f, var radius: Float
         /** Modern minimal card: the soft tonal surface ([Theme.CARD], one grey step from the page), 20 dp corners; no outline, no
          *  shadow, no gradient, no glow. A caller that passes its own [fill] (a selected or tinted block) gets that fill. */
         fun clean(g: G2, x: Float, y: Float, w: Float, h: Float, r: Float, fill: Int = Theme.CARD) {
-            val rr = minOf(r, M3.R.XL)
+            val rr = if (r > 8f) Rs.r(minOf(r, M3.R.XL)) else r
             g.exact { e -> e.rrect(x, y, w, h, rr, fill) }
         }
         /** Floating surfaces (toolbar, snackbar, dialog): a flat tonal surface over the scrim, never a shadow. */
@@ -431,6 +432,8 @@ class Chips(items0: List<Pair<String, Int>>, val onTap: ((Int) -> Unit)? = null)
 // ---------------------------------------------------------------- switch & slider
 
 class Switch(var on: Boolean, val onChange: (Boolean) -> Unit) : Node() {
+    /** 48 dp touch target around the 36 dp switch. */
+    override fun hit(px: Float, py: Float) = px >= -4f && py >= -6f && px <= w + 4f && py <= h + 6f
     private val t = M3.Motion.fastSpatial(if (on) 1f else 0f)
     private val pr = M3.Motion.fastSpatial(0f); private var down = false
     override fun measure(width: Float): Float { w = 56f; h = 36f; return h }
@@ -606,6 +609,7 @@ class Slider(var value: Float, val min: Float, val max: Float, val step: Float =
 class TabBar(val tabs: List<String>, var selected: Int = 0, val onSelect: (Int) -> Unit) : Node() {
     private val ind = Spring(selected.toFloat(), 260f, 26f)
     override fun measure(width: Float): Float { w = width; h = 42f; return h }
+    override fun hit(px: Float, py: Float) = px >= 0f && py >= -3f && px <= w && py <= h + 3f   // 48 dp touch target
     override fun draw(g: G2) {
         ind.target = selected.toFloat(); if (Ui.lite || !Motion.on("nav")) ind.snap(ind.target)
         SegPaint.draw(g, w, h, tabs, ind.step(), 13.5f); if (abs(ind.vel) > .01f || abs(ind.value - ind.target) > .002f) Ui.frame()
@@ -726,7 +730,9 @@ class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, va
     private fun floatW() = minOf(w - side * 2, MAX_W)
     /** The row of tabs on a flat bar (1, 2): full width less 8 dp each side, centred and ≤ [MAX_W] on wide windows. */
     private fun flatRow(): Float = minOf(w - 16f, MAX_W)
-    override fun measure(width: Float): Float {
+    // responsive pass: the bar keeps its own responsive metrics ([Rs.raw] — no second scale on top)
+    override fun measure(width: Float): Float = Rs.raw { measure0(width) }
+    private fun measure0(width: Float): Float {
         w = width; metrics(width)
         h = when (st) { 0 -> gapTop + lbH() + gapBot; 1 -> bar1H(); 2 -> lbH(); 3 -> gapTop + dockH() + gapBot
             4 -> humpH + 3f + lbH() + gapBot; 5 -> gapTop + ioH() + gapBot; 6 -> circleR - DY + GLOW + 1f + ioH() + gapBot
@@ -770,7 +776,8 @@ class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, va
         }
     }
 
-    override fun draw(g: G2) {
+    override fun draw(g: G2) = Rs.raw { draw0(g) }
+    private fun draw0(g: G2) {
         animate(); stepPos()
         val m = M3.c; val dark = !Theme.light; val ic = iconSize
         if (!seeThrough) plainLayout()
@@ -1074,7 +1081,8 @@ class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, va
     /** Glass looks: only the bar (and the active hump / circle) takes touches — the transparent band around it belongs to the page,
      *  which runs under these looks. The opaque looks keep the whole node as before. */
     override fun hit(px: Float, py: Float): Boolean = px >= 0 && py >= 0 && px <= w && py <= h && (!seeThrough || inBand(px, py))
-    override fun onTouch(e: TouchEvent): Boolean {
+    override fun onTouch(e: TouchEvent): Boolean = Rs.raw { touch0(e) }
+    private fun touch0(e: TouchEvent): Boolean {
         if (!seeThrough && w > 0f) plainLayout()
         val inside = inBand(e.x, e.y)
         when (e.type) {
@@ -1116,14 +1124,22 @@ class ListItem(var title: String, var subtitle: String? = null, var icon: String
     override fun measure(width: Float): Float {
         w = width
         trailing?.measure(width)
-        val tx = if (icon != null) w - 44f else w - 4f
+        val tx = if (icon != null) w - iconW() else w - 4f
         val avail = tx - leftReserve()
-        tLines = wrap(title, 15f, 3, avail); sLines = subtitle?.let { wrap(it, 12.5f, 0, avail) } ?: emptyList()
-        val textH = tLines.size * 20f + sLines.size * 17f
-        h = maxOf(if (subtitle != null) 64f else 54f, textH + 18f)
+        // responsive pass (owner: no top / bottom stacking where one row works): title and supporting text share one row when
+        // both fit; otherwise they wrap as before
+        val g = Measure.g; val sub = subtitle
+        one = sub != null && g != null && g.textWidth(title, 15f, 3) + 12f + g.textWidth(sub, 12.5f, 0) <= avail
+        tLines = wrap(title, 15f, 3, avail); sLines = if (one) emptyList() else sub?.let { wrap(it, 12.5f, 0, avail) } ?: emptyList()
+        val textH = tLines.size * tlh() + sLines.size * slh()
+        h = maxOf(Rs.touch(Rs.sp(if (subtitle != null && !one) 64f else 54f)), textH + Rs.sp(18f))
         trailing?.let { it.x = 4f; it.y = (h - it.h) / 2 }
         return h
     }
+    private var one = false
+    private fun tlh() = Theme.ts(15f) * 1.36f
+    private fun slh() = Theme.ts(12.5f) * 1.38f
+    private fun iconW() = 22f + Rs.icon(22f)
     private val ps = M3.Motion.fastSpatial(0f)
     /** Minimal list item: line icon in secondary ink (no container), title medium, supporting text in secondary ink, trailing value in
      *  the accent, chevron; pressed = a faint state layer. */
@@ -1135,17 +1151,19 @@ class ListItem(var title: String, var subtitle: String? = null, var icon: String
         if (icon != null) {
             // an explicit icon colour carries meaning (a holiday, a warning) and is kept; otherwise secondary ink
             val ic = if (iconColor != 0) iconColor else m.onSurfaceVariant
-            g.exact { e -> Icons.draw(e, icon!!, w - 16f, h / 2, 22f, ic, 1.8f) }
-            tx = w - 44f
+            g.exact { e -> Icons.draw(e, icon!!, w - 5f - Rs.icon(22f) / 2, h / 2, Rs.icon(22f), ic, 1.8f) }
+            tx = w - iconW()
         }
         val tl = if (tLines.isEmpty()) listOf(title) else tLines
         val sl = if (subtitle == null) emptyList() else if (sLines.isEmpty()) listOf(subtitle!!) else sLines
-        val total = tl.size * 20f + sl.size * 17f
-        var y = h / 2 - total / 2 + 10f
+        val total = tl.size * tlh() + sl.size * slh()
+        var y = h / 2 - total / 2 + tlh() / 2
         g.exact { e ->
-            for (l in tl) { e.text(l, tx, y, 15f, m.onSurface, 1, 3); y += 20f }
-            y += -1.5f
-            for (l in sl) { e.text(l, tx, y, 12.5f, m.onSurfaceVariant, 1, 0); y += 17f }
+            if (one) { e.text(title, tx, h / 2, 15f, m.onSurface, 1, 3)
+                e.text(subtitle!!, tx - e.textWidth(title, 15f, 3) - 12f, h / 2 + 1f, 12.5f, m.onSurfaceVariant, 1, 0) }
+            else { for (l in tl) { e.text(l, tx, y, 15f, m.onSurface, 1, 3); y += tlh() }
+                y += (slh() - tlh()) / 2 - 1f
+                for (l in sl) { e.text(l, tx, y, 12.5f, m.onSurfaceVariant, 1, 0); y += slh() } }
             var lx = 6f
             if (chevron) { Icons.draw(e, "chevron", lx + 9f, h / 2, 22f, m.onSurfaceVariant); lx += 24f }
             if (value != null) e.text(value!!, lx, h / 2, 13.5f, m.primary, -1, 3)
@@ -1280,7 +1298,7 @@ class Dialog(val title: String, val body: Node, val buttons: List<Pair<String, (
     /** v9: bottom sheet (full width, slides up from the bottom edge). */
     var sheet = false
     private var drag = 0f; private var dragging = false; private var dy0 = 0f; private val back = M3.Motion.spatial(0f)
-    override fun measure(width: Float): Float { w = width; cw = if (sheet) width else min(width - 40f, 360f); ch = col.measure(cw - (48f)) + (48f) + (if (sheet) 24f else 0f); col.x = (width - cw) / 2 + (24f); return h }
+    override fun measure(width: Float): Float { w = width; cw = if (sheet) min(width, if (Rs.expanded) 640f else width) else min(width - 40f, 360f); ch = col.measure(cw - (48f)) + (48f) + (if (sheet) 24f else 0f); col.x = (width - cw) / 2 + (24f); return h }
     fun dismiss() { closing = true; appear.target = 0f; Ui.frame() }
     override fun draw(g: G2) {
         appear.target = if (closing) 0f else 1f; val a = appear.step().coerceIn(0f, 1.1f)
@@ -1290,7 +1308,7 @@ class Dialog(val title: String, val body: Node, val buttons: List<Pair<String, (
         g.exact { e -> e.rect(0f, 0f, w, h, C.a(0x52000000, dimA)) }
         if (sheet) {
             val top = h - ch * a.coerceIn(0f, 1.05f) + drag.coerceAtLeast(0f); col.y = top + 26f
-            GlassCard.clean(g, 0f, top, w, ch + 40f, M3.R.XL, M3.c.surfaceContainerLow)
+            GlassCard.clean(g, (w - cw) / 2, top, cw, ch + 40f, M3.R.XL, M3.c.surfaceContainerLow)
             g.exact { e -> e.rrect(w / 2 - 16f, top + 10f, 32f, 4f, 2f, C.a(M3.c.onSurfaceVariant, .4f)) }
             drawKids(g); return
         }

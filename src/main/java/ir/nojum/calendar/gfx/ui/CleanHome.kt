@@ -114,7 +114,8 @@ object Zikr {
 }
 
 /** Segmented control (minimal, see [SegPaint]). */
-class Seg(val tabs: List<String>, var selected: Int, val size: Float = 13f, val onSelect: (Int) -> Unit) : Node() {
+class Seg(val tabs: List<String>, var selected: Int, val size: Float = 13f, val onSelect: (Int) -> Unit) : Node(), FullSpan {
+    override fun hit(px: Float, py: Float) = px >= 0f && py >= -4f && px <= w && py <= h + 4f   // 48 dp touch target
     private val ind = M3.Motion.fastSpatial(selected.toFloat())
     override fun measure(width: Float): Float { w = width; h = 40f; return h }
     override fun draw(g: G2) {

@@ -204,7 +204,7 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
 
     override fun tashkeel(s: String, x: Float, y: Float, size: Float, color: Int, harakat: Int, align: Int, weight: Int) {
         if (s.isEmpty()) return
-        val key = "$s|$size|$color|$harakat|$weight|${Theme.fontScale}|${aKey(color, harakat, true)}"   /* #105: key had the live alpha → new StaticLayout every fade frame */
+        val key = "$s|$size|$color|$harakat|$weight|${Theme.ts(1f)}|${aKey(color, harakat, true)}"   /* #105: key had the live alpha → new StaticLayout every fade frame */
         val lay = tlayouts.getOrPut(key) {
             val sp = android.text.SpannableString(s)
             var i = 0
@@ -222,7 +222,7 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
 
     override fun textBlock(s: String, x: Float, y: Float, width: Float, size: Float, color: Int, harakat: Int, weight: Int, lineMult: Float, align: Int, draw: Boolean): Float {
         if (s.isEmpty() || width < 8f) return 0f
-        val key = "B|$s|$size|$color|$harakat|$weight|${Theme.fontScale}|${aKey(color, harakat)}|${width.toInt()}|$lineMult|$align"   /* #105 */
+        val key = "B|$s|$size|$color|$harakat|$weight|${Theme.ts(1f)}|${aKey(color, harakat)}|${width.toInt()}|$lineMult|$align"   /* #105 */
         val lay = tlayouts.getOrPut(key) {
             val sp = android.text.SpannableString(s)
             if (harakat != color) { var i = 0

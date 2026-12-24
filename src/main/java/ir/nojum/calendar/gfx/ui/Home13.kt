@@ -19,7 +19,7 @@ object Home13 {
         val id = tileSeq++
         return Tile(h, fill, onTap) { g, w, hh ->
             if (!Ui.renderCache || Ui.inCache) { paint(g, w, hh); return@Tile }
-            val key = "gch$id|${w.toInt()}x${hh.toInt()}|${Theme.paletteKey}|${Theme.fontScale}|${Ui.cacheGen}|${if (minuteKey) Ui.now / 60_000L else 0}"
+            val key = "gch$id|${w.toInt()}x${hh.toInt()}|${Theme.paletteKey}|${Theme.ts(1f)}|${Ui.cacheGen}|${if (minuteKey) Ui.now / 60_000L else 0}"
             Ui.inCache = true
             try { g.cached(key, 0f, 0f, w, hh) { c -> paint(c, w, hh) } } finally { Ui.inCache = false }
         }

@@ -8,4 +8,4 @@ CP=$J/core.jar:$J/astro.jar:$J/cal.jar:$J/places.jar:$J/ikh.jar:$J/conv.jar:$J/d
 if [ ! -f $B/c/ok ] || [ $N/test/v9/Shots.kt -nt $B/c/ok ] || [ $N/test/F/AwtG2.kt -nt $B/c/ok ]; then rm -rf $B/c; mkdir -p $B/c
 $T/kotlinc/kotlinc/bin/kotlinc -jvm-target 17 -nowarn -cp $CP -d $B/c $N/test/F/AwtG2.kt $N/test/v9/Shots.kt $N/test/v12/SqlJvm.kt 2>&1 | grep -E "error" -A2 | head -20; touch $B/c/ok; fi
 [ -n "$NJ_COMPILE_ONLY" ] && exit 0   # v12.4: gate.sh compiles once before its parallel runs
-java -Djava.awt.headless=true ${EXP:+-Dexp=$EXP} ${CHECK:+-Dcheck=$CHECK} -Dnow=${NOW:-1795069800000} -cp $B/c:$CP:$STD:$T/sqlite-jdbc.jar ir.nojum.calendar.test.v9.Shots "$@"
+java -Djava.awt.headless=true ${NJ_JOPTS} ${EXP:+-Dexp=$EXP} ${CHECK:+-Dcheck=$CHECK} -Dnow=${NOW:-1795069800000} -cp $B/c:$CP:$STD:$T/sqlite-jdbc.jar ir.nojum.calendar.test.v9.Shots "$@"

@@ -71,7 +71,7 @@ fun cachedTile(name: String, h: Float, fill: (() -> Int)? = null, onTap: (() -> 
     Tile(h, fill, onTap) { g, w, hh ->
         val k = if (!Ui.renderCache || Ui.inCache) null else key()
         if (k == null) { paint(g, w, hh); return@Tile }
-        val full = "gc$name|${w.toInt()}x${hh.toInt()}|${Theme.paletteKey}|${Theme.fontScale}|${Ui.cacheGen}|${Ui.now / 60_000L}|$k"
+        val full = "gc$name|${w.toInt()}x${hh.toInt()}|${Theme.paletteKey}|${Theme.ts(1f)}|${Ui.cacheGen}|${Ui.now / 60_000L}|$k"
         Ui.inCache = true
         try { g.cached(full, 0f, 0f, w, hh) { c -> paint(c, w, hh) } } finally { Ui.inCache = false }
     }
@@ -89,8 +89,8 @@ class TileRow(val tiles: List<Node>, val weights: FloatArray? = null, val gap: F
 }
 
 /** Large screen title (M3 headline) with an optional trailing assist chip (left in RTL). */
-class TopTitle(val title: String, val chip: String? = null, val chipIcon: String = "pin", val onChip: (() -> Unit)? = null) : Node() {
-    override fun measure(width: Float): Float { w = width; h = 64f; return h }
+class TopTitle(val title: String, val chip: String? = null, val chipIcon: String = "pin", val onChip: (() -> Unit)? = null) : Node(), FullSpan {
+    override fun measure(width: Float): Float { w = width; h = maxOf(52f, Theme.ts(M3.T.HEADLINE_M) * 1.3f + Rs.sp(20f)); return h }   // responsive
     override fun draw(g: G2) {
         val m = M3.c
         g.exact { e ->
