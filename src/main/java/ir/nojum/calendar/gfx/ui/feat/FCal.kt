@@ -127,15 +127,3 @@ fun basicMonth(y: Int, m: Int, mode: HijriMode = HijriMode.IRAN): Map<Int, DayIn
     return out
 }
 
-/** Month-span chips (owner): small tonal pills side by side on ONE row, centred on [cx], each with its calendar's tinted dot; the
- *  text shrinks (≤ 20 %) before anything is cut — never wrapped, never abbreviated. */
-fun spanChips(g: G2, items: List<Pair<String, Int>>, cx: Float, cy: Float, maxW: Float) {
-    var fs = 11f; var pad = 10f; val gap = 6f
-    fun cw(t: String) = g.textWidth(t, fs, 0) + 2 * pad + 10f
-    fun tot() = items.sumOf { cw(it.first).toDouble() }.toFloat() + gap * (items.size - 1)
-    if (tot() > maxW) pad = 6f
-    while (tot() > maxW && fs > 8.8f) fs -= .2f
-    val ch = Theme.ts(fs) * 1.45f + 6f; var x = cx + tot() / 2; val m = M3.c
-    g.exact { e -> for ((t, dot) in items) { val w = cw(t); e.rrect(x - w, cy - ch / 2, w, ch, ch / 2, m.surfaceContainerHigh)
-        e.circle(x - pad - 2f, cy, 2.6f, dot); e.text(t, x - pad - 9f, cy, fs, m.onSurfaceVariant, 1, 0); x -= w + gap } }
-}

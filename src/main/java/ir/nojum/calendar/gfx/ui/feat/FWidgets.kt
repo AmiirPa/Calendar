@@ -110,19 +110,24 @@ object FW {
     /** Label/value rows. v10: measured — a value that does not fit beside its label moves to its own line(s) under it (no «…»). */
     fun kv(rows: List<Pair<String, String>>, valueColor: Int = Theme.TEXT, rowH: Float = 38f): Node = KV(rows, valueColor, rowH)
     class KV(val rows: List<Pair<String, String>>, val valueColor: Int, val rowH: Float) : Node() {
-        private class L(val y: Float, val h: Float, val lines: List<String>?)
+        /** One row: label lines (right), value lines (left, beside the label) or [under] = value lines under the label. */
+        private class L(val y: Float, val h: Float, val lab: List<String>, val vals: List<String>, val under: Boolean)
         private val ls = ArrayList<L>()
+        // responsive pass: the label wraps (never runs off screen); the value stays on the label's row whenever it fits beside it
         override fun measure(width: Float): Float { w = width; ls.clear(); var y = 0f; val g = Measure.g
-            for (r in rows) { val lw = (g?.textWidth(r.first, 13f) ?: 60f) + 14f; val vw = g?.textWidth(rtl(r.second), 13.5f, 1) ?: 0f
-                if (vw <= w - lw || g == null) { ls += L(y, rowH, null); y += rowH }
-                else { val lines = g.wrap(r.second, w, 13.5f, 1); val hh = 10f + 18f + lines.size * 21f + 8f; ls += L(y, hh, lines); y += hh } }
+            val la = Theme.ts(13f) * 1.45f; val va = Theme.ts(13.5f) * 1.45f; val rh = Rs.sp(rowH)
+            for (r in rows) { val v = rtl(r.second); val lw = g?.textWidth(r.first, 13f) ?: 60f; val vw = g?.textWidth(v, 13.5f, 1) ?: 0f
+                if (g == null || lw + 14f + vw <= w) { ls += L(y, maxOf(rh, va + 10f), listOf(r.first), listOf(v), false); y += ls.last().h }
+                else if (vw <= w * .5f) { val lab = g.wrap(r.first, w - vw - 14f, 13f, 0); val hh = maxOf(rh, lab.size * la + 12f); ls += L(y, hh, lab, listOf(v), false); y += hh }
+                else { val lab = g.wrap(r.first, w, 13f, 0); val vals = g.wrap(r.second, w, 13.5f, 1); val hh = 10f + lab.size * la + vals.size * va + 8f; ls += L(y, hh, lab, vals, true); y += hh } }
             h = y; return h }
         override fun draw(g: G2) {
-            for ((i, r) in rows.withIndex()) { val l = ls.getOrNull(i) ?: continue
-                if (i > 0) g.rect(0f, l.y, w, 1f, Theme.HAIRLINE)
-                if (l.lines == null) { val y = l.y + rowH / 2; g.text(r.first, w, y, 13f, Theme.TEXT2, 1, 0); g.text(rtl(r.second), 0f, y, 13.5f, valueColor, -1, 1) }
-                else { g.text(r.first, w, l.y + 10f + 9f, 13f, Theme.TEXT2, 1, 0); var y = l.y + 10f + 18f + 10.5f
-                    for (t in l.lines) { g.text(rtl(t), w, y, 13.5f, valueColor, 1, 1); y += 21f } } }
+            val la = Theme.ts(13f) * 1.45f; val va = Theme.ts(13.5f) * 1.45f
+            for ((i, l) in ls.withIndex()) { if (i > 0) g.rect(0f, l.y, w, 1f, Theme.HAIRLINE)
+                if (!l.under) { var y = l.y + (l.h - l.lab.size * la) / 2 + la / 2; for (t in l.lab) { g.text(t, w, y, 13f, Theme.TEXT2, 1, 0); y += la }
+                    g.text(l.vals[0], 0f, l.y + l.h / 2, 13.5f, valueColor, -1, 1) }
+                else { var y = l.y + 10f + la / 2; for (t in l.lab) { g.text(t, w, y, 13f, Theme.TEXT2, 1, 0); y += la }
+                    y += (va - la) / 2; for (t in l.vals) { g.text(rtl(t), w, y, 13.5f, valueColor, 1, 1); y += va } } }
         }
     }
 
@@ -168,12 +173,19 @@ object FW {
     }
 
     /** A tappable field showing [label] and [value] (opens a picker). */
-    fun field(label: String, value: String, icon: String = "calendar", color: Int = Theme.accent, onTap: () -> Unit) = Custom(58f, onTap) { g, w, h ->
-        g.exact { e -> val m = M3.c   // modern minimal filled field: soft tonal box (16 dp corners), line icon
-            e.rrect(0f, 0f, w, h, M3.R.L, m.surfaceContainerHigh); Icons.draw(e, icon, w - 26f, h / 2, 21f, m.onSurfaceVariant, 1.8f) }
-        g.text(label, w - 56f, 18f, 11f, Theme.TEXT3, 1, 0)
-        g.text(g.ellip(value, w - 90f, 15f, 1), w - 56f, 39f, 15f, Theme.TEXT, 1, 1)
-        Icons.draw(g, "chevron", 18f, h / 2, 16f, Theme.TEXT3, 1.8f)
+    fun field(label: String, value: String, icon: String = "calendar", color: Int = Theme.accent, onTap: () -> Unit): Node = Field(label, value, icon, onTap)
+    /** Responsive pass: a measured filled field — a long value wraps inside a taller field instead of running off screen. */
+    class Field(val label: String, val value: String, val icon: String, onTap: () -> Unit) : Custom(58f, onTap, { _, _, _ -> }) {
+        private var ll: List<String> = emptyList(); private var vl: List<String> = emptyList()
+        override fun measure(width: Float): Float { w = width; val g = Measure.g
+            ll = g?.wrap(label, w - 90f, 11f, 0) ?: listOf(label); vl = g?.wrap(value, w - 90f, 15f, 1) ?: listOf(value)
+            h = maxOf(Rs.touch(Rs.sp(58f)), 10f + ll.size * Theme.ts(11f) * 1.45f + vl.size * Theme.ts(15f) * 1.4f + 10f); fixedH = h; return h }
+        override fun draw(g: G2) { val m = M3.c
+            g.exact { e -> e.rrect(0f, 0f, w, h, M3.R.L, m.surfaceContainerHigh); Icons.draw(e, icon, w - 26f, h / 2, Rs.icon(21f), m.onSurfaceVariant, 1.8f) }
+            val a = Theme.ts(11f) * 1.45f; val b = Theme.ts(15f) * 1.4f; var y = (h - ll.size * a - vl.size * b) / 2 + a / 2
+            for (l in ll) { g.text(l, w - 56f, y, 11f, Theme.TEXT3, 1, 0); y += a }; y += (b - a) / 2
+            for (l in vl) { g.text(l, w - 56f, y, 15f, Theme.TEXT, 1, 1); y += b }
+            Icons.draw(g, "chevron", 18f, h / 2, 16f, Theme.TEXT3, 1.8f) }
     }
 
     /** ‹ value › stepper (RTL: right arrow = previous). */

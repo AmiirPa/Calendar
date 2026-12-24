@@ -134,8 +134,8 @@ class MonthGrid(val app: NojumApp, val today: Int, top0: Float, rowH0: Float, va
     private fun layoutChips(md: MonthModel) {
         val g = Measure.g; val avail = w - 6f; chipK = 1f; chipPad = 10f; chipGap = 8f
         fun total() = if (g == null) 0f else md.spans.sumOf { chipW(g, it.second).toDouble() }.toFloat() + chipGap * (md.spans.size - 1)
-        if (total() > avail) { chipPad = 6f; chipGap = 6f }
-        while (total() > avail && chipK > .86f) chipK -= .02f
+        if (total() > avail) { chipPad = 6f; chipGap = 5f }
+        while (total() > avail && chipK > .80f) chipK -= .02f
         chipsW = total(); chipMax = max(0f, chipsW - avail); chipScroll = chipScroll.coerceIn(0f, chipMax)
         chipH = max(22f, Theme.ts(chipFs()) * 1.45f + 6f)
     }

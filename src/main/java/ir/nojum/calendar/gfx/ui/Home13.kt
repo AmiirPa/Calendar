@@ -67,19 +67,18 @@ object Home13 {
     }
 
     // ------------------------------------------------------------------ v13.1 today header (full width, 3 calendars)
-    private fun todayTile(app: NojumApp, jdn: Int): Node = tile(128f, onTap = { Cal13.openDay(app, jdn) }) { g, w, h ->
-        // minimal date block: the day number large (holiday red, else ink), weekday · month · year beside it, the other two calendars
-        // in secondary ink; a holiday is named in red text (no badge)
+    private fun todayTile(app: NojumApp, jdn: Int): Node = tile(Rs.hero(116f), onTap = { Cal13.openDay(app, jdn) }) { g, w, h ->
+        // minimal date block: the day number large (holiday red, else ink), weekday · month · year beside it; the other two
+        // calendars as two small tonal chips on ONE row under it (owner: no stacked date lines); a holiday is named in red text
         val m = M3.c; val s = app.s; val c = s.calPrimary.coerceIn(0, 2)
         val d = Tri.ymd(s, c, jdn); val hol = Tri.holidayIn(0, jdn)
         g.exact { e ->
             val big = Fa.d(d[2]); val bw = minOf(96f, e.textWidth(big, M3.T.DISPLAY_L, 3) + 8f)
             e.textFit(big, w - 16f, h / 2 + 2f, bw, M3.T.DISPLAY_L, if (hol) m.holiday else m.onSurface, 1, 3)
             val x = w - 16f - bw - 16f; val tw = x - 16f
-            e.textFit("${Fa.weekdays[CalMath.weekdaySat0(jdn)]} ${Tri.monthName(c, d[1])} ${Fa.d(d[0])}", x, 36f, tw, M3.T.TITLE_L, m.onSurface, 1, 3, .7f)
+            e.textFit("${Fa.weekdays[CalMath.weekdaySat0(jdn)]} ${Tri.monthName(c, d[1])} ${Fa.d(d[0])}", x, h * .36f, tw, M3.T.TITLE_L, m.onSurface, 1, 3, .7f)
             val o1 = (c + 1) % 3; val o2 = (c + 2) % 3
-            e.textFit(Tri.fmt(s, o1, jdn), x, 66f, tw, M3.T.BODY_M, m.onSurfaceVariant, 1, 0, .7f)
-            e.textFit(Tri.fmt(s, o2, jdn), x, 90f, tw, M3.T.BODY_M, m.onSurfaceVariant, 1, 0, .7f)
+            spanChips(e, listOf(Tri.fmt(s, o1, jdn) to Holi.dot(if (o1 == 1) 2 else if (o1 == 2) 3 else 1), Tri.fmt(s, o2, jdn) to Holi.dot(if (o2 == 1) 2 else if (o2 == 2) 3 else 1)), x, h * .68f, tw, alignRight = true, size = 12f)
             if (hol) e.textFit(Tri.offLabel(0, jdn), 16f, 28f, x - 40f, M3.T.LABEL_M, m.holiday, -1, 3)
         }
     }
