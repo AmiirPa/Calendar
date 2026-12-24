@@ -361,6 +361,8 @@ class Button(var label: String, var icon: String? = null, var filled: Boolean = 
     fun natural(g: G2): Float = g.textWidth(label, M3.T.LABEL_L, 3) + (if (icon != null) 28f else 0f) + 48f
     private val ps = M3.Motion.fastSpatial(0f)
     override fun measure(width: Float): Float { w = width; h = fh; return h }
+    /** A compact (40–44 dp) button still takes a 48 dp touch target. */
+    override fun hit(px: Float, py: Float): Boolean { val sl = maxOf(0f, (48f - h) / 2); return px >= 0f && px <= w && py >= -sl && py <= h + sl }
     override fun draw(g: G2) {
         p = approach(p, if (down) 1f else 0f, 22f)
         val a = Theme.accent; val r = h / 2

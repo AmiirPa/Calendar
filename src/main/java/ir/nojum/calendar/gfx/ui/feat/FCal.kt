@@ -35,8 +35,9 @@ class MonthCal(val yr: Int, val m: Int, val days: Map<Int, DayInfo>, var sel: In
     private val pulse = Spring(0f, 260f, 18f)
     private val first = Jalali.toJdn(yr, m, 1); private val len = Jalali.monthLength(yr, m); private val lead = CalMath.weekdaySat0(first)
     private val rows = (lead + len + 6) / 7
-    private val cellH = 66f; private val top = 96f
-    override fun measure(width: Float): Float { w = width; h = top + rows * cellH + 6f; return h }
+    // responsive pass: rows follow the spacing scale (≥ 48 dp), the header from the type scale
+    private var cellH = 66f; private var top = 96f
+    override fun measure(width: Float): Float { w = width; cellH = Rs.touch(Rs.sp(60f)); top = 60f + Theme.ts(11f) * 1.45f + 26f; h = top + rows * cellH + 6f; return h }
     override fun draw(g: G2) {
         val sx = slide.step(); val pl = pulse.step()
         val today = FT.todayJdn()
@@ -45,15 +46,16 @@ class MonthCal(val yr: Int, val m: Int, val days: Map<Int, DayInfo>, var sel: In
         val h1 = HijriCache.of(first); val h2 = HijriCache.of(first + len - 1)
         g.save(); g.alphaLayer(1f - abs(sx).coerceIn(0f, 1f) * .7f); g.translate(sx * 60f, 0f)
         g.glowText("${Fa.months[m - 1]} ${Fa.d(yr)}", w / 2, 20f, 21f, Theme.TEXT, C.a(accent, .5f), 10f, 0, 2)
-        val gs = if (g1[1] == g2[1]) "${Fa.gMonths[g1[1] - 1]} ${Fa.d(g1[0])}" else "${Fa.gMonths[g1[1] - 1]} – ${Fa.gMonths[g2[1] - 1]} ${Fa.d(g2[0])}"
-        val hs = if (h1.month == h2.month) "${Fa.hMonths[h1.month - 1]} ${Fa.d(h1.year)}" else "${Fa.hMonths[h1.month - 1]} – ${Fa.hMonths[h2.month - 1]} ${Fa.d(h2.year)}"
-        g.text("$gs · $hs", w / 2, 48f, 11f, Theme.TEXT3, 0, 0)
+        val D = "\u2009–\u2009"   // owner: Hijri and Gregorian spans as two chips on ONE row, spaced en dash
+        val gs = if (g1[1] == g2[1]) "${Fa.gMonths[g1[1] - 1]} ${Fa.d(g1[0])}" else "${Fa.gMonths[g1[1] - 1]}$D${Fa.gMonths[g2[1] - 1]} ${Fa.d(g2[0])}"
+        val hs = if (h1.month == h2.month) "${Fa.hMonths[h1.month - 1]} ${Fa.d(h1.year)}" else "${Fa.hMonths[h1.month - 1]}$D${Fa.hMonths[h2.month - 1]} ${Fa.d(h2.year)}"
+        spanChips(g, listOf(hs to Holi.dot(2), gs to Holi.dot(3)), w / 2, 48f, w - 8f)
         g.restore()
         g.circle(22f, 22f, 18f, 0x14FFFFFF); Icons.draw(g, "chevron", 22f, 22f, 20f, accent, 2f)
         g.circle(w - 22f, 22f, 18f, 0x14FFFFFF); g.save(); g.translate(w - 22f, 22f); g.rotate(180f); Icons.draw(g, "chevron", 0f, 0f, 20f, accent, 2f); g.restore()
         val cw = w / 7
         val wd = arrayOf("ش", "ی", "د", "س", "چ", "پ", "ج")
-        for (i in 0 until 7) g.text(wd[i], w - (i + .5f) * cw, 78f, 12f, if (i == 6) Theme.RED else Theme.TEXT3, 0, 1)
+        for (i in 0 until 7) g.text(wd[i], w - (i + .5f) * cw, top - 16f, 12f, if (i == 6) Theme.RED else Theme.TEXT3, 0, 1)
         g.save(); g.alphaLayer(1f - abs(sx).coerceIn(0f, 1f) * .8f); g.translate(sx * 120f, 0f)
         for (d in 1..len) {
             val jdn = first + d - 1; val idx = lead + d - 1; val col = idx % 7; val row = idx / 7
@@ -78,12 +80,14 @@ class MonthCal(val yr: Int, val m: Int, val days: Map<Int, DayInfo>, var sel: In
             if (isT) g.strokeRRect(x + 3.5f, yy + 3.5f, cw - 7f, cellH - 7f, 14f, 1.6f, accent)
             // quality ring
             info?.quality?.let { q -> if (q >= 0) { val qc = when (q) { 2 -> Theme.GREEN; 0 -> Theme.RED; else -> FW.AMBER }
-                g.rrect(x + cw / 2 - 9f, yy + cellH - 9f, 18f, 3f, 1.5f, qc) } }
-            g.text(Fa.d(d), x + cw / 2, yy + 22f, 17f, if (red) Theme.RED else Theme.TEXT, 0, if (isS || isT) 2 else 1)
-            val gd = CalMath.jdnToGregorian(jdn); val hd = HijriCache.of(jdn)
-            g.text(Fa.d(gd[2]), x + 9f, yy + 44f, 9f, Theme.TEXT3, -1, 0)
-            g.text(Fa.d(hd.day), x + cw - 9f, yy + 44f, 9f, C.a(FW.VIOLET, .9f), 1, 0)
-            info?.let { if (it.illum >= 0) moonGlyph(g, x + cw / 2, yy + 46f, 5.2f, it.illum, it.waxing) }
+                g.rrect(x + cw / 2 - 9f, yy + cellH - 6f, 18f, 3f, 1.5f, qc) } }
+            // owner: no stacking — the Hijri / Gregorian day numerals share the Persian number's row (Hijri at the start corner)
+            val ny = yy + cellH * .40f
+            g.text(Fa.d(d), x + cw / 2, ny, 17f, if (red) Theme.RED else Theme.TEXT, 0, if (isS || isT) 2 else 1)
+            val gd = CalMath.jdnToGregorian(jdn); val hd = HijriCache.of(jdn); val sy = ny + (Theme.ts(17f) - Theme.ts(9f)) * .28f
+            g.text(Fa.d(gd[2]), x + 6f, sy, 9f, Theme.TEXT3, -1, 0)
+            g.text(Fa.d(hd.day), x + cw - 6f, sy, 9f, C.a(FW.VIOLET, .9f), 1, 0)
+            info?.let { if (it.illum >= 0) moonGlyph(g, x + cw / 2, yy + cellH * .78f, 4.6f, it.illum, it.waxing) }
             if ((info?.events ?: 0) > 0) g.circle(x + cw - 9f, yy + 10f, 2.6f, if (red) Theme.RED else Theme.accent2)
             if ((info?.mark ?: 0) > 0) g.circle(x + 9f, yy + 10f, 2.6f, FW.VIOLET)
             g.restore()
@@ -121,4 +125,17 @@ fun basicMonth(y: Int, m: Int, mode: HijriMode = HijriMode.IRAN): Map<Int, DayIn
         val (il, wx) = MoonDays.of(j)
         out[j] = DayInfo(j, ev.any { it.holiday }, CalMath.weekdaySat0(j) == 6, -1, il, wx, ev.size) }
     return out
+}
+
+/** Month-span chips (owner): small tonal pills side by side on ONE row, centred on [cx], each with its calendar's tinted dot; the
+ *  text shrinks (≤ 20 %) before anything is cut — never wrapped, never abbreviated. */
+fun spanChips(g: G2, items: List<Pair<String, Int>>, cx: Float, cy: Float, maxW: Float) {
+    var fs = 11f; var pad = 10f; val gap = 6f
+    fun cw(t: String) = g.textWidth(t, fs, 0) + 2 * pad + 10f
+    fun tot() = items.sumOf { cw(it.first).toDouble() }.toFloat() + gap * (items.size - 1)
+    if (tot() > maxW) pad = 6f
+    while (tot() > maxW && fs > 8.8f) fs -= .2f
+    val ch = Theme.ts(fs) * 1.45f + 6f; var x = cx + tot() / 2; val m = M3.c
+    g.exact { e -> for ((t, dot) in items) { val w = cw(t); e.rrect(x - w, cy - ch / 2, w, ch, ch / 2, m.surfaceContainerHigh)
+        e.circle(x - pad - 2f, cy, 2.6f, dot); e.text(t, x - pad - 9f, cy, fs, m.onSurfaceVariant, 1, 0); x -= w + gap } }
 }

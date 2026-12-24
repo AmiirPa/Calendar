@@ -86,14 +86,25 @@ object FW {
     }, pad = 12f)
 
     /** Page header card (minimal): line icon, title and supporting text; no illustration, no glow, no tinted shape. */
-    fun hero(title: String, sub: String, icon: String, @Suppress("UNUSED_PARAMETER") color: Int, hgt: Float = 112f, extra: ((G2, Float, Float) -> Unit)? = null) = GlassCard(Custom(hgt) { g, w, h ->
-        val m = M3.c
-        g.exact { e -> Icons.draw(e, icon, w - 18f, 26f, 24f, m.onSurfaceVariant, 1.8f)
-            e.textFit(title, w - 44f, 26f, w - 52f, M3.T.TITLE_L, m.onSurface, 1, 3) }
-        val lines = g.wrap(sub, w - 8f, 12.5f)
-        var y = 58f; for (l in lines.take(3)) { g.text(l, w - 4f, y, 12.5f, Theme.TEXT2, 1, 0); y += 20f }
-        extra?.invoke(g, w, h)
-    }, pad = 14f)
+    fun hero(title: String, sub: String, icon: String, @Suppress("UNUSED_PARAMETER") color: Int, hgt: Float = 112f, extra: ((G2, Float, Float) -> Unit)? = null): Node = GlassCard(Hero(title, sub, icon, hgt, extra), pad = 14f)
+    /** Responsive pass: measured header card — icon + title, the supporting text on the title's row when it fits (owner: no
+     *  stacking), else wrapped under it; a card with its own art ([extra]) keeps at least the (responsive) height it asked for. */
+    class Hero(val title: String, val sub: String, val icon: String, val hgt: Float, val extra: ((G2, Float, Float) -> Unit)?) : Node() {
+        private var one = false; private var lines: List<String> = emptyList()
+        private fun tlh() = maxOf(32f, Theme.ts(M3.T.TITLE_L) * 1.4f)
+        private fun slh() = Theme.ts(12.5f) * 1.55f
+        override fun measure(width: Float): Float { w = width; val g = Measure.g
+            one = g != null && g.textWidth(title, M3.T.TITLE_L, 3) + 52f + 16f + g.textWidth(sub, 12.5f, 0) <= w
+            lines = if (one || sub.isEmpty()) emptyList() else g?.wrap(sub, w - 8f, 12.5f) ?: listOf(sub)
+            val need = tlh() + (if (lines.isEmpty()) 0f else 6f + lines.size * slh())
+            h = if (extra != null) maxOf(need, Rs.hero(hgt)) else need; return h }
+        override fun draw(g: G2) { val m = M3.c; val cy = tlh() / 2
+            g.exact { e -> Icons.draw(e, icon, w - 14f, cy, Rs.icon(24f), m.onSurfaceVariant, 1.8f)
+                e.textFit(title, w - 40f, cy, w - 48f, M3.T.TITLE_L, m.onSurface, 1, 3)
+                if (one) e.text(sub, w - 40f - e.textWidth(title, M3.T.TITLE_L, 3) - 16f, cy + 1f, 12.5f, Theme.TEXT2, 1, 0) }
+            var y = tlh() + 6f + slh() / 2; for (l in lines) { g.text(l, w - 4f, y, 12.5f, Theme.TEXT2, 1, 0); y += slh() }
+            extra?.invoke(g, w, h) }
+    }
 
     /** Rows of «label … value» drawn in one node. */
     /** Label/value rows. v10: measured — a value that does not fit beside its label moves to its own line(s) under it (no «…»). */
@@ -120,7 +131,9 @@ object FW {
     fun tiles(items: List<Triple<String, String, Int>>, cols: Int = 3, th: Float = 70f, valueSize: Float = 17f): Node = Tiles(items, cols, th, valueSize)
     class Tiles(val items: List<Triple<String, String, Int>>, val maxCols: Int, val th: Float, val valueSize: Float) : Node() {
         private var cols = maxCols
-        override fun measure(width: Float): Float { w = width; val g = Measure.g; cols = maxCols
+        override fun measure(width: Float): Float { w = width; val g = Measure.g
+            // responsive: a wide window fits more columns (≥ 150 dp each), never more than there are tiles
+            cols = if (Rs.expanded) maxOf(maxCols, Rs.cols(w, 150f, 8f)).coerceAtMost(maxOf(1, items.size)) else maxCols
             if (g != null) while (cols > 1) { val cw = (w - (cols - 1) * 8f) / cols
                 if (items.all { g.textWidth(it.first, 11f) <= cw - 12f && g.textWidth(it.second, maxOf(12f, valueSize * .8f), 2) <= cw - 12f }) break; cols-- }
             val rows = (items.size + cols - 1) / cols; h = rows * th + (rows - 1) * 8f; return h }
