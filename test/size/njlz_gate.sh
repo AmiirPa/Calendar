@@ -4,8 +4,9 @@
 #  1. NjlzCheck: every NJLZ entry IN THE APK decodes (core/Lzma.kt) to the repo file's exact bytes (SHA-256); corruption is rejected.
 #  2. ResApkCheck: every repo asset read through Res.open from the APK (as on the phone) equals the repo file.
 #  3. apk_identity.py: every APK entry equals its source (repo asset / staged .lz / base.apk), required entries stored + aligned.
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../nj_env.sh"   # NJ_ROOT + NJ_TOOLS, relative defaults
 set -e -o pipefail
-T=${NJ_TOOLS:-/workspace/work/tools}; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
+T=$NJ_TOOLS; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
 N=${NJ_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}; B=${NJ_BUILD:-$N/build}; K=$T/kotlinc/kotlinc; O=/tmp/njlz_gate; rm -rf $O; mkdir -p $O/x
 APK=${1:-$B/aligned.apk}; [ -f "$APK" ] || { echo "!! $APK missing — run ./build.sh zop"; exit 1; }
 $K/bin/kotlinc -jvm-target 17 -nowarn -cp $B/jars/core.jar -d $O $N/test/size/NjlzCheck.kt $N/test/size/ResApkCheck.kt 2>&1 | grep -E "error" -A2 && exit 1
