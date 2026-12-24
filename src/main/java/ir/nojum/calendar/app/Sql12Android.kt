@@ -16,7 +16,9 @@ class Sql12Android(ctx: Context) : SqlBackend {
     private val app = ctx.applicationContext
     private val dir = File(app.filesDir, "db12").also { it.mkdirs() }
     private val open = HashMap<String, SQLiteDatabase>()
-    private val shipped: Set<String> = try { app.assets.list("v12db")?.toSet() ?: emptySet() } catch (_: Throwable) { emptySet() }
+    // v13.2 size: a database may ship NJLZ-packed as «name.lz» (tools/size/njlz_list.txt); it is known and copied under its own name
+    private val listed: Set<String> = try { app.assets.list("v12db")?.toSet() ?: emptySet() } catch (_: Throwable) { emptySet() }
+    private val shipped: Set<String> = listed.mapTo(HashSet()) { it.removeSuffix(".lz") }
     private val vc: Long = try { val pi = app.packageManager.getPackageInfo(app.packageName, 0); if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode else @Suppress("DEPRECATION") pi.versionCode.toLong() } catch (_: Throwable) { 0L }
     override fun has(db: String) = db in shipped
     // #91 storage: drop extracted copies of databases this version no longer ships, half-written .part files and SQLite side files
@@ -28,7 +30,8 @@ class Sql12Android(ctx: Context) : SqlBackend {
         val f = File(dir, name); val stamp = File(dir, "$name.vc")
         if (!f.exists() || stamp.takeIf { it.exists() }?.readText()?.trim() != vc.toString()) {
             val tmp = File(dir, "$name.part")
-            try { app.assets.open("v12db/$name").use { i -> tmp.outputStream().use { o -> i.copyTo(o, 1 shl 16) } }; f.delete(); tmp.renameTo(f); stamp.writeText(vc.toString()) }
+            try { (if (name in listed) app.assets.open("v12db/$name") else ir.nojum.calendar.core.Lzma.stream(app.assets.open("v12db/$name.lz")))
+                    .use { i -> tmp.outputStream().use { o -> i.copyTo(o, 1 shl 16) } }; f.delete(); tmp.renameTo(f); stamp.writeText(vc.toString()) }
             catch (t: Throwable) { Log.e(NjApp.TAG, "copy $name", t); tmp.delete(); return null }
         }
         return try { SQLiteDatabase.openDatabase(f.path, null, SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS).also { open[name] = it } }

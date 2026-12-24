@@ -91,7 +91,10 @@ object QuranPage : FPage() {
         else listOf(Theme.TEXT, 0xFFFFF3D6.toInt(), 0xFFD7F5E9.toInt(), 0xFFFFFFFF.toInt())).map { C.ensureContrast(it, Theme.CARD, 7.0) }
     private val TNAMES = listOf("پیش‌فرض", "کاغذی", "سبز ملایم", "پررنگ")
 
-    override fun onOpen(app: NojumApp) { this.app = app; Feat.bg("quran") { QuranData.arabic(); refreshAsync() } }
+    // v13.2 size: the display text and the chosen translation are decoded here too (worker thread), not on first draw — the APK ships
+    // them NJLZ-packed, which decodes a little slower than the old deflate
+    override fun onOpen(app: NojumApp) { this.app = app; Feat.bg("quran") { QuranData.arabic(); QuranData.uthmani()
+        QuranData.trans(QuranData.TRANS[trIdx.coerceIn(0, QuranData.TRANS.lastIndex)].second); refreshAsync() } }
 
     fun openAt(s: Int, a: Int) { sura = s; page = (a - 1) / PER; refresh() }
 
