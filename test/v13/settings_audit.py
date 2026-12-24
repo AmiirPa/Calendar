@@ -33,7 +33,7 @@ for k in sorted(writers):
     verdict = 'read' if rd else ('prefix-read' if pref else 'NO READER')
     if verdict == 'NO READER' and k not in ALLOW: bad.append(k)
     rows.append((k, ','.join(sorted(writers[k])), ','.join(sorted(rd)), verdict))
-out = os.environ.get('NJ_SHOTS', '/workspace/work/Calendar_shots'); os.makedirs(out, exist_ok=True)
+out = os.environ.get('NJ_SHOTS', os.path.join(os.environ.get('TMPDIR', '/tmp'), 'nojum_shots')); os.makedirs(out, exist_ok=True)
 with open(os.path.join(out, 'settings_audit.tsv'), 'w', encoding='utf-8') as fo:
     fo.write('key\twriters\treaders\tverdict\n')
     for r in rows: fo.write('\t'.join(r) + '\n')

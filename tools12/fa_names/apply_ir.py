@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 """Apply decisions_ir.tsv (+ positions_ir.tsv and additions_ir.tsv from add_missing_ir.py, if present) to ir.bin.
   python3 apply_ir.py [SRC_BIN] [OUT_BIN]      default: assets/places/ir.bin -> tools12/fa_names/out/ir.bin
 Every changed record keeps its old spelling as a Persian search key (faKey + skeleton), so old spellings still match.
@@ -7,7 +8,7 @@ import sys, os, csv, collections, json
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, '.')
 from njpl_rw import Njpl, keysFor
-N = '/workspace/work/nj'
+N = NJ_ROOT
 src = sys.argv[1] if len(sys.argv) > 1 else N + '/assets/places/ir.bin'
 dst = sys.argv[2] if len(sys.argv) > 2 else 'out/ir.bin'
 os.makedirs(os.path.dirname(os.path.abspath(dst)), exist_ok=True)

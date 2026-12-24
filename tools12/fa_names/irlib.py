@@ -1,8 +1,9 @@
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 """Shared readers for the Persian-name fix (v12.0.13 #55). NJPL v1 reader (assets/places/ir.bin, world.bin)."""
 import struct, sys, re, collections
-sys.path.insert(0, '/workspace/work/nj/tools/places')
+sys.path.insert(0, NJ_ROOT + '/tools/places')
 from norm import faKey, latKey, skelFa, skelLat, fixFa, FA_LETTERS, hasFa, faNorm
-N = '/workspace/work/nj'
+N = NJ_ROOT
 REC = 40
 class NJPL:
     def __init__(self, path):

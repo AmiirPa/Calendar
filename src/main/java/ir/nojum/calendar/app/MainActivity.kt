@@ -206,7 +206,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         val sm = getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager ?: return
         if (on && !compassOn) { val sn = sm.getDefaultSensor(android.hardware.Sensor.TYPE_ROTATION_VECTOR) ?: return; sm.registerListener(this, sn, android.hardware.SensorManager.SENSOR_DELAY_UI)
             sm.getDefaultSensor(android.hardware.Sensor.TYPE_MAGNETIC_FIELD)?.let { sm.registerListener(this, it, android.hardware.SensorManager.SENSOR_DELAY_UI) }
-            try { val s = app?.s; if (s != null) decl = android.hardware.GeomagneticField(s.lat, s.lon, s.kv.float("place.elev", 0f), System.currentTimeMillis()).declination } catch (_: Throwable) {}
+            try { val s = app?.s; if (s != null && s.hasPlace) decl = android.hardware.GeomagneticField(s.lat, s.lon, s.kv.float("place.elev", 0f), System.currentTimeMillis()).declination } catch (_: Throwable) {}
             compassOn = true }
         else if (!on && compassOn) { sm.unregisterListener(this); compassOn = false; featStatic("QiblaPage", "setHeading", null as Float?); featStatic("Qibla9", "clearSensor") }
     }
@@ -503,7 +503,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
                 ?: try { ir.nojum.calendar.places.PlaceDb.zoneFor(lat, lon) } catch (_: Throwable) { null } ?: ""
             val cc = near?.countryCode ?: (try { ir.nojum.calendar.places.PlaceDb.countryAt(lat, lon) } catch (_: Throwable) { null } ?: "")
             runOnUiThread {
-                val changed = kotlin.math.abs(settings.lat - lat) > 0.01 || kotlin.math.abs(settings.lon - lon) > 0.01
+                val changed = settings.lat.isNaN() || kotlin.math.abs(settings.lat - lat) > 0.01 || kotlin.math.abs(settings.lon - lon) > 0.01
                 val nm = name ?: "مکان من"
                 val renamed = nm != settings.placeName
                 settings.lat = lat.toFloat(); settings.lon = lon.toFloat(); settings.placeName = nm; kv.put("place.manual", true); kv.sp.edit().remove("place.autoName").apply()

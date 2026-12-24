@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 """#104 gate (static half of notif_font_gate): exactly one notification may carry the day-number small icon.
 
 For each scenario (boot, unlock, app open, settings change, alert fire) the entry points that post notifications are listed below.
@@ -10,7 +11,7 @@ StatusItems.icon of the main kind) or not, together with the notification id its
 Usage: notif_icon_static.py [src_root]   exit 1 on failure.  Fails on 12.0.15 sources (Alerts.postT/summary used Notifier.dayIcon).
 """
 import re, sys, os
-root = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] else '/workspace/work/nj/src/main/java/ir/nojum/calendar'
+root = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] else NJ_ROOT + '/src/main/java/ir/nojum/calendar'
 APP = os.path.join(root, 'app')
 DAY = re.compile(r'setSmallIcon\((?:Notifier\.)?dayIcon\(|setSmallIcon\(StatusBmp\.icon\(|setSmallIcon\(StatusItems\.mainIcon\(|setSmallIcon\(icon\(ctx, kv, kind')
 

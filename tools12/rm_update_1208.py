@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..'))
 """v12.0.8: marks REQUESTS_MASTER rows finished by feat9/Pages1207.kt (status + evidence). Run ONLY after these jars are packaged. Keeps a backup."""
 import csv, shutil, collections
-N='/workspace/work/nj'; P=f'{N}/docs/REQUESTS_MASTER.tsv'; shutil.copy(P, f'{N}/removed_assets/REQUESTS_MASTER.pre1208.tsv')
+N=NJ_ROOT; P=f'{N}/docs/REQUESTS_MASTER.tsv'; shutil.copy(P, f'{N}/removed_assets/REQUESTS_MASTER.pre1208.tsv')
 S='12.0.8 feat9/Pages1207.kt SunEarthYear «خورشید و زمین در یک سال»'
 M='12.0.8 feat9/Pages1207.kt MoonPlanetsYear «ماه و سیارات در یک سال»'
 X='؛ مقایسه با astronomy-engine در V1203_HANDOFF.md (UPDATE nojum-v1207 run)؛ رندر JVM v12shots/v1208/'

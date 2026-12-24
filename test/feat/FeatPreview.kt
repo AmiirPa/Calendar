@@ -15,7 +15,7 @@ object FeatPreview {
     class Host(override val settings: Settings) : UiHost { override fun toast(s: String) { println("toast: $s") } }
 
     @JvmStatic fun main(args: Array<String>) {
-        val out = File(args.getOrElse(0) { "/workspace/work/nj/test/feat/out" }); out.mkdirs()
+        val out = File(args.getOrElse(0) { (System.getenv("NJ_ROOT") ?: ".") + "/test/feat/out" }); out.mkdirs()
         val pxW = 1080; val pxH = 2400; val sc = pxW / 412f; val W = 412f; val H = pxH / sc
         val host = Host(Settings(MemKV())); Ui.host = host
         val app = NojumApp(host)

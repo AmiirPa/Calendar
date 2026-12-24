@@ -1,3 +1,4 @@
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 """Write assets/places/ir.bin and assets/places/world.bin (format NJPL v1, little-endian). See api/C.md for the layout.
 
 Sections (all offsets absolute, 4-byte aligned):
@@ -21,7 +22,7 @@ from norm import faKey, latKey, skelFa, skelLat, translit, fixFa, FA_LETTERS, ha
 
 KINDS = ['CAPITAL', 'PROVINCE_CAPITAL', 'COUNTY_SEAT', 'CITY', 'VILLAGE', 'HAMLET', 'LOCALITY']
 FA_CODE = {c: 0x80 + i for i, c in enumerate(FA_LETTERS)}
-OUT = '/workspace/work/nj/assets/places/'
+OUT = NJ_ROOT + '/assets/places/'
 os.makedirs(OUT, exist_ok=True)
 
 def encFa(k):
@@ -153,7 +154,7 @@ for p in d['places']:
     if not p['nameFa'] and p['nameEn']:
         p['nameFa'] = irFa(p['nameEn']); p['translit'] = True; nIrTr += 1
 print('Iran: Persian name transliterated from the romanized name for', nIrTr, 'places')
-with open('/workspace/work/nj/docs/places_translit_iran.tsv', 'w', encoding='utf-8') as fo:
+with open(NJ_ROOT + '/docs/places_translit_iran.tsv', 'w', encoding='utf-8') as fo:
     fo.write('id\tromanized\tpersian_transliteration\n')
     for p in d['places']:
         if p.get('translit'): fo.write('%s\t%s\t%s\n' % (p['id'], p['nameEn'], p['nameFa']))

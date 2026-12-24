@@ -176,9 +176,11 @@ class MoonScene(e: Engine) : Scene(e) {
 // =================================================================================================== (c) earth
 class EarthScene(e: Engine) : Scene(e) {
     override val title = "زمین"
-    @Volatile var userLat = 35.6892; @Volatile var userLon = 51.389; @Volatile var userName = "تهران"
+    // v13.1.5: no built-in place — NaN until the app passes the user's city (then a marker is drawn there)
+    @Volatile var userLat = Double.NaN; @Volatile var userLon = Double.NaN; @Volatile var userName = ""
+    private val hasUser get() = !userLat.isNaN() && !userLon.isNaN()
     init { cam.minDist = 1.15f; cam.maxDist = 20f; cam.dist = 3.2f; cam.fov = 40f; rate = 1.0 }
-    override fun setup() { cam.yaw = userLon.toFloat(); cam.pitch = userLat.toFloat().coerceIn(-60f, 60f) }
+    override fun setup() { if (hasUser) { cam.yaw = userLon.toFloat(); cam.pitch = userLat.toFloat().coerceIn(-60f, 60f) } }
 
     override fun render(dt: Float) {
         val ss = Providers.earthSun.subsolar(simMs)
@@ -196,21 +198,21 @@ class EarthScene(e: Engine) : Scene(e) {
         val c = floatArrayOf(0f, 0f, 0f)
         e.drawPlanet(cam, c, 1f, Mat.identity(), o)
         e.drawAtmosphere(cam, c, 1f, 1.045f, floatArrayOf(.3f, .55f, 1f), null, L, 1.2f)
-        val mk = Frames.geoVec(userLat, userLon).map { it * 1.004f }.toFloatArray()
-        val facing = mk[0] * cam.eye[0] + mk[1] * cam.eye[1] + mk[2] * cam.eye[2] > 1.0f
+        val mk = if (hasUser) Frames.geoVec(userLat, userLon).map { it * 1.004f }.toFloatArray() else floatArrayOf(0f, 0f, 0f)
+        val facing = hasUser && mk[0] * cam.eye[0] + mk[1] * cam.eye[1] + mk[2] * cam.eye[2] > 1.0f
         if (facing) e.billboard(cam.view, cam.proj, mk, 0.06f, 1f, .78f, .3f, 1f, 2, false)
         e.post.bloomStrength = 0.7f; e.post.end()
         labels = if (facing) proj(mk)?.let { listOf(Label3D(userName, it[0], it[1] - 34f, 0xFFF5C451.toInt(), 13f, 1)) } ?: emptyList() else emptyList()
         info = listOf("نقطه‌ی زیر خورشید: عرض ${fa1(ss[0])}° · طول ${fa1(ss[1])}°", "شب و روز و چراغ‌های شهرها به‌صورت زنده")
     }
-    override fun onDoubleTap() { cam.focus(0f, 0f, 0f, 3.2f); cam.yaw = userLon.toFloat(); cam.pitch = userLat.toFloat() }
+    override fun onDoubleTap() { cam.focus(0f, 0f, 0f, 3.2f); if (hasUser) { cam.yaw = userLon.toFloat(); cam.pitch = userLat.toFloat() } }
 }
 
 // =================================================================================================== (d) sky dome
 class SkyScene(e: Engine) : Scene(e) {
     override val title = "افلاک‌نما"
     override val timeControls = true
-    @Volatile var lat = 35.6892; @Volatile var lon = 51.389
+    @Volatile var lat = Double.NaN; @Volatile var lon = Double.NaN   // v13.1.5: set from the user's city (no built-in place)
     /** Device rotation matrix (row-major 3×3, device → ENU) from TYPE_ROTATION_VECTOR, or null for touch mode. */
     @Volatile var deviceRot: FloatArray? = null
     var az = 180f; var alt = 30f; var fov = 70f
@@ -339,7 +341,7 @@ private const val FD = "۰۱۲۳۴۵۶۷۸۹"
 /** v12.0.12 (bug 21): false = English digits (Settings «ارقام»); set by Theme.load. */
 @Volatile @JvmField var glPersianDigits = true
 /** The app zone (place / manual override), set with [glPersianDigits] by Theme.load. */
-@Volatile @JvmField var glZone: java.time.ZoneId = java.time.ZoneId.of("Asia/Tehran")
+@Volatile @JvmField var glZone: java.time.ZoneId = java.time.ZoneId.systemDefault()   // v13.1.5: the app zone is set by Theme.load
 private val JMONTHS = listOf("فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند")
 fun fa(n: Int) = if (!glPersianDigits) n.toString() else n.toString().map { if (it in '0'..'9') FD[it - '0'] else it }.joinToString("")
 fun fa1(x: Double) = if (!glPersianDigits) String.format(java.util.Locale.US, "%.1f", x) else String.format(java.util.Locale.US, "%.1f", x).map { if (it in '0'..'9') FD[it - '0'] else if (it == '.') '٫' else it }.joinToString("")

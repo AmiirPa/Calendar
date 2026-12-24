@@ -9,7 +9,7 @@ import javax.imageio.ImageIO
 /** Weather icon sheet (dark + light) at 40/112 dp. (The animated weather scene was removed in the minimal pass.) */
 object WxShots {
     @JvmStatic fun main(args: Array<String>) {
-        val out = File(args.getOrElse(0) { "/workspace/work/Calendar_shots/weather2" }); out.mkdirs()
+        val out = File(args.getOrElse(0) { (System.getenv("NJ_SHOTS") ?: (System.getProperty("java.io.tmpdir") + "/nojum_shots")) + "/weather2" }); out.mkdirs()
         val host = object : UiHost { override val settings = Settings(MemKV()) }; Ui.host = host
         val sc = 3f
         for (dark in listOf(true, false)) {

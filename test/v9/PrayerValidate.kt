@@ -10,7 +10,7 @@ object PrayerValidate {
         val z = ZoneId.of("Asia/Tehran"); var n = 0; var worst = 0.0; var sum = 0.0; var exact = 0; var signed = 0.0
         val per = LinkedHashMap<String, DoubleArray>()   // city|time → [max, sum, n]
         val names = listOf("FAJR", "SUNRISE", "DHUHR", "SUNSET", "MAGHRIB", "MIDNIGHT")
-        val files = File("/workspace/work/nj/test/fixtures/prayer").listFiles { f -> f.name.startsWith("geophysics_") && f.name.endsWith(".csv") }!!.sorted()
+        val files = File((System.getenv("NJ_ROOT") ?: ".") + "/test/fixtures/prayer").listFiles { f -> f.name.startsWith("geophysics_") && f.name.endsWith(".csv") }!!.sorted()
         for (l in files.flatMap { it.readLines() }) {
             if (l.startsWith("#") || l.isBlank()) continue
             val f = l.split(','); val city = f[0]; val lat = f[1].toDouble(); val lon = f[2].toDouble(); val d = f[3].toInt()

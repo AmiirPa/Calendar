@@ -1,8 +1,9 @@
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 """Full decode / re-encode of NJPL v1 place files (assets/places/ir.bin, world.bin). Layout: tools/places/build_bin.py.
 Decoded records keep their raw key lists, so a round trip without edits is byte-identical in content (string pool order
 may differ). Used by apply_ir.py (v12.0.13 #55/#62)."""
 import struct, math, os, sys
-sys.path.insert(0, '/workspace/work/nj/tools/places')
+sys.path.insert(0, NJ_ROOT + '/tools/places')
 from norm import faKey, latKey, skelFa, skelLat, FA_LETTERS
 FA_CODE = {c: 0x80 + i for i, c in enumerate(FA_LETTERS)}
 def encFa(k):

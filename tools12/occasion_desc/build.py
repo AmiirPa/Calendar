@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 """Step 4: clean + pack -> assets_v12/texts/occasions_desc.sqlite (+ coverage report)
  Text: MediaWiki TextExtracts plain text (refs, templates, infoboxes, tables, images already removed by the API).
  Cleaning (no rewording): Arabic ي/ك -> Persian ی/ک, ZWNJ kept, stray bidi marks removed, whitespace collapsed,
@@ -9,7 +10,7 @@ import json, os, re, sqlite3, zlib, time, sys, hashlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mw import get
 HERE = os.path.dirname(os.path.abspath(__file__))
-N = '/workspace/work/nj'
+N = NJ_ROOT
 OUT = os.environ.get('OUT', N + '/assets_v12/texts/occasions_desc.sqlite')
 A = json.load(open(HERE + '/articles.json', encoding='utf-8'))
 TM = json.load(open(HERE + '/title_map.json', encoding='utf-8'))

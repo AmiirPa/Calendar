@@ -50,9 +50,14 @@ class Settings(val kv: KV) {
     var highRefresh: Boolean get() = kv.bool("ui.120hz", true)   /* v13.1: native refresh (90/120 Hz) by default; dropped to 60 Hz in battery saver */   /* v12.0.11 battery (bug 8): off by default — 120 Hz doubles frame work */; set(v) = kv.put("ui.120hz", v)
     /** v12.0.11 (bug 17): immersive full screen (status + navigation bars hidden; a swipe from the edge shows them briefly). */
     var fullscreen: Boolean get() = kv.bool("ui.fullscreen", false); set(v) = kv.put("ui.fullscreen", v)
-    var placeName: String get() = kv.str("place.name", "تهران"); set(v) = kv.put("place.name", v)
-    var lat: Float get() = kv.float("place.lat", 35.6892f); set(v) = kv.put("place.lat", v)
-    var lon: Float get() = kv.float("place.lon", 51.3890f); set(v) = kv.put("place.lon", v)
+    // v13.1.5 (owner: «شهر پیش‌فرض نباشد»): no built-in place. Until the user picks a city the name is empty and the coordinates are
+    // NaN — every location-based view checks [hasPlace] and shows «شهر را انتخاب کنید» instead of a value (nothing computed for a
+    // place the user never chose). test/v13/nocity_gate.sh guards this.
+    var placeName: String get() = kv.str("place.name", ""); set(v) = kv.put("place.name", v)
+    var lat: Float get() = kv.float("place.lat", Float.NaN); set(v) = kv.put("place.lat", v)
+    var lon: Float get() = kv.float("place.lon", Float.NaN); set(v) = kv.put("place.lon", v)
+    /** True once the user has chosen a city (search, GPS or a restored place). */
+    val hasPlace: Boolean get() = NoCity.has(this)
 
     // ---- appearance (additive)
     /** 0 low, 1 medium, 2 high, 3 ultra. */

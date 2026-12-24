@@ -113,9 +113,10 @@ object WorldClockPage : FPage() {
                 out += GlassCard(Custom(170f) { g, w, h ->
                     val t = FT.zdt(Feat.now, myZ)
                     ClockArt.analog(g, w - 80f, h / 2, 72f, t.hour, t.minute, t.second + t.nano / 1e9f, 0, Theme.accent)
-                    g.text(PlaceStore.current.name, w - 170f, 40f, 20f, Theme.TEXT, 1, 2)
+                    val has = PlaceStore.has   // v13.1.5: no city → no name and no hemisphere season (the zone is the phone's)
+                    g.text(if (has) PlaceStore.current.name else "ساعت گوشی", w - 170f, 40f, 20f, Theme.TEXT, 1, 2)
                     g.text("${myZ.id} · UTC${Cities.offStr(myZ.rules.getOffset(Instant.now()).totalSeconds)}", w - 170f, 70f, 12f, Theme.TEXT2, 1, 0)
-                    g.text("فصل: ${Cities.season(PlaceStore.current.lat, Feat.now)}", w - 170f, 98f, 13f, Theme.accent2, 1, 1)
+                    if (has) g.text("فصل: ${Cities.season(PlaceStore.current.lat, Feat.now)}", w - 170f, 98f, 13f, Theme.accent2, 1, 1)
                     g.text(FT.jLong(FT.todayJdn()), w - 170f, 126f, 12f, Theme.TEXT3, 1, 0)
                     Ui.ambient()
                 }, pad = 12f, glow = Theme.accent)
@@ -154,7 +155,7 @@ object WorldClockPage : FPage() {
             else -> {
                 val cur = kv?.str("tz.override", "") ?: ""
                 out += FW.card(FW.title("منطقه‌ی زمانی برنامه", "برای اوقات شرعی، تقویم، اعلان‌ها و ساعات کواکب"),
-                    FW.kv(listOf("حالت" to (if (cur.isEmpty()) "خودکار از مکان (${PlaceStore.current.tz})" else cur))),
+                    FW.kv(listOf("حالت" to (if (cur.isEmpty()) (if (PlaceStore.has) "خودکار از مکان (${PlaceStore.current.tz})" else "خودکار از ساعت گوشی (${PlaceStore.current.tz})") else cur))),
                     FW.pills(listOf("خودکار" to { kv?.put("tz.override", ""); FT.override = ""; app.host.rescheduleAlerts(); refresh() })))
                 out += FField("جست‌وجوی منطقه (مثلاً Europe یا Tehran)", q, FInput.EN, "globe", app) { q = it; refresh() }
                 val zs = (if (q.isBlank()) ir.nojum.calendar.conv.TimeZones.zones(Instant.now(), majorOnly = true) else ir.nojum.calendar.conv.TimeZones.search(q)).take(60)

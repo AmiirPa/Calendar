@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 """Writes test/places/golden_relpos.tsv (10 Iranian places, relpos.py reference output), test/places/golden_fa_names.tsv
 (expected display names with source) and appends the new spellings to test/places/golden_norm.tsv (normalization parity)."""
 import os, sys, csv
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.path.insert(0, '/workspace/work/nj/tools/places')
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.path.insert(0, NJ_ROOT + '/tools/places')
 from relpos import Geo
 from norm import faKey, latKey, skelLat, skelFa
-T = '/workspace/work/nj/test/places/'
+T = NJ_ROOT + '/test/places/'
 IDS = [(112931, 'تهران'), (300000005565, 'بوشهر'),
        (144798, 'ابیانه'), (124588, 'ماسوله'), (17916, 'کندوان (اسکو)'), (124145, 'میمند (شهربابک)'), (1159301, 'زاهدان')]
 g = Geo()

@@ -1,9 +1,9 @@
 // Validates the dumped GLSL ES 3.00 shaders with Khronos glslang (WebAssembly build, npm glslang-wasm).
-// usage: node check_shaders.mjs <dir>   (needs: npm i glslang-wasm in /workspace/work/fscratch/glsl)
+// usage: node check_shaders.mjs <dir>   (needs: npm i glslang-wasm; GLSLANG_DIR may point to a folder that holds its node_modules)
 import { createRequire } from 'module';
 import fs from 'fs';
 const dir = process.argv[2] || '/tmp/njf_shaders';
-const { createGlslang } = await import('/workspace/work/fscratch/glsl/node_modules/glslang-wasm/dist/index.js').catch(async () => await import('glslang-wasm'));
+const { createGlslang } = await import((process.env.GLSLANG_DIR || '.') + '/node_modules/glslang-wasm/dist/index.js').catch(async () => await import('glslang-wasm'));
 const g = await createGlslang();
 let bad = 0;
 for (const line of fs.readFileSync(dir + '/list.txt', 'utf8').trim().split('\n')) {

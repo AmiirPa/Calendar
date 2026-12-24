@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..'))
 """v12.0.4 patch of assets/places/ir.bin (NJPL v1) — keeps every section and record order, only:
   1. for rows of docs/places_fa_review.tsv whose record has no Persian name: sets nameFa ONLY when GeoNames has exactly one
      distinct Arabic-script alternate name tagged isolanguage=fa AND its consonant skeleton equals the romanized name's
@@ -6,9 +7,9 @@
 Run: cd tools/places && python3 ../../tools12/irbin_patch.py
 """
 import struct, sys, collections, os, re
-sys.path.insert(0, '/workspace/work/nj/tools/places')
+sys.path.insert(0, NJ_ROOT + '/tools/places')
 from norm import faKey, latKey, skelFa, skelLat, fixFa, FA_LETTERS, hasFa
-N = '/workspace/work/nj'
+N = NJ_ROOT
 P = N + '/assets/places/ir.bin'
 d = open(P, 'rb').read()
 assert d[:4] == b'NJPL'

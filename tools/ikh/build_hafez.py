@@ -1,3 +1,4 @@
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 import json,re
 ids=json.load(open('hafez_ids.json'));faals=json.load(open('Faals.json'))
 def fix(s): return (s or '').replace('ي','ی').replace('ك','ک').replace('\r','').strip()
@@ -31,5 +32,5 @@ for n,i in enumerate(ids,1):
     if not tabir: nofaal+=1
     out.append({"n":n,"gid":i,"url":"https://ganjoor.net"+d['fullUrl'],"c":cs,
       "sum":re.sub(r'\s+',' ',fix(d.get('poemSummary'))),"bs":[summ.get(k,"") for k in sorted(coup)],"tabir":tabir})
-json.dump({"source":"متن: دیوان حافظ، تصحیح قزوینی-غنی، از ganjoor.net (مالکیت عمومی). خلاصه و شرح ابیات: گنجور. تعبیر فال: HafezFaalDatabase (Mahmoud Eskandari, GPL-3.0).","ghazals":out},open('/workspace/work/nj/assets/ikh/hafez.json','w'),ensure_ascii=False,separators=(',',':'))
+json.dump({"source":"متن: دیوان حافظ، تصحیح قزوینی-غنی، از ganjoor.net (مالکیت عمومی). خلاصه و شرح ابیات: گنجور. تعبیر فال: HafezFaalDatabase (Mahmoud Eskandari, GPL-3.0).","ghazals":out},open(NJ_ROOT + '/assets/ikh/hafez.json','w'),ensure_ascii=False,separators=(',',':'))
 print('mism',mism,'nofaal',nofaal)

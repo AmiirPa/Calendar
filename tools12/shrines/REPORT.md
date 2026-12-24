@@ -64,7 +64,7 @@ Tiers: 1 = 16, 2 = 24 (curated v1 rows, unchanged), 3 = 1,855, 4 = 297.
 2,192 rows, bin 303 KB (limit 1.5 MB), JSON 1.4 MB, TSV ~0.6 MB. Only the bin needs to ship.
 
 ## How nojum-1212 / the next build picks it up
-1. **Data (required):** `cp /workspace/work/nj/assets_v12/shrines/shrines.bin /workspace/work/nj/assets/v12/shrines.bin`. The APK reads `assets/v12/shrines.bin`, which is still the v1 file. I did not copy it while the build runs.
+1. **Data (required):** `cp assets_v12/shrines/shrines.bin assets/v12/shrines.bin` (from the repo root). The APK reads `assets/v12/shrines.bin`, which is still the v1 file. I did not copy it while the build runs.
 2. **Compatibility:** v2 = header `'NJSH' u16 ver=2 u16 count` + the identical v1 record list + a tail block `'NJSX' u16 1, u32 count, u32 nStrings, str16[nStrings], then per record {u8 kind, u8 coordQ, u16 province, u16 county, u16 near, u16 fawiki (string-table indices), str16 note}`. The shipped `readShrines()` ignores the tail. Without code changes the app works and shows 2,192 sites.
 3. **Recommended code (needs the UI owner):**
    * Copy `tools12/shrines/kt/ShrinesV2.kt` → `src/main/java/ir/nojum/calendar/places/ShrinesV2.kt` (package already matches).

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..'))
 """v12.0.5: assets/cal/shia_occ.tsv — every Shia-calendar entry with its source.
  Sources:
   OFF  assets/cal/events.json hijri events (official calendar 1405: time.ir / calendar.ut.ac.ir)
@@ -9,7 +10,7 @@
  Columns: month, day (0 = last day of month), kind (0 eid/joy 1 birth 2 martyrdom/mourning 3 devotional 4 historic), off (1 official holiday), title, note, src
 """
 import json, re, html
-N = '/workspace/work/nj'
+N = NJ_ROOT
 WS_URL = 'https://fa.wikishia.net/view/فهرست_مناسبت‌های_شیعه (نسخه‌ی ۱۴۲۱۸۰۷)'
 FA_D = str.maketrans('۰۱۲۳۴۵۶۷۸۹', '0123456789')
 SYN = [('زین العابدین', 'سجاد'), ('زین‌العابدین', 'سجاد'), ('علی النقی', 'هادی'), ('محمد تقی', 'جواد'), ('محمّد تقی', 'جواد'), ('قائم', 'مهدی'),

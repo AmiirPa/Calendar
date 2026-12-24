@@ -1,4 +1,4 @@
-# UI lightening — measurements (JVM harness, /workspace/work/njperf, copy in repo test/perf/)
+# UI lightening — measurements (JVM harness, test/perf/)
 
 Harness: builds NojumApp (home screen, default settings, Tehran), lays it out at 412×892 dp and draws through a counting no-op G2
 (cached layers modelled like AndroidG2: first use = raster, later = blit). The host frame policy of UiHostView is emulated

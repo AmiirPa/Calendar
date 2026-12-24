@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..'))
 """v12.0.9 R0868/R1398: date launcher icons in 3 new styles (astrolabe ring + day number from Vazirmatn Bold glyph outlines, fontTools):
  S1 night/Persian digits, S2 day/Persian digits, S3 night/Latin digits. Monochrome layer for Android 13+ themed (wallpaper-colour) icons.
  Writes res/drawable/ic_ds{1,2,3}_{n}.xml, ic_dsm{p,l}_{n}.xml, res/mipmap-anydpi-v26/ic_ds{s}_{n}.xml, manifest alias block (stdout file), previews."""
 import math, sys
-sys.path.insert(0,'/workspace/work/nj/tools12')
+sys.path.insert(0,NJ_ROOT + '/tools12')
 from fontTools.ttLib import TTFont
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 import importlib.util
-spec=importlib.util.spec_from_file_location('ic','/workspace/work/nj/tools12/icon1209.py')
-N='/workspace/work/nj'
+spec=importlib.util.spec_from_file_location('ic',NJ_ROOT + '/tools12/icon1209.py')
+N=NJ_ROOT
 f=TTFont(f'{N}/assets/fonts/Vazirmatn-Bold.ttf'); gs=f.getGlyphSet(); cmap=f.getBestCmap()
 def ring(cx,cy,r,w):
     o,i=r+w/2,r-w/2

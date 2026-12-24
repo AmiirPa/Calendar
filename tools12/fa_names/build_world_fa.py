@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 """v12.0.13 #55 — sourced Persian names for countries and first-level regions (admin1).
 Source: Wikidata (fa label) + fa.wikipedia article title of the item (wbgetentities, ZWNJ preserved; raw/wb_*.json),
 items found by ISO 3166-1 alpha-2 (P297) for countries and GeoNames id (P1566) for admin1.
@@ -20,7 +21,7 @@ cc2q = collections.defaultdict(list)
 for l in open('raw/wd_countries.tsv', encoding='utf-8').read().split('\n')[1:]:
     c = l.split('\t')
     if len(c) > 1: cc2q[lit(c[0])].append(c[1].rsplit('/', 1)[-1].rstrip('>'))
-db = sqlite3.connect('/workspace/work/nj/assets_v12/places/places_lite.sqlite')
+db = sqlite3.connect(NJ_ROOT + '/assets_v12/places/places_lite.sqlite')
 OVR = {'NL': ('هلند', 'override: fa.wikipedia article «هلند» (European Netherlands)')}
 out = []
 for cc, fa, en in db.execute('SELECT cc,name_fa,name_en FROM country ORDER BY cc'):

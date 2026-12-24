@@ -96,7 +96,7 @@ object Notif13 {
             " • " + Fa.d((t.moonIllum * 100).toInt().coerceIn(0, 100)) + "٪ روشن") else ""
         if (c.occasion) t.occasions.filter { it.kind != 3 }.take(3).forEach { lines += DateFmt.digits((if (it.holiday) "تعطیل: " else "") + it.title) to (it.holiday && c.holidayRed) }
         if (c.personal && personal.isNotEmpty()) lines += DateFmt.digits(personal) to false
-        if (c.sun) lines += DateFmt.digits("طلوع ${hm(t.sunrise)} • ظهر ${hm(t.noon)} • غروب ${hm(t.sunset)}") to false
+        if (c.sun && t.noon >= 0) lines += DateFmt.digits("طلوع ${hm(t.sunrise)} • ظهر ${hm(t.noon)} • غروب ${hm(t.sunset)}") to false
         return Model(day, title, sub, t.isHolidayToday && c.holidayRed, vs, ps, next, nextLine, tgt?.third ?: 0L, lines, moon)
     }
     /** Clock time of [ms] in the app zone. */

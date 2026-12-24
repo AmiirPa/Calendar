@@ -2,7 +2,8 @@
 # v13.1.2 motion gate: (1) JVM — Motion.on/live/countUp under master/level/area/reduce-motion/saver/idle (MotionTest.kt);
 # (2) home harness with motion on — no ambient frame after 20 s idle, no two ambient frames closer than 32 ms (≤ 30 fps);
 # (3) static — every home live layer goes through Motion.tick, host stop rule keeps the 20 s limit, settings card lists every area.
-T=${NJ_TOOLS:-/workspace/work/tools}; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../nj_env.sh"   # NJ_ROOT + NJ_TOOLS, relative defaults
+T=$NJ_TOOLS; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
 N=$(cd "$(dirname "$0")/../.." && pwd); J=${NJ_BUILD:-$N/build}/jars; STD=$T/kotlinc/kotlinc/lib/kotlin-stdlib.jar; O=/tmp/motiongate; rm -rf $O; mkdir -p $O; fail=0
 CP=$J/core.jar:$J/astro.jar:$J/cal.jar:$J/places.jar:$J/ikh.jar:$J/conv.jar:$J/data.jar:$J/gl.jar:$J/ui.jar
 $T/kotlinc/kotlinc/bin/kotlinc -jvm-target 17 -nowarn -cp $CP -d $O $N/test/v13/MotionTest.kt 2>&1 | grep -E "error" -A2

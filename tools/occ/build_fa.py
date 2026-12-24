@@ -1,3 +1,4 @@
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 """assets/feat/world_holidays_fa.tsv : raw name index -> Persian name + short Persian explanation (offline translate toggle).
 Base translations: tools/occ/fa_[1-4].tsv (written for Nojum v11; explanation lines are short factual notes)."""
 import re, glob
@@ -48,5 +49,5 @@ for l in open('fa_cc.tsv', encoding='utf-8'):
 out += cco
 hdr = ('# Persian names + short explanations for assets/feat/world_holidays.txt (#N index). Nojum v11, written offline from public\n'
        '# knowledge; %d unique base names cover all %d raw names. Format: index\\tPersian name\\texplanation\n' % (len(T), len(names)))
-open('/workspace/work/nj/assets/feat/world_holidays_fa.tsv', 'w', encoding='utf-8').write(hdr + '\n'.join(out) + '\n')
+open(NJ_ROOT + '/assets/feat/world_holidays_fa.tsv', 'w', encoding='utf-8').write(hdr + '\n'.join(out) + '\n')
 print('raw', len(names), 'base', len(T), 'missing', miss)

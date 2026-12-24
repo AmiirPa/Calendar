@@ -159,6 +159,9 @@ object NotifTypes {
     fun sample(s: Settings, type: String, now: Long): Msg {
         val t = try { Providers.today.today(now, s.lat.toDouble(), s.lon.toDouble(), zone(s).id) } catch (_: Throwable) { null }
         val place = s.placeName
+        // v13.1.5: no city chosen → the location messages show «شهر را انتخاب کنید» (no time, no city name)
+        if (!s.hasPlace && type in setOf("hour", "adhan", "preadhan")) return Msg(type, NoCity.TITLE, when (type) { "hour" -> "ساعت سیاره‌ای"; "adhan" -> "اذان"; else -> "پیش از اذان" }, "",
+            "این اعلان پس از انتخاب شهر فعال می‌شود.", "", "", now)
         return when (type) {
             "date" -> Msg(type, t?.let { "${Fa.weekdays[it.weekday]} ${Fa.d(it.jalali.d)} ${Fa.months[it.jalali.m - 1]} ${Fa.d(it.jalali.y)}" } ?: "تاریخ امروز", "تاریخ", "", t?.let { "ماه در ${it.moonSignFa} · ${it.moonPhaseName}" } ?: "", "", "", now, place)
             // v12.0.4: the preview shows the REAL current planetary hour / next Moon-in-Scorpio window (same text the alert posts), never a made-up sample
@@ -169,7 +172,8 @@ object NotifTypes {
             "adhan" -> { val pr = t?.prayer.orEmpty(); fun tm(i: Int) = pr.getOrNull(i)?.minutesOfDay?.takeIf { it >= 0 }?.let { DateFmt.time((it / 60) % 24, it % 60) }
                 val z = tm(2); val a = pr.getOrNull(4)?.let { r -> tm(4)?.let { "بعدی: ${r.name} $it" } } ?: ""
                 Msg(type, if (z != null) "اذان ظهر $z" else "اذان ظهر", "اذان", "", "ظهر: ${z ?: "—"} به افق $place" + (if (a.isNotEmpty()) "\n$a" else ""), "", "", now, place) }
-            "preadhan" -> Msg(type, "۱۰ دقیقه تا اذان مغرب", "پیش از اذان", "", "مغرب: ۱۷:۲۸ به افق $place", "", "", now, place)
+            "preadhan" -> { val mg = t?.prayer?.getOrNull(4)?.minutesOfDay?.takeIf { it >= 0 }?.let { DateFmt.time((it / 60) % 24, it % 60) }   // the real Maghrib of today
+                Msg(type, "۱۰ دقیقه تا اذان مغرب", "پیش از اذان", "", "مغرب: ${mg ?: "—"} به افق $place", "", "", now, place) }
             "reminder" -> Msg(type, "یادآور روزشمار", "یادآور", "", "۷ روز تا «سالگرد»", "", "", now)
             "occasion" -> Msg(type, "مناسبت‌های امروز", "مناسبت", "", (t?.occasions?.filter { it.kind != 3 }?.take(3)?.joinToString("\n") { it.title } ?: "").ifEmpty { "مناسبتی ثبت نشده" }, "", "", now)
             else -> Msg(type, "صلوات خاصه امام رضا (ع)", "صلوات", "", SalawatText.ARABIC, "", "مفاتیح الجنان · زیارت امام رضا (ع)", now)

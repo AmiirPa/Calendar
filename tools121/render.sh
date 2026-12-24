@@ -1,6 +1,7 @@
 #!/bin/bash
 # v12.1 renders of the new pages: tools121/render.sh <tag> <pages...> ; light+dark at W dp (default 360), overlap checker on.
-N=/workspace/work/nj; O=$N/v12_1shots; mkdir -p $O; W=${W:-360}; F=${F:-1.0}; TAG=$1; shift
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../nj_env.sh"   # NJ_ROOT + NJ_TOOLS, relative defaults
+N=$NJ_ROOT; O=$N/v12_1shots; mkdir -p $O; W=${W:-360}; F=${F:-1.0}; TAG=$1; shift
 run() { M=$1; shift; P=${M}_${W}_${F/./}
 S="w $W;kv font.scale $F;clean;$M;wait 300"
 for pg in "$@"; do

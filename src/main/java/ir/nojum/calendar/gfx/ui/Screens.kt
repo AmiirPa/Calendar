@@ -151,6 +151,7 @@ object SettingsScreen {
             trailing = Switch(Simple.on) { Simple.setOn(app, it) }),
             Button("روشن کردن حالت ساده", "eye", filled = true) { Simple.setOn(app, true) }), gap = 10f), pad = 14f)
         LaunchPolicy.placeCard(app)?.let { out += it }   // v13.1.2: quiet place confirmation (was a launch dialog)
+        NoCity.firstRunCard(app)?.let { out += it }   // v13.1.5: no default city — a quiet, skippable offer (never a dialog)
         // minimal pass: one look; only light / dark / follow the phone (the old style, palette, ornament, seasonal-effect and scene
         // switches were removed with the designs they chose between)
         out += card("ظاهر برنامه", "روشن، تیره یا مطابق گوشی", listOf(
@@ -283,7 +284,7 @@ object SettingsScreen {
             sw("تمام‌صفحه", "پنهان کردن نوار وضعیت و ناوبری؛ با کشیدن از لبه موقتاً دیده می‌شوند", "eye", s.fullscreen) { s.fullscreen = it; h.applyFont() },
             sw("ارقام فارسی", "۱۲۳ به‌جای 123", "abjad", s.persianDigits) { s.persianDigits = it; Theme.load(s); app.restyle(); h.refreshNotification() },
             sw("لرزش لمسی", null, "sensor", s.haptics) { s.haptics = it },
-            ListItem("مکان", s.placeName + " · " + Fa.d(String.format("%.2f", s.lat)) + "، " + Fa.d(String.format("%.2f", s.lon)), "pin", chevron = true) { openOr(app, "places", "انتخاب مکان") }), "نمایش و مکان")
+            ListItem("مکان", if (!s.hasPlace) NoCity.TITLE else s.placeName + " · " + Fa.d(String.format("%.2f", s.lat)) + "، " + Fa.d(String.format("%.2f", s.lon)), "pin", chevron = true) { openOr(app, "places", "انتخاب مکان") }), "نمایش و مکان")
         out += ListCard(listOf(ListItem("تقویم نجومی", "نسخه‌ی ۱٫۰ · کاملاً آفلاین به‌جز آب‌وهوا و نرخ ارز", "star"),
             ListItem("بافت‌های سیارات", "Solar System Scope · CC BY 4.0", "planet"), ListItem("قلم وزیرمتن", "صابر راستی‌کردار · OFL", "font"),
             ListItem("تفسیرها", "تفسیر سنتی — نه ادعای علمی", "book")), "درباره")

@@ -46,7 +46,7 @@ object Notif13Test {
     }
 
     @JvmStatic fun main(a: Array<String>) {
-        val out = File(a.getOrElse(0) { "/workspace/work/nj/v12shots/n1211" }); out.mkdirs()
+        val out = File(a.getOrElse(0) { (System.getenv("NJ_ROOT") ?: ".") + "/v12shots/n1211" }); out.mkdirs()
         Fa.persian = true; Terms.on = true; Notif13.zone = z
         val rep = StringBuilder(); var fail = 0
         fun ok(cond: Boolean, msg: String) { rep.append(if (cond) "PASS " else "FAIL ").append(msg).append('\n'); if (!cond) fail++ }

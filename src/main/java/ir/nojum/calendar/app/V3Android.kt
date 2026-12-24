@@ -150,8 +150,8 @@ object WArt3 {
         val x = w - 14f; var y = 20f; val lh = if (h > 150) 24f else 20f
         g.text("ماه در ${t.moonSignFa} · ${t.moonPhaseName}", x, y, 14f, Theme.TEXT, 1, 2); y += lh
         g.text(if (t.qamarDarAqrab) "⚠ قمر در عقرب است" else "قمر در عقرب نیست", x, y, 13f, if (t.qamarDarAqrab) Theme.RED else Theme.GREEN, 1, 1); y += lh
-        g.text("ساعت ${t.planetaryHourFa} · روز ${t.saadNahsFa}", x, y, 12.5f, ac, 1, 1); y += lh
-        if (detail(s) >= 1 && y < h - 10) { g.text("طلوع ${mf(t.sunrise)} · ظهر ${mf(t.noon)} · غروب ${mf(t.sunset)}", x, y, 11.5f, Theme.TEXT2, 1, 0); y += lh }
+        g.text(if (s.hasPlace) "ساعت ${t.planetaryHourFa} · روز ${t.saadNahsFa}" else "روز ${t.saadNahsFa}", x, y, 12.5f, ac, 1, 1); y += lh
+        if (detail(s) >= 1 && y < h - 10) { g.text(if (s.hasPlace) "طلوع ${mf(t.sunrise)} · ظهر ${mf(t.noon)} · غروب ${mf(t.sunset)}" else "طلوع و غروب: ${ir.nojum.calendar.gfx.ui.NoCity.TITLE}", x, y, 11.5f, Theme.TEXT2, 1, 0); y += lh }
         if (detail(s) >= 2 && y < h - 10 && t.visiblePlanets.isNotEmpty()) g.text("امشب: " + t.visiblePlanets.take(4).joinToString("، "), x, y, 11f, Theme.TEXT3, 1, 0)
     }
     /** Three calendars + this week's strip + next occasion. */
@@ -176,6 +176,7 @@ object WArt3 {
      *  older than 6 h is labelled «قدیمی» (older than 3 days: values hidden). */
     fun weather(ctx: Context, g: G2, w: Float, h: Float, s: Settings) {
         bg(g, w, h, s); val ac = tint(s)
+        if (!s.hasPlace) { g.text("آب‌وهوا", w / 2, h * .4f, 14f, Theme.TEXT, 0, 2); g.text(ir.nojum.calendar.gfx.ui.NoCity.TITLE, w / 2, h * .65f, 12f, Theme.TEXT2, 0, 1); return }   // v13.1.5
         val f = try { OpenMeteo({ _ -> throw java.io.IOException("v12.2: widgets never use the network") }, FileCache(java.io.File(ctx.cacheDir, "nojum_net")), Long.MAX_VALUE / 4).forecast(s.lat.toDouble(), s.lon.toDouble()) } catch (t: Throwable) { null }
         val nowMs = System.currentTimeMillis(); val age = if (f == null) Long.MAX_VALUE else nowMs - f.fetchedAtMs
         val rep = if (f == null || age !in 0L..3 * 86_400_000L) null else f.data   // review 5-M7: a future file time (clock skew) is not fresh

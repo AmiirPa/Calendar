@@ -1,6 +1,7 @@
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../../..'))
 import re, struct, json, os
-A='/workspace/work/nj/tools/astro/astronomia-master/data/'
-OUT='/workspace/work/nj/assets/astro/'
+A=NJ_ROOT + '/tools/astro/astronomia-master/data/'
+OUT=NJ_ROOT + '/assets/astro/'
 def jsobj(path):
     s=open(path).read()
     s=s[s.index('{'):s.rindex('}')+1]

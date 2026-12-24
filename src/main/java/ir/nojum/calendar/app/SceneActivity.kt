@@ -64,7 +64,8 @@ class SceneActivity : Activity(), SensorEventListener {
         v.reduceMotion = ir.nojum.calendar.gfx.ui.Ui.reduceMotion
         val sc = v.scene
         when (sc) {
-            is SkyScene -> { sc.lat = settings.lat.toDouble(); sc.lon = settings.lon.toDouble() }
+            // v13.1.5: the sky dome needs the user's city — without one the 2D view shows «شهر را انتخاب کنید»
+            is SkyScene -> { if (!settings.hasPlace) throw IllegalStateException("no city chosen"); sc.lat = settings.lat.toDouble(); sc.lon = settings.lon.toDouble() }
             is EarthScene -> { sc.userLat = settings.lat.toDouble(); sc.userLon = settings.lon.toDouble(); sc.userName = settings.placeName }
             else -> {}
         }

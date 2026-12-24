@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 """raw/wd_ir_*.tsv + raw/fawiki_lead.jsonl -> work_wd_ir.tsv
 cols: qid lat lon gn fa_label fawiki_title wp_official wp_bold wp_local stat_code en_label"""
 import glob, re, json, os, sys
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, '/workspace/work/nj/tools/places')
+sys.path.insert(0, NJ_ROOT + '/tools/places')
 def lit(s):
     m = re.match(r'"(.*)"(@[\w-]+)?$', s); return m.group(1) if m else s.strip('"')
 lead = {}; apititle = {}

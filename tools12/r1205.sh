@@ -1,5 +1,6 @@
 #!/bin/bash
-N=/workspace/work/nj; O=$N/v12shots/v1205; mkdir -p $O
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../nj_env.sh"   # NJ_ROOT + NJ_TOOLS, relative defaults
+N=$NJ_ROOT; O=$N/v12shots/v1205; mkdir -p $O
 export NJ_JARS=/tmp/j1205 NJ_PREV=/tmp/v9p1205
 run() { W=$1; M=$2; P=${M}_$W
 S="w $W;$M;wait 200;open sunscene;settle;wait 600;shot ${P}_sun;scroll 600;shot ${P}_sun2;back;wait 300"

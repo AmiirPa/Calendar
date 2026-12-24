@@ -27,7 +27,7 @@ fun zoneOfCity(city: String): ZoneId = ZoneId.of(when (city) {
     else -> "Asia/Tehran" })
 
 fun main(args: Array<String>) {
-    val root = args.getOrNull(0) ?: "/workspace/work/nj"
+    val root = args.getOrNull(0) ?: (System.getenv("NJ_ROOT") ?: ".")
     val keys = listOf(PrayerTime.FAJR, PrayerTime.SUNRISE, PrayerTime.DHUHR, PrayerTime.SUNSET, PrayerTime.MAGHRIB, PrayerTime.MIDNIGHT)
     val rows = File("$root/test/fixtures/prayer/ut_official_1404_1405.tsv").readLines().filter { it.isNotBlank() && !it.startsWith("#") }
     val t0 = System.currentTimeMillis()

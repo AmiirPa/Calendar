@@ -41,7 +41,8 @@ object WeatherPage : FPage() {
      *  page writes (n8.wx, n8.wxcode, n8.wxat) so the home tile, notification and scenes follow. */
     // review 5-M6: a reading without a temperature never reaches n8.wx (it showed «NaN° آسمان صاف»); a missing code is −1 «نامشخص»
     @JvmStatic fun refreshBlocking(s: Settings): Boolean = try {
-        PlaceStore.init(s); val c = PlaceStore.current
+        PlaceStore.init(s); if (!PlaceStore.has) throw IllegalStateException("no city")   // v13.1.5: no city chosen → nothing is fetched (no default place)
+        val c = PlaceStore.current
         val r = FNet.meteo.forecast(c.lat, c.lon, "auto", true)
         val cu = r.data.current
         if (cu != null && !cu.temperature.isNaN()) { s.kv.put("n8.wx", "${c.name}: ${FT.num(cu.temperature, 0)}° ${WeatherCodes.of(cu.weatherCode).fa}")
@@ -49,6 +50,7 @@ object WeatherPage : FPage() {
     } catch (_: Throwable) { false }
 
     private fun load() {
+        if (!PlaceStore.has) return
         val c = PlaceStore.current; val k = "${c.lat},${c.lon}"; val f = force; force = false
         wx.load(k, f, { root }) { FNet.meteo.forecast(c.lat, c.lon, "auto", f) }
         aq.load(k, f, { root }) { FNet.meteo.airQuality(c.lat, c.lon, "auto", f) }

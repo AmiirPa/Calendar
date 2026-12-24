@@ -53,7 +53,7 @@ object SkyArt {
     fun earth(g: G2, cx: Float, cy: Float, r: Float, now: Long, lat: Double, lon: Double) {
         val discK = .86f; val R = r / discK
         val px = (R * 2 * Ui.pxPerDp).toInt().coerceIn(32, 1500)
-        val bucket = now / 600_000L; val vLat = (lat * .55).roundToInt(); val vLon = lon.roundToInt()
+        val bucket = now / 600_000L; val vLat = if (lat.isNaN()) 0 else (lat * .55).roundToInt(); val vLon = if (lon.isNaN()) 0 else lon.roundToInt()   // v13.1.5: no city → neutral view
         val ok = g.async("earth$px|$bucket|$vLat|$vLon", px, px, cx - R, cy - R, 2 * R, 2 * R) {
             val tw = TexPix.widthFor((px * discK).toInt())
             val day = TexPix.load("tex/earth_day.webp", tw) ?: return@async null
@@ -157,10 +157,10 @@ object Sky13 {
         val s = app.s; val t = app.today; val today = DayCache.todayJdn(s, app.nowMs())
         val out = ArrayList<Node>()
         out += hero(app, today)
-        out += sunMoon(app, t)
+        // v13.1.5: rise/set of the Sun, Moon and planets and the local event list need the user's city
+        if (s.hasPlace) out += sunMoon(app, t) else out += NoCity.card(app, "طلوع و غروب خورشید، ماه و سیارات")
         out += phaseStrip(app, today)
-        out += planets(app, today)
-        out += events(app, today)
+        if (s.hasPlace) { out += planets(app, today); out += events(app, today) }
         out += scenes(app)
         // v13.1: every astronomy page lives here (merged groups), not in Tools
         out += ListCard(ToolsScreen.rows(app, ToolsScreen.SKY13), "ابزارهای نجوم")

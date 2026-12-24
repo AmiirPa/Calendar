@@ -48,9 +48,10 @@ class Scene2D(val id: String, val s: Settings, val onClose: () -> Unit) : UiSurf
         val cx = w / 2; val cy = h * .45f; val r = min(w, h) * .36f
         g.radial(cx, cy, r * 1.25f, intArrayOf(0x405CB8FF, 0x005CB8FF))
         // light direction: sub-solar longitude relative to the user's meridian
-        val rel = ((ss[1] - s.lon + 540) % 360 - 180).toFloat()
-        g.planet(ir.nojum.calendar.gfx.data.EarthTex.day, cx, cy, r, 270f + rel, .5f, s.lon)
-        info(g, listOf("نقطه‌ی زیر خورشید: عرض ${Fa.d(String.format("%.1f", ss[0]))}° · طول ${Fa.d(String.format("%.1f", ss[1]))}°", "مکان شما: ${s.placeName}"))
+        val lon0 = if (s.hasPlace) s.lon else 0f   // v13.1.5: no city → the globe faces longitude 0 and no «مکان شما» line
+        val rel = ((ss[1] - lon0 + 540) % 360 - 180).toFloat()
+        g.planet(ir.nojum.calendar.gfx.data.EarthTex.day, cx, cy, r, 270f + rel, .5f, lon0)
+        info(g, listOf("نقطه‌ی زیر خورشید: عرض ${Fa.d(String.format("%.1f", ss[0]))}° · طول ${Fa.d(String.format("%.1f", ss[1]))}°", if (s.hasPlace) "مکان شما: ${s.placeName}" else NoCity.TITLE))
     }
 
     private fun solar(g: G2) {
@@ -73,6 +74,7 @@ class Scene2D(val id: String, val s: Settings, val onClose: () -> Unit) : UiSurf
     private fun sky(g: G2) {
         val cx = w / 2; val cy = h * .46f; val R = min(w, h) * .45f
         g.circle(cx, cy, R, 0xFF070B1A.toInt()); g.strokeCircle(cx, cy, R, 1.2f, C.a(Theme.accent, .5f))
+        if (!s.hasPlace) { NoCity.paint(g, cx - R, cy - 20f, 2 * R, 40f, Theme.TEXT, 16f); info(g, listOf("آسمان بالای سر شما", "برای این نما شهر خود را در برنامه انتخاب کنید")); return }
         val lat = Math.toRadians(s.lat.toDouble()); val lst = Providers.skyBodies.lst(simMs, s.lon.toDouble())
         fun proj(ra: Double, dec: Double): FloatArray? {
             val ha = lst - ra

@@ -1,6 +1,7 @@
 #!/bin/bash
 # v12.0.6: JPL Horizons apparent geocentric RA/Dec (QUANTITIES=2, airless, ICRF-based apparent of date) at fixed UT instants
-O=/workspace/work/nj/docs/sources/horizons; mkdir -p $O
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../nj_env.sh"   # NJ_ROOT + NJ_TOOLS, relative defaults
+O=$NJ_ROOT/docs/sources/horizons; mkdir -p $O
 T="'2451545.0','2455362.5','2459205.25','2461365.5','2464388.75','2444369.5'"
 for b in 10 301 199 299 499 599 699 799 899; do
   curl -s -G "https://ssd.jpl.nasa.gov/api/horizons.api" --data-urlencode "format=text" --data-urlencode "COMMAND='$b'" --data-urlencode "OBJ_DATA='NO'" \

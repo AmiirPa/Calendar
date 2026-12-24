@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..'))
 """Builds docs/REQUESTS_KEYWORD_v12.tsv: every request paragraph/bullet from BRIEF.md, V6_REQUEST.md, V7_REQUEST_RAW.md,
 V8_REQUEST_RAW.md, V9_REQUESTS.md, V12_BUGS.md. v12 status is assigned only where v12 work has evidence (keyword rules
 below, each pointing to a file); everything else is marked NOT-AUDITED (honest: not re-verified in v12)."""
 import re, os
-N='/workspace/work/nj'
+N=NJ_ROOT
 SRC=['BRIEF.md','V6_REQUEST.md','V7_REQUEST_RAW.md','V8_REQUEST_RAW.md','V9_REQUESTS.md','V12_BUGS.md']
 RULES=[ # (regex, status, evidence)
  (r'دایره|filled circle|status.?bar|نوار وضعیت|small icon|status icon', 'TOPIC ADDRESSED in v12 (keyword match, item not individually verified)', 'app/StatusBmp.kt; v12shots/status_icons.png'),

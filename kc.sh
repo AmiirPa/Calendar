@@ -2,9 +2,10 @@
 # DEPS="core astro" kc.sh <name> <srcdirs...> : compile one module into build/jars/<name>.jar, cached by source hash. CP from earlier jars.
 # review 1-L12 (v13.1.4): warnings are shown (no -nowarn), the compiler's exit status decides failure, paths may contain spaces.
 #   NJ_WERROR=1 additionally fails the module on any compiler warning.
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/nj_env.sh"   # NJ_ROOT + NJ_TOOLS, relative defaults
 set -e -o pipefail
 export JAVA_OPTS="-Xmx3g -Xss4m"
-T=${NJ_TOOLS:-/workspace/work/tools}; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
+T=$NJ_TOOLS; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
 N=${NJ_ROOT:-$(cd "$(dirname "$0")" && pwd)}; B=${NJ_BUILD:-$N/build}; mkdir -p "$B/jars" "$B/hash"
 AJ=${NJ_ANDROID_JAR:-$T/platform/android-36/android.jar}; STD=$T/kotlinc/kotlinc/lib/kotlin-stdlib.jar
 [ -f "$AJ" ] || { echo "!! android.jar not found: $AJ (set NJ_ANDROID_JAR or install platform android-36 under $T/platform)"; exit 1; }

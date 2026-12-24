@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 """Proof render of the v12 status-bar icon (same fit algorithm as app/StatusBmp.kt): white digits on TRANSPARENT,
 ink box ≤ 94% width / 80% height, centred on the ink box. 24 dp × 2.8125 (test phone xxhdpi≈450dpi) = 67 px.
 Output: v12shots/status_icons.png (alpha on dark + light bars + raw alpha channel), and a check that every icon has
 transparent pixels (i.e. it is NOT a filled disc) and opaque ink."""
 from PIL import Image, ImageDraw, ImageFont
-N='/workspace/work/nj'; px=67
+N=NJ_ROOT; px=67
 fonts={0:'Vazirmatn-Black.ttf',1:'Vazirmatn-Bold.ttf',2:'Vazirmatn-Regular.ttf'}
 def fa(n): return ''.join(chr(0x6F0+int(c)) for c in str(n))
 def icon(day, style, persian=True):

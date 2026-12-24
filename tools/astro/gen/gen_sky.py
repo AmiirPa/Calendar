@@ -1,8 +1,9 @@
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../../..'))
 import csv, json, struct, sys
-sys.path.insert(0,'/workspace/work/nj/tools/astro/gen')
+sys.path.insert(0,NJ_ROOT + '/tools/astro/gen')
 from names_fa import CONST, CONST_FA_DESC, STARS
-D='/workspace/work/nj/tools/astro/'; OUT='/workspace/work/nj/assets/astro/'
-SRC='/workspace/work/nj/src/main/java/ir/nojum/calendar/astro/'
+D=NJ_ROOT + '/tools/astro/'; OUT=NJ_ROOT + '/assets/astro/'
+SRC=NJ_ROOT + '/src/main/java/ir/nojum/calendar/astro/'
 for k,(fa,ar) in list(CONST.items())+list(STARS.items()):
     assert 'ي' not in fa and 'ك' not in fa, (k,fa)
 names=[l.split(None,1) for l in open(D+'cnames.dat') if not l.startswith('#') and l.strip()]

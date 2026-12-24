@@ -157,7 +157,7 @@ object Simple {
     /** Moon + weather row inside the sky card: two tinted pills that wrap to two lines when the text is large. */
     private fun skyPills(app: NojumApp, t: TodayInfo?, jdn: Int, phase: Int, solid: Boolean = false, weather: Boolean = true): Node {
         val c0 = sky(phase); val c = if (solid) intArrayOf(c0[0], c0[1], TX, TX2) else c0
-        val wx = if (weather) wxText(app.s) else ""; val code = app.s.kv.int("n8.wxcode", -1)
+        val wx = if (weather && app.s.hasPlace) wxText(app.s) else ""; val code = app.s.kv.int("n8.wxcode", -1)
         // v13.1.2 (moon pill overflow): the phase name without its parenthetical gloss, plus the lit percentage — 1–2 lines at font 1.3
         val moonTxt = if (t != null) "ماه: ${plain(t.moonPhaseName).substringBefore(" (").trim()} · ${Fa.d(Math.round(t.moonIllum * 100).toInt().coerceIn(0, 100))}٪ روشن" else ""
         val items = listOfNotNull(if (moonTxt.isNotEmpty()) moonTxt to true else null, if (wx.isNotEmpty()) wx to false else null)
@@ -225,6 +225,8 @@ object Simple {
     private val PICON = listOf("wb_twilight", "sunny", "nights_stay")
     private fun prayerCard(app: NojumApp, jdn: Int, t: TodayInfo?, live: Boolean): Node {
         val l = arrayListOf<Node>(heading("اوقات اذان", "mosque"))
+        // v13.1.5: no default city — without one there is no adhan time to show (one tap opens the city picker)
+        if (!app.s.hasPlace) { l += SText(NoCity.TITLE, sp(24f), { TX }, 2); l += button("انتخاب شهر", "pin", filled = true) { openOr(app, "places", "انتخاب مکان") }; return SCard(l) }
         if (t == null) { l += SText("در حال محاسبه…", sp(22f), { TX2 }); return SCard(l) }
         val rows = prayers(t)
         val rh = maxOf(96f, Theme.ts(sp(26f)) * 3.1f)
@@ -249,7 +251,7 @@ object Simple {
         val sb = StringBuilder("امروز ${weekday(jdn)}، ${jalaliText(jdn)}.")
         val ev = occasions(jdn); if (holiday(jdn)) sb.append(" امروز تعطیل است.")
         for (o in ev.take(3)) sb.append(" ").append(plain(o.title)).append(".")
-        if (t != null) { val rows = prayers(t); val nm = nowMin(app); val nx = nextIdx(rows, nm)
+        if (t != null && app.s.hasPlace) { val rows = prayers(t); val nm = nowMin(app); val nx = nextIdx(rows, nm)
             if (nx >= 0 && jdn == todayJdn(app)) sb.append(" ${rows[nx].first} ساعت ${time(rows[nx].second)}، ${left(rows[nx].second - nm)}.")
             else for (r in rows) if (r.second >= 0) sb.append(" ${r.first} ساعت ${time(r.second)}.") }
         return sb.toString()
@@ -317,7 +319,7 @@ object Simple {
         out += Row(listOf(button("روشن", "sun", filled = s.kv.int("ui.mode", 0) == 1) { s.kv.put("ui.mode", 1); app.restyle(); app.host.refreshNotification() },
             button("تیره", "moon", filled = s.kv.int("ui.mode", 0) == 2) { s.kv.put("ui.mode", 2); app.restyle(); app.host.refreshNotification() }), gap = 12f)
         out += button("انتخاب شهر", "pin") { openOr(app, "places", "انتخاب مکان") }
-        out += SCard(arrayListOf(heading("شهر فعلی", "location_on"), SText(s.placeName, sp(24f), { TX }, 2)))
+        out += SCard(arrayListOf(heading("شهر فعلی", "location_on"), SText(s.placeName.ifEmpty { NoCity.TITLE }, sp(24f), { TX }, 2)))
         out += Spacer(8f)
         return enter(out)
     }
@@ -338,7 +340,7 @@ object Simple {
         val red = RED
         e.rrect(0f, 0f, w, h, DS.R_SHEET, c[0]); e.strokeRRect(1f, 1f, w - 2f, h - 2f, DS.R_SHEET, 1.5f, RIM)
         val rows = prayers(t); val nx = nextIdx(rows, nm)
-        val nextLine = if (nx >= 0) "${rows[nx].first.removePrefix("اذان ")} ${time(rows[nx].second)}" else "صبح فردا"
+        val nextLine = if (!s.hasPlace) NoCity.TITLE else if (nx >= 0) "${rows[nx].first.removePrefix("اذان ")} ${time(rows[nx].second)}" else "صبح فردا"
         fun adhanPill(cy: Float, x0: Float, x1: Float, size: Float) { val hh = size * 1.9f
             e.strokeRRect(x0 + .75f, cy - hh / 2 + .75f, x1 - x0 - 1.5f, hh - 1.5f, DS.R_CARD, 1.5f, RIM)
             Icons.draw(e, "mosque", x1 - hh / 2, cy, size * 1.2f, tx, 2f)
@@ -373,7 +375,7 @@ object Simple {
         e.circle(cx, h / 2, r, hiFill); e.textFit(fa(j.day), cx, h / 2, r * 1.6f, 22f, onHi, 0, 2)
         val tw = w - 2 * r - 14f
         e.textFit("${weekday(jdn)} ${jalaliText(jdn)}", tw, h * .30f, tw - 30f, 22f, if (hol) red else fg, 1, 2)
-        val ad = listOfNotNull(if (hol) "تعطیل" else null, if (nx >= 0) "اذان ${rows[nx].first.removePrefix("اذان ")} ${time(rows[nx].second)}" else "اذان صبح فردا").joinToString(" · ")
+        val ad = listOfNotNull(if (hol) "تعطیل" else null, if (!s.hasPlace) NoCity.TITLE else if (nx >= 0) "اذان ${rows[nx].first.removePrefix("اذان ")} ${time(rows[nx].second)}" else "اذان صبح فردا").joinToString(" · ")
         Icons.draw(e, "mosque", tw - 10f, h * .74f, 20f, if (hol) red else fg, 2f)
         e.textFit(ad, tw - 26f, h * .74f, tw - 60f, 18f, if (hol) red else fg, 1, 1)
         phaseDisc(e, 14f, h * .30f, 10f, t.moonIllum, t.moonWaxing, if (!dark) 0xFF3A3F55.toInt() else 0xFF2A2E3E.toInt(), 0xFFF3EBC8.toInt())

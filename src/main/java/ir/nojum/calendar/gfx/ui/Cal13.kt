@@ -95,7 +95,7 @@ object Cal13 {
             val info = Tile(196f) { g, w, h -> val m = M3.c
                 g.exact { e ->
                     var y = 30f
-                    if (jdn == today) { val wx = s.kv.str("n8.wx", ""); if (wx.isNotEmpty()) { e.textFit(wx, w - 16f, y, w - 28f, M3.T.TITLE_S, m.onSurface, 1, 2); y += 30f } }
+                    if (jdn == today) { val wx = if (s.hasPlace) s.kv.str("n8.wx", "") else ""; if (wx.isNotEmpty()) { e.textFit(wx, w - 16f, y, w - 28f, M3.T.TITLE_S, m.onSurface, 1, 2); y += 30f } }
                     e.textFit("وضعیت ماه", w - 16f, y, w - 28f, M3.T.LABEL_L, m.onSurfaceVariant, 1, 1); y += 30f
                     e.textFit("${Fa.d((t.moonIllum * 100).roundToInt())}٪ روشن", w - 16f, y, w - 28f, M3.T.TITLE_L, m.onSurface, 1, 2); y += 30f
                     e.textFit(t.moonPhaseName.substringBefore(" ("), w - 16f, y, w - 28f, M3.T.BODY_M, m.onSurfaceVariant, 1, 1); y += 24f

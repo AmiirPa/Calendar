@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..'))
 """v12.0.6 item 1: compares the app's positions (test/v12/PlanetVal.kt output) with JPL Horizons and astronomy-engine 2.x."""
 import math, sys, re, datetime, astronomy
-N='/workspace/work/nj'; rows=[l.rstrip('\n').split('\t') for l in open(sys.argv[1]) if l.strip()]
+N=NJ_ROOT; rows=[l.rstrip('\n').split('\t') for l in open(sys.argv[1]) if l.strip()]
 def sep(r1,d1,r2,d2):
     r1,d1,r2,d2=map(math.radians,(r1,d1,r2,d2))
     c=math.sin(d1)*math.sin(d2)+math.cos(d1)*math.cos(d2)*math.cos(r1-r2); return math.degrees(math.acos(max(-1,min(1,c))))*3600
