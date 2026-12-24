@@ -1,6 +1,7 @@
 #!/bin/bash
 # r1204.sh <outdir> : v12.0.4 JVM renders + overlap check (light/dark × 360/412 dp). One JVM per config, 2 at a time (2 CPUs).
-N=/workspace/work/nj; O=$1; mkdir -p $O/check
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../nj_env.sh"   # NJ_ROOT + NJ_TOOLS, relative defaults
+N=$NJ_ROOT; O=$1; mkdir -p $O/check
 rm -f /tmp/v9prev/c/ok; $N/test/v9/run.sh /tmp/warm "w 360;shot w" > /tmp/r1204_warm.log 2>&1   # compile Shots once
 run() { W=$1; M=$2; P=${M}_$W
 S="w $W;$M;wait 200"

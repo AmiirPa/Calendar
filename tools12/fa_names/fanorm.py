@@ -1,6 +1,7 @@
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 """Display normalization + spelling-variant tests for Persian place names (v12.0.13 #55)."""
 import re, sys
-sys.path.insert(0, '/workspace/work/nj/tools/places')
+sys.path.insert(0, NJ_ROOT + '/tools/places')
 from norm import faKey, skelFa, skelLat
 HARAKAT = re.compile('[\u064B-\u065F\u0670\u0640\u06D6-\u06ED]')
 def disp(s):

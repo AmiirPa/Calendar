@@ -1,9 +1,10 @@
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..'))
 """Persian copy audit over every Kotlin string literal and res/values strings (v11).
 Usage: python3 tools/copy_audit.py [--apply]
 Rules are explicit (old -> new); each change is logged to docs/copy_changes.tsv and summarised in docs/copy_glossary.md.
 Literals that contain Arabic diacritics (Quran / supplications) are never touched."""
 import re, sys, os, glob, collections
-N = '/workspace/work/nj'
+N = NJ_ROOT
 APPLY = '--apply' in sys.argv
 FA = '\u0600-\u06FF'
 HARAKAT = re.compile('[\u064B-\u0652\u0670]')

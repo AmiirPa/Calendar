@@ -1,7 +1,8 @@
-p='/workspace/work/nj/src/main/java/ir/nojum/calendar/app/Alerts.kt'; L=open(p).read().split('\n')
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..'))
+p=NJ_ROOT + '/src/main/java/ir/nojum/calendar/app/Alerts.kt'; L=open(p).read().split('\n')
 start=next(i for i,l in enumerate(L) if l.strip().startswith('"sc_pre", "sc_start"'))
 end=max(i for i,l in enumerate(L) if 'Log.w(NjApp.TAG, "personal", t)' in l)
-new=open('/workspace/work/nj/tools12/alerts_branches_1203.kt.txt').read().rstrip('\n')
+new=open(NJ_ROOT + '/tools12/alerts_branches_1203.kt.txt').read().rstrip('\n')
 L[start:end+1]=new.split('\n')
 s='\n'.join(L)
 s=s.replace('private const val ID_SC = 100; private const val ID_HOUR = 101; private const val ID_PRAYER = 102; private const val ID_PERSONAL = 103; private const val ID_TODO = 104',

@@ -167,8 +167,9 @@ object WClock12 {
         dateLines(g, 14f, h * .41f, w - 28f, h * .2f, t, 1, null)   // review N-L8: no throw-away Settings per draw
         val z = Instant.ofEpochMilli(nowMs).atZone(zone); val nowMin = z.hour * 60 + z.minute
         val five = t.prayer.filter { it.name.contains("صبح") || it.name.contains("ظهر") || it.name.contains("مغرب") || it.name.contains("طلوع") || it.name.contains("غروب") || it.name.contains("نیمه") }.take(5)
-        val list = if (five.size >= 3) five else t.prayer.take(5)
-        if (list.isEmpty()) return
+        val list = (if (five.size >= 3) five else t.prayer.take(5)).filter { it.minutesOfDay >= 0 }
+        // v13.1.5: no city chosen → no times at all (the strip says «شهر را انتخاب کنید»)
+        if (list.isEmpty()) { NoCity.paint(g, 10f, h * .64f, w - 20f, h * .30f, Theme.TEXT2, 13f); return }
         val next = list.indexOfFirst { it.minutesOfDay > nowMin }
         val cw = (w - 20f) / list.size; val y = h * .64f; val ch = h * .30f
         for ((i, p) in list.withIndex()) { val x = w - 10f - (i + 1) * cw; val on = i == next

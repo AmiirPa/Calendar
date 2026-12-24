@@ -32,7 +32,7 @@ object Jobs {
         // v13.1 weather: one inexact network job per hour (flex 20 min, battery-not-low, any network, no wakeups of its own) once the
         // user has used weather (a reading exists) and kept «wx.bg» on (review 1-M5: switch in Settings › تنظیمات نجوم علمی › حریم خصوصی).
         try { val kv = Notifier.settings(ctx).kv
-            if (kv.bool("wx.bg", true) && kv.str("n8.wx", "").isNotEmpty()) { val cur = js.getPendingJob(WX)
+            if (kv.bool("wx.bg", true) && kv.str("n8.wx", "").isNotEmpty() && kv.str("place.name", "").isNotEmpty()) { val cur = js.getPendingJob(WX)
                 if (cur == null || cur.intervalMillis != 3600_000L) js.schedule(JobInfo.Builder(WX, ComponentName(ctx, NjJob::class.java)).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                     .setRequiresBatteryNotLow(true).setPeriodic(3600_000L, 20 * 60_000L).setPersisted(true).build()) }
             else js.cancel(WX) } catch (t: Throwable) { Log.w(NjApp.TAG, "wx job", t) }

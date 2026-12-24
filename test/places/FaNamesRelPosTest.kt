@@ -9,7 +9,7 @@ import java.io.File
 var fails = 0
 fun check(ok: Boolean, msg: String) { if (!ok) { println("FAIL $msg"); fails++ } }
 fun main() {
-    val T = "/workspace/work/nj/test/places/"
+    val T = (System.getenv("NJ_ROOT") ?: ".") + "/test/places/"
     // 1. sourced Persian names + old spelling still finds the place
     var n = 0
     File(T + "golden_fa_names.tsv").forEachLine { l ->

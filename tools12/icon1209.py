@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..'))
 """v12.0.9 launcher icon (R0107/R0937): vector adaptive icon — astrolabe ring with 12 zodiac ticks, crescent and a 4-point star.
 Writes res/drawable/ic_nj_{fg_night,fg_day,mono,bg_night,bg_day}.xml + previews v12shots/v1209/icon_*.png (cairosvg)."""
 import math, cairosvg
-N='/workspace/work/nj'
+N=NJ_ROOT
 def crescent(cx,cy,R,ox,oy,r):
     # intersection of circle(cx,cy,R) and circle(ox,oy,r)
     dx,dy=ox-cx,oy-cy; d=math.hypot(dx,dy); a=(R*R-r*r+d*d)/(2*d); h=math.sqrt(R*R-a*a)

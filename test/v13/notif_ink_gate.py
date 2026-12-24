@@ -7,7 +7,7 @@
    has no android:textColor.
 3. contrast: system notification text colours (Material and DeviceDefault, light and dark, plus a translucent dark shade over a light
    wallpaper and a translucent light shade over a dark one) on the shade and on the next-prayer pill (res/drawable/n_pill.xml) ≥ 4.5:1.
-4. renders: $NJ_SHOTS/notif/*.png (default /workspace/work/Calendar_shots/notif) — the date, adhan, planetary-hour and Lite notification bodies drawn with those colours.
+4. renders: $NJ_SHOTS/notif/*.png (default $TMPDIR/nojum_shots/notif) — the date, adhan, planetary-hour and Lite notification bodies drawn with those colours.
 """
 import os, re, sys, glob
 N = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -70,7 +70,7 @@ for r in rows: print(f'  {r[0]:30s} {r[1]:14s} {r[2]:5.2f}:1')
 # renders (simulated RemoteViews bodies with the system colours; Android itself draws the real ones)
 try:
     from PIL import Image, ImageDraw, ImageFont
-    out = os.environ.get('NJ_SHOTS', '/workspace/work/Calendar_shots') + '/notif'; os.makedirs(out, exist_ok=True)
+    out = os.environ.get('NJ_SHOTS', os.path.join(os.environ.get('TMPDIR', '/tmp'), 'nojum_shots')) + '/notif'; os.makedirs(out, exist_ok=True)
     fb = ImageFont.truetype(os.path.join(N, 'assets/fonts/Vazirmatn-Bold.ttf'), 34)
     fr = ImageFont.truetype(os.path.join(N, 'assets/fonts/Vazirmatn-Regular.ttf'), 28)
     fs = ImageFont.truetype(os.path.join(N, 'assets/fonts/Vazirmatn-Regular.ttf'), 24)

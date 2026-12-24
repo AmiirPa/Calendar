@@ -1,7 +1,8 @@
 # v9: rebuild the shape families of the status icons without SVG arcs (cubic Béziers only) and with the shape drawn clockwise
 # (counter-clockwise; checked: TrueType digit outlines are clockwise on screen after the y-flip) while TrueType digit outlines end up counter-clockwise after the y-flip → digits are holes under BOTH evenOdd and nonZero.
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..'))
 import sys; sys.argv=['x']
-exec(open('/workspace/work/nj/tools7/stat_icons.py').read().split("for d in range(1,32):")[0])   # helpers only (outline, vec, fonts)
+exec(open(NJ_ROOT + '/tools7/stat_icons.py').read().split("for d in range(1,32):")[0])   # helpers only (outline, vec, fonts)
 k=0.5523
 def circle(cx,cy,r,cw=True):
     c=k*r
@@ -15,7 +16,7 @@ def squircle_cw(x0,y0,x1,y1,r):
     c=k*r
     return (f'M{x0+r},{y0}H{x1-r}C{x1-r+c},{y0} {x1},{y0+r-c} {x1},{y0+r}V{y1-r}C{x1},{y1-r+c} {x1-r+c},{y1} {x1-r},{y1}'
             f'H{x0+r}C{x0+r-c},{y1} {x0},{y1-r+c} {x0},{y1-r}V{y0+r}C{x0},{y0+r-c} {x0+r-c},{y0} {x0+r},{y0}Z ')
-FB=TTFont('/workspace/work/nj/assets/fonts/Vazirmatn-Black.ttf')
+FB=TTFont(NJ_ROOT + '/assets/fonts/Vazirmatn-Black.ttf')
 for d in range(1,32):
     for lang in ('fa','en'):
         t=''.join(FA[int(c)] for c in str(d)) if lang=='fa' else str(d)

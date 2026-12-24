@@ -15,7 +15,9 @@ object Shots {
         Real.install(); Real.warmUp(); ir.nojum.calendar.places.Sql12.backend = ir.nojum.calendar.test.v12.SqlJvm()
         val pxW = System.getProperty("pxw")?.toInt() ?: 1080; val pxH = System.getProperty("pxh")?.toInt() ?: 2340;   // -Dpxw/-Dpxh: other screens (tablet, landscape)
         val dpW = System.getProperty("dp")?.toFloat() ?: 412f; val sc = pxW / dpW
-        val kv = MemKV(); kv.put("place.name", "تهران"); kv.put("place.lat", 35.6892f); kv.put("place.lon", 51.3890f); kv.put("place.tz", "Asia/Tehran"); kv.put("n8.wx", "تهران: ۶° قسمتی ابری")
+        // test fixture: a chosen city (the app itself has none); -Dnocity=1 renders a fresh install with no city chosen (v13.1.5)
+        val noCity = System.getProperty("nocity") != null
+        val kv = MemKV(); if (!noCity) { kv.put("place.name", "تهران"); kv.put("place.lat", 35.6892f); kv.put("place.lon", 51.3890f); kv.put("place.tz", "Asia/Tehran"); kv.put("n8.wx", "تهران: ۶° قسمتی ابری") }
         val host = Host(Settings(kv)); Ui.host = host
         val fixed = 1763506800000L + 2 * 3600_000L  // 2025-11-19 ~ local morning
         val clock = (System.getProperty("now")?.toLong()) ?: System.currentTimeMillis()
@@ -89,7 +91,7 @@ object Shots {
                 "simpleday" -> Simple.openDay(app, DayCache.todayJdn(host.settings, clock) + (a.getOrNull(1)?.toInt() ?: 0))
                 "home" -> { a.getOrNull(1)?.let { CleanHome.view = it.toInt() }; a.getOrNull(2)?.let { CleanHome.cal = it.toInt(); CleanHome.shownY = 0 }; app.rebuild() }
                 "simplew" -> {   // v13.1.1 «حالت ساده»: widgets 2×2 / 4×2 and the notification line, light + dark (+ launcher previews)
-                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, 35.6892, 51.3890, "Asia/Tehran"); val k2 = 3f
+                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, host.settings.lat.toDouble(), host.settings.lon.toDouble(), WLegacy.zone(host.settings).id); val k2 = 3f
                     for (dark in listOf(false, true)) { kv.put("ui.mode", if (dark) 2 else 1); app.restyle()
                         for ((nm, ww, hh) in listOf(Triple("w2", 160f, 160f), Triple("w4", 320f, 160f), Triple("notif", 360f, ir.nojum.calendar.gfx.ui.Simple.NOTIF_H))) {
                             val im = BufferedImage((ww * k2).toInt(), (hh * k2).toInt(), BufferedImage.TYPE_INT_ARGB); val gg = AwtG2(im, k2); Measure.g = gg
@@ -99,7 +101,7 @@ object Shots {
                             if (!dark && nm != "notif") ImageIO.write(im, "png", File("$NJ/res/drawable-nodpi", "wprev_simple${if (nm == "w2") 2 else 4}.png")) } }
                     println("simplew done") }
                 "widgets" -> {   // launcher previews (res/drawable-nodpi/wprev_*.png) + a contact sheet of every scheme
-                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, 35.6892, 51.3890, "Asia/Tehran")
+                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, host.settings.lat.toDouble(), host.settings.lon.toDouble(), WLegacy.zone(host.settings).id)
                     val res = File("$NJ/res/drawable-nodpi"); res.mkdirs()
                     val k2 = 2.5f; kv.put("widget.bg", true); kv.put("widget.alpha", 100)   // #72: opaque card → readable on any picker background
                     for (k in WidgetsV9.KINDS) {
@@ -116,7 +118,7 @@ object Shots {
                 // v13.1 widget gate: every widget kind × Samsung-like cell sizes × light/dark → PNG contact sheet + overlap checker +
                 // text-vs-refresh-corner + text-outside-widget. args: [kinds csv]
                 "wsizes" -> {
-                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, 35.6892, 51.3890, "Asia/Tehran")
+                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, host.settings.lat.toDouble(), host.settings.lon.toDouble(), WLegacy.zone(host.settings).id)
                     val st = host.settings; kv.put("widget.colors", 0)
                     val sizes = listOf("2x1" to (170f to 56f), "3x1" to (260f to 56f), "4x1" to (357f to 56f), "5x1" to (412f to 62f), "4x2s" to (357f to 85f),
                         "2x2" to (170f to 150f), "3x2" to (260f to 120f), "4x2" to (357f to 150f), "5x2" to (412f to 110f), "4x3" to (357f to 230f))
@@ -158,7 +160,7 @@ object Shots {
                     println("contrast checked $n pairs, failures: $fails") }
                 "wconfig" -> {   // v12 item 86: widget configuration screen (args: kind light|dark scroll)
                     val kind = a.getOrElse(1) { "day" }; val k = WidgetsV9.KINDS.firstOrNull { it.id == kind }
-                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, 35.6892, 51.3890, "Asia/Tehran")
+                    val t = ir.nojum.calendar.gfx.data.Providers.today.today(clock, host.settings.lat.toDouble(), host.settings.lon.toDouble(), WLegacy.zone(host.settings).id)
                     val st = host.settings
                     val painter: (ir.nojum.calendar.gfx.ui.G2, Float, Float, Settings) -> Unit = if (k != null) { g, w, h, ss -> WidgetsV9.paint(kind, g, w, h, ss, t) } else { g, w, h, ss -> WArt5.triple(g, w, h, ss) }
                     val ui = WidgetConfigUi(k?.fa ?: "سه تقویم", (k?.w ?: 300).toFloat(), (k?.h ?: 130).toFloat(), kv, k != null, painter, { println("saved $it") }, {})

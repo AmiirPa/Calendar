@@ -11,7 +11,7 @@ import java.io.File
  *  5. writes ingress times 1395–1410 SH (SIGN mode) to test/astro/out/ingress_1395_1410.tsv for the JPL Horizons comparison.
  */
 fun main() {
-    val out = File("/workspace/work/nj/test/astro/out"); out.mkdirs()
+    val out = File((System.getenv("NJ_ROOT") ?: ".") + "/test/astro/out"); out.mkdirs()
     var fails = 0
     fun check(ok: Boolean, msg: String) { println((if (ok) "PASS " else "FAIL ") + msg); if (!ok) fails++ }
     fun ms(y: Int, m: Int = 1, d: Int = 1) = java.time.LocalDate.of(y, m, d).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()

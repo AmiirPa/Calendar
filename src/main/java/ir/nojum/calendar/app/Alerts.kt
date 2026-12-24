@@ -150,7 +150,10 @@ object Alerts {
         // review N3: start from an empty plan, so an entry whose planner failed this time is not fired from stale data
         synchronized(plan) { plan.clear(); pendingTest?.let { if (it.at > now) plan[it.rc] = it else pendingTest = null } }
         // ---- planetary hour boundary (also keeps the ongoing notification's hour current)
-        if ((s.ongoingNotification && s.notifShowHour) || s.kv.int("icon.mode", 0) == 1 || s.hourAlertSaad || s.hourAlertNahs || s.hourAlertMixed) {
+        // v13.1.5 (no default city): nothing that depends on the place (planetary hours, adhan, eclipse / Salat al-Ayat) is scheduled
+        // until the user chooses a city
+        val city = s.hasPlace
+        if (city && ((s.ongoingNotification && s.notifShowHour) || s.kv.int("icon.mode", 0) == 1 || s.hourAlertSaad || s.hourAlertNahs || s.hourAlertMixed)) {
             val next = try { Real.planetaryHours(now, s.lat.toDouble(), s.lon.toDouble(), zone).firstOrNull { it.start > now + 1000 } } catch (t: Throwable) { Log.w(NjApp.TAG, "hours", t); null }
             if (next != null) set(ctx, RC_HOUR, "hour", next.start, 0, wake = s.hourAlertSaad || s.hourAlertNahs || s.hourAlertMixed) else cancel(ctx, RC_HOUR)
         } else cancel(ctx, RC_HOUR)
@@ -168,7 +171,7 @@ object Alerts {
         } catch (t: Throwable) { Log.e(NjApp.TAG, "scorpio", t) }
         else { cancel(ctx, RC_SC_PRE); cancel(ctx, RC_SC_START); cancel(ctx, RC_SC_END) }
         // ---- prayer: every enabled time + its pre-alert; one alarm for the earliest, re-planned after it fires
-        if (s.prayerAlerts) try {
+        if (s.prayerAlerts && city) try {
             var best: Triple<String, Long, Long>? = null
             for ((p, t) in PrayerPlan.times(s, now)) {
                 if (PrayerPlan.enabled(s, p) && t > now + 1000 && (best == null || t < best.second)) best = Triple("prayer", t, p.ordinal.toLong())
@@ -186,7 +189,7 @@ object Alerts {
                 DirectBootAdhan.mirror(ctx, l, s.kv.int("adhan.sound", 0), s.kv.int("adhan.display", 0), s.kv.int("adhan.volume", 100), s.kv.str("adhan.file", ""))
             } else DirectBootAdhan.mirror(ctx, emptyList(), 0, 0, 100, "")
         } catch (t: Throwable) { Log.e(NjApp.TAG, "prayer", t) }
-        else cancel(ctx, RC_PRAYER)
+        else { cancel(ctx, RC_PRAYER); if (!city) try { DirectBootAdhan.mirror(ctx, emptyList(), 0, 0, 100, "") } catch (_: Throwable) {} }
         // ---- personal reminders (birthdays / countdowns): checked at 09:00 local each day
         try {
             val z9 = java.time.LocalDate.now(zone(s)).atTime(NotifTypes.at(s.kv, "reminder") / 60, NotifTypes.at(s.kv, "reminder") % 60).atZone(zone(s)).toInstant().toEpochMilli()
@@ -209,7 +212,7 @@ object Alerts {
             val z = zone(s); val t = ir.nojum.calendar.gfx.data.Providers.today.today(now, s.lat.toDouble(), s.lon.toDouble(), z.id)
             val d0 = java.time.LocalDate.now(z).atStartOfDay(z).toInstant().toEpochMilli()
             val nx = t.prayer.map { d0 + it.minutesOfDay * 60_000L + 30_000L }.filter { it > now }.minOrNull()
-            if (need && nx != null) set(ctx, RC_WPRAY, "wrefresh", nx, 0, wake = false) else cancel(ctx, RC_WPRAY)
+            if (need && city && nx != null) set(ctx, RC_WPRAY, "wrefresh", nx, 0, wake = false) else cancel(ctx, RC_WPRAY)
         } catch (t: Throwable) { Log.w(NjApp.TAG, "wpray", t) }
         // ---- v12.0.3: daily notifications at the user's time (sa'd/nahs of the day, today's occasions) + صلوات خاصه
         for ((t, rc) in listOf("saad" to RC_SAAD, "occasion" to RC_OCC)) try {
@@ -218,7 +221,7 @@ object Alerts {
         } catch (e: Throwable) { Log.w(NjApp.TAG, t, e) }
         try { Salawat.next(s, now)?.let { (at, slot) -> setClock(ctx, RC_SAL, "salawat", at, slot.toLong()) } ?: cancel(ctx, RC_SAL) } catch (e: Throwable) { Log.w(NjApp.TAG, "salawat", e) }
         // ---- v12.0.5: eclipse visible here → Salat al-Ayat alert at its local start (Shari.eclipses, cached per place and day)
-        try { val e = if (NotifTypes.on(s.kv, "ayat")) nextAyat(s, now) else null
+        try { val e = if (city && NotifTypes.on(s.kv, "ayat")) nextAyat(s, now) else null
             if (e != null) setClock(ctx, RC_AYAT, "ayat", maxOf(e.startMs, now + 5_000L), e.endMs) else cancel(ctx, RC_AYAT) } catch (e: Throwable) { Log.w(NjApp.TAG, "ayat", e) }
         // ---- review 1-H1: astronomical alerts (Settings › تنظیمات نجوم علمی › اعلان‌های نجومی): one informational, Doze-batched entry
         try { val nx = if (AstroAlerts.anyOn(s)) AstroAlerts.next(s, now) else null
@@ -331,7 +334,7 @@ object Alerts {
                     "از ${fmtDay(start)} تا ${fmtDay(x)}", "حالت محاسبه: $modeFa عقرب",
                     "«مَنْ سَافَرَ أَوْ تَزَوَّجَ وَالْقَمَرُ فِي الْعَقْرَبِ لَمْ يَرَ الْحُسْنَى» — زمان‌ها نجومی و محاسبه‌شده‌اند؛ متن روایت است، نه پیش‌بینی علمی.", "تفسیر سنتی · الکافی ج۸ ص۲۷۵ ح۴۱۶", start)) }
             "sc_end" -> if (!late && NotifTypes.on(s.kv, "qamar")) postT(ctx, ID_SC, NotifTypes.Msg("qamar", "قمر از عقرب خارج شد", "قمر در عقرب", "پایان: ${fmtDay(at)}", "", "", "", at))
-            "hour" -> if (!late && NotifTypes.on(s.kv, "hour")) try {
+            "hour" -> if (!late && s.hasPlace && NotifTypes.on(s.kv, "hour")) try {
                 val h = Real.planetaryHours(at + 5000, s.lat.toDouble(), s.lon.toDouble(), zone).firstOrNull { at + 5000 in it.start until it.end }
                 if (h != null) {
                     // v12.2: alerts choose hours by planet (Venus/Jupiter, Saturn/Mars, others) and carry no unsourced «سعد/نحس» text.
@@ -359,11 +362,11 @@ object Alerts {
                 if (e != null && AstroAlerts.on(s, e.key)) { val (t, b) = AstroAlerts.message(s, e)
                     postT(ctx, ID_ASTRO, NotifTypes.Msg("reminder", t, "رویداد نجومی", "", b, "", "محاسبه‌ی نجومی برای افق ${s.placeName}", at), null, "astro") }
             } catch (t: Throwable) { Log.w(NjApp.TAG, "astro fire", t) }
-            "ayat" -> if (NotifTypes.on(s.kv, "ayat") && System.currentTimeMillis() < x) try { val e = nextAyat(s, at - 60_000L)
+            "ayat" -> if (s.hasPlace && NotifTypes.on(s.kv, "ayat") && System.currentTimeMillis() < x) try { val e = nextAyat(s, at - 60_000L)
                 if (e != null) postT(ctx, ID_AYAT, NotifTypes.Msg("ayat", e.title + " آغاز شد", "نماز آیات", "",
                     "از ${fmt(e.startMs)} تا ${fmt(e.endMs)} (بیشینه ${fmt(e.maxMs)}) به افق شما.\nوقت نماز آیات از آغاز گرفتگی تا پایان آن است.", "",
                     "توضیح المسائل آیت‌الله سیستانی، م. ۱۴۷۰ و ۲۰۲۶", at)) } catch (t: Throwable) { Log.w(NjApp.TAG, "ayat", t) }
-            "prayer" -> if (!late && NotifTypes.on(s.kv, "adhan")) { val p = PrayerTime.values().getOrNull(x.toInt()); if (p != null) {
+            "prayer" -> if (!late && s.hasPlace && NotifTypes.on(s.kv, "adhan")) { val p = PrayerTime.values().getOrNull(x.toInt()); if (p != null) {   // v13.1.5: never an adhan for a place not chosen
                 val mode = s.kv.int("adhan.sound", 0)   // 0 notification tone, 1 alarm tone (played), 2 user's adhan file, 3 vibrate only
                 val isAdhan = p == PrayerTime.FAJR || p == PrayerTime.DHUHR || p == PrayerTime.ASR || p == PrayerTime.MAGHRIB || p == PrayerTime.ISHA
                 val title = if (isAdhan) "اذان ${p.titleFa.removePrefix("اذان ")} ${fmt(at)}" else "${p.titleFa} ${fmt(at)}"   // #133: titleFa already starts with «اذان» for صبح/ظهر/مغرب → was «اذان اذان مغرب»   // #98: the actual time in the title
@@ -374,7 +377,7 @@ object Alerts {
                     when (p) { PrayerTime.FAJR -> 0; PrayerTime.DHUHR -> 1; PrayerTime.ASR -> 2; PrayerTime.MAGHRIB -> 3; else -> 4 })
                 if (mode == 3) vibrate(ctx)
             } }
-            "prayer_pre" -> if (!late && NotifTypes.on(s.kv, "preadhan")) { val p = PrayerTime.values().getOrNull((x / 10_000).toInt()); val m = (x % 10_000).toInt()
+            "prayer_pre" -> if (!late && s.hasPlace && NotifTypes.on(s.kv, "preadhan")) { val p = PrayerTime.values().getOrNull((x / 10_000).toInt()); val m = (x % 10_000).toInt()
                 if (p != null) postT(ctx, ID_PREADHAN, NotifTypes.Msg("preadhan", "${Fa.d(m)} دقیقه تا ${p.titleFa}", "پیش از اذان", "", "${p.titleFa}: ${fmt(at + m * 60_000L)} به افق ${s.placeName}", "", "", at, s.placeName)) }
             "todo" -> if (NotifTypes.on(s.kv, "reminder")) try {
                 // v12.0.5: Todo12 model (priority, category, subtasks, repeats); repeating tasks move to their next occurrence after posting

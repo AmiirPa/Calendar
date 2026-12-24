@@ -7,7 +7,7 @@ import kotlin.math.cos
 /** Compares Ephemeris against JPL Horizons (DE441) apparent RA/Dec (Q2), range (Q20), ecliptic of date (Q31). */
 fun main() {
     val jds = doubleArrayOf(2451545.0, 2455000.25, 2458849.5, 2460390.1, 2460755.0, 2460995.7, 2461357.3, 2461700.9, 2462500.0, 2466000.5)
-    val lines = File("/workspace/work/nj/tools/astro/ref/horizons_out.txt").readLines()
+    val lines = File((System.getenv("NJ_ROOT") ?: ".") + "/tools/astro/ref/horizons_out.txt").readLines()
     val maxBy = HashMap<String, DoubleArray>()
     var idx = 0
     for (ln in lines) {

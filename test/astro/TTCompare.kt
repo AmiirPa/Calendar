@@ -5,7 +5,7 @@ import java.io.File
 fun main(args: Array<String>) {
     for ((f, b) in listOf("sun_tt.txt" to Body.SUN, "mars_tt.txt" to Body.MARS, "jup_tt.txt" to Body.JUPITER)) {
         println(b)
-        for (ln in File("/workspace/work/nj/tools/astro/ref/$f").readLines()) {
+        for (ln in File((System.getenv("NJ_ROOT") ?: ".") + "/tools/astro/ref/$f").readLines()) {
             val p = ln.trim().split(Regex("\\s+")).map { it.toDouble() }
             val jde = p[0]; val e = Ephemeris.positionJd(b, AstroTime.jdFromJde(jde))
             val y = AstroTime.decimalYear(jde)

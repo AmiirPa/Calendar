@@ -101,6 +101,8 @@ object PrayerCalc {
     /** Prayer times for local civil date [jdn] at (lat, lon, elevation m) in [zone]. */
     fun compute(jdn: Int, lat: Double, lon: Double, elevM: Double = 0.0,
                 zone: ZoneId = ZoneId.of("Asia/Tehran"), s: PrayerSettings = PrayerSettings()): PrayerDay {
+        // v13.1.5 (no default city): no place chosen (NaN coordinates) → no time at all (never a value for a place the user did not pick)
+        if (lat.isNaN() || lon.isNaN()) return PrayerDay(jdn, zone, PrayerTime.values().associateWith { Long.MIN_VALUE }, emptyMap())
         val g = CalMath.jdnToGregorian(jdn)
         val ld = LocalDate.of(g[0], g[1], g[2])
         val offsetSec = utcOffsetSec(zone, ld.atStartOfDay(zone).toInstant().plusSeconds(43200))

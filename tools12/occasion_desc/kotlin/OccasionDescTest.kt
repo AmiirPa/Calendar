@@ -4,7 +4,7 @@ import ir.nojum.calendar.places.*
 
 object OccasionDescTest {
     @JvmStatic fun main(a: Array<String>) {
-        Sql12.backend = ir.nojum.calendar.test.v12.SqlJvm("/workspace/work/nj/assets_v12/texts")
+        Sql12.backend = ir.nojum.calendar.test.v12.SqlJvm((System.getenv("NJ_ROOT") ?: ".") + "/assets_v12/texts")
         var fail = 0
         fun check(c: Boolean, m: String) { if (!c) { fail++; println("FAIL $m") } else println("ok   $m") }
         check(OccasionDesc.available(), "db present")

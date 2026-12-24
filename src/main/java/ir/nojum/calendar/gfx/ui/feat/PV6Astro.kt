@@ -283,7 +283,7 @@ object Natal6Page : FPage() {
     private var app: NojumApp? = null
     override fun onOpen(app: NojumApp) { this.app = app; if (a.jdn == 0) { a.jdn = FT.todayJdn() - 365 * 30; b.jdn = FT.todayJdn() - 365 * 28 } }
     private fun ay() = when (zod) { 1 -> Ayanamsa.LAHIRI; 2 -> Ayanamsa.FAGAN_BRADLEY; else -> Ayanamsa.NONE }
-    fun msOf(p: P): Long { val pl = p.place ?: PlaceStore.current; val z = try { ZoneId.of(pl.tz) } catch (_: Exception) { FT.TEHRAN }; return FT.localDate(p.jdn).atTime(p.h, p.m).atZone(z).toInstant().toEpochMilli() }
+    fun msOf(p: P): Long { val pl = p.place ?: PlaceStore.current; val z = try { ZoneId.of(pl.tz) } catch (_: Exception) { FT.zone() }; return FT.localDate(p.jdn).atTime(p.h, p.m).atZone(z).toInstant().toEpochMilli() }
     fun chart(ms: Long, pl: PlaceStore.Cur): NatalChart {
         val ayv = if (ay() == Ayanamsa.NONE) 0.0 else ay().degreesAt(ms)
         val bodies = LinkedHashMap<Body, Double>(); val retro = HashSet<Body>()

@@ -81,6 +81,9 @@ object WArt5 {
         val today = list.filter { Instant.ofEpochMilli(it.second).atZone(z).toLocalDate() == Instant.ofEpochMilli(now).atZone(z).toLocalDate() }.ifEmpty { list.take(6) }
         val next = list.firstOrNull { it.second > now }
         val al = Aln(align(s), w, 14f)
+        if (!s.hasPlace) {   // v13.1.5: no city chosen → no times and no city name
+            val al0 = Aln(align(s), w, 14f); if (h >= 64f) t(g, s, "اوقات شرعی", al0.tx(), 18f, 12.5f, Theme.TEXT, al0.a, 2, w - 28f - rsv(h))
+            t(g, s, NoCity.TITLE, w / 2, if (h >= 64f) (34f + h) / 2 else h / 2, min(14f, h * .3f), Theme.TEXT2, 0, 1, w - 24f); return }
         val head = "اوقات شرعی · ${s.placeName}" + (next?.let { " · ${it.first.titleFa} ${java.time.Instant.ofEpochMilli(it.second).atZone(z).let { tt -> Fa.time(tt.hour, tt.minute) }}" } ?: "")
         // v13.1 responsive (field report: names and times drawn over each other in a short widget): header only when there is room,
         // name over time only when both lines fit the cell, otherwise the time alone; the refresh corner stays free
@@ -133,7 +136,7 @@ object WArt5 {
         t(g, s, DateTpl.widget(s.kv, t) ?: "${Fa.weekdays[t.weekday]} ${if (on[0]) j else if (on[1]) hj else gg}", al.tx(), h * (if (det >= 1) .22f else .32f), 16f, if (t.isHolidayToday) Theme.RED else Theme.TEXT, al.a, 2, w - 32f)
         val l2 = listOfNotNull(if (on[0] && on[1]) hj else null, if ((on[0] || on[1]) && on[2]) gg else null).joinToString(" · ")
         if (l2.isNotEmpty()) t(g, s, l2, al.tx(), h * (if (det >= 1) .5f else .72f), 12.5f, Theme.TEXT2, al.a, 1, w - 32f)
-        if (det >= 1) t(g, s, "طلوع ${mf(t.sunrise)} · غروب ${mf(t.sunset)}" + (t.occasions.firstOrNull()?.let { " · " + it.title } ?: ""), al.tx(), h * .78f, 11f, Theme.TEXT3, al.a, 0, w - 32f)
+        if (det >= 1) t(g, s, (if (s.hasPlace) "طلوع ${mf(t.sunrise)} · غروب ${mf(t.sunset)}" else NoCity.TITLE) + (t.occasions.firstOrNull()?.let { " · " + it.title } ?: ""), al.tx(), h * .78f, 11f, Theme.TEXT3, al.a, 0, w - 32f)
     }
 
     fun astro(g: G2, w: Float, h: Float, s: Settings) {
@@ -147,8 +150,8 @@ object WArt5 {
         fun fitsY() = y + lh * .45f <= h - 2f
         t(g, s, "ماه در ${t.moonSignFa} · ${t.moonPhaseName}", x, y, 14f, Theme.TEXT, a, 2, mw - rsv(h)); y += lh
         if (fitsY()) t(g, s, if (t.qamarDarAqrab) "قمر در عقرب است" else "قمر در عقرب نیست", x, y, 13f, if (t.qamarDarAqrab) Theme.RED else Theme.GREEN, a, 1, mw); y += lh
-        if (fitsY()) t(g, s, "طلوع ${mf(t.sunrise)} · ظهر ${mf(t.noon)} · غروب ${mf(t.sunset)}", x, y, 12f, ac, a, 1, mw); y += lh
-        if (WLegacy.detail(s) >= 1 && fitsY()) { t(g, s, "ساعت ${t.planetaryHourFa} · روز ${t.saadNahsFa}", x, y, 11.5f, Theme.TEXT2, a, 0, mw); y += lh }
+        if (fitsY()) t(g, s, if (s.hasPlace) "طلوع ${mf(t.sunrise)} · ظهر ${mf(t.noon)} · غروب ${mf(t.sunset)}" else "طلوع و غروب: ${NoCity.TITLE}", x, y, 12f, ac, a, 1, mw); y += lh
+        if (WLegacy.detail(s) >= 1 && fitsY()) { t(g, s, if (s.hasPlace) "ساعت ${t.planetaryHourFa} · روز ${t.saadNahsFa}" else "روز ${t.saadNahsFa}", x, y, 11.5f, Theme.TEXT2, a, 0, mw); y += lh }
         if (WLegacy.detail(s) >= 2 && fitsY() && t.visiblePlanets.isNotEmpty()) t(g, s, "امشب: " + t.visiblePlanets.take(4).joinToString("، "), x, y, 11f, Theme.TEXT3, a, 0, mw)
     }
 

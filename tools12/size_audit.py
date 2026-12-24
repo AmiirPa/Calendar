@@ -1,4 +1,6 @@
 # 12.0.11 item 38: inventory of an APK so before/after can prove nothing was dropped.
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..'))
+NJ_TOOLS = _os.environ.get('NJ_TOOLS') or next((d for d in (_os.path.join(NJ_ROOT, x) for x in ('toolchain', '../tools', '../../tools')) if _os.path.isdir(_os.path.join(d, 'jdk-17.0.21+9'))), _os.path.join(NJ_ROOT, 'toolchain'))
 import sys, zipfile, sqlite3, tempfile, os, re, json, subprocess
 apk = sys.argv[1]; z = zipfile.ZipFile(apk); names = z.namelist(); out = {}
 out['apk_bytes'] = os.path.getsize(apk)
@@ -17,7 +19,7 @@ for n in names:
         c.close(); os.unlink(t.name)
 out['sqlite_rows'] = rows
 out['bin_sizes_uncompressed'] = {n: z.getinfo(n).file_size for n in names if n.endswith('.bin') or n.endswith('.njhm')}
-aapt = '/workspace/work/tools/sdk-tools/build-tools/aapt2'
+aapt = NJ_TOOLS + '/sdk-tools/build-tools/aapt2'
 x = subprocess.run([aapt, 'dump', 'xmltree', '--file', 'AndroidManifest.xml', apk], capture_output=True, text=True).stdout
 out['activity_alias_count'] = x.count('E: activity-alias')
 out['receivers'] = x.count('E: receiver'); out['services'] = x.count('E: service')

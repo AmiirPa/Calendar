@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 """v12.0.13 #61 — reference geometry for relative-position descriptions -> out/ir_admgeo.tsv (ships as assets/places/ir_admgeo.tsv).
 One row per ir.bin admin unit (index = ADM index in ir.bin; -1 = Iran):
   adm  level  name_fa  c_lat  c_lon  half_ew_km  half_ns_km  seat_id  seat_name  geom_source
@@ -14,7 +15,7 @@ from njpl_rw import Njpl
 from shapely import wkb as swkb, STRtree, points as spoints
 from shapely.ops import unary_union
 from shapely.geometry import box
-N = '/workspace/work/nj'
+N = NJ_ROOT
 ir = Njpl(sys.argv[1] if len(sys.argv) > 1 else 'out/ir.bin')
 admin = pickle.load(open(N + '/tools/places/work/osm_admin.pkl', 'rb'))
 for a in admin: a['g'] = swkb.loads(a['wkb'])

@@ -29,7 +29,7 @@ import ir.nojum.calendar.gfx.ui.*
 import java.time.Instant
 import java.time.ZoneId
 
-/** App time zone outside the UI: user override → chosen place zone → Tehran. */
+/** App time zone outside the UI: user override → chosen place zone → the device zone (v13.1.5: no built-in place). */
 object AppZone {
     fun of(s: Settings): ZoneId = WLegacy.zone(s)
 }
@@ -153,6 +153,7 @@ object IconSwitcher {
             sp.edit().putString("icon.applied", want).apply() } catch (t: Throwable) { Log.w(NjApp.TAG, "icon", t) }
     }
     fun isDay(s: Settings): Boolean = try {
+        if (!s.hasPlace) throw IllegalStateException("no city")   // v13.1.5: no sunrise/sunset without a city → the clock-hour rule below
         val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id)
         val z = AppZone.of(s); val n = Instant.now().atZone(z); val m = n.hour * 60 + n.minute; m in t.sunrise until t.sunset
     } catch (_: Throwable) { val h = Instant.now().atZone(AppZone.of(s)).hour; h in 6..18 }
@@ -166,6 +167,7 @@ object WArt {
         val list = PrayerPlan.times(s, now).filter { it.first in setOf(PrayerTime.FAJR, PrayerTime.SUNRISE, PrayerTime.DHUHR, PrayerTime.ASR, PrayerTime.MAGHRIB, PrayerTime.ISHA) }
         val today = list.filter { Instant.ofEpochMilli(it.second).atZone(z).toLocalDate() == Instant.ofEpochMilli(now).atZone(z).toLocalDate() }.ifEmpty { list.take(6) }
         val next = list.firstOrNull { it.second > now }
+        if (!s.hasPlace) { g.text("اوقات شرعی", w - 14f, 18f, 12f, Theme.TEXT2, 1, 1); ir.nojum.calendar.gfx.ui.NoCity.paint(g, 8f, 32f, w - 16f, h - 40f, Theme.TEXT2, 14f); return }   // v13.1.5
         g.text("اوقات شرعی · ${s.placeName}", w - 14f, 18f, 12f, Theme.TEXT2, 1, 1)
         if (next != null) { val m = (next.second - now) / 60000; g.text("${next.first.titleFa} تا ${Fa.d(m / 60)}:${Fa.two((m % 60).toInt())}", 14f, 18f, 12f, Theme.accent, -1, 2) }
         val cw = (w - 16f) / 6f
@@ -184,7 +186,7 @@ object WArt {
         g.text(t.moonPhaseName, w - 14f, h * .28f, 16f, Theme.TEXT, 1, 2)
         g.text("ماه در ${t.moonSignFa}", w - 14f, h * .52f, 13f, Theme.TEXT2, 1, 0)
         g.text(if (t.qamarDarAqrab) "⚠ قمر در عقرب" else "${Fa.d((t.moonIllum * 100).toInt())}٪ روشن · ${Fa.d(t.moonAgeDays.toInt())} روزه", w - 14f, h * .76f, 13f, if (t.qamarDarAqrab) Theme.RED else Theme.accent, 1, 1)
-        if (h > 140 && s.kv.int("widget.detail", 1) >= 1) g.text("${Fa.d(t.hijri.d)} ${Fa.hMonths[t.hijri.m - 1]} · ساعت ${t.planetaryHourFa}", w - 14f, h * .92f, 11f, Theme.TEXT3, 1, 0)
+        if (h > 140 && s.kv.int("widget.detail", 1) >= 1) g.text("${Fa.d(t.hijri.d)} ${Fa.hMonths[t.hijri.m - 1]}" + (if (s.hasPlace) " · ساعت ${t.planetaryHourFa}" else ""), w - 14f, h * .92f, 11f, Theme.TEXT3, 1, 0)
     }
     fun countdown(g: G2, w: Float, h: Float, s: Settings) {
         bg(g, w, h, s)

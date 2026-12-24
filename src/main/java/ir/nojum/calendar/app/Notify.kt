@@ -194,10 +194,11 @@ object Notifier {
         val line2 = others.joinToString(" · ")
         val parts = ArrayList<String>()
         if (kv.bool("notif.moon", true)) parts += "ماه در ${t.moonSignFa}" + (if (t.qamarDarAqrab) " (قمر در عقرب)" else "") + " · ${t.moonPhaseName}"
-        if (s.notifShowHour) parts += "ساعت ${t.planetaryHourFa} · روز ${t.saadNahsFa}"
+        if (s.notifShowHour) parts += if (s.hasPlace) "ساعت ${t.planetaryHourFa} · روز ${t.saadNahsFa}" else "روز ${t.saadNahsFa}"
         val np = if (kv.bool("notif.prayerLine", true)) try { PrayerPlan.nextMain(s, now)?.let { "${it.first.titleFa} ${Alerts.fmt(it.second)}" } ?: "" } catch (_: Throwable) { "" } else ""
         if (np.isNotEmpty()) parts += np
-        val sunL = if (kv.bool("notif.sun", true)) "طلوع ${minFa(t.sunrise)} · ظهر ${minFa(t.noon)} · غروب ${minFa(t.sunset)}" else ""
+        // v13.1.5: no city chosen → no sunrise/sunset line (no value for a place never picked)
+        val sunL = if (kv.bool("notif.sun", true) && s.hasPlace) "طلوع ${minFa(t.sunrise)} · ظهر ${minFa(t.noon)} · غروب ${minFa(t.sunset)}" else ""
         val occ = if (kv.bool("notif.occasion", true)) t.occasions.firstOrNull { it.kind != 3 }?.title ?: "" else ""
         val cd = if (kv.bool("notif.countdown", true)) try {
             val z = AppZone.of(s); val off = z.rules.getOffset(java.time.Instant.ofEpochMilli(now)).totalSeconds / 60; val today = ir.nojum.calendar.cal.CalMath.jdnOfMillis(now, off)
@@ -296,10 +297,10 @@ object Notifier {
             val sub8 = DateFmt.digits(others.joinToString(" · "))
             val lines = HashMap<String, String>()
             lines["moon"] = DateFmt.digits("ماه در ${t.moonSignFa}" + (if (t.qamarDarAqrab) " · قمر در عقرب" else "") + " · ${t.moonPhaseName}")
-            lines["saad"] = DateFmt.digits("امروز ${t.saadNahsFa} · ساعت ${t.planetaryHourFa}")
-            if (sunL.isNotEmpty() || true) lines["sun"] = DateFmt.digits("طلوع ${minFa(t.sunrise)} · ظهر ${minFa(t.noon)} · غروب ${minFa(t.sunset)}")
+            lines["saad"] = DateFmt.digits("امروز ${t.saadNahsFa}" + if (s.hasPlace) " · ساعت ${t.planetaryHourFa}" else "")
+            if (s.hasPlace) lines["sun"] = DateFmt.digits("طلوع ${minFa(t.sunrise)} · ظهر ${minFa(t.noon)} · غروب ${minFa(t.sunset)}")
             if (cd.isNotEmpty()) lines["countdown"] = DateFmt.digits(cd)
-            kv.str("n8.wx", "").let { if (it.isNotEmpty()) lines["weather"] = DateFmt.digits(it) }
+            kv.str("n8.wx", "").let { if (it.isNotEmpty() && s.hasPlace) lines["weather"] = DateFmt.digits(it) }
             kv.str("n8.fx", "").let { if (it.isNotEmpty()) lines["currency"] = DateFmt.digits(it) }
             run { val y = t.jalali.y; val a = ir.nojum.calendar.cal.Jalali.toJdn(y, 1, 1); val len = ir.nojum.calendar.cal.Jalali.yearLength(y)
                 val today = ir.nojum.calendar.cal.Jalali.toJdn(y, t.jalali.m, t.jalali.d); val done = today - a + 1

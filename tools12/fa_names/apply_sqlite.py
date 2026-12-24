@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 """Patch a nojum-places/1 SQLite (places_lite.sqlite or places.sqlite) IN PLACE with the sourced Persian names:
   country.name_fa  <- country_fa.tsv          admin1.name_fa <- admin1_fa.tsv
   IR place.name_fa <- final ir.bin name of the same GeoNames id (out/ir.bin: SCI 1404 / OSM / fa.wikipedia-checked)
@@ -8,7 +9,7 @@ Every new/changed Persian name gets a `name` key (kind fa=4; name_top too when t
   python3 apply_sqlite.py out/places_lite.sqlite [out/ir.bin]"""
 import sys, os, csv, re, glob, json, sqlite3, collections
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-sys.path.insert(0, '/workspace/work/nj/assets_v12/tools')
+sys.path.insert(0, NJ_ROOT + '/assets_v12/tools')
 from nj_norm import norm
 from fanorm import disp
 from njpl_rw import Njpl
@@ -23,7 +24,7 @@ irn = {}
 for x in Njpl(irb).recs:
     if x['id'] < 10**10 and not x['flags'] & 2: irn[x['id']] = x['fa']
 wd = {}
-for f in glob.glob('/workspace/work/nj/tools/places/wd/wd_*.tsv'):
+for f in glob.glob(NJ_ROOT + '/tools/places/wd/wd_*.tsv'):
     for l in open(f, encoding='utf-8').read().split('\n')[1:]:
         c = l.split('\t')
         if len(c) > 1:

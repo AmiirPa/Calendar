@@ -51,7 +51,7 @@ fun main() {
     }
     Theme.fontScale = 1f
     // before/after renders of the owner's example at 320/360/411 dp, font 1.0 and 1.3 (left: plain word wrap, right: unit wrap)
-    val out = java.io.File(System.getProperty("shots") ?: "/workspace/work/Calendar_shots/nosplit"); out.mkdirs()
+    val out = java.io.File(System.getProperty("shots") ?: (System.getenv("NJ_SHOTS") ?: (System.getProperty("java.io.tmpdir") + "/nojum_shots")) + "/nosplit"); out.mkdirs()
     val ex = "چهارشنبه ۱۱ آذر ۱۴۰۵ | ۱۲ دسامبر ۲۰۲۶ میلادی"
     for (fs in listOf(1f, 1.3f)) for (dp in listOf(320f, 360f, 411f)) { Theme.fontScale = fs
         val w = dp - 104f - 16f; val sc = 3f; val im = BufferedImage(((w * 2 + 60) * sc).toInt(), (130 * sc).toInt(), BufferedImage.TYPE_INT_ARGB); val gg = AwtG2(im, sc)

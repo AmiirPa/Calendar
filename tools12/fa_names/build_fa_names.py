@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 """v12.0.13 #55 — decide a SOURCED Persian display name for every record of assets/places/ir.bin.
 Inputs (all local, see REPORT.md for provenance/licences):
   ir.bin (current), tools/places/work/ir_places.pkl (record -> SCI id / source), SCI 1404 iran.csv (official names + census codes),
@@ -24,7 +25,7 @@ os.chdir(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, '.')
 from njpl_rw import Njpl
 from fanorm import disp, variant, fix_abad, spacing_only, faKey, skelFa, skelLat, transfer, madda_count
-N = '/workspace/work/nj'
+N = NJ_ROOT
 ir = Njpl(N + '/assets/places/ir.bin')
 pk = pickle.load(open(N + '/tools/places/work/ir_places.pkl', 'rb'))
 P = {p['id']: p for p in pk['places']}

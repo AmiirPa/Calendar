@@ -1,5 +1,6 @@
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../../..'))
 import re
-S='/workspace/work/nj/tools/astro/astronomia-master/src/'
+S=NJ_ROOT + '/tools/astro/astronomia-master/src/'
 nut=open(S+'nutation.js').read()
 t=nut[nut.index('const table22A'):]; t=t[t.index('const tab = ['):t.index('return tab.map')]
 rows=re.findall(r'\[([^\[\]]+)\]',t)
@@ -11,10 +12,10 @@ prows=[[float(x) for x in r.replace('\n',' ').split(',') if x.strip()] for r in 
 assert len(prows)==43,len(prows)
 # deltaT
 dd=[]
-for line in open('/workspace/work/nj/tools/astro/deltat.data'):
+for line in open(NJ_ROOT + '/tools/astro/deltat.data'):
     p=line.split()
     if len(p)==4: dd.append((int(p[0])+(int(p[1])-1)/12.0, float(p[3])))
-dj=open('/workspace/work/nj/tools/astro/astronomia-master/data/deltat.js').read()
+dj=open(NJ_ROOT + '/tools/astro/astronomia-master/data/deltat.js').read()
 h=dj[dj.index('historic'):]; ht=h[h.index('[')+1:h.index(']')]
 hist=[float(x) for x in ht.split(',')]
 hfirst=1657; hlast=1984.5
@@ -32,4 +33,4 @@ o.append('    const val DT_MONTH_FIRST = %r'%dd[0][0])
 o.append('    /** monthly ΔT (s), step 1/12 year */')
 o.append('    val DT_MONTH: DoubleArray = doubleArrayOf(%s)'%fmt([x[1] for x in dd]))
 o.append('}')
-open('/workspace/work/nj/src/main/java/ir/nojum/calendar/astro/AstroTables.kt','w').write('\n'.join(o)+'\n')
+open(NJ_ROOT + '/src/main/java/ir/nojum/calendar/astro/AstroTables.kt','w').write('\n'.join(o)+'\n')

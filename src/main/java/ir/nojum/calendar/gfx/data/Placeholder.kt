@@ -215,11 +215,13 @@ object Placeholder : PlanetPositions, MoonEphemeris, EarthSun, SkyCatalog, SkyBo
     override fun today(utcMillis: Long, lat: Double, lon: Double, zone: String): TodayInfo {
         val jdn = localJdn(utcMillis, zone)
         val off = ZoneId.of(zone).rules.getOffset(Instant.ofEpochMilli(utcMillis)).totalSeconds / 60
-        val (nMin, dec) = noon(jdn, lon, off).let { it[0] to it[1] }
-        fun at(alt: Double, morning: Boolean) = ha(lat, dec, alt).let { if (it.isNaN()) -1 else (nMin + (if (morning) -1 else 1) * it * 4).roundToInt() }
-        val sunrise = at(-0.833, true); val sunset = at(-0.833, false); val noonM = nMin.roundToInt()
+        // v13.1.5: no place chosen (NaN coordinates) → no sun / prayer time and no planetary hour (-1 / «—»), the date parts as usual
+        val noLoc = lat.isNaN() || lon.isNaN()
+        val (nMin, dec) = noon(jdn, if (noLoc) 0.0 else lon, off).let { it[0] to it[1] }
+        fun at(alt: Double, morning: Boolean) = if (noLoc) -1 else ha(lat, dec, alt).let { if (it.isNaN()) -1 else (nMin + (if (morning) -1 else 1) * it * 4).roundToInt() }
+        val sunrise = at(-0.833, true); val sunset = at(-0.833, false); val noonM = if (noLoc) -1 else nMin.roundToInt()
         val fajr = at(-17.7, true); val maghrib = at(-4.5, false)
-        val midnight = ((sunset + (fajr + 1440)) / 2) % 1440
+        val midnight = if (noLoc) -1 else ((sunset + (fajr + 1440)) / 2) % 1440
         val prayer = listOf(TimeRow("اذان صبح", fajr, "star"), TimeRow("طلوع آفتاب", sunrise, "sun"), TimeRow("اذان ظهر", noonM, "sun"),
             TimeRow("غروب آفتاب", sunset, "moon"), TimeRow("اذان مغرب", maghrib, "moon"), TimeRow("نیمه‌شب شرعی", midnight, "clock"))
         val j = d2j(jdn); val g = d2g(jdn); val h = hijriTabular(jdn); val wd = weekdaySat0(jdn)
@@ -238,7 +240,7 @@ object Placeholder : PlanetPositions, MoonEphemeris, EarthSun, SkyCatalog, SkyBo
         val vis = Body.values().filter { it != Body.EARTH }.filter { b -> val gv = helio(b, utcMillis) - e; abs(((atan2(gv.y, gv.x) - sl) / D2R + 540) % 360 - 180) > 18 }.map { it.fa }
         val occs = occ(j.m, j.d) + listOf(Occasion("ماه در برج ${signs[(mEcl[0] / 30).toInt()]}", false, 3))
         return TodayInfo(j, wd, g, h, occs, sunrise, noonM, sunset, prayer, ms.illumination, ms.ageDays, ms.phaseDeg < 180, Terms.plain(phaseName),
-            (mEcl[0] / 30).toInt().let { if (Terms.on) Terms.sign(it) else signs[it] }, mEcl[0] in 210.0..240.0, "ساعت $ruler", if (ruler in listOf("مشتری", "زهره", "قمر", "شمس")) "سعد" else "نحس",
+            (mEcl[0] / 30).toInt().let { if (Terms.on) Terms.sign(it) else signs[it] }, mEcl[0] in 210.0..240.0, if (noLoc) "—" else "ساعت $ruler", if (noLoc) "—" else if (ruler in listOf("مشتری", "زهره", "قمر", "شمس")) "سعد" else "نحس",
             vis, wd == 6 || occs.any { it.holiday })
     }
 }

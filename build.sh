@@ -6,8 +6,9 @@
 #   review 1-H4 (v13.1.4): compiled against android-36 and targetSdk 36 (Google Play: new apps and updates must target API 36
 #   from 31 Aug 2026). NJ_ANDROID_JAR overrides the platform jar.
 #   review 1-L-B1 (v13.1.4): versionName/versionCode come from ./VERSION; a versionCode below the newest release tag is refused.
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/nj_env.sh"   # NJ_ROOT + NJ_TOOLS, relative defaults
 set -e -o pipefail
-T=${NJ_TOOLS:-/workspace/work/tools}; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
+T=$NJ_TOOLS; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
 N=${NJ_ROOT:-$(cd "$(dirname "$0")" && pwd)}; B=${NJ_BUILD:-$N/build}; S=$N/src/main/java/ir/nojum/calendar
 SDK=36; MIN_SDK=26
 export NJ_ANDROID_JAR=${NJ_ANDROID_JAR:-$T/platform/android-$SDK/android.jar}; AJ=$NJ_ANDROID_JAR

@@ -45,7 +45,9 @@ object Home13 {
         if (CleanHome.selJdn == 0) CleanHome.selJdn = today
         DayCache.get(s, today + 1)
         val out = ArrayList<Node>()
-        out += TopTitle("تقویم نجوم", s.placeName, "pin") { openOr(app, "places", "مکان") }
+        val city = s.hasPlace   // v13.1.5: no default city — location tiles show «شهر را انتخاب کنید» until one is chosen
+        out += TopTitle("تقویم نجوم", if (city) s.placeName else NoCity.TITLE, "pin") { openOr(app, "places", "مکان") }
+        NoCity.firstRunCard(app)?.let { out += it }
         val hid = hidden(s)
         for (id in order(s)) {
             if (id in hid) continue
@@ -53,11 +55,11 @@ object Home13 {
                 "today" -> out += todayTile(app, today)
                 "month" -> out += monthTile(app, today)
                 "events" -> out += eventsCard(app, today)
-                "prayer" -> out += prayerRow(app, t)
-                "sunmoon" -> out += TileRow(listOf(sunTile(app, t), moonTile(app, t)), gap = 12f)
-                "weather" -> out += TileRow(listOf(weatherTile(app), hourTile(app, t)), gap = 12f)
+                "prayer" -> out += if (city) prayerRow(app, t) else noCityTile(app, "اوقات شرعی", "mosque", 152f)
+                "sunmoon" -> out += TileRow(listOf(if (city) sunTile(app, t) else noCityTile(app, "طلوع و غروب", "sun", 164f), moonTile(app, t)), gap = 12f)
+                "weather" -> out += TileRow(listOf(if (city) weatherTile(app) else noCityTile(app, "آب‌وهوا", "sun", 164f), hourTile(app, t)), gap = 12f)
                 "zikr" -> out += zikrTile(app, CalMath.weekdaySat0(today))
-                "sky" -> out += skyPair(app, t)
+                "sky" -> out += if (city) skyPair(app, t) else noCityTile(app, "زمین و ماه", "planet", 184f)
             } } catch (_: Throwable) {}
         }
         val extra = s.kv.str("home.v9extra", "").split(',').filter { it.isNotEmpty() }
@@ -129,6 +131,15 @@ object Home13 {
         }
     }.also { tl -> tl.live = { g, w, _ -> Paint13.wavy(g, 16f, 54f, w - 32f, wf, M3.c.primary, M3.c.outlineVariant) } } }
 
+    /** v13.1.5: a location tile while no city is chosen — its title and «شهر را انتخاب کنید»; a tap opens the city picker. */
+    private fun noCityTile(app: NojumApp, title: String, icon: String, hh: Float): Node = tile(hh, minuteKey = false, onTap = { openOr(app, "places", "انتخاب مکان") }) { g, w, h ->
+        val m = M3.c
+        g.exact { e -> Icons.draw(e, icon, w - 28f, 30f, 22f, m.onSurfaceVariant)
+            e.textFit(title, w - 52f, 30f, w - 68f, M3.T.TITLE_M, m.onSurface, 1, 3, .7f)
+            e.textFit(NoCity.TITLE, w / 2, h / 2 + 8f, w - 32f, M3.T.TITLE_S, m.primary, 0, 2, .7f)
+            e.textFit("برای انتخاب لمس کنید", w / 2, h / 2 + 36f, w - 32f, M3.T.LABEL_M, m.onSurfaceVariant, 0, 0, .7f) }
+    }
+
     // ------------------------------------------------------------------ v13.1 Moon (photoreal, true phase)
     private fun moonTile(app: NojumApp, t: TodayInfo): Node = cachedTile("hmoon", 164f, { 0xFF0A0D14.toInt() }, { openOr(app, "moonring", "ماه") }) { g, w, h ->   // v13.1 perf: rasterised once a minute, not every frame
         val now = app.nowMs()
@@ -142,7 +153,7 @@ object Home13 {
         val m = M3.c
         Paint13.badge(g, w - 34f, 34f, 20f, "clock", 2, m.tertiaryContainer, m.onTertiaryContainer)
         g.exact { e -> e.textFit("ساعت کوکب", w - 64f, 34f, w - 76f, M3.T.LABEL_L, m.onSurfaceVariant, 1, 3, .7f)
-            e.textFit(t.planetaryHourFa.substringBefore('·').trim().ifEmpty { "—" }, w - 16f, 84f, w - 28f, M3.T.TITLE_M, m.onSurface, 1, 1, .7f)
+            e.textFit(if (!app.s.hasPlace) NoCity.TITLE else t.planetaryHourFa.substringBefore('·').trim().ifEmpty { "—" }, w - 16f, 84f, w - 28f, M3.T.TITLE_M, m.onSurface, 1, 1, .7f)
             e.textFit("مکارم: " + t.saadNahsFa.substringAfterLast("مکارم: ").trim().ifEmpty { "—" }, w - 16f, 116f, w - 28f, M3.T.BODY_S, m.onSurfaceVariant, 1, 0, .66f)
             if (Sources.on("home")) e.textFit("تفسیر سنتی", w - 16f, 138f, w - 28f, M3.T.LABEL_S, Theme.TEXT3, 1, 0) }
     }

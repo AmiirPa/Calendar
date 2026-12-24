@@ -43,7 +43,8 @@ object AstroAlerts {
         if ("eclipse" in on) cats += EvCat.ECLIPSE
         if ("meteor" in on) cats += EvCat.METEOR
         if ("rare" in on) cats += EvCat.values().filter { it != EvCat.TRADITIONAL && it != EvCat.OBSERVING }
-        if (cats.isNotEmpty()) try {
+        // v13.1.5: the event generator works for an observer (visibility, local times) → it waits until a city is chosen
+        if (cats.isNotEmpty() && s.hasPlace) try {
             for (e in Events121.generate(from, to, Observer(s.lat.toDouble(), s.lon.toDouble()), cats)) {
                 val k = PREFIX.entries.firstOrNull { (_, ps) -> ps.any { e.id.startsWith(it) } }?.key
                 val want = (k != null && k in on) || ("rare" in on && e.importance >= 3)
@@ -55,7 +56,7 @@ object AstroAlerts {
             for ((t, m) in Lunar.mansionIngresses(from, to)) out += E("mansion", t, "ورود ماه به منزل ${m.fa}", "تفسیر سنتی — منازل برابر ۲۸گانه از اعتدال بهاری")
         } catch (_: Throwable) {}
         // sunrise / sunset of this place (today and the next days)
-        if ("sun" in on) try {
+        if ("sun" in on && s.hasPlace) try {
             val z = Alerts.zone(s); val d0 = java.time.LocalDate.now(z)
             for (i in 0..2) { val d = d0.plusDays(i.toLong()); val noon = d.atTime(12, 0).atZone(z).toInstant().toEpochMilli()
                 val t = ir.nojum.calendar.gfx.data.Providers.today.today(noon, s.lat.toDouble(), s.lon.toDouble(), z.id)

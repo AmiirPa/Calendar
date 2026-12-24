@@ -1,6 +1,7 @@
 #!/bin/bash
 # #103 notification font + digits gate. Usage: test/v12/notif_font_gate.sh [src_root]   (exit 1 on any failure)
-T=/workspace/work/tools; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../nj_env.sh"   # NJ_ROOT + NJ_TOOLS, relative defaults
+T=$NJ_TOOLS; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
 N=${NJ_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}; J=${NJ_JARS:-${NJ_BUILD:-$N/build}/jars}; STD=$T/kotlinc/kotlinc/lib/kotlin-stdlib.jar; O=/tmp/nfg; rm -rf $O; mkdir -p $O
 SRC=${1:-$N/src/main/java/ir/nojum/calendar}
 python3 $N/test/v12/notif_font_static.py $SRC; st=$?

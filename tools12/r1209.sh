@@ -1,6 +1,7 @@
 #!/bin/bash
 # v12.0.9 renders: Pages1209 (5 pages) at W dp, font F, light/dark, with the overlap checker. Usage: r1209.sh W F
-N=/workspace/work/nj; O=$N/v12shots/v1209; mkdir -p $O; J=${J:-/tmp/j1209}; W=${1:-360}; F=${2:-1.0}
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../nj_env.sh"   # NJ_ROOT + NJ_TOOLS, relative defaults
+N=$NJ_ROOT; O=$N/v12shots/v1209; mkdir -p $O; J=${J:-/tmp/j1209}; W=${1:-360}; F=${2:-1.0}
 run() { M=$1; P=${M}_${W}_${F/./}
 S="w $W;kv font.scale $F;clean;$M;wait 300"
 for pg in ${PAGES:-moon-occult transits-mv planet-motion night-altaz year-compare share-studio}; do

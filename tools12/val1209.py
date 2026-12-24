@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..'))
 """v12.0.9: compares test/v12/Val1209.kt output (docs/astro_val_1209_raw.tsv) with astronomy-engine 2.1.19 → docs/astro_val_1209.md"""
 import math, datetime, astronomy as A, struct
-N='/workspace/work/nj'
+N=NJ_ROOT
 rows=[l.rstrip('\n').split('\t') for l in open(f'{N}/docs/astro_val_1209_raw.tsv') if l.strip()]
 OBS=A.Observer(35.6892,51.389,1190)
 def T(ms): return A.Time.Make(1970,1,1,0,0,0).AddDays(int(ms)/86400000.0)

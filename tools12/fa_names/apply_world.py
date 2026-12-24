@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 """Apply country_fa.tsv / admin1_fa.tsv to world.bin (CTRY + ADM sections) and fix world place names that are a spelling
 variant of their Wikidata fa label (same consonant skeleton; label disambiguation «، …»/«(…)» removed). Old names stay search keys.
   python3 apply_world.py [SRC] [OUT]   default assets/places/world.bin -> out/world.bin"""
@@ -8,7 +9,7 @@ sys.path.insert(0, '.')
 from njpl_rw import Njpl, keysFor
 from fanorm import disp, letters
 from norm import skelFa
-N = '/workspace/work/nj'
+N = NJ_ROOT
 src = sys.argv[1] if len(sys.argv) > 1 else N + '/assets/places/world.bin'
 dst = sys.argv[2] if len(sys.argv) > 2 else 'out/world.bin'
 w = Njpl(src); s0 = os.path.getsize(src); n = collections.Counter()

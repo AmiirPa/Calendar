@@ -1,6 +1,7 @@
 #!/bin/bash
 # v12.0.12 renders: home/tools/reminders/settings/weather in clean+astral × light/dark, + Material You (sample palette) — overlap checker on.
-N=/workspace/work/nj; O=$N/v12shots/v1212; mkdir -p $O; J=${J:-$N/build/jars}; W=${1:-360}
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../nj_env.sh"   # NJ_ROOT + NJ_TOOLS, relative defaults
+N=$NJ_ROOT; O=$N/v12shots/v1212; mkdir -p $O; J=${J:-$N/build/jars}; W=${1:-360}
 run() { ST=$1; M=$2; X=$3; P=${ST}${X}_${M}_${W}
 S="w $W;$ST;$M;$X;wait 400;nav 0;settle;wait 3000;shot ${P}_home_1;scroll 700;shot ${P}_home_2;scroll 700;shot ${P}_home_3"
 S="$S;nav 3;settle;shot ${P}_set_1;scroll 700;shot ${P}_set_2;scroll 700;shot ${P}_set_3;scroll 700;shot ${P}_set_4;scroll 700;shot ${P}_set_5"

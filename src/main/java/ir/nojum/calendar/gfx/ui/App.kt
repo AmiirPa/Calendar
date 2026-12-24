@@ -65,7 +65,16 @@ class NojumApp(val host: UiHost) : UiSurface {
     fun hasFeature(id: String) = lookup(id) != null
     /** v13.1 merged pages: a feature's title and freshly built content (embedded as a tab of another page). */
     fun featureTitle(id: String): String? = lookup(id)?.title
-    fun featureContent(id: String): MutableList<Node>? = try { lookup(id)?.build?.invoke(this) } catch (t: Throwable) { onError?.invoke("feature $id", t); null }
+    fun featureContent(id: String): MutableList<Node>? = try { lookup(id)?.let { f -> noCity(id, f.title, f.build) } } catch (t: Throwable) { onError?.invoke("feature $id", t); null }
+    /** v13.1.5 (no default city): while no city is chosen, a page about the user's place — listed in [NoCity.PAGES] or found reading
+     *  the place while it builds — shows «شهر را انتخاب کنید» with a tap to the city picker instead of values for a place never chosen. */
+    private fun noCity(id: String, title: String, build: (NojumApp) -> MutableList<Node>): MutableList<Node> {
+        if (s.hasPlace || id in NoCity.SELF) return build(this)
+        if (id in NoCity.PAGES) return NoCity.page(this, "«$title»")
+        NoCity.touched = false
+        val c = build(this)
+        return if (NoCity.touched) NoCity.page(this, "«$title»") else c
+    }
     /** Harness (v13.1.2): the top-most visible surface — "dialog:<title>" when a dialog/sheet is on top, else "page:<id>", else "section". */
     val topSurface: String get() = if (dialogs.isNotEmpty()) "dialog:" + dialogs.last().title else pages.lastOrNull()?.let { "page:" + it.id } ?: "section"
     /** Harness: number of open dialogs and the current toast text. */
@@ -109,7 +118,7 @@ class NojumApp(val host: UiHost) : UiSurface {
         pg.loading = false
         val f = lookup(pg.id) ?: return
         val t0 = System.nanoTime()
-        val content = try { f.build(this) } catch (t: Throwable) { onError?.invoke("feature ${pg.id}", t); pages.remove(pg); toast("این بخش فعلاً در دسترس نیست"); return }
+        val content = try { noCity(pg.id, pg.title, f.build) } catch (t: Throwable) { onError?.invoke("feature ${pg.id}", t); pages.remove(pg); toast("این بخش فعلاً در دسترس نیست"); return }
         pg.sv = buildPage(pg.id, pg.title, pg.sub, content, stagger = true)
         lastOpenMs = (System.nanoTime() - t0) / 1e6; Ui.frame()
     }
@@ -123,11 +132,15 @@ class NojumApp(val host: UiHost) : UiSurface {
         val p = pages.lastOrNull() ?: return
         val f = lookup(p.id) ?: return
         val pos = p.sv.pos
-        val content = try { f.build(this) } catch (t: Throwable) { onError?.invoke("feature ${p.id}", t); return }
+        val content = try { noCity(p.id, p.title, f.build) } catch (t: Throwable) { onError?.invoke("feature ${p.id}", t); return }
         p.sv = buildPage(p.id, p.title, p.sub, content); p.sv.pos = pos; Ui.frame()
     }
     fun closeFeature(): Boolean { val p = pages.removeLastOrNull() ?: return false; closing = p
-        p.underDialogs?.filter { !it.closing }?.forEach { d -> d.w = w; d.h = h; d.measure(w); dialogs += d }; p.underDialogs = null; p.anim.target = 0f; Ui.frame(); onPageChange?.invoke(); return true }
+        p.underDialogs?.filter { !it.closing }?.forEach { d -> d.w = w; d.h = h; d.measure(w); dialogs += d }; p.underDialogs = null; p.anim.target = 0f
+        // v13.1.5: a city chosen in the picker shows at once on the pages under it (their «شهر را انتخاب کنید» state is rebuilt)
+        val sig = "${s.placeName}|${s.lat}|${s.lon}"; if (sig != placeSig) { placeSig = sig; rebuild() }
+        Ui.frame(); onPageChange?.invoke(); return true }
+    private var placeSig = "${s.placeName}|${s.lat}|${s.lon}"
     /** Error sink (Android host logs it). */
     var onError: ((String, Throwable) -> Unit)? = null
 

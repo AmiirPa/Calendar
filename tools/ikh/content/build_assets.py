@@ -1,7 +1,8 @@
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../../..'))
 import json,sys,re
 sys.path.insert(0,'.')
 import c_days,c_moon,c_natal_signs as ns,c_natal_houses as nh,c_aspects as ca,c_synth as cs,c_abjad as cab
-OUT='/workspace/work/nj/assets/ikh/'
+OUT=NJ_ROOT + '/assets/ikh/'
 def fix(o, arabic_ok=False):
     if isinstance(o,str): return o.replace('ي','ی').replace('ك','ک')
     if isinstance(o,list): return [fix(x) for x in o]

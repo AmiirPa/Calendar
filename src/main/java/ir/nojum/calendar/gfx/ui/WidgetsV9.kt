@@ -131,12 +131,20 @@ object WidgetsV9 {
         for (i in 0 until 6) { val r = i / cols; val c = i % cols
             cell(g, p, SHORT[i], minToFa(t.prayer.getOrNull(i)?.minutesOfDay ?: -1), x0 + aw - (c + 1) * cw - c * gap, y0 + r * (ch + gap), cw, ch, i == n) }
     }
+    /** v13.1.5: no city chosen → no location value and no city name; the location part says «شهر را انتخاب کنید». */
+    private fun noCity() = curS.get()?.let { !it.hasPlace } ?: false
+    private fun noCityBox(g: G2, p: Pal, x: Float, y: Float, w: Float, h: Float) {
+        if (h < 12f) return
+        tx(g, p, NoCity.TITLE, x + w / 2, y + h / 2, minOf(14f, h * .42f), p.text2, 0, 1, w - 8f)
+    }
     private fun prayer6(g: G2, w: Float, h: Float, p: Pal, t: TodayInfo, zone: String) {
         frame(g, w, h, p); val y = hdr(g, w, h, p, t, 116f, REFRESH_MIN_H)
+        if (noCity()) noCityBox(g, p, 12f, y, w - 24f, h - y - 8f) else
         prayers(g, p, t, zone, 12f, y, w - 24f, h - y - 8f, true)
     }
     private fun prayer32(g: G2, w: Float, h: Float, p: Pal, t: TodayInfo, zone: String) {
         frame(g, w, h, p); val y = hdr(g, w, h, p, t, 150f, REFRESH_MIN_H)
+        if (noCity()) noCityBox(g, p, 12f, y, w - 24f, h - y - 8f) else
         prayers(g, p, t, zone, 12f, y, w - 24f, h - y - 8f, false)
     }
     /** v13.1 responsive: 4 lines in a tall cell, «day / month» in a medium one, one line «۳۰ آذر» when short. */
@@ -183,6 +191,10 @@ object WidgetsV9 {
         }
     }
     private fun nextW(g: G2, w: Float, h: Float, p: Pal, t: TodayInfo, zone: String) {
+        if (noCity()) { frame(g, w, h, p); val r = reserve(h)
+            if (h >= 60f) { tx(g, p, "اذان بعدی", w - 14f, h * .32f, 11.5f, p.text2, 1, 1, w - 28f - r); noCityBox(g, p, 14f, h * .42f, w - 28f, h * .5f) }
+            else noCityBox(g, p, 12f, 0f, w - 24f, h)
+            return }
         frame(g, w, h, p); val nm = nowMin(zone); val n = next(t, nm); val m = t.prayer.getOrNull(n)?.minutesOfDay ?: -1
         var d = m - nm; if (d < 0) d += 1440
         val name = t.prayer.getOrNull(n)?.name ?: ""; val left = "${if (d >= 60) "${Fa.d(d / 60)} ساعت و " else ""}${Fa.d(d % 60)} دقیقه مانده"
@@ -224,7 +236,7 @@ object WidgetsV9 {
         if (h >= 96f && lh(s1) + lh(s2) + lh(s3) <= h - 12f) { var y = (h - lh(s1) - lh(s2) - lh(s3)) / 2
             tx(g, p, "سعد و نحس امروز · تفسیر سنتی", w - 14f, y + lh(s1) / 2, s1, p.text2, 1, 1, w - 28f - r); y += lh(s1)
             tx(g, p, v, w - 14f, y + lh(s2) / 2, s2, vc, 1, 2, w - 28f); y += lh(s2)
-            tx(g, p, t.planetaryHourFa, w - 14f, y + lh(s3) / 2, s3, p.text2, 1, 1, w - 28f) }
+            tx(g, p, if (noCity()) "ساعت کوکب: ${NoCity.TITLE}" else t.planetaryHourFa, w - 14f, y + lh(s3) / 2, s3, p.text2, 1, 1, w - 28f) }
         else if (h >= 44f) { val a1 = minOf(11f, h * .2f); val a2 = minOf(15f, h * .3f); val y = (h - lh(a1) - lh(a2)) / 2
             tx(g, p, "سعد و نحس · تفسیر سنتی", w - 14f, y + lh(a1) / 2, a1, p.text2, 1, 1, w - 28f - r); tx(g, p, v, w - 14f, y + lh(a1) + lh(a2) / 2, a2, vc, 1, 2, w - 28f) }
         else tx(g, p, v, w - 14f, h / 2, minOf(13f, h * .45f), vc, 1, 2, w - 28f)

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..'))
 """v12.0.9: marks REQUESTS_MASTER rows finished in 12.0.9 (status + evidence). Run ONLY after 12.0.9 is packaged. Keeps a backup."""
 import csv, shutil, collections
-N='/workspace/work/nj'; P=f'{N}/docs/REQUESTS_MASTER.tsv'; shutil.copy(P, f'{N}/removed_assets/REQUESTS_MASTER.pre1209.tsv')
+N=NJ_ROOT; P=f'{N}/docs/REQUESTS_MASTER.tsv'; shutil.copy(P, f'{N}/removed_assets/REQUESTS_MASTER.pre1209.tsv')
 V='؛ اعتبارسنجی docs/astro_val_1209.md (astronomy-engine 2.1.19 + NASA)؛ رندر JVM v12shots/v1209/'
 X='12.0.9 feat9/Pages1209b.kt «اشتراک و خروجی» (share-studio) + app/Export12Android.kt'
 E={

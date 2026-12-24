@@ -1,6 +1,7 @@
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '.'))
 from PIL import Image, ImageDraw, ImageFilter
 import math, random
-SS=1728; R='/workspace/work/nj/res'
+SS=1728; R=NJ_ROOT + '/res'
 def bg_img(day):
     im=Image.new('RGB',(SS,SS)); px=im.load()
     for y in range(0,SS,2):
@@ -53,7 +54,7 @@ def fg_img(day):
                     t=math.sqrt(q); bp[x,y]=(255,int(240-90*t),int(150-120*t),255)
         fg.alpha_composite(b)
     else:
-        tex=Image.open('/workspace/work/nj/assets/tex/moon.jpg').convert('L'); tw,th=tex.size; tp=tex.load()
+        tex=Image.open(NJ_ROOT + '/assets/tex/moon.jpg').convert('L'); tw,th=tex.size; tp=tex.load()
         m=Image.new('RGBA',(SS,SS),(0,0,0,0)); mp=m.load(); rad=330
         L=(-0.8,-0.4,0.45); ln=math.sqrt(sum(v*v for v in L)); L=tuple(v/ln for v in L)
         for y in range(int(c-rad),int(c+rad)):
@@ -79,5 +80,5 @@ for day,pre in ((False,'ic_launcher'),(True,'ic_day')):
     if day:
         for dn in ('mdpi','hdpi','xhdpi','xxhdpi','xxxhdpi'):
             import shutil; shutil.copy(f'{R}/mipmap-{dn}/ic_launcher_mono.png',f'{R}/mipmap-{dn}/ic_day_mono.png')
-    full=bg.convert('RGBA'); full.alpha_composite(fg); full.resize((512,512),Image.LANCZOS).save(f'/workspace/work/nj/out/icon_{pre}.png')
+    full=bg.convert('RGBA'); full.alpha_composite(fg); full.resize((512,512),Image.LANCZOS).save(fNJ_ROOT + '/out/icon_{pre}.png')
 print('ok')

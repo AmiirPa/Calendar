@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 """Step 1: enumerate every occasion the app shows -> occasions.json
  Sources: assets/cal/events.json (id = event id) and assets/cal/shia_occ.tsv (WS rows only; OFF rows duplicate events.json hijri
  events and are linked to their event id). shia_occ ids: 's<month>_<day>_<sha1(title)[:6]>' (stable while the title is unchanged)."""
 import json, re, hashlib, os
-N = '/workspace/work/nj'
+N = NJ_ROOT
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 def norm(s):

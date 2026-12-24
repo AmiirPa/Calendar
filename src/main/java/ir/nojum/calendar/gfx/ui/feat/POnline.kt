@@ -128,7 +128,7 @@ object OnlinePage : FPage() {
                 }
                 out += FW.pills(listOf("تازه‌سازی" to { news.load(key, true, { root }, work); refresh() },
                     (if (kv?.bool("rss.images", true) != false) "بستن تصاویر" else "نمایش تصاویر") to { kv?.put("rss.images", !(kv?.bool("rss.images", true) ?: true)); refresh() }))
-                out += FW.attribution("${Fa.d(Rss.DEFAULTS.size)} خبرخوان در ${Fa.d(Rss.CATS.size)} دسته. تاریخ و ساعت هر خبر به وقت ${PlaceStore.current.name} نمایش داده می‌شود.")
+                out += FW.attribution("${Fa.d(Rss.DEFAULTS.size)} خبرخوان در ${Fa.d(Rss.CATS.size)} دسته. تاریخ و ساعت هر خبر به وقت ${PlaceStore.current.name.ifEmpty { "گوشی" }} نمایش داده می‌شود.")
             }
             1 -> {
                 market.load("m", false, { root }) { FNet.market.latest(false) }

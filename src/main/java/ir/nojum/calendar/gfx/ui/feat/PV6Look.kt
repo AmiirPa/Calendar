@@ -250,7 +250,7 @@ object Notif6Page : FPage() {
         val lines = HashMap<String, String>()
         lines["moon"] = "ماه در ${Wheel.SIGNS[(Zodiac6.moon() / 30).toInt()]} · ${mi.phaseNameFa}"
         qamarRows(kv).getOrNull(1)?.let { lines["saad"] = it.first }
-        kv.str("n8.wx", "").let { if (it.isNotEmpty()) lines["weather"] = it }
+        kv.str("n8.wx", "").let { if (it.isNotEmpty() && PlaceStore.has) lines["weather"] = it }
         kv.str("n8.fx", "").let { if (it.isNotEmpty()) lines["currency"] = it }
         val yl = Jalali.yearLength(j.year); val done = jdn - Jalali.toJdn(j.year, 1, 1) + 1
         lines["year"] = "روز ${Fa.d(done)} از ${Fa.d(yl)} سال · ${Fa.d(done * 100 / yl)}٪ گذشته · ${Fa.d(yl - done)} روز مانده"
@@ -267,9 +267,10 @@ object Notif6Page : FPage() {
     fun style(kv: KV) = NotifArt6.St(kv.int("n6.style", 0), kv.int("notif.align", 0), NotifArt6.sizeOf(kv.int("notif.size", 1)), Theme.accent, NotifArt6.darkOf(kv.int("n6.dark", 2)), kv.bool("n6.mark", false))
     /** Prayer columns for today (shared with the preview). */
     fun prayerCols(kv: KV): Pair<List<Pair<String, String>>, Int> {
+        if (!PlaceStore.has) return emptyList<Pair<String, String>>() to -1   // v13.1.5: no city → no prayer notification
         val c = PlaceStore.current; val z = FT.zone(); val jdn = FT.todayJdn(); val pd = PrayerCalc.compute(jdn, c.lat, c.lon, c.elev, z, PrayerPrefs.settings(kv))
         val sel = PRAYERS.filter { prayerOn(kv, it) }; val now = Feat.now
-        return sel.map { it.titleFa to (pd.epochMillis[it]?.let { t -> FT.hm(t, z) } ?: "—") } to sel.indexOfFirst { (pd.epochMillis[it] ?: 0L) > now }
+        return sel.map { it.titleFa to (pd.epochMillis[it]?.takeIf { t -> t != Long.MIN_VALUE }?.let { t -> FT.hm(t, z) } ?: "—") } to sel.indexOfFirst { (pd.epochMillis[it] ?: 0L) > now }
     }
     /** Real values of today for the standard-notification preview. */
     fun previewStd(kv: KV): NotifStd.Data {
@@ -283,9 +284,10 @@ object Notif6Page : FPage() {
             V6Events.forJdn(kv, jdn).take(2).map { it.title })
     }
     fun prayerCols6(kv: KV): Pair<List<Triple<String, String, Long>>, Int> {
+        if (!PlaceStore.has) return emptyList<Triple<String, String, Long>>() to -1   // v13.1.5: no city → no prayer times
         val c = PlaceStore.current; val z = FT.zone(); val pd = PrayerCalc.compute(FT.todayJdn(), c.lat, c.lon, c.elev, z, PrayerPrefs.settings(kv))
         val sel = listOf(PrayerTime.FAJR, PrayerTime.SUNRISE, PrayerTime.DHUHR, PrayerTime.MAGHRIB, PrayerTime.ISHA, PrayerTime.MIDNIGHT); val now = Feat.now
-        return sel.map { Triple(NotifV8.SHORT[it.name] ?: it.titleFa, pd.epochMillis[it]?.let { t -> FT.hm(t, z) } ?: "—", pd.epochMillis[it] ?: 0L) } to sel.indexOfFirst { (pd.epochMillis[it] ?: 0L) > now }
+        return sel.map { Triple(NotifV8.SHORT[it.name] ?: it.titleFa, pd.epochMillis[it]?.takeIf { t -> t != Long.MIN_VALUE }?.let { t -> FT.hm(t, z) } ?: "—", pd.epochMillis[it] ?: 0L) } to sel.indexOfFirst { (pd.epochMillis[it] ?: 0L) > now }
     }
     /** v12.0.11: today's real model for the live preview (same Notif13.build the phone posts). */
     fun model13(kv: KV): Notif13.Model {
@@ -399,7 +401,7 @@ object PrayerSetPage : FPage() {
         out += FW.card(FW.title("عرض‌های بالا"), ch("prayer.highlat", PrayerPrefs.HIGHLAT), FW.title("امساک پیش از اذان صبح"),
             Slider(kv.int("prayer.imsak", 10).toFloat(), 0f, 20f, 1f, format = { Fa.d(it.toInt()) + " دقیقه" }) { kv.put("prayer.imsak", it.toInt()); app.applyPrefs() })
         val c = PlaceStore.current
-        if (lat.isEmpty()) { lat = FT.num(c.lat, 4).replace('٫', '.'); lon = FT.num(c.lon, 4).replace('٫', '.') }
+        if (lat.isEmpty() && PlaceStore.has) { lat = FT.num(c.lat, 4).replace('٫', '.'); lon = FT.num(c.lon, 4).replace('٫', '.') }
         out += FW.card(FW.title("مختصات دستی", "برای جایی که در فهرست نیست"), Row(listOf(numField(app, "عرض جغرافیایی", lat) { lat = it }, numField(app, "طول جغرافیایی", lon) { lon = it }), gap = 8f),
             Button("ثبت این مختصات به‌عنوان مکان", "pin") { val la = FInput.parse(lat); val lo = FInput.parse(lon)
                 if (la == null || lo == null || abs(la) > 90 || abs(lo) > 180) { app.toast("مختصات نامعتبر است"); return@Button }

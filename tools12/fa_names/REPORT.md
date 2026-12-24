@@ -125,7 +125,7 @@ Map checks:
 
 ## 5. How to apply (after nojum-1212's build has finished)
 ```
-cd /workspace/work/nj/tools12/fa_names
+cd tools12/fa_names   # from the repo root
 ./run_all.sh          # optional: regenerate everything from raw data (~3 min); outputs already in out/
 ./test_kt.sh          # must print ALL PASS
 ./install.sh          # copies out/ir.bin, out/world.bin, out/ir_admgeo.tsv -> assets/places/ ;

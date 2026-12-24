@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
+import os as _os; NJ_ROOT = _os.environ.get('NJ_ROOT') or _os.path.abspath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '../..'))
 """#103 gate (source half): every notification builder in app/ renders its text through NFont (bitmap text in the selected
 font + digit setting), no system-drawn `when`, no IMPORTANCE_MIN alert channel (One UI minimises those to a system-font line).
 Usage: notif_font_static.py [src_root]"""
 import re, sys, os
-S = sys.argv[1] if len(sys.argv) > 1 else '/workspace/work/nj/src/main/java/ir/nojum/calendar'
+S = sys.argv[1] if len(sys.argv) > 1 else NJ_ROOT + '/src/main/java/ir/nojum/calendar'
 A = os.path.join(S, 'app'); fails = []
 # builder sites that are NOT user-visible text paths, with the reason (kept explicit so a new one cannot slip in)
 EXEMPT = {('Notify.kt', 'showToday'): 'legacy fallback (incl. its opt-in n8 chronometer header), runs only if the Notif13 engine throws (Notif13A.post is wrapped in NFont.scope)',
