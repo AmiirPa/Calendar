@@ -43,5 +43,13 @@ sys.exit(1 if bad else 0)
 PY
 CP=$J/core.jar:$J/astro.jar:$J/cal.jar:$J/places.jar:$J/ikh.jar:$J/conv.jar:$J/data.jar:$J/gl.jar:$J/ui.jar:$J/feat.jar:$J/feat9.jar
 "$T/kotlinc/kotlinc/bin/kotlinc" -jvm-target 17 -nowarn -cp "$CP" -d "$O" "$N/test/F/AwtG2.kt" "$N/test/v12/SqlJvm.kt" "$N/test/v13/NoCityTest.kt" 2>&1 | grep -E "error" -A2
-NJ_ROOT=$N java -Djava.awt.headless=true -cp "$O:$CP:$STD:$T/sqlite-jdbc.jar" ir.nojum.calendar.test.v13.NoCityTest || { echo "nocity gate: FAIL"; exit 1; }
+# the parts run in separate JVMs (the page sweep in chunks of $CHUNK) so each fits a short time limit; PART=base|pages|city runs one
+run() { NJ_ROOT=$N java -Djava.awt.headless=true "$@" -cp "$O:$CP:$STD:$T/sqlite-jdbc.jar" ir.nojum.calendar.test.v13.NoCityTest || { echo "nocity gate: FAIL ($*)"; exit 1; }; }
+CHUNK=${CHUNK:-40}; NP=${NPAGES:-400}
+[ -z "$PART" -o "$PART" = base ] && run -Dpart=base
+if [ -z "$PART" -o "$PART" = pages ]; then
+  for ((i=${FROM:-0}; i<${TO:-$NP}; i+=CHUNK)); do out=$(run -Dpart=pages -Dfrom=$i -Dto=$((i+CHUNK))) || { echo "$out"; exit 1; }; echo "$out" | grep -vE '^ok '
+    echo "$out" | grep -qE "pages $i\.\.([0-9]+) of \1\b" && break; done
+fi
+[ -z "$PART" -o "$PART" = city ] && run -Dpart=city
 echo "nocity gate: PASS"

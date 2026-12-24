@@ -27,6 +27,8 @@ object NoCityTest {
     @JvmStatic fun main(a: Array<String>) {
         Real.install(); Real.warmUp()
         try { ir.nojum.calendar.places.Sql12.backend = ir.nojum.calendar.test.v12.SqlJvm() } catch (_: Throwable) {}
+        val part = System.getProperty("part") ?: "all"   // all | base | pages | city — the gate runs the parts in separate JVMs
+        fun on(p: String) = part == "all" || part == p
         val clock = System.getProperty("now")?.toLong() ?: 1795069800000L   // 2026-11-19 (a fixed day; not a place)
 
         // ---- 1. fresh install
@@ -59,6 +61,7 @@ object NoCityTest {
         fun texts(): List<String> { val gg = AwtG2(img, sc); Measure.g = gg; AwtG2.Check.reset(); AwtG2.Check.on = true; app.draw(gg); AwtG2.Check.on = false; gg.g2.dispose(); return AwtG2.Check.texts.map { it.s } }
         run { val gg = AwtG2(img, sc); Measure.g = gg; app.layout(412f, pxH / sc, 30f, 18f); gg.g2.dispose() }
         frame(400)
+        if (on("base")) {
         // the whole home, scrolled through
         val home = ArrayList<String>()
         for (k in 0 until 6) { home += texts(); app.touch(TouchEvent(Ev.DOWN, 200f, 700f, Ui.now)); var y = 700f
@@ -77,12 +80,16 @@ object NoCityTest {
             for (i in 1..12) { frame(16); y -= 50f; app.touch(TouchEvent(Ev.MOVE, 200f, y, Ui.now)) }; Ui.now += 400; app.touch(TouchEvent(Ev.UP, 200f, y, Ui.now)); frame(600) }
         check(simple.any { it.contains(NoCity.TITLE) } && simple.none { TIME.containsMatchIn(it) }, "simple mode home: no adhan time, «${NoCity.TITLE}»")
         kv.put("ui.simple", false); Simple.on = false; app.restyle(); frame(300)
+        }
 
         // ---- 4. every feature page (no crash; location pages show the empty state)
-        val ids = (FeatureIndex.all.map { it.id } + ir.nojum.calendar.gfx.ui.feat9.Index9.all.map { it.id }).distinct()
+        if (on("pages")) {
+        val all = (FeatureIndex.all.map { it.id } + ir.nojum.calendar.gfx.ui.feat9.Index9.all.map { it.id }).distinct()
+        val from = (System.getProperty("from")?.toInt() ?: 0).coerceIn(0, all.size); val to = (System.getProperty("to")?.toInt() ?: all.size).coerceIn(from, all.size)
+        val ids = all.subList(from, to); println("     pages $from..$to of ${all.size}")
         var crashes = 0; val gated = ArrayList<String>(); val noTitle = ArrayList<String>()
         for (id in ids) {
-            try { app.openFeature(id); frame(120); val tx = texts()
+            try { app.openFeature(id); frame(700); val tx = texts()   // the page fully open (mid-slide the home under it is still drawn)
                 if (tx.any { it.contains(NoCity.TITLE) }) gated += id
                 else if (id in NoCity.PAGES) noTitle += id
                 if (app.currentFeature == id) app.back(); frame(80); while (app.currentFeature != null) { app.back(); frame(40) }
@@ -91,11 +98,13 @@ object NoCityTest {
         check(crashes == 0, "all ${ids.size} feature pages open with no city ($crashes crash)")
         check(noTitle.isEmpty(), "location pages show «${NoCity.TITLE}» (missing: $noTitle)")
         println("     pages in the empty state while no city is chosen (${gated.size}): ${gated.sorted().joinToString(" ")}")
+        }
 
-        // widgets: every v9 kind, the classic painters, simple widgets, clock-widget prayer style
         fun paint(w: Float, h: Float, f: (G2) -> Unit): List<String> { val k = 2.5f
             val im = BufferedImage((w * k).toInt(), (h * k).toInt(), BufferedImage.TYPE_INT_ARGB); val gg = AwtG2(im, k); Measure.g = gg
             AwtG2.Check.reset(); AwtG2.Check.on = true; try { f(gg) } finally { AwtG2.Check.on = false; gg.g2.dispose() }; return AwtG2.Check.texts.map { it.s } }
+        if (on("base")) {
+        // widgets: every v9 kind, the classic painters, simple widgets, clock-widget prayer style
         val wt = HashMap<String, List<String>>()
         for (k in WidgetsV9.KINDS) wt["v9:" + k.id] = paint(k.w.toFloat(), k.h.toFloat()) { g -> WStyle.themed(s) { WidgetsV9.paint(k.id, g, k.w.toFloat(), k.h.toFloat(), s, t) } }
         wt["w5:prayer"] = paint(320f, 110f) { g -> WStyle.themed(s) { WArt5.prayer(g, 320f, 110f, s) } }
@@ -116,7 +125,9 @@ object NoCityTest {
         for (ty in listOf("adhan", "preadhan", "hour")) { val m = NotifTypes.sample(s, ty, clock)
             check((m.title + m.body).let { !TIME.containsMatchIn(it) && it.contains(NoCity.TITLE) }, "notification sample $ty: no time, «${NoCity.TITLE}»") }
 
+        }
         // ---- 5. choose a city → everything works
+        if (on("city")) {
         val city = ir.nojum.calendar.places.PlaceDb.search("تبریز", 5).firstOrNull()
         check(city != null, "place search finds a city to choose")
         if (city != null) {
@@ -139,6 +150,7 @@ object NoCityTest {
             check(wp.any { it.contains(city.displayName) }, "after choosing: classic prayer widget names the city")
             val ad = NotifTypes.sample(s, "adhan", clock)
             check(TIME.containsMatchIn(ad.title + ad.body) && !(ad.title + ad.body).contains(NoCity.TITLE), "after choosing: adhan preview has the real time")
+        }
         }
         println(if (fail == 0) "NOCITY GATE PASS" else "NOCITY GATE FAIL ($fail)"); if (fail != 0) System.exit(1)
     }

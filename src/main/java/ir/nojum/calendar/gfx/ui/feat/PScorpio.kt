@@ -46,7 +46,7 @@ object ScorpioPage : FPage() {
         if (view != 1) out += calendarStrip(list)
         val z = FT.zone()
         val upcoming = list.filter { it.endMs > now }
-        if (view != 2) out += FW.card(FW.title("بازه‌های پیش‌رو", "به وقت ${PlaceStore.current.name} · ${Fa.d(upcoming.size)} بار در ۱۲ ماه"),
+        if (view != 2) out += FW.card(FW.title("بازه‌های پیش‌رو", "به وقت ${PlaceStore.zoneLabel} · ${Fa.d(upcoming.size)} بار در ۱۲ ماه"),
             RowList(upcoming.map { iv ->
                 val sj = FT.jdnOf(iv.startMs, z); val ej = FT.jdnOf(iv.endMs, z)
                 RowList.Row4("از ${FT.jLong(sj).substringBeforeLast(' ')} · ${FT.hm(iv.startMs, z)}", "تا ${FT.jLong(ej).substringBeforeLast(' ')} · ${FT.hm(iv.endMs, z)}",

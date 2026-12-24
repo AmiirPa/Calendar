@@ -27,6 +27,10 @@ object PlaceStore {
     var current: Cur
         get() { val r = sync(); if (r.lat.isNaN()) ir.nojum.calendar.gfx.ui.NoCity.touched = true; return r }
         private set(v) { cur0 = v }
+    /** The place without marking the page as location-based: for the time zone (device zone while no city) or a country hint. */
+    val peek: Cur get() = sync()
+    /** «به وقت …» label: the city, or «ساعت گوشی» (the device zone) while none is chosen. */
+    val zoneLabel: String get() = if (has) peek.name else "ساعت گوشی"
     private val listeners = ArrayList<(Cur) -> Unit>()
     private var settings: Settings? = null
     private var inited = false
