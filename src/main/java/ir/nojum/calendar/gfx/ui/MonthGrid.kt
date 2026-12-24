@@ -78,7 +78,7 @@ class MonthPager(private val yGet: () -> Int, private val mGet: () -> Int, priva
  * and a second line with the month span in the other two calendars; weekend columns carry a faint band; a tap on a day calls
  * [onDay]. Everything drawn per frame comes from a per-month model (strings, flags, dots, shapes) — no per-frame string building.
  */
-class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Float, val pager: MonthPager = MonthPager.cal,
+class MonthGrid(val app: NojumApp, val today: Int, top0: Float, rowH0: Float, val pager: MonthPager = MonthPager.cal,
                 private val c: Int = CleanHome.cal.coerceIn(0, 2), val onDay: (Int) -> Unit) : Node() {
     private val s = app.s
     private val ym0 = IntArray(2); private val ymN = IntArray(2)
@@ -87,7 +87,7 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
     private class MonthModel(val c: Int, val y: Int, val m: Int, val ws: Int, val gen: Int, val wk: Int, val persian: Boolean,
                              val start: Int, val len: Int, val lead: Int, val rows: Int, val types: Array<IntArray>, val offHol: BooleanArray,
                              val wkDay: BooleanArray, val num: Array<String>, val secShort: Array<String>, val secFull: Array<String?>, val secMon: Array<String?>,
-                             val titleFull: String, val titleMonth: String, val span: String) { var ph: Map<Int, Int>? = null }
+                             val titleFull: String, val titleMonth: String, val spans: List<Pair<Int, String>>) { var ph: Map<Int, Int>? = null }
 
     companion object {
         private val phaseCache = java.util.concurrent.ConcurrentHashMap<String, Map<Int, Int>>()
@@ -113,16 +113,36 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
             val sd = Tri.ymd(s, sec, jdn); secShort[i] = Fa.d(sd[2])
             if (sd[2] == 1 || i == 0) { secFull[i] = "${Fa.d(sd[2])} ${Tri.monthName(sec, sd[1])}"; if (sd[2] == 1) secMon[i] = Tri.monthName(sec, sd[1]) } }
         // header span: the month range of the other two calendars («رجب – شعبان ۱۴۴۸ · دسامبر ۲۰۲۶ – ژانویه ۲۰۲۷»)
+        // responsive pass (owner): one chip per calendar, a spaced en dash (thin spaces) between the month names
+        val D = "\u2009–\u2009"
         fun span(k: Int): String { val a = Tri.ymd(s, k, start); val b = Tri.ymd(s, k, start + len - 1)
             return when { a[0] == b[0] && a[1] == b[1] -> "${Tri.monthName(k, a[1])} ${Fa.d(a[0])}"
-                a[0] == b[0] -> "${Tri.monthName(k, a[1])} – ${Tri.monthName(k, b[1])} ${Fa.d(a[0])}"
-                else -> "${Tri.monthName(k, a[1])} ${Fa.d(a[0])} – ${Tri.monthName(k, b[1])} ${Fa.d(b[0])}" } }
+                a[0] == b[0] -> "${Tri.monthName(k, a[1])}$D${Tri.monthName(k, b[1])} ${Fa.d(a[0])}"
+                else -> "${Tri.monthName(k, a[1])} ${Fa.d(a[0])}$D${Tri.monthName(k, b[1])} ${Fa.d(b[0])}" } }
         val others = (0..2).filter { it != c }
         val md = MonthModel(c, y, mo, ws, gen, wk, p, start, len, lead, rows, types, offHol, wkDay, Array(len) { Fa.d(it + 1) }, secShort, secFull, secMon,
-            "${Tri.monthName(c, mo)} ${Fa.d(y)}", Tri.monthName(c, mo), others.joinToString(" · ") { span(it) })
+            "${Tri.monthName(c, mo)} ${Fa.d(y)}", Tri.monthName(c, mo), others.map { it to span(it) })
         models += md; return md
     }
-    override fun measure(width: Float): Float { w = width; pager.month(0, ym0); h = top + model(ym0[0], ym0[1]).rows * rowH + 8f; return h }
+    /** Responsive header and rows: [top] / [rowH] follow the type and spacing scale ([Rs]); rows never below a 48 dp touch target. */
+    private val rowH0 = rowH0; var top = top0; private set; var rowH = rowH0; private set
+    // month-span chips (one row, side by side; never wrapped): y, height, padding, text scale, natural width, horizontal scroll
+    private var chipY = 56f; private var chipH = 24f; private var chipPad = 10f; private var chipK = 1f; private var chipGap = 8f
+    private var chipsW = 0f; private var chipScroll = 0f; private var chipMax = 0f
+    private fun chipFs() = M3.T.LABEL_M * chipK
+    private fun chipW(e: G2, t: String) = e.textWidth(t, chipFs(), 0) + 2 * chipPad + 12f
+    private fun layoutChips(md: MonthModel) {
+        val g = Measure.g; val avail = w - 6f; chipK = 1f; chipPad = 10f; chipGap = 8f
+        fun total() = if (g == null) 0f else md.spans.sumOf { chipW(g, it.second).toDouble() }.toFloat() + chipGap * (md.spans.size - 1)
+        if (total() > avail) { chipPad = 6f; chipGap = 6f }
+        while (total() > avail && chipK > .86f) chipK -= .02f
+        chipsW = total(); chipMax = max(0f, chipsW - avail); chipScroll = chipScroll.coerceIn(0f, chipMax)
+        chipH = max(22f, Theme.ts(chipFs()) * 1.45f + 6f)
+    }
+    override fun measure(width: Float): Float { w = width; pager.month(0, ym0); val md = model(ym0[0], ym0[1])
+        rowH = Rs.touch(rowH0 * Rs.spaceK); layoutChips(md)
+        top = chipY + chipH + 8f + Theme.ts(M3.T.LABEL_L) * 1.4f + 6f
+        h = top + md.rows * rowH + 8f; return h }
 
     /** review 2-L3: Moon quarters are computed on a worker (not inside draw), keyed by zone + month; null while pending. */
     private fun phases(start: Int, len: Int): Map<Int, Int>? {
@@ -140,8 +160,8 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
     }
 
     // cell geometry (scaled with the row height so the compact Home card keeps the same proportions)
-    private val numY get() = rowH * .34f
-    private val shR0 get() = rowH * .31f
+    private val numY get() = rowH * .38f
+    private val shR0 get() = rowH * .36f
     // origin-centred shapes, built once per radius (the backend keeps the native path)
     private var pathR = -1f; private var todayPath: Path2? = null; private var holPath: Path2? = null
     private fun paths(r: Float) { if (r != pathR) { pathR = r; todayPath = Shapes.path("circle", 0f, 0f, r * .9f);   /* a plain disc covers more than the old scalloped shape → 10 % smaller so the secondary date under it stays clear */ holPath = Shapes.path("circle", 0f, 0f, r) } }
@@ -170,10 +190,17 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
             // review 2-L10: outer ‹ = next, inner › = previous (soft tonal discs)
             e.circle(tw + 26f, 28f, 20f, m.surfaceContainerHigh); Icons.draw(e, "chevron", tw + 26f, 28f, 22f, m.onSurface)
             e.circle(tw + 70f, 28f, 20f, m.surfaceContainerHigh); e.save(); e.translate(tw + 70f, 28f); e.rotate(180f); Icons.draw(e, "chevron", 0f, 0f, 22f, m.onSurface); e.restore()
-            e.textFit(md.span, w - 6f, 66f, w - 12f, M3.T.LABEL_M, m.onSurfaceVariant, 1, 0, .8f)
+            // month span of the other two calendars: two small tonal chips on ONE row (a tinted dot marks the calendar)
+            e.save(); e.clipRect(0f, chipY - 1f, w, chipH + 2f); var cxr = w - 3f + chipScroll
+            for ((k, t) in md.spans) { val cwp = chipW(e, t); val x0 = cxr - cwp
+                e.rrect(x0, chipY, cwp, chipH, chipH / 2, m.surfaceContainerHigh)
+                e.circle(cxr - chipPad - 3f, chipY + chipH / 2, 3f, Holi.dot(if (k == 1) 2 else if (k == 2) 3 else 1))
+                e.text(t, cxr - chipPad - 12f, chipY + chipH / 2, chipFs(), m.onSurfaceVariant, 1, 0)
+                cxr = x0 - chipGap }
+            e.restore()
             val cw = w / 7f; val ws = md.ws
             for (k in 0 until 7) { val wd = (ws + k) % 7; val x = w - (k + 1) * cw; val we = Tri.weekendCol(c, wd)
-                e.text(WD1[wd], x + cw / 2, top - 14f, M3.T.LABEL_L, if (we) Holi.weekend() else m.onSurfaceVariant, 0, 3) }
+                e.text(WD1[wd], x + cw / 2, top - 6f - Theme.ts(M3.T.LABEL_L) * .7f, M3.T.LABEL_L, if (we) Holi.weekend() else m.onSurfaceVariant, 0, 3) }
             // review 2-L1: while paging, clip to the taller of the two months so a 6th row does not pop in at the end
             val nb = if (off > 0f) 1 else -1
             val nm = if (off != 0f) pg.month(nb, ymN).let { model(it[0], it[1]) } else null
@@ -206,7 +233,7 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
             e.circle(sx, sy, shR * .9f, m.surfaceContainerHigh)
             if (k < .999f || abs(pg.selK.vel) > .01f) Ui.frame()
         }
-        val labY = rowH * .39f; val dotY = rowH * .57f; val dotR = 2.2f; val dotGap = 6.5f
+        val dotY = rowH * .40f; val dotR = 2.2f; val dotGap = 6.5f
         for (i in 0 until len) {
             val jdn = start + i; val cx = cx(md, i, cw); val cy = cy(md, i)
             val isT = jdn == today; val isS = main && jdn == sel
@@ -214,14 +241,13 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
             if (isT) { e.save(); e.translate(cx, cy); e.fillPath(todayPath!!, m.primaryContainer); e.restore() }   // today: a soft accent circle
             else if (offHol && tint && !isS) { e.save(); e.translate(cx, cy); e.fillPath(holPath!!, C.a(hc, tintA)); e.restore() }
             val nc = if (isT) m.onPrimaryContainer else if (isS) m.onSurface else if (offHol) (if (tint) hcOnTint else hc) else if (wk) Holi.weekend() else m.onSurface
-            e.text(md.num[i], cx, cy, M3.T.TITLE_M + 1f, nc, 0, if (offHol || isT) 1 else 3)
-            // review 2-M2: the secondary date never spills into the neighbours — «۱ ماه», else the month name, else the numeral
-            val maxW = cw - 4f; val k74 = M3.T.LABEL_S * .74f
-            val full = md.secFull[i]; val mon = md.secMon[i]
-            val sl = when { full == null -> md.secShort[i]; e.textWidth(full, k74, 0) <= maxW -> full; mon != null && e.textWidth(mon, k74, 0) <= maxW -> mon; else -> md.secShort[i] }
-            // review 2-L11: small text keeps its full (AA-checked) colour — no alpha on the holiday label
-            e.textFit(sl, cx, cy + labY, maxW, M3.T.LABEL_S, if (offHol) hc else if (wk) Holi.weekend() else Theme.TEXT3, 0, if (full != null) 3 else 0)
-            // occasion dots by type (≤ 3, centred under the secondary date)
+            // responsive pass (owner): no stacking — the day number and the small secondary date share ONE row
+            // (number at the start side, the secondary numeral at the opposite corner; its month's first day in the accent)
+            val nfs = M3.T.TITLE_M + 1f; val sfs = M3.T.LABEL_S * .92f
+            e.text(md.num[i], cx + cw * .13f, cy, nfs, nc, 0, if (offHol || isT) 1 else 3)
+            val sc = if (isT) m.onPrimaryContainer else if (offHol) hc else if (wk) Holi.weekend() else if (md.secMon[i] != null) m.primary else Theme.TEXT3
+            e.textFit(md.secShort[i], cx - cw * .24f, cy + (Theme.ts(nfs) - Theme.ts(sfs)) * .28f, cw * .3f, sfs, sc, 0, if (md.secMon[i] != null) 3 else 0)
+            // occasion dots by type (≤ 3, centred under the cell; category colours as the occasion tags)
             val types = md.types[i]; val dx0 = cx + (types.size - 1) * dotGap / 2
             for (k in types.indices) e.circle(dx0 - k * dotGap, cy + dotY, dotR, Holi.dot(types[k]))
             if (ph != null) ph[jdn]?.let { q -> PhaseIcon.draw(e, cx + cw * .36f, cy - rowH * .23f, 4.5f, q, m.onSurfaceVariant) }
@@ -243,6 +269,7 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
     // ---- gestures: tap (cells / header) and the direction-locked horizontal pager
     private var dx0 = 0f; private var dy0 = 0f; private var paging = false; private var decided = false; private var lastX = 0f; private var lastT = 0L; private var vx = 0f
     private var off0 = 0f; private var moved = false; private var wasMoving = false
+    private var chipDrag = false; private var chipS0 = 0f
     override fun intercept(e: TouchEvent): Boolean = false
     override fun onTouch(e: TouchEvent): Boolean {
         val pg = pager
@@ -254,11 +281,16 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
                 val dx = e.x - dx0; val dy = e.y - dy0
                 if (abs(dx) > 8f || abs(dy) > 8f) moved = true
                 // review 2-M5: direction is decided from where the finger went DOWN (dy0), and a moved finger is never a header tap
+                // a chip row wider than the card (320 dp × font 1.3) scrolls sideways under the finger (never wraps)
+                if (chipDrag || (!decided && moved && chipMax > 0f && dy0 in chipY..(chipY + chipH) && abs(dx) > abs(dy))) {
+                    if (!chipDrag) { chipDrag = true; decided = true; chipS0 = chipScroll; Ui.holdScroll = true }
+                    chipScroll = (chipS0 + dx).coerceIn(0f, chipMax); Ui.frame(); return true }
                 if (!decided && dy0 > top - 30f && moved) { decided = true; paging = abs(dx) > abs(dy) || off0 != 0f; pg.held = false; if (paging) { Ui.holdScroll = true; pg.dragAny = true } else return false }
                 if (paging) { val dt = max(1L, e.time - lastT); vx = .7f * vx + .3f * ((e.x - lastX) / dt * 1000f); lastX = e.x; lastT = e.time; pg.off = off0 + dx; Ui.frame() }
                 else if (decided) return false
             }
             Ev.UP, Ev.CANCEL -> { pg.held = false
+                if (chipDrag) { chipDrag = false; decided = false; Ui.holdScroll = false; return true }
                 if (paging) { Ui.holdScroll = false; paging = false; pg.dragAny = false
                     // review 2-L2: a clear fling decides first (a quick flick back cancels the page turn)
                     val off = pg.off
