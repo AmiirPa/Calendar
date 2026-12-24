@@ -228,7 +228,7 @@ class SelChips(var items: List<String>, var sel: Int, val color: Int = Theme.acc
  * under the title (row grows). Subtitles wrap rather than truncate. Row heights are measured per row.
  */
 class RowList(val rows: List<Row4>, val rowH: Float = 58f, val oneLine: Boolean = false, val onTap: ((Int) -> Unit)? = null) : Node() {
-    class Row4(val title: String, val sub: String? = null, val value: String? = null, val color: Int = Theme.accent, val valueColor: Int = Theme.TEXT2, val strong: Boolean = false)
+    class Row4(val title: String, val sub: String? = null, val value: String? = null, val color: Int = Theme.accent, val valueColor: Int = Theme.TEXT2, val strong: Boolean = false, val tag: Pair<String, Double>? = null)
     private class L(var y: Float = 0f, var h: Float = 0f, var stacked: Boolean = false, var tLines: List<String> = emptyList(), var sLines: List<String> = emptyList(), var vW: Float = 0f, var tSize: Float = 14f)
     /**
      * v11 one-line titles: the title never wraps. If it does not fit next to the value column, the clause after the
@@ -293,7 +293,8 @@ class RowList(val rows: List<Row4>, val rowH: Float = 58f, val oneLine: Boolean 
             val tW = g?.textWidth(r.title, 14f, 1) ?: r.title.length * 7f
             l.vW = if (r.value != null) (g?.textWidth(r.value, 12.5f, 1) ?: r.value.length * 7f) + 14f else 0f
             l.stacked = r.value != null && tW + l.vW > avail
-            l.tLines = if (l.stacked || r.value == null) wrapW(g, r.title, 14f, 1, avail) else listOf(r.title)
+            val tgW = r.tag?.let { t -> g?.let { OccTag.w(it, t.first) + 8f } } ?: 0f   // category tag on the title's row
+            l.tLines = if (l.stacked || r.value == null) wrapW(g, r.title, 14f, 1, avail - tgW) else listOf(r.title)
             l.sLines = r.sub?.let { wrapW(g, it, 12f, 0, avail - (if (l.stacked) 0f else l.vW)) } ?: emptyList()
             val content = l.tLines.size * 21f + l.sLines.size * 18f + (if (l.stacked) 30f else 0f)
             l.h = maxOf(rowH, content + 20f); l.y = y; y += l.h; ls += l
@@ -309,7 +310,8 @@ class RowList(val rows: List<Row4>, val rowH: Float = 58f, val oneLine: Boolean 
             val content = l.tLines.size * 21f + l.sLines.size * 18f + (if (l.stacked) 30f else 0f)
             var cy = y + (rh - content) / 2 + 10.5f
             g.circle(w - 12f, cy, 4f, r.color)
-            for (t in l.tLines) { g.text(rtl(t), w - 26f, cy, l.tSize, Theme.TEXT, 1, 1); cy += 21f }
+            for ((ti, t) in l.tLines.withIndex()) { g.text(rtl(t), w - 26f, cy, l.tSize, Theme.TEXT, 1, 1)
+                if (ti == 0) r.tag?.let { OccTag.draw(g, w - 26f - g.textWidth(rtl(t), l.tSize, 1) - 8f, cy, it) }; cy += 21f }
             cy -= 1.5f
             for (t in l.sLines) { g.text(rtl(t), w - 26f, cy, 12f, Theme.TEXT3, 1, 0); cy += 18f }
             if (r.value != null && oneLine) {

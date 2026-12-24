@@ -152,6 +152,9 @@ object Shots {
                     fun runSet(tag: String) { for (light in listOf(true, false)) { val m = M3.scheme(light)
                         for ((nm, r, need) in M3.contrastPairs(m)) { n++; if (r < need) { fails++; println("contrast FAIL $tag ${if (light) "light" else "dark"} $nm ${"%.2f".format(r)} < $need") } } } }
                     app.restyle(); runSet("minimal")
+                    // occasion category tags (OccTag): tag ink on its container ≥ 4.5, light and dark
+                    for (light in listOf(true, false)) { kv.put("ui.mode", if (light) 1 else 2); app.restyle()
+                        for ((nm, r) in OccTag.contrastPairs()) { n++; if (r < 4.5) { fails++; println("contrast FAIL tag ${if (light) "light" else "dark"} $nm ${"%.2f".format(r)} < 4.5") } } }
                     for (sc in 0..3) { val pp = WidgetsV9.pal(sc); val bg = if (pp.transparent) 0xFF505050.toInt() else pp.bg
                         fun chk(nm: String, fg: Int, b: Int, need: Double) { n++; val r = C.contrast(fg, b); if (r < need) { fails++; println("contrast FAIL widget scheme $sc $nm ${"%.2f".format(r)} < $need") } }
                         chk("text/bg", pp.text, bg, 4.5); chk("text2/bg", pp.text2, bg, 4.5); chk("onAccent/accent", pp.onAccent, pp.accent, 4.5); chk("text/chip", pp.text, C.mix(bg, pp.chip or 0xFF000000.toInt(), (pp.chip ushr 24) / 255f), 4.5) }

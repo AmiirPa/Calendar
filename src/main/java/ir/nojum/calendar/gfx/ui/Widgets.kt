@@ -1129,15 +1129,19 @@ class ListItem(var title: String, var subtitle: String? = null, var icon: String
         // responsive pass (owner: no top / bottom stacking where one row works): title and supporting text share one row when
         // both fit; otherwise they wrap as before
         val g = Measure.g; val sub = subtitle
-        one = sub != null && g != null && g.textWidth(title, 15f, 3) + 12f + g.textWidth(sub, 12.5f, 0) <= avail
-        tLines = wrap(title, 15f, 3, avail); sLines = if (one) emptyList() else sub?.let { wrap(it, 12.5f, 0, avail) } ?: emptyList()
+        tagW = tag?.let { t -> g?.let { OccTag.w(it, t.first) + 8f } } ?: 0f
+        one = sub != null && g != null && g.textWidth(title, 15f, 3) + tagW + 12f + g.textWidth(sub, 12.5f, 0) <= avail
+        tLines = wrap(title, 15f, 3, avail - tagW); sLines = if (one) emptyList() else sub?.let { wrap(it, 12.5f, 0, avail) } ?: emptyList()
         val textH = tLines.size * tlh() + sLines.size * slh()
         h = maxOf(Rs.touch(Rs.sp(if (subtitle != null && !one) 64f else 54f)), textH + Rs.sp(18f))
         trailing?.let { it.x = 4f; it.y = (h - it.h) / 2 }
         return h
     }
     private var one = false
-    private fun tlh() = Theme.ts(15f) * 1.36f
+    /** Occasion category tag on the title's row ([OccTag]); null = none. */
+    var tag: Pair<String, Double>? = null
+    private var tagW = 0f
+    private fun tlh() = maxOf(Theme.ts(15f) * 1.36f, if (tag != null) OccTag.h() + 2f else 0f)
     private fun slh() = Theme.ts(12.5f) * 1.38f
     private fun iconW() = 22f + Rs.icon(22f)
     private val ps = M3.Motion.fastSpatial(0f)
@@ -1159,9 +1163,11 @@ class ListItem(var title: String, var subtitle: String? = null, var icon: String
         val total = tl.size * tlh() + sl.size * slh()
         var y = h / 2 - total / 2 + tlh() / 2
         g.exact { e ->
-            if (one) { e.text(title, tx, h / 2, 15f, m.onSurface, 1, 3)
-                e.text(subtitle!!, tx - e.textWidth(title, 15f, 3) - 12f, h / 2 + 1f, 12.5f, m.onSurfaceVariant, 1, 0) }
-            else { for (l in tl) { e.text(l, tx, y, 15f, m.onSurface, 1, 3); y += tlh() }
+            if (one) { e.text(title, tx, h / 2, 15f, m.onSurface, 1, 3); val tw = e.textWidth(title, 15f, 3)
+                tag?.let { OccTag.draw(e, tx - tw - 8f, h / 2, it) }
+                e.text(subtitle!!, tx - tw - tagW - 12f, h / 2 + 1f, 12.5f, m.onSurfaceVariant, 1, 0) }
+            else { for ((li, l) in tl.withIndex()) { e.text(l, tx, y, 15f, m.onSurface, 1, 3)
+                    if (li == 0) tag?.let { OccTag.draw(e, tx - e.textWidth(l, 15f, 3) - 8f, y, it) }; y += tlh() }
                 y += (slh() - tlh()) / 2 - 1f
                 for (l in sl) { e.text(l, tx, y, 12.5f, m.onSurfaceVariant, 1, 0); y += slh() } }
             var lx = 6f

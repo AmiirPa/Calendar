@@ -47,7 +47,7 @@ object Cal13 {
             g.exact { e -> e.textFit((if (j == today) "مناسبت‌های امروز" else "مناسبت‌های ${Fa.weekdays[CalMath.weekdaySat0(j)]}"), w, 16f, w - 8f, M3.T.TITLE_M, m.onSurface, 1, 2)
                 e.textFit(listOf(0, 1, 2).joinToString(" · ") { Tri.fmt(s, it, j) }, w, 40f, w - 8f, M3.T.LABEL_M, Theme.TEXT3, 1, 0) } }
         if (ev.isEmpty()) l += Label("مناسبتی در این روز ثبت نشده است.", 13f, Theme.TEXT3, 0, 1)
-        l.addAll(ExtraOccList.dayRows(app, ev, 6, { o -> ListItem(ir.nojum.calendar.gfx.data.Terms.plain(o.title), ExtraOccList.label(o), if (o.holiday) "star" else "book", Tri.kindColor(o), chevron = true) { ExtraOccList.open(app, o) } },
+        l.addAll(ExtraOccList.dayRows(app, ev, 6, { o -> ListItem(ir.nojum.calendar.gfx.data.Terms.plain(o.title), ExtraOccList.detail(o), if (o.holiday) "star" else "book", Tri.kindColor(o), chevron = true) { ExtraOccList.open(app, o) }.also { it.tag = OccTag.of(o) } },
             { n -> ListItem("${Fa.d(n)} مناسبت دیگر", "همه در جزئیات روز", "list", chevron = true) { openDay(app, j) } }))
         l += Button("جزئیات روز", "calendar", filled = false, fh = 48f) { openDay(app, j) }
         return cleanCard(Column(l, gap = 6f), 16f)
@@ -61,7 +61,7 @@ object Cal13 {
         if (Tri.holidayIn(0, j)) col.items += Label(if (Tri.eventsFor(0, j).any { it.holiday }) "تعطیل رسمی: " + Tri.eventsFor(0, j).filter { it.holiday }.joinToString("، ") { it.title } else "آخر هفته",
             M3.T.TITLE_S, Holi.holiday(), 1, 1, 1.5f)
         if (ev.isEmpty()) col.items += Label("مناسبتی در این روز ثبت نشده است.", M3.T.BODY_M, Theme.TEXT3, 0, 1)
-        col.items.addAll(ExtraOccList.dayRows(app, ev, 6, { o -> ListItem(ir.nojum.calendar.gfx.data.Terms.plain(o.title), ExtraOccList.label(o), if (o.holiday) "celebration" else "event", Holi.color(o), chevron = true) { ExtraOccList.open(app, o) } },
+        col.items.addAll(ExtraOccList.dayRows(app, ev, 6, { o -> ListItem(ir.nojum.calendar.gfx.data.Terms.plain(o.title), ExtraOccList.detail(o), if (o.holiday) "celebration" else "event", Holi.color(o), chevron = true) { ExtraOccList.open(app, o) }.also { it.tag = OccTag.of(o) } },
             { n -> Label("و ${Fa.d(n)} مناسبت دیگر در جزئیات کامل", M3.T.BODY_S, Theme.TEXT3, 0, 1) }))
         val d = Dialog("${Fa.weekdays[CalMath.weekdaySat0(j)]} ${Tri.fmt(s, CleanHome.cal, j)}", col, listOf("جزئیات کامل روز" to { openDay(app, j) }, "بستن" to {}))
         d.sheet = true; app.showDialog(d)

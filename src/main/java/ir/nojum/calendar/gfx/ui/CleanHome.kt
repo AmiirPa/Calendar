@@ -261,7 +261,7 @@ object CleanHome {
         items += SectionTitle("مناسبت‌ها")
         val rz = Tri.extraDay(jdn)
         if (ev.isEmpty() && rz.isEmpty()) items += Label("مناسبتی ثبت نشده است.", 12f, Theme.TEXT3, 0, 1)
-        else if (ev.isNotEmpty()) items += Chips(ev.map { it.title to Tri.kindColor(it) })
+        else if (ev.isNotEmpty()) for (o in ev) items += ListItem(ir.nojum.calendar.gfx.data.Terms.plain(o.title), ExtraOccList.detail(o), chevron = true) { ExtraOccList.open(app, o) }.also { it.tag = OccTag.of(o) }   // category tag on the title row
         if (rz.isNotEmpty()) items += ExtraOccList.of(app, rz, if (compact) 3 else 25)
         // v12.0.4: two views of the day — «کارت» (prayer tiles + summary rows) and «فهرست» (every value on its own labelled line)
         val dv = if (compact) 0 else s.kv.int("day.view", 0).coerceIn(0, 1)
