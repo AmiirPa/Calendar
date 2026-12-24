@@ -345,6 +345,44 @@ object Shots {
                     val unreachable = (t13.flatMap { listOf(it.id) + it.tabs } + tg.map { it.id }).distinct().filter { !app.hasFeature(it) }
                     sb.append("entry ids that do not open a page: ${unreachable.size} $unreachable\n")
                     File(out, "routes.txt").writeText(sb.toString()); println(sb.lines().filter { !it.startsWith("  ") }.joinToString("\n")) }
+                // responsive gate: every route (feature pages, Tools entries incl. merged tabs, main tabs) — open, page through ≤ 4
+                // screens, and report horizontal overflow: a node laid out past the window's left/right edge, a text outside the
+                // window or cut by its clip, and (touch) a tappable control smaller than 48 dp in its hit area. args: [from] [count]
+                "resp" -> { fstep = 150L; val W = app.w; val rep = StringBuilder(); var bad = 0; var routes = 0; var touchSmall = 0
+                    fun ids(cn: String): List<String> = try { val c = Class.forName(cn); val i = c.getField("INSTANCE").get(null)
+                        (c.getMethod("getAll").invoke(i) as List<*>).map { f -> f!!.javaClass.getMethod("getId").invoke(f) as String } } catch (_: Throwable) { emptyList() }
+                    val pages = (ids("ir.nojum.calendar.gfx.ui.feat.FeatureIndex") + ids("ir.nojum.calendar.gfx.ui.feat9.Index9")).distinct().sorted()
+                    val entries = ToolsScreen.TOOLS13.flatMap { it.second }.filter { it.tabs.isNotEmpty() }
+                    val all = (0..4).map { "tab:$it" } + entries.flatMap { e -> e.tabs.indices.map { "entry:${e.id}:$it" } } + pages.map { "page:$it" }
+                    val from = a.getOrNull(1)?.toInt() ?: 0; val cnt = a.getOrNull(2)?.toInt() ?: all.size
+                    fun walk(n: Node, ox: Float, out: MutableList<String>) { if (!n.visible) return
+                        val x0 = ox + n.x; if (n.w > 0f && (x0 < -1.5f || x0 + n.w > W + 1.5f) && n !is ScrollView) out += "NODE ${n.javaClass.simpleName} x=${"%.0f".format(x0)} w=${"%.0f".format(n.w)}"
+                        val tap = n is Button || n is ListItem || n is Switch || (n is Custom && n.onTap != null) || (n is GlassCard && n.onTap != null) || (n is Tile && n.onTap != null)
+                        if (tap && n.w > 0f && n.h > 0f) { var lo = 0f; while (lo > -12f && n.hit(n.w / 2, lo - 1f)) lo -= 1f; var hi = n.h; while (hi < n.h + 12f && n.hit(n.w / 2, hi + 1f)) hi += 1f
+                            if (hi - lo < 47.5f) { touchSmall++; out += "TOUCH ${n.javaClass.simpleName} h=${"%.0f".format(hi - lo)}" } }
+                        for (k in n.kids) walk(k, x0, out) }
+                    for (r in all.drop(from).take(cnt)) { routes++; val issues = LinkedHashSet<String>()
+                        try { val p = r.split(':')
+                            when (p[0]) { "tab" -> { app.select(p[1].toInt()); frame(600) }
+                                "entry" -> { val e = entries.first { it.id == p[1] }; @Suppress("UNCHECKED_CAST") val sel = Merged::class.java.getDeclaredField("sel").also { it.isAccessible = true }.get(null) as HashMap<String, Int>
+                                    sel[e.id] = p[2].toInt(); ToolsScreen.open(app, e); frame(1500) }
+                                else -> { app.openFeature(p[1]); frame(1500) } }
+                            var t0 = System.currentTimeMillis(); while (System.currentTimeMillis() - t0 < 1500 && Thread.activeCount() > 3) Thread.sleep(40); frame(300)
+                            for (k in 0 until 3) { val gg = g(); Measure.g = gg; AwtG2.Check.reset(); AwtG2.Check.on = true; app.draw(gg); gg.g2.dispose(); AwtG2.Check.on = false
+                                val bottom = if (app.currentFeature == null) app.nav.y.toDouble() * sc else pxH.toDouble()
+                                for (t in AwtG2.Check.texts) { if (t.r.maxY < 30 * sc || t.r.minY > bottom) continue; val c = t.clip; if (c != null && !c.intersects(t.r)) continue
+                                    if (t.r.minX < -2 || t.r.maxX > pxW + 2) issues += "OFFSCREEN «${t.s.take(30)}»"
+                                    if (c != null && (t.r.minX < c.minX - 3 || t.r.maxX > c.maxX + 3) && c.width < pxW - 4) issues += "CLIPPED «${t.s.take(30)}»" }
+                                val ns = ArrayList<String>(); walk(app.topNode, 0f, ns); issues += ns
+                                if (k == 0 && System.getProperty("rshot") != null) shot("r_" + r.replace(':', '_'))
+                                app.touch(TouchEvent(Ev.DOWN, W / 2, pxH / sc * .75f, Ui.now)); var y = pxH / sc * .75f
+                                for (q in 1..10) { Ui.now += 16; y -= pxH / sc * .05f; app.touch(TouchEvent(Ev.MOVE, W / 2, y, Ui.now)) }; Ui.now += 600; app.touch(TouchEvent(Ev.UP, W / 2, y, Ui.now)); frame(900) }
+                        } catch (t: Throwable) { issues += "CRASH $t" }
+                        while (app.currentFeature != null) { app.back(); frame(200) }; while (app.dialogCount > 0) { app.back(); frame(200) }
+                        val real = issues.filter { !it.startsWith("TOUCH") }; if (real.isNotEmpty()) bad++
+                        rep.append("$r\t${real.size}\t${issues.joinToString(" | ")}\n"); println("RESP $r ${real.size} ${issues.take(3)}") }
+                    File(out, "resp_${System.getProperty("rtag") ?: "x"}_$from.tsv").writeText(rep.toString())
+                    println("resp: $routes routes, $bad with horizontal overflow, touch<48: $touchSmall") }
                 "w" -> { val wd = a[1].toFloat(); run { val gg = g(); Measure.g = gg; app.layout(wd, pxH / sc, 30f, 18f); gg.g2.dispose() } }
                 else -> println("?? $cmd")
             }
