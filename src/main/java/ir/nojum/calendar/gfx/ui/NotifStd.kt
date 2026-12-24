@@ -10,7 +10,9 @@ object NotifStd {
     class Data(val title: String, val sub: String, val prayers: List<Pair<String, String>>, val next: Int, val countdown: String, val detail: List<String>, val holiday: Boolean = false)
     fun weights(font: Int): Pair<Int, Int> = when (font) { 1 -> 11 to 11; 2 -> 12 to 12; else -> 1 to 0 }
     /** Draws the expanded card at (0,0) with width [w]; returns its height. [draw] = false only measures. */
-    fun paint(g: G2, w: Float, font: Int, k: Float, align: Int, dark: Boolean, d: Data, draw: Boolean = true): Float {
+    /** In-app previews of a notification keep factor 1 (as posted), like widgets ([Rs.raw]). */
+    fun paint(g: G2, w: Float, font: Int, k: Float, align: Int, dark: Boolean, d: Data, draw: Boolean = true): Float = Rs.raw { paint0(g, w, font, k, align, dark, d, draw) }
+    private fun paint0(g: G2, w: Float, font: Int, k: Float, align: Int, dark: Boolean, d: Data, draw: Boolean): Float {
         // minimal palette (same tokens as the app): neutral greys, one accent
         val bg = if (dark) 0xFF1F1F1F.toInt() else 0xFFF4F4F4.toInt(); val fg = if (dark) M3.Min.INK_D else M3.Min.INK_L; val fg2 = if (dark) M3.Min.INK2_D else M3.Min.INK2_L
         val acc = if (dark) M3.Min.ACCENT_D else M3.Min.ACCENT_L

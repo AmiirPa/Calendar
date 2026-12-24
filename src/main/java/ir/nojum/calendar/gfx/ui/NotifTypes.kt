@@ -113,7 +113,9 @@ object NotifTypes {
     }
 
     /** Live preview of the expanded notification (system header drawn as the system draws it). Returns the height. */
-    fun paint(g: G2, w: Float, dark: Boolean, kv: KV, type: String, o: Out, draw: Boolean = true): Float {
+    /** In-app previews of a notification keep factor 1 (as posted), like widgets ([Rs.raw]). */
+    fun paint(g: G2, w: Float, dark: Boolean, kv: KV, type: String, o: Out, draw: Boolean = true): Float = Rs.raw { paint0(g, w, dark, kv, type, o, draw) }
+    private fun paint0(g: G2, w: Float, dark: Boolean, kv: KV, type: String, o: Out, draw: Boolean): Float {
         val font = font(kv, type); val k = size(kv, type); val align = align(kv, type); val ty0 = type(type); val acc = accent(kv, type)
         val bg = if (dark) 0xFF2B2A33.toInt() else 0xFFF5F3FA.toInt(); val fg = if (dark) 0xFFEDEBF5.toInt() else 0xFF1C1B22.toInt()
         val fg2 = if (dark) 0xFFB9B6C6.toInt() else 0xFF5A5866.toInt(); val sepC = if (dark) 0x66FFFFFF else 0x55000000

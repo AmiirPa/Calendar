@@ -259,7 +259,9 @@ object Notif13 {
     }
 
     /** In-app preview: a phone-like card (header row like the system's, then the body) — the same painters the phone posts. */
-    fun preview(g: G2, w: Float, c: Cfg, m: Model, p: Pal, expanded: Boolean, draw: Boolean = true): Float {
+    /** In-app previews of a notification keep factor 1 (as posted), like widgets ([Rs.raw]). */
+    fun preview(g: G2, w: Float, c: Cfg, m: Model, p: Pal, expanded: Boolean, draw: Boolean = true): Float = Rs.raw { preview0(g, w, c, m, p, expanded, draw) }
+    private fun preview0(g: G2, w: Float, c: Cfg, m: Model, p: Pal, expanded: Boolean, draw: Boolean): Float {
         val pad = 16f; val inner = w - pad * 2; val head = 26f
         val body = if (expanded) paintExpanded(g, inner, c, m, p, false) else paintCollapsed(g, inner - 34f, c, m, p, false)
         val h = head + body + 14f
