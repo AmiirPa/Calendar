@@ -5,9 +5,9 @@
 set -e
 T=${NJ_TOOLS:-/workspace/work/tools}; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
 N=${NJ_ROOT:-$(cd "$(dirname "$0")" && pwd)}; B=${NJ_BUILD:-$N/build}; S=$N/src/main/java/ir/nojum/calendar
-AJ=$T/platform/android-34/android.jar; BT=$T/bt/android-14; ST=$T/sdk-tools/build-tools; STD=$T/kotlinc/kotlinc/lib/kotlin-stdlib.jar
+AJ=$T/platform/android-36/android.jar; BT=$T/bt/android-14; ST=$T/sdk-tools/build-tools; STD=$T/kotlinc/kotlinc/lib/kotlin-stdlib.jar
 OUT=$N/out; mkdir -p $B $OUT
-VC=${VC:-1316}; VN=${VN:-13.1.6}   # v13.1.6 (v13.0.0 was 1300, v12.4.0 1240)
+VC=${VC:-1317}; VN=${VN:-13.1.7}   # v13.1.7 (13.1.6 was 1316) (v13.0.0 was 1300, v12.4.0 1240)
 stages=${@:-mods data gl ui feat feat9 res app r8 pkg}
 for st in $stages; do case $st in
 mods) DEPS="" $N/kc.sh core $S/core
@@ -41,8 +41,8 @@ r8)   # v12.4 size: R8 shrinking; v13.1.6: + optimisation and stdlib-only renami
 res)  rm -rf $B/res $B/gen; mkdir -p $B/res $B/gen   # v12.2: gen cleared too (a renamed package left a stale R.java)
       $ST/aapt2 compile --dir $N/res -o $B/res/res.zip
       $ST/aapt2 link -o $B/base.apk -I $AJ --manifest $N/android/AndroidManifest.xml -A $N/assets \
-        --min-sdk-version 26 --target-sdk-version 35 --version-code $VC --version-name $VN \
-        --java $B/gen --auto-add-overlay -0 jpg -0 png -0 webp -0 ttf -0 opus -0 ogg -0 mp3 $B/res/res.zip
+        --min-sdk-version 26 --target-sdk-version 36 --version-code $VC --version-name $VN \
+        --java $B/gen --auto-add-overlay -0 lzma -0 jpg -0 png -0 webp -0 ttf -0 opus -0 ogg -0 mp3 $B/res/res.zip
       # v12.0.11 (item 38): bin/db/sqlite are DEFLATED in the APK — every one is read through AssetManager.open() streams
       # (PlaceDb/Data12/Res read whole files; Sql12Android copies the DBs to files/ once per versionCode). Only the adhan audio is
       # opened with openFd() (MediaPlayer) and stays stored, as do already-compressed images and fonts.
@@ -55,13 +55,14 @@ pkg)  # v10 gates: Quran integrity + overlap/ellipsis/fit checker must have pass
       if [ ! -f $N/test/cal/prayer_gate.ok ] || [ -n "$(find $S/cal -name '*.kt' -newer $N/test/cal/prayer_gate.ok)" ]; then echo "!! prayer gate not passed for current cal/ — run test/cal/prayer_gate.sh"; exit 1; fi
       python3 $N/test/v12/widget_gate.py || { echo "!! widget gate FAILED"; exit 1; }
       python3 $N/test/v12/battery_gate.py || { echo "!! battery gate FAILED"; exit 1; }
+      python3 $N/test/v13/notif_ink_gate.py > /dev/null || { echo "!! notification ink gate FAILED (test/v13/notif_ink_gate.py)"; exit 1; }   # v13.1.7
       if [ -z "$SKIP_GATE" ] && { [ ! -f $N/test/v10/gate.ok ] || [ $B/jars/feat.jar -nt $N/test/v10/gate.ok ] || [ $B/jars/ui.jar -nt $N/test/v10/gate.ok ]; }; then
         echo "!! overlap/ellipsis gate has not passed for these jars — run test/v10/gate.sh"; exit 1; fi
       cp $B/base.apk $B/unaligned.apk
       (cd $B/dexout && zip -q -j $B/unaligned.apk classes*.dex)
       # v13.1.6 size: every compressed entry re-deflated with Zopfli (standard DEFLATE, readers unchanged; cached by content hash),
       # ne_geo.bin deflated too (it is read through Res.open, never openFd). Stored entries (arsc, audio, images, fonts) stay stored.
-      python3 $N/tools/apk_zopfli.py $B/unaligned.apk $B/unaligned_z.apk $B/zcache && mv $B/unaligned_z.apk $B/unaligned.apk
+      if [ -z "$NJ_NO_ZOPFLI" ]; then python3 $N/tools/apk_zopfli.py $B/unaligned.apk $B/unaligned_z.apk $B/zcache && mv $B/unaligned_z.apk $B/unaligned.apk || { echo "!! Zopfli pass FAILED (pip install zopfli, or NJ_NO_ZOPFLI=1)"; exit 1; }; fi   # v13.1.7: fails loudly
       $ST/zipalign -f -p 4 $B/unaligned.apk $B/aligned.apk
       # review C1 (v12.2): no generated keys, no passwords in source. Passwords come from the environment
       # (NJ_KS_PASS / NJ_KEY_PASS), loaded from the untracked keys/signing.env if present. Missing keystore = hard failure,

@@ -4,11 +4,11 @@ set -e
 export JAVA_OPTS="-Xmx3g -Xss4m"
 T=${NJ_TOOLS:-/workspace/work/tools}; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
 N=${NJ_ROOT:-$(cd "$(dirname "$0")" && pwd)}; B=${NJ_BUILD:-$N/build}; mkdir -p $B/jars $B/hash
-AJ=$T/platform/android-34/android.jar; STD=$T/kotlinc/kotlinc/lib/kotlin-stdlib.jar
+AJ=$T/platform/android-36/android.jar; STD=$T/kotlinc/kotlinc/lib/kotlin-stdlib.jar
 name=$1; shift
 srcs=$(find "$@" -name "*.kt" | { if [ -n "$EXCLUDE" ]; then grep -v "$EXCLUDE"; else cat; fi; } | sort)
 dep=""; for d in $DEPS; do dep="$dep$B/jars/$d.jar:"; done
-h=$( (for f in $srcs; do md5sum $f; done; for j in ${dep//:/ }; do md5sum $j; done) | md5sum | cut -d' ' -f1)
+h=$( (echo "$AJ"; for f in $srcs; do md5sum $f; done; for j in ${dep//:/ }; do md5sum $j; done) | md5sum | cut -d' ' -f1)
 if [ -f $B/jars/$name.jar ] && [ "$(cat $B/hash/$name 2>/dev/null)" == "$h" ]; then echo "[$name] cached"; exit 0; fi
 rm -rf $B/cls_$name; mkdir -p $B/cls_$name
 t0=$(date +%s)

@@ -35,6 +35,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        registerPredictiveBack()   // v13.1.7
         try { V6Android.install(this) } catch (_: Throwable) {}
         NjApp.wire(this)
         kv = AndroidKV(this); settings = Settings(kv)
@@ -252,10 +253,21 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        imeBar?.let { if (it.visible) { it.hide(); return } }
+        if (!backInApp()) @Suppress("DEPRECATION") super.onBackPressed()
+    }
+    /** v13.1.7: one back rule for the legacy key path and predictive back — keyboard bar, then the app's own page stack. */
+    private fun backInApp(): Boolean {
+        imeBar?.let { if (it.visible) { it.hide(); return true } }
         val handled = try { app?.back() ?: false } catch (t: Throwable) { false }
-        view?.invalidate()
-        if (!handled) @Suppress("DEPRECATION") super.onBackPressed()
+        view?.invalidate(); return handled
+    }
+    /** v13.1.7 predictive back (Android 13+; the manifest opts this activity in with android:enableOnBackInvokedCallback):
+     *  in-app pages close first; at the root the task goes to the background like the system default for a launcher activity. */
+    private var backCb: Any? = null
+    private fun registerPredictiveBack() {
+        if (Build.VERSION.SDK_INT < 33 || backCb != null) return
+        val cb = android.window.OnBackInvokedCallback { if (!backInApp()) { if (isTaskRoot) moveTaskToBack(true) else finish() } }
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb); backCb = cb
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean = super.onKeyUp(keyCode, event)
