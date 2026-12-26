@@ -21,7 +21,8 @@ for l in open(A+'feat/v6events.tsv'):
     if l.startswith('#'):continue
     p=l.rstrip('\n').split('\t'); rows.append((jm[p[1]],int(p[2]),int(p[3]),p[4],'v6'))
 tm={'0':'jalali','1':'hijri','2':'gregorian'}
-for l in gzip.open(A+'v121/occ_extra.tsv.gz','rt'):
+import sys,os; sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','size')); from lzma_assets import read_asset   # v13.1.7: .lzma
+for l in read_asset(A,'v121/occ_extra.tsv').decode('utf-8').splitlines(True):
     if l.startswith('#'):continue
     p=l.rstrip('\n').split('\t')
     rows.append((tm[p[1]],int(p[3]),int(p[4]),p[8],'occ_extra'))

@@ -7,7 +7,9 @@
  4. SHA-256 of the normalised text is pinned."""
 import hashlib, sys
 N = __import__('os').environ.get('NJ_ROOT') or __import__('os').path.abspath(__import__('os').path.join(__import__('os').path.dirname(__file__), '../..'))  # v12.4: repo-relative (review N13)
-def body(p): return [l for l in open(p,encoding='utf-8').read().split('\n') if l and not l.startswith('#')]
+sys.path.insert(0, N+'/tools/size'); from lzma_assets import read_asset   # v13.1.7: the texts are stored as .lzma in assets/
+def txt(p): return read_asset('/', p).decode('utf-8') if not __import__('os').path.exists(p) else open(p,encoding='utf-8').read()
+def body(p): return [l for l in txt(p).split('\n') if l and not l.startswith('#')]
 ok=True
 def chk(c,msg):
     global ok; print(('PASS ' if c else 'FAIL ')+msg); ok&=c
@@ -28,7 +30,7 @@ h=hashlib.sha256('\n'.join(n(x) for x in a).encode()).hexdigest()
 PIN='2e967699a45c23dcd0beeb1ecf8910105dd83ca57b178906b428a942df4b408d'
 chk(h==PIN, f'sha256 {h[:16]}… pinned')
 for f in ['ar.txt','fa_ansarian.txt','fa_fooladvand.txt','fa_makarem.txt','fa_ghomshei.txt']:
-    L=open(N+'/assets/quran/'+f,encoding='utf-8').read().split('\n')
+    L=txt(N+'/assets/quran/'+f).split('\n')
     L=L[:6236] if len(L)>6236 and not any(L[6236:]) else L
     chk(len(L)==6236 and all(x.strip() for x in L), f'{f}: {len(L)} lines, none empty')
 sys.exit(0 if ok else 1)

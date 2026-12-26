@@ -56,6 +56,9 @@ class NjApp : Application() {
                 if (wired) return
                 val am = ctx.applicationContext.assets
                 Res.provider = { p -> am.open(p) }
+                // v13.1.7 size: LZMA-stored assets are decoded once into files/lz/<versionCode>
+                try { @Suppress("DEPRECATION") val vc = ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionCode
+                    Res.lzCache(ctx.applicationContext.filesDir, vc.toString()) } catch (t: Throwable) { Log.w(TAG, "lz cache", t) }
                 ir.nojum.calendar.places.Sql12.backend = Sql12Android(ctx)
                 Real.log = { m, t -> if (t != null) Log.w(TAG, m, t) else Log.i(TAG, m) }
                 Real.install()

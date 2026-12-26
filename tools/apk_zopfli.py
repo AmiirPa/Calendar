@@ -15,7 +15,10 @@ except Exception as ex:  # v13.1.7: fail loudly — a silent copy-through shippe
              "or set NJ_NO_ZOPFLI=1 to package without the Zopfli pass")
 
 # STORED in the APK only because aapt2 does not compress them; read whole through Res.open() (Data12.bytes / PlaceDb), never openFd
-FORCE = {"assets/v12/ne_geo.bin"}
+# v13.1.7: ne_geo.bin is now stored as .lzma (already compressed → stays stored); occasions_desc.sqlite holds LZMA chunks plus
+# compressible metadata pages (4.77 → ~4.35 MB deflated), which aapt2 leaves stored because the ratio is above its threshold.
+# Sql12Android copies the DB through AssetManager.open() (a stream), so deflating it is safe.
+FORCE = {"assets/v12/ne_geo.bin", "assets/v12db/occasions_desc.sqlite"}
 ITER_SMALL, ITER_BIG, BIG = 15, 5, 2_000_000
 
 

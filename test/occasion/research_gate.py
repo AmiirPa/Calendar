@@ -9,7 +9,10 @@ before = open(A, "rb").read(); subprocess.run([sys.executable, f"{R}/tools/occ/r
 fails = []
 if open(A, "rb").read() != before: fails.append("asset not reproducible from tools/occ/research/build_research.py")
 rows = [l.rstrip("\n").split("\t") for l in open(A, encoding="utf-8") if l.strip() and not l.startswith("#")]
-ext = {int(l.split("\t", 1)[0]) for l in gzip.open(f"{R}/assets/v121/occ_extra.tsv.gz", "rt", encoding="utf-8") if l[:1].isdigit()}
+sys.path.insert(0, f"{R}/tools/size"); from lzma_assets import read_asset   # v13.1.7: occ_extra stored as .lzma
+_oe = f"{R}/assets/v121/occ_extra.tsv.gz"
+_txt = gzip.open(_oe, "rt", encoding="utf-8").read() if os.path.exists(_oe) else read_asset(f"{R}/assets", "v121/occ_extra.tsv").decode("utf-8")
+ext = {int(l.split("\t", 1)[0]) for l in _txt.split("\n") if l[:1].isdigit()}
 ids = set(); DYN = "دودمان‌ها و خلافت (تکمیلی)"; ML = {0: 31, 1: 30, 2: 31}
 for p in rows:
     if len(p) != 12: fails.append(f"cols {p[:1]}"); continue

@@ -65,9 +65,24 @@ object OccasionDesc {
     @Volatile private var dict: ByteArray? = null
     private fun dict(): ByteArray = dict ?: (Sql12.q(DB, "SELECT data FROM dict WHERE id=1").first()[0] as ByteArray).also { dict = it }
 
-    /** Full cleaned text of an article (inflated on demand; cache it in the sheet if you re-render). */
+    // v13.1.7 size: bodies stored as LZMA chunks (tools/size/occdesc_lzma.py): body = "NJLZ" + chunk id, offset, length (int32 LE).
+    // The last few decoded chunks (~1 MB of text each) are kept, so the lead + full text of one sheet decode a chunk once.
+    private val chunks = object : LinkedHashMap<Int, ByteArray>(4, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Int, ByteArray>?) = size > 3 }
+    private fun chunk(id: Int): ByteArray {
+        synchronized(chunks) { chunks[id]?.let { return it } }
+        val raw = ir.nojum.calendar.core.Lzma.decode(Sql12.q(DB, "SELECT data FROM lzchunk WHERE id=?", id.toString()).first()[0] as ByteArray)
+        synchronized(chunks) { chunks[id] = raw }; return raw
+    }
+
+    /** Full cleaned text of an article (decoded on demand; cache it in the sheet if you re-render). */
     fun text(articleId: Long): String {
         val blob = Sql12.q(DB, "SELECT body, body_chars FROM article WHERE id=?", articleId.toString()).firstOrNull() ?: return ""
+        val b = blob[0] as ByteArray
+        if (b.size == 16 && b[0] == 'N'.code.toByte() && b[1] == 'J'.code.toByte() && b[2] == 'L'.code.toByte() && b[3] == 'Z'.code.toByte()) {
+            val bb = java.nio.ByteBuffer.wrap(b, 4, 12).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            val id = bb.int; val off = bb.int; val n = bb.int
+            return String(chunk(id), off, n, Charsets.UTF_8)
+        }
         val inf = Inflater(true)
         try {
             inf.setDictionary(dict())
