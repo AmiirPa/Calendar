@@ -3,7 +3,7 @@ package placestest.tehran
 import ir.nojum.calendar.places.PlaceDb
 
 /** v13.1: the default place must resolve to Tehran — nearest/display place for Tehran's coordinates is «تهران» (a field
- *  report showed «هشترود» on the widgets). Run: test/places/tehran_nearest.sh */
+ *  report showed another town on the widgets). Run: test/places/tehran_nearest.sh */
 fun main() {
     var fails = 0
     fun check(ok: Boolean, msg: String) { println((if (ok) "PASS " else "FAIL ") + msg); if (!ok) fails++ }
