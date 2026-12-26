@@ -310,3 +310,12 @@ class Qadr23Scene : SceneBase("qadr23") {
         g.rrect(W / 2 - sw / 2, 40f, sw, 20f, 10f, 0x8C0B1D3D.toInt()); g.text(sub, W / 2, 50f, 11.5f, 0xFFFFF1C8.toInt(), 0, 1)
     }
 }
+
+/** QADR nights: 19–21 keep the drawn Qadr scene; 4 = the 23rd night → worshippers raising the Qur'an (vector).
+ *  v13.1.7: the painted Najaf-in-mourning image (AI-generated) was removed at the owner's request. */
+class QadrHub : OccScene {
+    private val base by lazy { QadrScene() }
+    private val q23 by lazy { Qadr23Scene() }
+    fun pick(c: DayCtx): OccScene = if (c.variant == 4) q23 else base
+    override fun draw(g: G2, w: Float, h: Float, t: Float, c: DayCtx) = pick(c).draw(g, w, h, t, c)
+}

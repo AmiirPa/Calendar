@@ -60,13 +60,13 @@ object OccasionFx {
     private fun create(o: Occ): OccScene = when (o) {
         Occ.NOWRUZ -> NowruzScene(); Occ.SIZDAH -> SizdahScene(); Occ.CHAHARSHANBE_SURI -> SuriScene()
         Occ.YALDA -> YaldaScene(); Occ.MEHREGAN -> MehreganScene(); Occ.SEPANDARMAZGAN -> SepandScene()
-        Occ.MUHARRAM -> MuharramScene(); Occ.MOURNING -> MourningHub()
-        // v13.1.6: Tasua (Abbas shrine), Ashura (Imam Husayn shrine), 14–15 Khordad, Arbaeen day, Safar each have their own scene
-        Occ.TASUA -> PaintedScene(Shrines2.TASUA); Occ.ASHURA -> PaintedScene(Shrines2.ASHURA); Occ.NATIONAL_MOURNING -> PaintedScene(Shrines2.KHORDAD)
-        Occ.ARBAEEN -> ArbaeenHub(); Occ.SAFAR -> PaintedScene(Shrines2.ZAYNAB_MOURN); Occ.FATEMIYEH -> FatemiyehScene()
+        // v13.1.7: the AI-generated painted shrine/landmark scenes were removed (owner decision) — these days use the drawn
+        // vector scenes again, as before v13.1.6
+        Occ.MUHARRAM, Occ.TASUA, Occ.ASHURA, Occ.MOURNING, Occ.NATIONAL_MOURNING -> MuharramScene()
+        Occ.SAFAR, Occ.ARBAEEN -> ArbaeenScene(); Occ.FATEMIYEH -> FatemiyehScene()
         Occ.RAMADAN -> RamadanScene(); Occ.QADR -> QadrHub(); Occ.EID_FITR -> FitrScene(); Occ.ARAFA_ADHA -> AdhaScene()
-        Occ.GHADIR -> GhadirScene(); Occ.MABATH -> MabathScene(); Occ.NIMEH_SHABAN -> ShabanScene(); Occ.MAWLID -> MawlidHub()
-        Occ.BAHMAN22 -> BahmanHub(); Occ.OIL -> PaintedScene(Shrines2.OIL); Occ.DAILY -> DailyScene()
+        Occ.GHADIR -> GhadirScene(); Occ.MABATH -> MabathScene(); Occ.NIMEH_SHABAN -> ShabanScene(); Occ.MAWLID -> MawlidScene()
+        Occ.BAHMAN22, Occ.OIL -> NationalScene(); Occ.DAILY -> DailyScene()
         Occ.REPUBLIC -> RepublicScene(); Occ.KHORRAMSHAHR -> KhorramshahrScene(); Occ.PERSIAN_GULF -> GulfScene(); Occ.SADEH -> SadehScene()
         Occ.TIRGAN -> TirganScene(); Occ.POET -> PoetScene()
     }
