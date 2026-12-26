@@ -10,8 +10,8 @@ import kotlin.math.*
 object SegPaint {
     /** M3E connected button group: segments 2 dp apart, outer corners fully round, inner corners 8 dp; the selected segment fills
      *  with primary and its inner corners morph to fully round (expressive spring driven by [p]). */
-    fun draw(g: G2, w: Float, h: Float, tabs: List<String>, p: Float, size: Float) {
-        val m = M3.c; val n = tabs.size; val gap = 2f; val tw = (w - gap * (n - 1)) / n; val full = h / 2; val inner = 8f
+    fun draw(g: G2, w: Float, h: Float, tabs: List<String>, p: Float, size: Float, minSize: Float = 9f) {
+        val m = M3.c; val n = tabs.size; val gap = 2f; val tw = (w - gap * (n - 1)) / n; val full = minOf(h / 2, 20f); val inner = 8f
         g.exact { e ->
             for ((i, t) in tabs.withIndex()) {
                 val x = w - (i + 1) * tw - i * gap; val d = (1f - abs(p - i)).coerceIn(0f, 1f)
@@ -19,11 +19,14 @@ object SegPaint {
                 val rR = if (i == 0) full else rIn; val rL = if (i == n - 1) full else rIn
                 e.fillPath(rr4(x, 0f, tw, h, rL, rR, rR, rL), C.mix(m.surfaceContainerHigh, m.primary, d))
                 val cx = x + tw / 2
-                var sz = size; while (sz > 9f && e.textWidth(t, sz, 3) > tw - 12f) sz -= .5f
-                val col = C.mix(m.onSurfaceVariant, m.onPrimary, d); val wt = if (d > .5f) 1 else 3; val sp = t.indexOf(' ')
-                if (sp > 0 && e.textWidth(t, sz, 3) > tw - 12f) {   // v13.1.6 gate: «سیاه AMOLED» at 320 dp / font ×1.3 → two lines inside its segment
-                    val a = t.substring(0, sp); val b = t.substring(sp + 1); var s2 = sz; while (s2 > 8f && maxOf(e.textWidth(a, s2, 3), e.textWidth(b, s2, 3)) > tw - 10f) s2 -= .5f
-                    val lh = minOf(h * .42f, Theme.ts(s2) * 1.15f); e.text(a, cx, h / 2 - lh / 2, s2, col, 0, wt); e.text(b, cx, h / 2 + lh / 2, s2, col, 0, wt)
+                var sz = size; while (sz > minSize && e.textWidth(t, sz, 3) > tw - 12f) sz -= .25f
+                val col = C.mix(m.onSurfaceVariant, m.onPrimary, d); val wt = if (d > .5f) 1 else 3
+                if (t.indexOf(' ') > 0 && e.textWidth(t, sz, 3) > tw - 12f) {   // v13.1.6/13.1.7: two lines inside its segment (never below minSize)
+                    var s2 = size; var ls = NoBreak.wrapUnits(t.split(' '), tw - 10f) { e.textWidth(it, s2, 3) }
+                    while (s2 > minSize && (ls.size > 2 || ls.any { e.textWidth(it, s2, 3) > tw - 10f })) { s2 -= .25f; ls = NoBreak.wrapUnits(t.split(' '), tw - 10f) { e.textWidth(it, s2, 3) } }
+                    val two = ls.take(2).let { if (ls.size > 2) listOf(it[0], ls.drop(1).joinToString(" ")) else it }
+                    val lh = Theme.ts(s2) * 1.2f; val y0 = h / 2 - lh * (two.size - 1) / 2
+                    for ((k, l) in two.withIndex()) e.text(l, cx, y0 + k * lh, s2, col, 0, wt)
                 } else e.text(t, cx, h / 2, sz, col, 0, wt)
             }
         }

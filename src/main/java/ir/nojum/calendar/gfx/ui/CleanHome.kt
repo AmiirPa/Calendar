@@ -115,9 +115,28 @@ object Zikr {
 /** Segmented control (clean): compact pill tabs. */
 class Seg(val tabs: List<String>, var selected: Int, val size: Float = 13f, val onSelect: (Int) -> Unit) : Node() {
     private val ind = M3.Motion.fastSpatial(selected.toFloat())
-    override fun measure(width: Float): Float { w = width; h = 40f; return h }
+    /** v13.1.7: 0 = one line per segment · 1 = two lines inside the segment · 2 = two rows of segments. Labels never go below
+     *  85 % of [size] (they shrank to ~8 sp: «سیاه AMOLED», «مطابق گوشی» at 320 dp × 1.3). */
+    private var mode = 0; private var perRow = 0
+    override fun measure(width: Float): Float {
+        w = width; val g = Measure.g; mode = 0; perRow = tabs.size
+        if (g != null && Theme.clean) {
+            val minSz = size * .85f
+            fun fits1(n: Int) = tabs.all { g.textWidth(it, minSz, 3) <= (width - 2f * (n - 1)) / n - 12f }
+            fun fits2(n: Int) = tabs.all { t -> val ws = t.split(' '); val tw = (width - 2f * (n - 1)) / n - 10f
+                if (ws.size < 2) g.textWidth(t, minSz, 3) <= tw else NoBreak.wrapUnits(ws, tw) { x -> g.textWidth(x, minSz, 3) }.size <= 2 }
+            if (!fits1(tabs.size)) mode = if (fits2(tabs.size)) 1 else 2
+            if (mode == 2) perRow = (tabs.size + 1) / 2
+        }
+        h = when (mode) { 1 -> maxOf(48f, Theme.ts(size) * 2.5f + 8f); 2 -> 40f * 2 + 4f; else -> 40f }; return h
+    }
     override fun draw(g: G2) {
-        if (Theme.clean) { ind.target = selected.toFloat(); SegPaint.draw(g, w, h, tabs, ind.step(), size); return }   // v13 M3E connected button group
+        if (Theme.clean) { ind.target = selected.toFloat(); val p = ind.step()
+            if (mode == 2) { val r1 = tabs.take(perRow); val r2 = tabs.drop(perRow)
+                SegPaint.draw(g, w, 40f, r1, if (selected < perRow) p else -9f, size, size * .85f)
+                g.save(); g.translate(0f, 44f); SegPaint.draw(g, w * r2.size / perRow, 40f, r2, if (selected >= perRow) p - perRow else -9f, size, size * .85f); g.restore()
+            } else SegPaint.draw(g, w, h, tabs, p, size, size * .85f)
+            return }   // v13 M3E connected button group
         g.rrect(0f, 0f, w, h, h / 2, Theme.CHIP)
         val tw = w / tabs.size; ind.target = selected.toFloat(); val p = ind.step(); val ix = w - (p + 1) * tw
         g.shadowRRect(ix + 3f, 3f, tw - 6f, h - 6f, (h - 6f) / 2, 8f, C.a(Theme.accent, .22f), 2f)
@@ -132,7 +151,9 @@ class Seg(val tabs: List<String>, var selected: Int, val size: Float = 13f, val 
             } else g.text(t, cx, h / 2, sz, C.mix(Theme.TEXT2, on, d), 0, 2) }
     }
     override fun onTouch(e: TouchEvent): Boolean {
-        if (e.type == Ev.UP) { val i = ((w - e.x) / (w / tabs.size)).toInt().coerceIn(0, tabs.size - 1); if (i != selected) { selected = i; Ui.haptic(); onSelect(i) } }
+        if (e.type == Ev.UP) { val i = if (mode == 2) { val row = if (e.y > 42f) 1 else 0; (row * perRow + ((w - e.x) / (w / perRow)).toInt().coerceIn(0, perRow - 1)).coerceIn(0, tabs.size - 1) }
+                else ((w - e.x) / (w / tabs.size)).toInt().coerceIn(0, tabs.size - 1)
+            if (i != selected) { selected = i; Ui.haptic(); onSelect(i) } }
         Ui.frame(); return true
     }
 }
@@ -633,15 +654,38 @@ object CleanHome {
 
 /** v12: never ellipsizes. Returns [s] unchanged when it fits; otherwise drops trailing «·»/«،» segments (whole clauses, never mid-word). */
 fun G2.fitText(s: String, maxW: Float, size: Float, weight: Int = 0): String {
-    var t = s
+    var t = if (textWidth(s, size, weight) > maxW) Fa.hShort(s) else s
     while (textWidth(t, size, weight) > maxW) { val i = maxOf(t.lastIndexOf(" · "), t.lastIndexOf("، ")); if (i <= 0) break; t = t.substring(0, i).trim() }
     return t
 }
 /** v12: single line that fits [maxW]: shrinks down to [minK]×size; if still too wide, drops trailing «·»/«،» clauses. Never «…». */
-fun G2.textFit(s: String, x: Float, y: Float, maxW: Float, size: Float, color: Int, align: Int = 1, weight: Int = 0, minK: Float = .74f) {
+fun G2.textFit(s0: String, x: Float, y: Float, maxW: Float, size: Float, color: Int, align: Int = 1, weight: Int = 0, minK: Float = .74f) {
+    // v13.1.7: a full honorific Hijri month name that does not fit falls back to its short name (محرّم الحرام → محرم) first
+    val s = if (textWidth(s0, size * minK, weight) > maxW) Fa.hShort(s0) else s0
     var sz = size; while (sz > size * minK && textWidth(s, sz, weight) > maxW) sz -= .25f
+    // v13.1.7: before a clause is dropped the line may shrink a little further (down to 62 %); a word never runs past maxW
+    if (textWidth(s, sz, weight) > maxW) { var z = sz; while (z > size * .62f && textWidth(s, z, weight) > maxW) z -= .25f; if (textWidth(s, z, weight) <= maxW) sz = z }
     val t = if (textWidth(s, sz, weight) > maxW) fitText(s, maxW, sz, weight) else s
+    if (textWidth(t, sz, weight) > maxW) { var z = sz; while (z > 6f && textWidth(t, z, weight) > maxW) z -= .25f; sz = z }
     text(t, x, y, sz, color, align, weight)
+}
+/** v13.1.7 «به خط دوم برود، حذف نشود»: lays [s] out in at most [maxLines] lines — one line shrunk down to [minK]×size when that
+ *  fits, otherwise wrapped at unit boundaries (NoBreak: dates, times and number+unit never split, no orphan word). Nothing is
+ *  dropped unless even [maxLines] lines at [minK] cannot hold it (then the last line is fitted). [draw] false = measure only.
+ *  Returns the block height; lines are drawn from [yTop] downwards. */
+fun G2.textBlock(s: String, x: Float, yTop: Float, maxW: Float, size: Float, color: Int, align: Int = 1, weight: Int = 0,
+                 maxLines: Int = 2, minK: Float = .8f, lh: Float = 1.28f, draw: Boolean = true): Float {
+    var sz = size; while (sz > size * minK && textWidth(s, sz, weight) > maxW) sz -= .25f
+    val lines: List<String> = if (textWidth(s, sz, weight) <= maxW) listOf(s) else {
+        sz = size * minK.coerceAtLeast(.85f).coerceAtMost(1f)
+        var ls = NoBreak.wrapUnits(NoBreak.protect(s).split(' '), maxW) { textWidth(it, sz, weight) }
+        while (ls.size > maxLines && sz > size * minK) { sz -= .25f; ls = NoBreak.wrapUnits(NoBreak.protect(s).split(' '), maxW) { textWidth(it, sz, weight) } }
+        if (ls.size > maxLines) ls.take(maxLines - 1) + ls.drop(maxLines - 1).joinToString(" ") else ls
+    }
+    val step = Theme.ts(sz) * lh
+    if (draw) for ((i, l) in lines.withIndex()) { val y = yTop + step * (i + .5f)
+        if (textWidth(l, sz, weight) > maxW) textFit(l, x, y, maxW, sz, color, align, weight, .9f) else text(l, x, y, sz, color, align, weight) }
+    return step * lines.size
 }
 /** v12: font size (≤ size, ≥ minK×size) at which [s] fits [maxW]. */
 fun G2.fitSize(s: String, maxW: Float, size: Float, weight: Int = 0, minK: Float = .7f): Float { var sz = size; while (sz > size * minK && textWidth(s, sz, weight) > maxW) sz -= .25f; return sz }

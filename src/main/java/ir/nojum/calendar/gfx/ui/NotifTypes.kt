@@ -102,7 +102,10 @@ object NotifTypes {
         // v13.1.2: a field wider than the whole line steps down (drops «میلادی») and otherwise takes a line of its own as a whole unit
         fun shorten(f: String): List<String> { if (g.textWidth(f, sz, 0) <= maxW) return listOf(f)
             val b = f.removeSuffix("میلادی").trimEnd(' ', '\u00A0'); if (g.textWidth(b, sz, 0) <= maxW) return listOf(b)
-            return g.wrap(f, maxW, sz, 0) }
+            // v13.1.7: full honorific Hijri month names fall back to the short names when the unit is wider than the row
+            val h = Fa.hShort(f); if (g.textWidth(h, sz, 0) <= maxW) return listOf(h)
+            val hb = Fa.hShort(b); if (g.textWidth(hb, sz, 0) <= maxW) return listOf(hb)
+            return g.wrap(hb, maxW, sz, 0) }
         for (f in fields) for (part in shorten(f)) {
             val pw = g.textWidth(part, sz, 0)
             if (cur.isNotEmpty() && w + sw + pw > maxW) { out += cur; cur = ArrayList(); w = 0f }

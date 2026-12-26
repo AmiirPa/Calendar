@@ -87,7 +87,12 @@ object PrayerPage : FPage() {
             val cd = if (DateFmt.sec) "${Fa.d((sec / 3600).toInt())}:${Fa.two((sec % 3600 / 60).toInt())}:${Fa.two((sec % 60).toInt())}" else "${Fa.d((mnt / 60).toInt())}:${Fa.two((mnt % 60).toInt())}"
             e.textFit("تا ${nx.first.titleFa}", cx, cy - 46f, r * 1.5f, M3.T.TITLE_M, m.onSurface, 0, 2)
             e.textFit(cd, cx, cy + 4f, r * 1.5f, M3.T.DISPLAY_M, m.primary, 0, 2)
-            e.textFit(if (mnt >= 60) "ساعت و دقیقه مانده" else "دقیقه مانده", cx, cy + 50f, r * 1.4f, M3.T.BODY_M, m.onSurfaceVariant, 0, 1)
+            // v13.1.7: the caption sits inside the tick ring — its width is the chord of the inner tick radius at the caption's
+            // lower edge (it ran over the ticks at 1.3×); a caption that still does not fit falls back to «مانده»
+            val inner = r - 18f - 9f - 4f; val dy = 50f + M3.T.BODY_M * Theme.fontScale * .7f
+            val chord = 2f * kotlin.math.sqrt((inner * inner - dy * dy).coerceAtLeast(0f))
+            val cap = if (mnt >= 60) "ساعت و دقیقه مانده" else "دقیقه مانده"
+            e.textFit(if (e.textWidth(cap, M3.T.BODY_M * .7f, 1) <= chord) cap else "مانده", cx, cy + 50f, chord, M3.T.BODY_M, m.onSurfaceVariant, 0, 1, .7f)
         }
         if (DateFmt.sec) Ui.second()
     }
@@ -105,10 +110,12 @@ object PrayerPage : FPage() {
                     val night = p == PrayerTime.ISHA || p == PrayerTime.MIDNIGHT || p == PrayerTime.IMSAK
                     if (night) Icons.draw(e, "moon", w * .58f, y + rh / 2, 18f, if (hot) tc else m.onSurfaceVariant, 1.8f)
                     else { val sc = 0xFFF0A020.toInt(); e.circle(w * .58f, y + rh / 2 + 2f, 5f, sc); e.line(w * .58f - 10f, y + rh / 2 + 7f, w * .58f + 10f, y + rh / 2 + 7f, 1.6f, sc) }
-                    e.textFit(p.titleFa, w - 16f, y + rh / 2, w * .34f, M3.T.TITLE_S, tc, 1, if (hot) 2 else 1)
+                    e.textFit(p.titleFa, w - 16f, y + rh / 2, w - 16f - (w * .58f + 16f), M3.T.TITLE_S, tc, 1, if (hot) 2 else 1, .7f)   // v13.1.7: stops before the icon
                     val mm = day.minutes[p]; e.text(if (mm == null) "—" else Fa.time((mm / 60) % 24, mm % 60), w * .42f, y + rh / 2 - (if (hot) 7f else 0f), M3.T.TITLE_M, if (hot) m.onPrimaryContainer else m.onSurface, 0, 2)
                     if (hot) { val ms = day.epochMillis[p] ?: now; val left = ((ms - now) / 60_000L).toInt()
-                        e.textFit("${if (left >= 60) "${Fa.d(left / 60)} ساعت و " else ""}${Fa.d(left % 60)} دقیقه دیگر", w * .42f, y + rh / 2 + 13f, w * .3f, M3.T.LABEL_S, m.onPrimaryContainer, 0, 0) }
+                        run { val lg = "${if (left >= 60) "${Fa.d(left / 60)} ساعت و " else ""}${Fa.d(left % 60)} دقیقه دیگر"   // v13.1.7: compact «۱:۴۹ دیگر» instead of a sub-9 dp line
+                            val cd = if (e.textWidth(lg, M3.T.LABEL_S * .74f, 0) <= w * .3f) lg else "${Fa.d(left / 60)}:${Fa.two(left % 60)} دیگر"
+                            e.textFit(cd, w * .42f, y + rh / 2 + 13f, w * .3f, M3.T.LABEL_S, m.onPrimaryContainer, 0, 0) } }
                     val on = adhanOn(app, p)
                     if (on) e.circle(30f, y + rh / 2, 17f, if (hot) m.primary else m.secondaryContainer)
                     Bell.draw(e, 30f, y + rh / 2, 18f, if (on) (if (hot) m.onPrimary else m.onSecondaryContainer) else C.a(m.onSurfaceVariant, .55f), on) }

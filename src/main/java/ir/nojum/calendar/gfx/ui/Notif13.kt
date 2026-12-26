@@ -31,7 +31,18 @@ object Notif13 {
      *  newer per-renderer setting was chosen (they used to feed only the retired artwork paths, so they did nothing). */
     fun legacySize(kv: KV): Float = when (kv.int("notif.size", 1)) { 0 -> .9f; 2 -> 1.15f; 3 -> 1.3f; else -> 1f }
     /** 0 system text (default), 1 picture — «سبک اعلان» «طرح گرافیکی» (notif.mode2 = 2) selects the picture renderer when notif.render is unset. */
-    @JvmStatic fun render(kv: KV): Int = kv.int("notif.render", if (kv.int("notif.mode2", 1) == 2) 1 else 0)
+    @JvmStatic fun render(kv: KV): Int { migrate1317(kv); return kv.int("notif.render", if (kv.int("notif.mode2", 1) == 2) 1 else 0) }
+    /** v13.1.7 one-time upgrade: a value of the older «اعلان‌بار» rows left over from an earlier version (notif.mode2 = 2 «طرح
+     *  گرافیکی», or any stored notif.bg) must not switch an upgrading user to the picture notification or a coloured card on its
+     *  own — the system-text notification with the phone's own background stays (notif.render = 0, nt.bg = 0 written explicitly).
+     *  Choosing those rows again afterwards still works (the page clears the newer key, see PSettings2). Runs once (notif.m1317). */
+    @JvmStatic fun migrate1317(kv: KV) {
+        if (kv.bool("notif.m1317", false)) return
+        val unset = Int.MIN_VALUE
+        if (kv.int("notif.render", unset) == unset && kv.int("notif.mode2", unset) != unset) kv.put("notif.render", 0)
+        if (kv.int("nt.bg", unset) == unset && kv.int("notif.bg", unset) != unset) kv.put("nt.bg", 0)
+        kv.put("notif.m1317", true)
+    }
     /** v8 merged card: everything lives in the date notification (n12.style 0 = standard renderer, or n8.mode 1 = merged). */
     @JvmStatic fun mergedCard(kv: KV): Boolean = kv.int("n12.style", 0) == 0 || kv.int("n8.mode", 1) == 1
     /** The user's own salawat recording (sal.file), or null when none is chosen / the file is gone (then only the text is posted). */
@@ -42,6 +53,7 @@ object Notif13 {
     @JvmStatic fun snoozes(kv: KV): List<Snooze> = kv.str("snooze.items", "").split('\n').filter { it.isNotBlank() }.mapNotNull { l -> val p = l.split('|')
         if (p.size < 11) null else Snooze(p[0].toLongOrNull() ?: return@mapNotNull null, p[1].toIntOrNull() ?: 0, su(p[2]), p.drop(3).map { su(it) }) }
     fun bgSetting(kv: KV): Int {
+        migrate1317(kv)
         if (!kv.bool("nt.bg.m109", false)) { if (kv.int("nt.bg", -1) == 1) kv.put("nt.bg", 0); kv.put("nt.bg.m109", true) }
         // v13.1.6 settings gate: «پس‌زمینه» of the «اعلان‌بار» page (notif.bg: 0 system · 1 dark · 2 theme colour · 3 starry night) applies when nt.bg is unset
         val legacy = when (kv.int("notif.bg", -1)) { 1 -> 5; 2 -> BGS.size - 1; 3 -> 1; else -> 0 }
@@ -282,8 +294,8 @@ object Notif13 {
         if (!draw) return h
         g.exact { e ->
             e.rrect(0f, 0f, w, h, 22f, p.bg)
-            e.circle(w - pad - 7f, 15f, 7f, p.acc); e.text(Fa.norm(m.day), w - pad - 7f, 15f, sz(7f), p.bg, 0, 13)
-            e.text(Fa.norm("تقویم نجومی"), w - pad - 20f, 15f, sz(11f), p.fg2, 1, 12)
+            e.circle(w - pad - 9f, 15f, 9.5f, p.acc); e.text(Fa.norm(m.day), w - pad - 9f, 15f, sz(9f), p.bg, 0, 13)   // v13.1.7: ≥ 9 dp digits (was 7)
+            e.text(Fa.norm("تقویم نجومی"), w - pad - 24f, 15f, sz(11f), p.fg2, 1, 12)
             e.strokeCircle(pad + 9f, 15f, 8f, 1.2f, C.withA(p.fg2, 120)); e.line(pad + 6f, if (expanded) 17f else 13.5f, pad + 9f, if (expanded) 14f else 16.5f, 1.3f, p.fg2); e.line(pad + 9f, if (expanded) 14f else 16.5f, pad + 12f, if (expanded) 17f else 13.5f, 1.3f, p.fg2)
             e.save(); e.translate(pad + (if (expanded) 0f else 34f), head)
             if (expanded) paintExpanded(e, inner, c, m, p) else paintCollapsed(e, inner - 34f, c, m, p)

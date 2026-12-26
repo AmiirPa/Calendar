@@ -462,10 +462,13 @@ object ToolsScreen {
         val out = ArrayList<Node>()
         out += Header("ابزارها", "${Fa.d(TOOLS13.sumOf { it.second.size })} ابزار در ${Fa.d(TOOLS13.size)} دسته · نجوم در زبانه‌ی آسمان، تنظیمات در زبانه‌ی تنظیمات")
         // v13: reminders (the former «یادآوری» tab) live at the top of Tools
-        out += Tile(76f, { M3.c.secondaryContainer }, { app.openPage("reminders", "یادآوری", "روزشمار، کارها، هشدار و اعلان‌ها") { a -> RemindersScreen.build(a).drop(1).toMutableList() } }) { g, w, h ->
+        out += Tile(88f, { M3.c.secondaryContainer }, { app.openPage("reminders", "یادآوری", "روزشمار، کارها، هشدار و اعلان‌ها") { a -> RemindersScreen.build(a).drop(1).toMutableList() } }) { g, w, h ->
             val m = M3.c; Paint13.badge(g, w - 38f, h / 2, 22f, "bell", 1, m.primary, m.onPrimary)
-            g.exact { e -> e.textFit("یادآوری‌ها", w - 74f, h / 2 - 11f, w - 110f, M3.T.TITLE_M, m.onSecondaryContainer, 1, 1)
-                e.textFit("روزشمار، کارها، اذان‌گو، اقساط و شیفت", w - 74f, h / 2 + 13f, w - 110f, M3.T.BODY_S, m.onSecondaryContainer, 1, 0)
+            g.exact { e -> // v13.1.7: the subtitle wraps to a second line (it dropped «اقساط و شیفت» at 320 dp × 1.3)
+                val sub = "روزشمار، کارها، اذان‌گو، اقساط و شیفت"; val th = Theme.ts(M3.T.TITLE_M) * 1.3f
+                val bh = e.textBlock(sub, w - 74f, 0f, w - 110f, M3.T.BODY_S, 0, 1, 0, 2, draw = false); val top = (h - th - 2f - bh) / 2
+                e.textFit("یادآوری‌ها", w - 74f, top + th / 2, w - 110f, M3.T.TITLE_M, m.onSecondaryContainer, 1, 1)
+                e.textBlock(sub, w - 74f, top + th + 2f, w - 110f, M3.T.BODY_S, m.onSecondaryContainer, 1, 0, 2)
                 Icons.draw(e, "chevron", 24f, h / 2, 24f, m.onSecondaryContainer) } }.also { it.radius = 24f }
         for ((title, list) in TOOLS13) out += ListCard(rows(app, list), title)
         return out
@@ -593,8 +596,7 @@ object SettingsScreen {
 
         // v13.1.1 «حالت ساده»: first row of Settings
         out += GlassCard(Column(arrayListOf(ListItem("حالت ساده (درشت و آسان)", "تاریخ، مناسبت و اوقات اذان با نوشته‌ی خیلی درشت؛ برای سالمندان و کم‌سوها", "eye", Theme.accent,
-            trailing = Switch(Simple.on) { Simple.setOn(app, it) }),
-            Button("روشن کردن حالت ساده", "eye", filled = true) { Simple.setOn(app, true) }), gap = 10f), pad = 14f)
+            trailing = Switch(Simple.on) { Simple.setOn(app, it) })), gap = 10f), pad = 14f)   // v13.1.7: one control (the switch); the duplicate button squeezed the text
         LaunchPolicy.placeCard(app)?.let { out += it }   // v13.1.2: quiet place confirmation (was a launch dialog)
         // quick personalisation: the four things people change most, right here
         out += card("شخصی‌سازی سریع", null, listOf(
@@ -688,6 +690,9 @@ object SettingsScreen {
         val s = app.s; val h = app.host
         val out = ArrayList<Node>()
         out += card("چیدمان صفحه‌ی اصلی", "همه‌ی کارت‌ها در هر چیدمان هستند؛ آنچه بالای صفحه نیست، پایین‌تر می‌آید", listOf(layoutPicker(app)))
+        // v13.1.7: which date is the big page title of the «ترکیبی» home
+        out += card("تاریخ بزرگ بالای صفحه", "کدام تاریخ عنوان بزرگ صفحه‌ی امروز باشد؛ تاریخ دیگر در کارت زیر آن می‌آید", arrayListOf(
+            Seg(listOf("شمسی", "میلادی"), s.kv.int(Home13.KEY_TITLE_CAL, 0).coerceIn(0, 1)) { s.kv.put(Home13.KEY_TITLE_CAL, it); app.liveApply() }))
         // v13.1.6: the hero scene (occasion / daily landscape) — on/off, ordinary days, and how lively it is
         out += card("صحنه‌ی بالای صفحه", "صحنه‌ی متحرک مناسبت‌ها (نوروز، یلدا، اعیاد، سوگواری‌ها…) و منظره‌ی روزهای عادی", listOf(
             SectionTitle("شدت پویانمایی صحنه", "ثابت: یک تصویر بی‌حرکت · آرام: حرکت کندتر و ذره‌های کمتر · کامل: همه‌ی جلوه‌ها"),
@@ -751,6 +756,13 @@ object SettingsScreen {
             // lets the user match an announced start (applies to «رسمی ایران» and «نجومی»).
             (if (s.hijriMethod == 0 || s.hijriMethod == 3) seg("تصحیح تاریخ قمری", listOf("۲- روز", "۱- روز", "بدون تصحیح", "۱+ روز", "۲+ روز"), s.kv.int("cal.hijriAdj", 0).coerceIn(-2, 2) + 2) {
                 s.kv.put("cal.hijriAdj", it - 2); ir.nojum.calendar.gfx.data.Real.setHijriAdjust(it - 2, s.kv.str("cal.hijriStarts", "")); Ui.cacheGen++; app.restyle(); h.rescheduleAlerts() } else emptyList()) + listOf(
+            // v13.1.7 Hijri month names and marks
+            sw("نام کامل ماه‌های قمری", "محرّم الحرام، صفر المظفّر، رمضان المبارک…؛ جایی که جا نباشد نام کوتاه می‌آید", "moon", s.kv.bool(Fa.KEY_HFULL, true)) { s.kv.put(Fa.KEY_HFULL, it); Ui.cacheGen++; app.restyle(); h.refreshNotification() },
+            sw("نشان ماه‌های حرام", "محرّم، رجب، ذی‌القعده و ذی‌الحجه (توبه، ۳۶)", "moon", s.kv.bool(Fa.KEY_HARAM, true)) { s.kv.put(Fa.KEY_HARAM, it); Ui.cacheGen++; app.restyle() },
+            sw("نشان اشهر ثلاثه", "رجب، شعبان و رمضان (فضائل الأشهر الثلاثة، شیخ صدوق)", "moon", s.kv.bool(HijriMarks.KEY_SEASON, true)) { s.kv.put(HijriMarks.KEY_SEASON, it); Ui.cacheGen++; app.restyle() },
+            sw("تعداد روزهای ماه قمری", "۲۹ یا ۳۰ روزه، در سرِ جدول ماه قمری", "calendar", s.kv.bool("hijri.len", true)) { s.kv.put("hijri.len", it); Ui.cacheGen++; app.restyle() },
+            sw("ایام‌البیض", "روزهای ۱۳، ۱۴ و ۱۵ ماه قمری در جزئیات روز (سنن ترمذی ۷۶۱)", "moon", s.kv.bool("hijri.bayz", false)) { s.kv.put("hijri.bayz", it); app.restyle() },
+            sw("لیالی قدر", "شب‌های ۱۹، ۲۱ و ۲۳ رمضان در جزئیات روز", "moon", s.kv.bool("hijri.qadr", true)) { s.kv.put("hijri.qadr", it); app.restyle() },
             sw("روزهای جهانی", "مناسبت‌های بین‌المللی", "globe", s.showIntlDays) { s.showIntlDays = it; app.restyle() },
             sw("رویدادهای نجومی", "اعتدال‌ها، انقلاب‌ها، فازهای ماه", "star", s.showAstroEvents) { s.showAstroEvents = it; app.restyle() },
             ListItem("روش اوقات شرعی", prayerMethods.getOrElse(s.prayerMethod) { prayerMethods[0] }, "clock", chevron = true) { prayerPicker(app) }))
@@ -856,7 +868,9 @@ object SettingsScreen {
             SectionTitle("زمان هشدار پیش از شروع"),
             Slider(s.scorpioLeadMin.toFloat(), 0f, 720f, 15f, format = { v -> val m = v.roundToInt(); if (m == 0) "هم‌زمان" else if (m % 60 == 0) "${Fa.d(m / 60)} ساعت" else "${Fa.d(m / 60)}:${Fa.two(m % 60)}" }) { s.scorpioLeadMin = it.roundToInt(); h.rescheduleAlerts() },
             sw("هشدار پایان", "هنگام خروج ماه از عقرب", "moon", s.scorpioEndAlert) { s.scorpioEndAlert = it; h.rescheduleAlerts() }))
-        out += card("نمای سه‌بعدی", null, seg("کیفیت نمای سه‌بعدی", listOf("کم", "متوسط", "زیاد", "فوق‌العاده"), s.quality3d) { s.quality3d = it })
+        out += card("نمای سه‌بعدی", null, seg("کیفیت نمای سه‌بعدی", listOf("کم", "متوسط", "زیاد", "فوق‌العاده"), s.quality3d) { s.quality3d = it } +
+            listOf(ListItem("نمای روشن", "نیمه‌ی تاریک سیاره‌ها کمی روشن دیده شود (عطارد و زهره کنار خورشید سیاه نشوند)؛ خاموش = نور واقعی", "sun",
+                trailing = Switch(s.kv.bool("sky3d.bright", true)) { s.kv.put("sky3d.bright", it); Sky3dPref.sync(s.kv) })))   // v13.1.7
         out += ListCard(listOf<Node>(
             ListItem("تنظیمات نجوم علمی", "احکام سنتی، شب قرمز، کنتراست، شکست نور", "planet", chevron = true) { openOr(app, "v121-settings", "تنظیمات") },
             ListItem("پشتیبان، بازیابی، بازنشانی و چیدمان", "فایل JSON · ترتیب کارت‌های صفحه‌ی اول", "convert", chevron = true) { openOr(app, "backup", "پشتیبان") },
@@ -883,8 +897,9 @@ object SettingsScreen {
             g.circle(x + cw / 2, 37f, 9f, p.accent); g.circle(x + cw / 2 + 12f, 30f, 4f, p.accent2); g.restore()
             if (sel) { g.shadowRRect(x, 0f, cw, 74f, 14f, 12f, C.a(p.accent, .6f)); g.strokeRRect(x, 0f, cw, 74f, 14f, 2f, p.accent) }
             else g.strokeRRect(x + .5f, .5f, cw - 1, 73f, 14f, 1f, Theme.HAIRLINE)
-            g.textFit(p.name, x + cw / 2, 88f, cw - 4f, 10.5f, if (sel) Theme.TEXT else Theme.TEXT3, 0, if (sel) 1 else 0, .7f)
         }
+        // v13.1.7: one readable caption (the chosen preset) instead of ten names squeezed under ~28 dp tiles (they shrank to ~7 dp and touched)
+        Theme.presets.getOrNull(Theme.presetIdx)?.let { p -> g.textFit("پوسته: ${p.name}", w - 4f, 88f, w - 8f, 12.5f, Theme.TEXT, 1, 1, .85f) }
     }.also { n -> n.onTapAt = { x, _ -> val cw = n.w / Theme.presets.size; val i = ((n.w - x) / cw).toInt().coerceIn(0, Theme.presets.size - 1)
         app.s.themePreset = i; app.s.accent = 0; app.restyle() } }
 }

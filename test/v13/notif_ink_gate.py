@@ -19,9 +19,16 @@ for f in ['Notify.kt', 'NText.kt', 'NFont.kt']:
     for m in re.finditer(r'setTextColor\(', s):
         line = s[:m.start()].count('\n') + 1
         fail.append(f'{f}:{line}: setTextColor on a notification RemoteViews')
-    if f == 'NText.kt' and 'kv.int("notif.render", 0) == 1' not in s: fail.append('NText.kt: picture body not gated on notif.render')
+    # v13.1.7: the picture renderer is chosen through ir.nojum.calendar.gfx.ui.Notif13.render(kv) (notif.render, or the older
+    # «طرح گرافیکی» row when notif.render is unset) — the gate follows that single gate function
+    if f == 'NText.kt' and not re.search(r'Notif13\.render\(kv\) == 1', s): fail.append('NText.kt: picture body not gated on Notif13.render(kv)')
 s = open(os.path.join(A, 'Notify.kt'), encoding='utf-8').read()
-if 'kv.int("notif.render", 0) == 1 && Notif13A.post' not in s: fail.append('Notify.kt: picture date notification is not opt-in')
+if not re.search(r'Notif13\.render\(kv\) == 1 && Notif13A\.post', s): fail.append('Notify.kt: picture date notification is not opt-in (Notif13.render)')
+# the gate function itself: system text unless notif.render = 1 (or the older row explicitly says picture), and the one-time
+# upgrade that stops old notif.mode2 / notif.bg values switching an upgrading user to the picture notification
+nt = open(os.path.join(N, 'src/main/java/ir/nojum/calendar/gfx/ui/Notif13.kt'), encoding='utf-8').read()
+if 'kv.int("notif.render", if (kv.int("notif.mode2", 1) == 2) 1 else 0)' not in nt: fail.append('Notif13.render: default is not system text')
+if 'fun migrate1317' not in nt or 'migrate1317(kv); return kv.int("notif.render"' not in nt: fail.append('Notif13: notif.mode2/notif.bg upgrade migration missing')
 
 lays = sorted(glob.glob(os.path.join(N, 'res/layout/n12_*.xml')) + glob.glob(os.path.join(N, 'res/layout/n13_alert_f*.xml')))
 for p in lays:

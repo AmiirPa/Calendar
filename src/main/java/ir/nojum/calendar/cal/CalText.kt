@@ -15,6 +15,8 @@ object CalText {
     val SEASONS_FA = arrayOf("بهار", "تابستان", "پاییز", "زمستان")
 
     val HIJRI_MONTHS_FA = arrayOf("محرم", "صفر", "ربیع‌الاول", "ربیع‌الثانی", "جمادی‌الاول", "جمادی‌الثانی", "رجب", "شعبان", "رمضان", "شوال", "ذی‌القعده", "ذی‌الحجه")
+    /** v13.1.7: full (honorific) Persian names of the Hijri months, as on the official calendar of the Institute of Geophysics. */
+    val HIJRI_MONTHS_FULL_FA = arrayOf("محرّم الحرام", "صفر المظفّر", "ربیع‌الاوّل", "ربیع‌الثانی", "جمادی‌الاولی", "جمادی‌الثانیه", "رجب المرجّب", "شعبان المعظّم", "رمضان المبارک", "شوّال المکرّم", "ذی‌القعدة الحرام", "ذی‌الحجّة الحرام")
     val HIJRI_MONTHS_AR = arrayOf("محرّم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوّال", "ذو القعدة", "ذو الحجة")
     val HIJRI_MONTHS_EN = arrayOf("Muharram", "Safar", "Rabi' al-Awwal", "Rabi' al-Thani", "Jumada al-Ula", "Jumada al-Akhirah", "Rajab", "Sha'ban", "Ramadan", "Shawwal", "Dhu al-Qa'dah", "Dhu al-Hijjah")
 

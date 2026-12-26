@@ -46,7 +46,7 @@ class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
     /** v9 overlap/clip checker: device-space records of text boxes and graphic primitives (filled shapes, strokes, lines). */
     object Check {
         @JvmField var on = false
-        class T(val r: Rectangle2D, val s: String, val clip: Rectangle2D?, val seq: Int, val a: Float = 1f)
+        class T(val r: Rectangle2D, val s: String, val clip: Rectangle2D?, val seq: Int, val a: Float = 1f, val dp: Float = 0f)
         class Gx(val shape: Shape, val stroke: Boolean, val area: Double, val alpha: Float, val seq: Int)
         val texts = ArrayList<T>(); val gfx = ArrayList<Gx>(); var seq = 0; val fit = ArrayList<String>()
         fun reset() { texts.clear(); gfx.clear(); fit.clear(); seq = 0 }
@@ -58,11 +58,11 @@ class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
         val cl = g2.clip; if (cl != null) { val ar = java.awt.geom.Area(dev); ar.intersect(java.awt.geom.Area(g2.transform.createTransformedShape(cl))); if (ar.isEmpty) return; dev = ar }
         val b = dev.bounds2D; Check.gfx += Check.Gx(dev, stroke, b.width * b.height, a, Check.seq++)
     }
-    private fun recT(s: String, bx: Float, top: Float, wd: Float, hh: Float) {
+    private fun recT(s: String, bx: Float, top: Float, wd: Float, hh: Float, dp: Float = 0f) {
         if (!Check.on || s.isBlank()) return
         val r = g2.transform.createTransformedShape(Rectangle2D.Float(bx, top, wd, hh)).bounds2D
         val c = g2.clip?.let { g2.transform.createTransformedShape(it).bounds2D }
-        Check.texts += Check.T(r, s, c, Check.seq++, alpha)
+        Check.texts += Check.T(r, s, c, Check.seq++, alpha, dp)
     }
     companion object {
         /** One autosize step: text may shrink to 80 % of its size, never more, and is never ellipsized (same as AndroidG2). */
@@ -159,7 +159,7 @@ class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
         val wd = tl.advance; val bx = when (align) { -1 -> x; 1 -> x - wd; else -> x - wd / 2 }
         val fm = g2.getFontMetrics(f); val base = y + (fm.ascent - fm.descent) / 2f
         g2.color = c(color); tl.draw(g2, bx, base)
-        if ((color ushr 24) * alpha > 60) { val bb = tl.bounds; recT(s0, bx + bb.x.toFloat(), base + bb.y.toFloat(), bb.width.toFloat(), bb.height.toFloat()) }
+        if ((color ushr 24) * alpha > 60) { val bb = tl.bounds; recT(s0, bx + bb.x.toFloat(), base + bb.y.toFloat(), bb.width.toFloat(), bb.height.toFloat(), (f.size2D * kotlin.math.sqrt(kotlin.math.abs(g2.transform.determinant)).toFloat()) / dpScale) }
     }
     override fun textWidth(s: String, size: Float, weight: Int): Float = if (s.isEmpty()) 0f else tlay(ir.nojum.calendar.gfx.ui.Fa.norm(s, weight).replace('\u2066', '\u202A').replace('\u2069', '\u202C'), font(size, weight), g2.fontRenderContext).advance
     private fun quranFont(weight: Int, size: Float): Font = if (weight == 15 || weight == 16) Font("Dialog", if (weight == 16) Font.BOLD else Font.PLAIN, 12).deriveFont(Theme.ts(size)) /* v12.0.11: «phone font» stand-in on the JVM */ else if (weight >= 10) quranFonts.getOrPut(weight) { Font.createFont(Font.TRUETYPE_FONT, File(if (weight == 11 || weight == 14) "$NJ/res/font/nj_naskh_r.ttf" else "$NJ/assets/fonts/" + (if (false) "" else if (weight == 10) "AmiriQuran.ttf" else if (weight == 13 || weight == 16) "Vazirmatn-Bold.ttf" else "Vazirmatn-Regular.ttf"))) }.deriveFont(Theme.ts(size)) else font(size, weight)

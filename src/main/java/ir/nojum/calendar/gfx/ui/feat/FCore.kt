@@ -51,7 +51,7 @@ object Feat {
         Thread({ try { job() } catch (t: Throwable) { t.printStackTrace() } finally { synchronized(this) { running-- }; Ui.frame(); Ui.poke?.invoke() } }, "feat-$name").apply { isDaemon = true; start() }
     }
 
-    val now: Long get() = System.currentTimeMillis()
+    val now: Long get() = AppClock.now()   // v13.1.7 (M3): app clock, was the real clock (prayer page showed another day than home)
 }
 
 /** Async value with loading / error / stale states, safe to read from the draw thread. */

@@ -197,7 +197,7 @@ object Sky13 {
         }
     }
 
-    private fun sunMoon(app: NojumApp, t: ir.nojum.calendar.gfx.data.TodayInfo): Node = cachedTile("skysm", 150f, onTap = { openOr(app, "moonring", "ماه") }, key = { if (SkyData.get(app, DayCache.todayJdn(app.s, app.nowMs())) == null) null else "d" }) { g, w, h ->
+    private fun sunMoon(app: NojumApp, t: ir.nojum.calendar.gfx.data.TodayInfo): Node = cachedTile("skysm", 196f, onTap = { openOr(app, "moonring", "ماه") }, key = { if (SkyData.get(app, DayCache.todayJdn(app.s, app.nowMs())) == null) null else "d" }) { g, w, h ->
         val m = M3.c; val now = app.nowMs(); val d = SkyData.get(app, DayCache.todayJdn(app.s, now))
         g.exact { e -> e.textFit("امروز · خورشید و ماه", w - 18f, 30f, w - 36f, M3.T.TITLE_M, m.onSurface, 1, 2) }
         // sun disc
@@ -205,10 +205,14 @@ object Sky13 {
         SkyArt.moon(g, 118f, 92f, 26f, now, t.moonIllum, t.moonWaxing)
         val z = DayCache.zone(app.s)
         fun hm(ms: Long?) = if (ms == null) "—" else java.time.Instant.ofEpochMilli(ms).atZone(z).let { Fa.time(it.hour, it.minute) }
-        g.exact { e ->
-            e.textFit("خورشید: طلوع ${minToFa(t.sunrise)} · غروب ${minToFa(t.sunset)}", w - 18f, 72f, w - 170f, M3.T.BODY_M, m.onSurfaceVariant, 1, 1)
-            e.textFit("ماه: ${if (d == null) "…" else "طلوع ${hm(d.moonRise)} · غروب ${hm(d.moonSet)}"}", w - 18f, 98f, w - 170f, M3.T.BODY_M, m.onSurfaceVariant, 1, 1)
-            e.textFit("${t.moonPhaseName.substringBefore(" (")} · ${Fa.d((t.moonIllum * 100).roundToInt())}٪ روشن", w - 18f, 124f, w - 170f, M3.T.BODY_M, m.primary, 1, 1)
+        g.exact { e ->   // v13.1.7: each line wraps to a second line instead of dropping its tail (sunset, moonset, «٪ روشن» were cut)
+            val cw = w - 170f
+            val ls = listOf("خورشید: طلوع ${minToFa(t.sunrise)} · غروب ${minToFa(t.sunset)}" to m.onSurfaceVariant,
+                "ماه: ${if (d == null) "…" else "طلوع ${hm(d.moonRise)} · غروب ${hm(d.moonSet)}"}" to m.onSurfaceVariant,
+                "${t.moonPhaseName.substringBefore(" (")} · ${Fa.d((t.moonIllum * 100).roundToInt())}٪ روشن" to m.primary)
+            val gap = 6f; val tot = ls.sumOf { (tx, _) -> e.textBlock(tx, w - 18f, 0f, cw, M3.T.BODY_M, 0, 1, 1, 2, draw = false).toDouble() }.toFloat() + gap * 2
+            var y = 46f + ((h - 54f) - tot).coerceAtLeast(0f) / 2
+            for ((tx, col) in ls) y += e.textBlock(tx, w - 18f, y, cw, M3.T.BODY_M, col, 1, 1, 2) + gap
         }
     }
 

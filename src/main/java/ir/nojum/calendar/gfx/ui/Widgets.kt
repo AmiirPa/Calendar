@@ -585,7 +585,7 @@ class Slider(var value: Float, val min: Float, val max: Float, val step: Float =
             g.line(cx - 7f, ty, cx + 7f, ty, 2f, Theme.TEXT2); if (plus) g.line(cx, ty - 7f, cx, ty + 7f, 2f, Theme.TEXT2)
         }
         if (hue) {
-            val cols = IntArray(7) { C.hsv(it * 60f, .85f, 1f) }
+            val cols = IntArray(7) { C.hsv((if (rtl) 6 - it else it) * 60f, .85f, 1f) }   // v13.1.7: every slider grows towards «+» on the left (RTL)
             g.exact { e -> e.gradRRect(pad, ty - 4f, tw, 8f, 4f, pad, 0f, pad + tw, 0f, cols) }   // v12.0.11 bug 20: hues stay exact in light mode
         } else {
             g.rrect(pad, ty - 3f, tw, 6f, 3f, if (Theme.isLight) 0xFFE3E2F0.toInt() else 0x24FFFFFF)
@@ -757,10 +757,8 @@ class ListItem(var title: String, var subtitle: String? = null, var icon: String
     private fun wrap(t: String, size: Float, weight: Int, maxW: Float): List<String> {
         val g = Measure.g ?: return listOf(t)
         if (maxW <= 20f || g.textWidth(t, size, weight) <= maxW) return listOf(t)
-        val out = ArrayList<String>(); var cur = ""
-        for (wd in t.split(' ')) { val c = if (cur.isEmpty()) wd else "$cur $wd"
-            if (g.textWidth(c, size, weight) <= maxW || cur.isEmpty()) cur = c else { out += cur; cur = wd } }
-        if (cur.isNotEmpty()) out += cur; return out
+        // v13.1.7: list titles/subtitles use the shared no-split wrap (dates, times, number+unit stay together; balanced, no orphan)
+        return t.split('\n').flatMap { NoBreak.wrapUnits(NoBreak.protect(it).split(' '), maxW) { x -> g.textWidth(x, size, weight) } }
     }
     private fun leftReserve(): Float {
         var lx = 6f; if (chevron) lx += 22f
@@ -936,7 +934,7 @@ class WheelPicker(val items: List<String>, var index: Int, val rowH: Float = 40f
 
 /** Accent picker: swatch grid + hue slider. */
 class AccentPicker(var color: Int, val onPick: (Int) -> Unit) : Node() {
-    private val hue = Slider(C.hue(color), 0f, 360f, rtl = false, hue = true, format = { Fa.d(it.roundToInt()) + "°" }) { color = C.hsv(it, .7f, 1f); onPick(color) }
+    private val hue = Slider(C.hue(color), 0f, 360f, hue = true, format = { Fa.d(it.roundToInt()) + "°" }) { color = C.hsv(it, .7f, 1f); onPick(color) }
     override val kids: List<Node> get() = listOf(hue)
     override fun measure(width: Float): Float { w = width; hue.x = 0f; hue.y = 58f; hue.measure(width); h = 104f; return h }
     override fun draw(g: G2) {

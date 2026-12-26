@@ -11,7 +11,7 @@ class HsvWheel(var color: Int, val onPick: (Int, Boolean) -> Unit) : Node() {
         fun sat(c: Int): Float { val r = ((c shr 16) and 255) / 255f; val g = ((c shr 8) and 255) / 255f; val b = (c and 255) / 255f; val mx = maxOf(r, g, b); val mn = minOf(r, g, b); return if (mx <= 0f) 0f else (mx - mn) / mx }
         fun value(c: Int): Float { val r = ((c shr 16) and 255) / 255f; val g = ((c shr 8) and 255) / 255f; val b = (c and 255) / 255f; return maxOf(r, g, b) }
     }
-    private val vSlider = Slider(value, 0f, 1f, rtl = false, format = { Fa.d((it * 100).roundToInt()) + "٪" }) { value = it; emit(true) }
+    private val vSlider = Slider(value, 0f, 1f, format = { Fa.d((it * 100).roundToInt()) + "٪" }) { value = it; emit(true) }
     override val kids: List<Node> get() = listOf(vSlider)
     private val D = 230f
     override fun measure(width: Float): Float { w = width; vSlider.x = 0f; vSlider.y = D + 16f; vSlider.measure(width); h = D + 16f + vSlider.h + 6f; return h }

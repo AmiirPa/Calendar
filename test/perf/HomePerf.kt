@@ -56,7 +56,11 @@ fun main(args: Array<String>) {
     if (System.getProperty("trace") != null) Ui.trace = { f -> val st = Throwable().stackTrace
         val e = st.firstOrNull { !it.className.startsWith("ir.nojum.calendar.gfx.ui.Ui") && !it.className.startsWith("njperf") && it.methodName != "invoke" }
         val k = (if (f) "F " else "A ") + (e?.let { it.className.substringAfterLast('.') + ":" + it.lineNumber } ?: "?"); callers[k] = (callers[k] ?: 0) + 1 }
-    var maxFrameNs = 0L; var slowFrames = 0
+    // v13.1.7: a frame's cost is the UI thread's own CPU time (ThreadMXBean), not wall time — on a 2-core build box the wall clock
+    // also counts time the thread sat preempted by the app's own background workers (sky events, texture decode), JIT and GC
+    // threads, which Java thread priorities cannot express on Linux. Wall time is still reported.
+    val tmx = java.lang.management.ManagementFactory.getThreadMXBean().also { it.isThreadCpuTimeEnabled = true }
+    var maxFrameNs = 0L; var maxWallNs = 0L; var slowFrames = 0
     var frames = 0; var ops = 0L; val tot = HashMap<String, Int>(); var drawNs = 0L
     var lastAmb = 0L; var lastSec = 0L; Ui.lastTouch = 1_000L
     var t = 1_000L
@@ -87,7 +91,7 @@ fun main(args: Array<String>) {
         Ui.needFrame = false; Ui.needAmbient = false; Ui.needSecond = false; try { npSet?.invoke(null, false); nmSet?.invoke(null, false) } catch (_: Throwable) {}
         if (idle > 20_000L && ambOnly) late++; if (ambOnly && lastF > 0L) minGap = minOf(minGap, t - lastF); lastF = t
         val g = CountG2(412f, 892f); Measure.g = g
-        val a = System.nanoTime(); app.draw(g); val fns = System.nanoTime() - a; if (fns > maxFrameNs) maxFrameNs = fns; if (fns > 16_000_000L) slowFrames++; if (fadeHost && !SeasonFx.external) SeasonFx.target = if (Ui.reduceMotion || t - Ui.lastTouch > 20_000L) 0f else 1f; drawNs += System.nanoTime() - a
+        val a = System.nanoTime(); val ca = tmx.currentThreadCpuTime; app.draw(g); val wns = System.nanoTime() - a; val fns = tmx.currentThreadCpuTime - ca; if (wns > maxWallNs) maxWallNs = wns; if (fns > maxFrameNs) maxFrameNs = fns; if (fns > 16_000_000L) slowFrames++; if (fadeHost && !SeasonFx.external) SeasonFx.target = if (Ui.reduceMotion || t - Ui.lastTouch > 20_000L) 0f else 1f; drawNs += System.nanoTime() - a
         frames++; ops += g.ops; if (System.getProperty("seq") != null) print("${t}:${g.ops} "); for ((k, v) in g.c) tot[k] = (tot[k] ?: 0) + v
     }
     // scroll scenario: a 700 dp drag-fling on the home screen, then 3 s of settling
@@ -105,6 +109,6 @@ fun main(args: Array<String>) {
     println("   motion: frames after 20 s idle=$late, shortest ambient gap=${if (minGap == Long.MAX_VALUE) "-" else "$minGap ms"}")
     println("   ${durMs / 1000} s idle: frames=$frames ops=$ops drawCPU=${"%.0f".format(drawNs / 1e6)} ms  per-frame avg ops=${if (frames > 0) ops / frames else 0}")
     println("   totals ${tot.toSortedMap()}")
-    println("   max frame ${"%.1f".format(maxFrameNs / 1e6)} ms, frames >16 ms: $slowFrames")
+    println("   max frame ${"%.1f".format(maxFrameNs / 1e6)} ms (UI-thread CPU), frames >16 ms: $slowFrames, max wall ${"%.1f".format(maxWallNs / 1e6)} ms")
     if (callers.isNotEmpty()) println("   redraw requests: " + callers.entries.sortedByDescending { it.value }.take(12))
 }

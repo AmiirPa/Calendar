@@ -185,10 +185,21 @@ object Fa {
                     var k = i + 1; while (k < s.length && (s[k] in '0'..'9')) k++
                     val latinPrev = j >= 0 && (s[j] in 'A'..'Z' || s[j] in 'a'..'z' || s[j] == '\u2060' || s[j] == '/' && s.contains("://"))   // v12.0.11: U+2060 marks «keep Latin digits» (e.g. «English 123»)
                     val latinNext = k < s.length && (s[k] in 'A'..'Z' || s[k] in 'a'..'z')
-                    sb.append(if (latinPrev || latinNext) ch else FD[ch - '0'])
+                    sb.append(if (latinPrev || latinNext || latinRun(s, j, k)) ch else FD[ch - '0'])
                 } else sb.append(ch) }
         } else for (ch in s) sb.append(when (ch) { in '۰'..'۹' -> '0' + (ch - '۰'); in '٠'..'٩' -> '0' + (ch - '٠'); '٫' -> '.'; '٬' -> ','; else -> ch })
         return sb.toString()
+    }
+    /** v13.1.7: a number inside an English phrase keeps Latin digits («CC BY 4.0», «Open-Meteo.com (CC BY 4.0)»): the nearest letter
+     *  before it (past spaces, digits and . , : -) is Latin, and after it there is no letter before the phrase ends (end of text,
+     *  «)», «·», «•», «،», «؛») or the next letter is Latin too. */
+    private fun latinRun(s: String, j0: Int, k0: Int): Boolean {
+        fun skip(c: Char) = c == ' ' || c == '.' || c == ',' || c == ':' || c == '-' || c in '0'..'9' || c == '\u00A0'
+        var j = j0; while (j >= 0 && skip(s[j])) j--
+        if (j < 0 || !(s[j] in 'A'..'Z' || s[j] in 'a'..'z')) return false
+        var k = k0; while (k < s.length && skip(s[k])) k++
+        if (k >= s.length) return true
+        val c = s[k]; return c == ')' || c == '·' || c == '•' || c == '،' || c == '؛' || c == '/' || c in 'A'..'Z' || c in 'a'..'z'
     }
     /** v12.0.6: URL-like spans (scheme://…, www.…, or host.tld[/path]) — their digits are never localised. */
     private val URL = Regex("(?:https?://|www\\.)[^\\s«»()،؛\"']+|[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*\\.(?:ir|org|com|net|gov|edu|int|info|io|app|de|uk|fr|eu|us|ca|au|jp|in)(?![A-Za-z])(?:[/?#][^\\s«»()،؛\"']*)?")
@@ -209,14 +220,34 @@ object Fa {
     val weekdays = arrayOf("شنبه", "یک‌شنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه")
     val months = arrayOf("فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند")
     val gMonths = arrayOf("ژانویه", "فوریه", "مارس", "آوریل", "مه", "ژوئن", "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر")
-    val hMonths = arrayOf("محرم", "صفر", "ربیع‌الاول", "ربیع‌الثانی", "جمادی‌الاول", "جمادی‌الثانی", "رجب", "شعبان", "رمضان", "شوال", "ذی‌القعده", "ذی‌الحجه")
+    /** v13.1.7: short Hijri month names (used where space is tight, and when «نام کامل ماه‌های قمری» is off). */
+    val hMonthsShort = arrayOf("محرم", "صفر", "ربیع‌الاول", "ربیع‌الثانی", "جمادی‌الاول", "جمادی‌الثانی", "رجب", "شعبان", "رمضان", "شوال", "ذی‌القعده", "ذی‌الحجه")
+    /** v13.1.7: the customary full (honorific) names, as printed on the official Iranian calendar. */
+    val hMonthsFull = ir.nojum.calendar.cal.CalText.HIJRI_MONTHS_FULL_FA
+    const val KEY_HFULL = "hijri.fullNames"
+    const val KEY_HARAM = "hijri.haramBadge"
+    /** «نام کامل ماه‌های قمری» (default on). */
+    @JvmStatic fun hFull(): Boolean = try { Settings.primary?.kv?.bool(KEY_HFULL, true) ?: true } catch (_: Throwable) { true }
+    val hMonths: Array<String> get() = if (hFull()) hMonthsFull else hMonthsShort
+    /** v13.1.7 NoBreak fallback: every full honorific month name in [s] replaced by its short form (used when a line does not fit). */
+    @JvmStatic fun hShort(s: String): String { var t = s
+        for (i in 0 until 12) if (hMonthsFull[i] != hMonthsShort[i]) {
+            if (t.contains(hMonthsFull[i])) t = t.replace(hMonthsFull[i], hMonthsShort[i])
+            val nb = hMonthsFull[i].replace(' ', '\u00A0')   // the same name inside a NoBreak-protected unit
+            if (nb != hMonthsFull[i] && t.contains(nb)) t = t.replace(nb, hMonthsShort[i]) }
+        return t }
+    /** The four sacred months (ماه‌های حرام): محرّم، رجب، ذی‌القعده، ذی‌الحجه — Quran 9:36; Sahih al-Bukhari 4662. m is 1-based. */
+    @JvmStatic fun hHaram(m: Int): Boolean = m == 1 || m == 7 || m == 11 || m == 12
 }
 
 /** Word-wraps [s] into lines no wider than [maxW]. */
 fun G2.wrap(s: String, maxW: Float, size: Float, weight: Int = 0): List<String> {
     // v13.1.2: dates, times and number+unit runs are one unit (NoBreak.protect → NBSP) and a lone last word is avoided
     val out = ArrayList<String>()
-    for (raw in s.split('\n')) out += NoBreak.wrapUnits(NoBreak.protect(raw).split(' '), maxW) { textWidth(it, size, weight) }
+    for (raw in s.split('\n')) {
+        // v13.1.7: a protected unit (e.g. a full honorific Hijri date) wider than the whole line falls back to the short month name
+        val words = NoBreak.protect(raw).split(' ').map { w -> if (textWidth(w, size, weight) > maxW) Fa.hShort(w) else w }
+        out += NoBreak.wrapUnits(words, maxW) { textWidth(it, size, weight) } }
     return out
 }
 

@@ -143,6 +143,14 @@ object SettingsAll {
                 gg.g2.dispose(); var lit = 0; for (y in 0 until 400) for (x in 0 until 400) { val c = im.getRGB(x, y); if (((c shr 16 and 255) + (c shr 8 and 255) + (c and 255)) > 300) lit++ }
                 "lim=$lim lit=$lit" }),
             "world.cc" to Spec(vals = listOf("DE", "US", "SA")),
+            // v13.1.7 Hijri month names / marks and the 3D bright view
+            "hijri.fullNames" to Spec(vals = listOf(false), probe = { Fa.hMonths.joinToString() }),
+            "hijri.haramBadge" to Spec(vals = listOf(false), probe = { HijriMarks.header(host.settings, 1448, 7).joinToString() }),
+            "hijri.season" to Spec(vals = listOf(false), probe = { HijriMarks.header(host.settings, 1448, 8).joinToString() }),
+            "hijri.len" to Spec(vals = listOf(false), probe = { HijriMarks.header(host.settings, 1448, 6).joinToString() }),
+            "hijri.bayz" to Spec(vals = listOf(true), probe = { (0 until 420).sumOf { HijriMarks.day(host.settings, 2461000 + it).size } }),
+            "hijri.qadr" to Spec(vals = listOf(false), probe = { (0 until 420).sumOf { HijriMarks.day(host.settings, 2461000 + it).size } }),
+            "sky3d.bright" to Spec(vals = listOf(false), probe = { Sky3dPref.sync(kv) }),
             "ui.startPage" to Spec(vals = listOf("qibla", "prayer"), probe = { home(); val r = app.openStartPage(); home(); r }),
             "mig.v" to Spec(vals = listOf(0, 1), probe = { fresh { m -> Theme.load(Settings(m)); "${m.raw(Home13.KEY_LAYOUT)}/${m.raw("n12.style")}" }.also { Theme.load(host.settings) } }),
             "mig.v9" to Spec(vals = listOf(true), probe = { fresh { m -> m.put("theme.accent", RED); Theme.load(Settings(m)); m.raw("theme.accent") }.also { Theme.load(host.settings) } }),

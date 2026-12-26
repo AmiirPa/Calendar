@@ -17,7 +17,7 @@ object NoBreak {
     const val NBSP = '\u00A0'
     const val FSI = '\u2068'; const val PDI = '\u2069'
     private const val D = "[0-9\u06F0-\u06F9\u0660-\u0669]"
-    private val MONTHS: List<String> = (Fa.months.toList() + Fa.gMonths.toList() + Fa.hMonths.toList() +
+    private val MONTHS: List<String> = (Fa.months.toList() + Fa.gMonths.toList() + Fa.hMonthsShort.toList() + Fa.hMonthsFull.toList() +
         listOf("ژانویه", "فوریه", "مارس", "آوریل", "مه", "ژوئن", "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر", "جولای", "آگوست", "می", "ژوئیهٔ",
             "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December",
             "ربیع‌الاول", "ربیع‌الثانی", "جمادی‌الاول", "جمادی‌الثانی", "جمادی‌الاولی", "جمادی‌الآخر", "ذی‌القعده", "ذی‌الحجه", "ربیع الاول", "ربیع الثانی")).distinct()
@@ -55,20 +55,34 @@ object NoBreak {
     /** Joins units with a separator that may break only around it (never inside a unit). */
     fun join(units: List<String>, sep: String = " • "): String = units.filter { it.isNotBlank() }.joinToString(sep) { unit(it) }
 
-    /** Greedy wrap at unit boundaries (U+0020 only), then orphan control: a lone short last word pulls one word down. */
+    /** Greedy wrap at unit boundaries (U+0020 only), then orphan control: a lone short last word pulls one word down.
+     *  v13.1.7: short blocks (2–4 lines) are balanced — the narrowest width that still gives the same number of lines is
+     *  used, so the last line is never a single orphan word («کهن»، «سال»، «جهان») hanging under a full line. */
     fun wrapUnits(words: List<String>, maxW: Float, width: (String) -> Float): List<String> {
-        val lines = ArrayList<MutableList<String>>(); var cur = ArrayList<String>()
-        for (wd in words) {
-            val t = (cur + wd).joinToString(" ")
-            if (cur.isNotEmpty() && width(t) > maxW) { lines += cur; cur = arrayListOf(wd) } else cur += wd
+        val base = greedy(words, maxW, width)
+        if (base.size in 2..4) {
+            var lo = maxW * .45f; var hi = maxW
+            repeat(12) { val mid = (lo + hi) / 2; if (greedy(words, mid, width).size <= base.size) hi = mid else lo = mid }
+            val bal = greedy(words, hi, width)
+            if (bal.size == base.size && bal.none { width(it) > maxW }) return orphan(bal, maxW, width)
         }
+        return orphan(base, maxW, width)
+    }
+    private fun greedy(words: List<String>, maxW: Float, width: (String) -> Float): List<String> {
+        val lines = ArrayList<String>(); var cur = ""
+        for (wd in words) { if (wd.isEmpty()) continue
+            val t = if (cur.isEmpty()) wd else "$cur $wd"
+            if (cur.isNotEmpty() && width(t) > maxW) { lines += cur; cur = wd } else cur = t }
         if (cur.isNotEmpty()) lines += cur
-        if (lines.size >= 2) {
-            val last = lines.last(); val prev = lines[lines.size - 2]
-            if (last.size == 1 && prev.size >= 3) {
-                val moved = prev.last(); val nl = listOf(moved) + last
-                if (width(nl.joinToString(" ")) <= maxW) { prev.removeAt(prev.size - 1); lines[lines.size - 1] = nl.toMutableList() }
-            }
+        return lines
+    }
+    private fun orphan(ls: List<String>, maxW: Float, width: (String) -> Float): List<String> {
+        if (ls.size < 2) return ls
+        val lines = ls.map { it.split(' ').toMutableList() }.toMutableList()
+        val last = lines.last(); val prev = lines[lines.size - 2]
+        if (last.size == 1 && prev.size >= 3) {
+            val moved = prev.last(); val nl = listOf(moved) + last
+            if (width(nl.joinToString(" ")) <= maxW) { prev.removeAt(prev.size - 1); lines[lines.size - 1] = nl.toMutableList() }
         }
         return lines.map { it.joinToString(" ") }
     }

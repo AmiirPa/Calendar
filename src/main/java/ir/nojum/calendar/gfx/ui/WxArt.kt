@@ -17,13 +17,13 @@ object WxArt {
     const val SNOW = "snow"; const val SLEET = "sleet"; const val THUNDER = "thunder"; const val HAIL = "hail"; const val WIND = "wind"; const val HAZE = "haze"
     val ALL = listOf(CLEAR, MOSTLY_CLEAR, PARTLY, CLOUDY, OVERCAST, FOG, DRIZZLE, RAIN, HEAVY_RAIN, SHOWERS, SNOW, SLEET, THUNDER, HAIL, WIND, HAZE)
 
-    /** WMO 4677 code (as used by Open-Meteo) → art key. −1 / unknown → clear. */
+    /** WMO 4677 code (as used by Open-Meteo) → art key. v13.1.7: −1 / unknown → the neutral cloud (was clear sky — a sun for no data). */
     fun key(code: Int): String = when (code) {
         0 -> CLEAR; 1 -> MOSTLY_CLEAR; 2 -> PARTLY; 3 -> OVERCAST; 45, 48 -> FOG
         51, 53 -> DRIZZLE; 55 -> RAIN; 56, 57, 66, 67 -> SLEET; 61, 63 -> RAIN; 65 -> HEAVY_RAIN
         71, 73, 75, 77, 85, 86 -> SNOW; 80, 81 -> SHOWERS; 82 -> HEAVY_RAIN; 95, 97 -> THUNDER; 96, 99 -> HAIL
         in 4..9 -> HAZE   // WMO 4..9: smoke / haze / dust (Open-Meteo does not emit these, kept for completeness)
-        else -> CLEAR }
+        else -> CLOUDY }
     /** conv.WeatherCodes icon key («partly_cloudy_day», «rain_heavy», «thunder_hail» …) → art key. */
     fun keyOfIcon(icon: String): String { val k = icon.removeSuffix("_day").removeSuffix("_night"); return when {
         k == "clear" -> CLEAR; k == "mostly_clear" -> MOSTLY_CLEAR; k == "partly_cloudy" -> PARTLY; k == "overcast" -> OVERCAST; k == "cloudy" -> CLOUDY

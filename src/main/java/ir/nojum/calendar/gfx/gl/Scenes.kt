@@ -39,6 +39,10 @@ abstract class Scene(val e: Engine) {
     }
 }
 
+/** v13.1.7 «نمای روشن» (Settings › پیشرفته › سه‌بعدی, key sky3d.bright, default on): the night sides of the planets get a soft
+ *  fill light so Mercury and Venus are never black discs; off = the physical look (almost no light on the night side). */
+object Gl3dPrefs { @JvmStatic @Volatile var bright = true }
+
 // =================================================================================================== (a) solar system
 class SolarSystemScene(e: Engine) : Scene(e) {
     override val title = "منظومه شمسی"
@@ -56,8 +60,9 @@ class SolarSystemScene(e: Engine) : Scene(e) {
 
     init { cam.dist = 34f; cam.pitch = 28f; cam.yaw = 20f; cam.minDist = 0.6f; cam.maxDist = 160f; rate = 86400.0 * 5 }
 
-    /** Compressed distance scale: r_scene = 4.4·r_AU^0.6 + sun radius margin. */
-    private fun scale(v: V3): FloatArray { val r = v.len(); val k = (if (trueScale) 10.0 * r else 4.4 * r.pow(0.6) + 1.2) / r; return Frames.eclToGlw(v.x * k, v.y * k, v.z * k) }
+    /** Compressed distance scale: r_scene = 4.4·r_AU^0.6 + margin. v13.1.7: margin 1.2 → 2.8 so Mercury (≈ 5.3) and Venus (≈ 6.4)
+     *  sit well clear of the Sun's corona (radius 3.9) and glare (radius 6.0 at 0.25 alpha, drawn under the planets). */
+    private fun scale(v: V3): FloatArray { val r = v.len(); val k = (if (trueScale) 10.0 * r else 4.4 * r.pow(0.6) + 2.8) / r; return Frames.eclToGlw(v.x * k, v.y * k, v.z * k) }
 
     private fun buildOrbits() {
         val data = ArrayList<Float>()
@@ -86,6 +91,10 @@ class SolarSystemScene(e: Engine) : Scene(e) {
         e.drawLines(orbits!!, cam.vp, 0.9f)
         val sun = floatArrayOf(0f, 0f, 0f)
         e.drawSun(cam, sun, sunR)
+        // v13.1.7: corona + glare BEFORE the planets (they used to be drawn last out to radius 13.5 and washed Mercury/Venus out)
+        e.billboard(cam.view, cam.proj, sun, sunR * 2.6f, 1f, .62f, .25f, .9f, 1)
+        e.billboard(cam.view, cam.proj, sun, sunR * 4f, 1f, .5f, .2f, .25f, 0)
+        val bright = Gl3dPrefs.bright
         val days = (simMs / 86400000.0)
         val o = Engine.PlanetOpts()
         val lab = ArrayList<Label3D>()
@@ -93,7 +102,7 @@ class SolarSystemScene(e: Engine) : Scene(e) {
             val i = b.ordinal; val c = pos[i]; val r = sceneR[i]
             val spin = ((days * 24.0 / rotH[i]) % 1.0 * 360.0).toFloat()
             val rot = Mat.mul(Frames.alignY(poles[i]), Mat.rotate(spin, 0f, 1f, 0f))
-            o.day = e.tex.get(b.tex); o.flags = 64; o.sunPos = sun; o.ambient = 0.012f; o.night = 0; o.clouds = 0; o.spec = 0; o.normal = 0
+            o.day = e.tex.get(b.tex); o.flags = 64; o.sunPos = sun; o.ambient = if (bright) (if (b == Body.MERCURY || b == Body.VENUS) .12f else .09f) else 0.012f; o.night = 0; o.clouds = 0; o.spec = 0; o.normal = 0
             when (b) {
                 Body.EARTH -> { o.night = e.tex.get("tex/earth_night.webp"); o.clouds = e.tex.get("tex/earth_clouds.webp"); o.spec = e.tex.get("tex/earth_spec.webp"); o.flags = 64 or 1 or 2 or 8 or 16; o.atmo = floatArrayOf(.35f, .6f, 1f); o.cloudShift = (days * 0.01).toFloat() % 1f }
                 Body.SATURN -> { o.ringTex = e.tex.get("tex/saturn_ring.png", false); o.ringN = poles[i]; o.flags = 64 or 32 }
@@ -107,11 +116,8 @@ class SolarSystemScene(e: Engine) : Scene(e) {
             if (b == Body.SATURN) e.drawRing(cam, c, r, Frames.alignY(poles[i]), poles[i], sun)
             proj(c)?.let { s -> if (s[2] < 1f) lab += Label3D(b.fa, s[0], s[1] + 22f + r * 300f / cam.dist, if (i == focus) 0xFFF5C451.toInt() else 0xFFE6E1F5.toInt(), 12f) }
         }
-        // Sun corona + glare drawn last (additive)
-        e.billboard(cam.view, cam.proj, sun, sunR * 3.6f, 1f, .62f, .25f, .9f, 1)
-        e.billboard(cam.view, cam.proj, sun, sunR * 9f, 1f, .5f, .2f, .35f, 0)
         proj(sun)?.let { lab += Label3D("خورشید", it[0], it[1] + 40f, 0xFFFFD27A.toInt(), 12f) }
-        e.post.bloomStrength = 1.0f; e.post.end()
+        e.post.bloomStrength = if (bright) .55f else .7f; e.post.end()   // v13.1.7: was 1.0 (bloomed the inner planets into the Sun)
         labels = lab
         // wrong-date fix (v13.1.1): the simulated date is shown in the APP's zone (the place), as a Jalali date — not an ISO date in the device zone
         val d = java.time.Instant.ofEpochMilli(simMs).atZone(glZone).toLocalDate()
@@ -220,7 +226,7 @@ class SkyScene(e: Engine) : Scene(e) {
             var waited = 0
             while (!real && waited < 30_000) { Thread.sleep(400); waited += 400
                 if (Providers.sky.stars !== ir.nojum.calendar.gfx.data.Placeholder.stars) { real = true; prep = build(true) } }
-        } catch (_: Throwable) {} finally { prepRunning = false } }, "nj-sky3d").apply { isDaemon = true }.start()
+        } catch (_: Throwable) {} finally { prepRunning = false } }, "nj-sky3d").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
     }
     private fun build(real: Boolean): Prep {
         val st = Providers.sky.stars; val n = st.size / 4; val d = FloatArray(n * 7)

@@ -286,6 +286,7 @@ object Shots {
                 }
                 "sset" -> { val c = Class.forName("ir.nojum.calendar.gfx.ui.feat." + a[1]); val inst = c.getField("INSTANCE").get(null)
                     c.methods.first { it.name == "set" + a[2].replaceFirstChar { ch -> ch.uppercase() } && it.parameterTypes.size == 1 }.invoke(inst, a.drop(3).joinToString(" ")); frame(100) }
+                "sgroup" -> { ir.nojum.calendar.gfx.ui.SettingsScreen.openGroup(app, a[1]); frame(100) }   // v13.1.7: a settings group page
                 "call" -> { val c = Class.forName("ir.nojum.calendar.gfx.ui.feat." + a[1]); val inst = c.getField("INSTANCE").get(null)
                     val args = a.drop(3).map { it.toInt() }; c.methods.first { it.name == a[2] && it.parameterTypes.size == args.size }.invoke(inst, *args.toTypedArray()); frame(100) }
                 "sweep" -> {   // every feature page: open, then screenshot each screenful until the end; args: from count [prefix]
@@ -466,6 +467,16 @@ object Checker {
                 if (ur.width <= 0 || ur.height <= 0) continue
                 val ix = box.createIntersection(shrink(ur, 2.0)); if (ix.width > 0 && ix.height > 0) { val a = ix.width * ix.height; val m = minOf(box.width * box.height, u.r.width * u.r.height)
                     if (a > m * .12) out += "TEXT×TEXT «$label» / «${u.s.take(30)}»" } }
+            // v13.1.7 same-tile rule: two texts in the same tile (the smallest opaque fill drawn before them that holds both) on the
+            // same line must keep ≥ 1.5 dp apart — the 12 % area rule missed runs that merely touched («۱۶:۵۵۱۱:۵۰۰۶:۴۴») or overlapped
+            // by a sliver at font ×1.3 (countdown vs «طلوع/غروب»)
+            val tile = opaque.filter { it.seq < t.seq && it.shape.contains(t.r) && it.area < W * H * .5 }.minByOrNull { it.area }
+            if (tile != null) for (j in i + 1 until vis.size) { val u = vis[j]; if (u.s == t.s || u.seq < tile.seq || !tile.shape.contains(u.r)) continue
+                if (opaque.any { it.seq > tile.seq && it.area < tile.area && it.shape.contains(u.r) && !it.shape.contains(t.r) && it.seq < u.seq }) continue   // u sits in a nested tile
+                val vo = minOf(t.r.maxY, u.r.maxY) - maxOf(t.r.minY, u.r.minY); if (vo < minOf(t.r.height, u.r.height) * .5) continue
+                val gap = maxOf(u.r.minX - t.r.maxX, t.r.minX - u.r.maxX)
+                if (gap < 1.5 * (W / 412.0) && gap > -minOf(t.r.width, u.r.width) * .9) out += "TEXT~TEXT «$label» / «${u.s.take(30)}» gap ${"%.1f".format(gap)}px" }
+            if (t.dp in 1f..8.4f && t.s.trim().length > 1) out += "SMALL-TEXT «$label» ${"%.1f".format(t.dp)} dp"
             for (g in gs) {
                 val gb = g.shape.bounds2D
                 if (!gb.intersects(box)) continue

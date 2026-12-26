@@ -38,7 +38,8 @@ object Cal13 {
             CalMath.jdnOfMillis(p.epochMs, off) to p.type.ordinal } } catch (_: Throwable) { emptyMap() }
     }
 
-    private fun monthCard(app: NojumApp, today: Int): Node {
+    /** v13.1.7: shared by the calendar tab and the home month card (same pager, spring, chevrons, «امروز» chip, day sheet). */
+    fun monthCard(app: NojumApp, today: Int): Node {
         val s = app.s; val c = CleanHome.cal; val y = CleanHome.shownY; val mo = CleanHome.shownM
         val start = Tri.monthStart(s, c, y, mo); val len = Tri.monthLen(s, c, y, mo)
         val ws = s.weekStart.coerceIn(0, 2); val lead = Math.floorMod(CalMath.weekdaySat0(start) - ws, 7); val rows = (lead + len + 6) / 7
@@ -47,7 +48,12 @@ object Cal13 {
         node = MonthGrid(app, today, top, rowH) { x, yy ->
             val w = node.w; val tw = Measure.g?.textWidth("امروز", M3.T.LABEL_L, 3)?.plus(52f) ?: 110f
             if (MonthGrid.isMoving) return@MonthGrid   // review 2-H2: no cell taps while the pager moves
-            if (yy < 56f) {
+            if (c == 1 && yy in 48f..76f) {   // v13.1.7: a tap on a Hijri header chip opens its sourced note
+                var cx = w - 6f; val gm = Measure.g
+                for ((txt, hot) in HijriMarks.header(s, CleanHome.shownY, CleanHome.shownM)) { val pw = (gm?.textWidth(txt, M3.T.LABEL_M, 3) ?: txt.length * 7f) + 18f
+                    if (hot && x in (cx - pw - 3f)..(cx + 3f)) { HijriMarks.note(app, if (txt == "ماه حرام") HijriMarks.HARAM else HijriMarks.SEASON); return@MonthGrid }
+                    cx -= pw + 6f } }
+            if (yy < 48f) {
                 when { x < tw -> { CleanHome.selJdn = today; val d = Tri.ymd(s, c, today); CleanHome.shownY = d[0]; CleanHome.shownM = d[1]; app.rebuild() }
                     x < tw + 48f -> CleanHome.shiftMonth(app, -1)
                     x < tw + 96f -> CleanHome.shiftMonth(app, 1) }
@@ -82,6 +88,7 @@ object Cal13 {
         val s = app.s; val ev = (Tri.eventsFor(0, j) + Tri.extraFor(0, j)).distinctBy { it.title.trim() }
         val col = Column(gap = 4f)
         col.items += Label(listOf(0, 1, 2).joinToString(" · ") { Tri.fmt(s, it, j) }, M3.T.BODY_M, M3.c.onSurfaceVariant, 0, 1, 1.5f)
+        for ((t, note) in HijriMarks.day(s, j)) col.items += ListItem(t, "منبع: " + note.third, "moon", M3.c.tertiary, chevron = true) { HijriMarks.note(app, note) }   // v13.1.7
         if (Tri.holidayIn(0, j)) col.items += Label(if (Tri.eventsFor(0, j).any { it.holiday }) "تعطیل رسمی: " + Tri.eventsFor(0, j).filter { it.holiday }.joinToString("، ") { it.title } else "آخر هفته",
             M3.T.TITLE_S, Holi.holiday(), 1, 1, 1.5f)
         if (ev.isEmpty()) col.items += Label("مناسبتی در این روز ثبت نشده است.", M3.T.BODY_M, Theme.TEXT3, 0, 1)
@@ -175,5 +182,44 @@ object PhaseIcon {
                 p.moveTo(cx, cy - r); for (i in 0..n) { val a = -PI.toFloat() / 2 + PI.toFloat() * i / n; p.lineTo(cx + s * r * cos(a), cy + r * sin(a)) }; p.close()
                 g.fillPath(p, c) }
         }
+    }
+}
+
+/** v13.1.7 Hijri marks (Settings › تقویم): sacred months, ایام‌البیض, لیالی قدر and the month length. Every note carries its source. */
+object HijriMarks {
+    /** (title, body, source) */
+    val HARAM = Triple("ماه‌های حرام", "در قرآن آمده است که شمار ماه‌ها نزد خدا دوازده ماه است و چهار ماه از آن‌ها حرام است (توبه، ۳۶). " +
+        "در حدیث پیامبر (ص) این چهار ماه نام برده شده‌اند: ذی‌القعده، ذی‌الحجه، محرّم و رجب (صحیح بخاری، حدیث ۴۶۶۲). در این ماه‌ها جنگ‌آغازی حرام شمرده می‌شد.",
+        "قرآن، سوره‌ی توبه، آیه‌ی ۳۶ · صحیح بخاری، حدیث ۴۶۶۲")
+    val BAYZ = Triple("ایام‌البیض", "روزهای ۱۳، ۱۴ و ۱۵ هر ماه قمری را «ایام‌البیض» (روزهای سپید، شب‌های ماه کامل) می‌نامند؛ در روایت، روزه‌ی این سه روز سفارش شده است.",
+        "سنن ترمذی، حدیث ۷۶۱ · مفاتیح‌الجنان، اعمال ماه رجب")
+    val QADR = Triple("لیالی قدر", "شب‌های نوزدهم، بیست‌ویکم و بیست‌وسوم ماه رمضان «لیالی قدر» شمرده می‌شوند. شب قمری پیش از روزش می‌آید؛ یعنی شب نوزدهم، غروب روز هجدهم آغاز می‌شود.",
+        "الکافی، کلینی، ج ۴، باب «فی لیلة القدر» · مفاتیح‌الجنان، اعمال شب‌های قدر")
+    /** v13.1.7 season marker: رجب، شعبان و رمضان («اَشهُر ثلاثه»), from the Prophet's saying «رجب ماه خدا، شعبان ماه من و رمضان ماه امت من است». */
+    val SEASON = Triple("اَشهُر ثلاثه: رجب، شعبان، رمضان", "سه ماهِ پیاپی رجب، شعبان و رمضان را «اَشهُر ثلاثه» (ماه‌های سه‌گانه) می‌نامند. در روایتی از پیامبر (ص) آمده است: «بدانید که رجب ماه خداست، شعبان ماه من است و ماه رمضان ماه امت من است.» شیخ صدوق کتاب جداگانه‌ای در فضیلت همین سه ماه نوشته است.",
+        "شیخ صدوق، فضائل الأشهر الثلاثة، باب فضائل شهر رجب، حدیث ۱۲ (ص ۲۴، چاپ عرفانیان) · مفاتیح‌الجنان، اعمال ماه رجب")
+    const val KEY_SEASON = "hijri.season"
+    fun note(app: NojumApp, n: Triple<String, String, String>) {
+        val col = Column(gap = 6f); col.items += Label(n.second, M3.T.BODY_M, M3.c.onSurface, 1, 1, 1.6f)
+        col.items += Label("منبع: " + n.third, M3.T.BODY_S, Theme.TEXT3, 1, 1, 1.5f)
+        app.showDialog(Dialog(n.first, col, listOf("بستن" to {})))
+    }
+    /** header chips of a Hijri month: («ماه حرام», true), («اشهر ثلاثه», true) and («۳۰ روزه», false) */
+    fun header(s: Settings, y: Int, m: Int): List<Pair<String, Boolean>> {
+        val out = ArrayList<Pair<String, Boolean>>()
+        if (s.kv.bool(Fa.KEY_HARAM, true) && Fa.hHaram(m)) out += "ماه حرام" to true
+        if (s.kv.bool(KEY_SEASON, true) && m in 7..9) out += "اشهر ثلاثه" to true
+        if (s.kv.bool("hijri.len", true)) try { out += "${Fa.d(Tri.monthLen(s, 1, y, m))} روزه" to false } catch (_: Throwable) {}
+        return out
+    }
+    /** day-sheet rows for [j]: (title, note) */
+    fun day(s: Settings, j: Int): List<Pair<String, Triple<String, String, String>>> {
+        val out = ArrayList<Pair<String, Triple<String, String, String>>>()
+        val h = try { Tri.ymd(s, 1, j) } catch (_: Throwable) { return out }
+        if (s.kv.bool(Fa.KEY_HARAM, true) && Fa.hHaram(h[1])) out += "ماه حرام · ${Fa.hMonths[h[1] - 1]}" to HARAM
+        if (s.kv.bool("hijri.bayz", false) && h[2] in 13..15) out += "ایام‌البیض · ${Fa.d(h[2])} ${Fa.hMonths[h[1] - 1]}" to BAYZ
+        if (s.kv.bool(KEY_SEASON, true) && h[1] in 7..9 && h[2] == 1) out += "آغاز ${Fa.hMonths[h[1] - 1]} · اشهر ثلاثه" to SEASON
+        if (s.kv.bool("hijri.qadr", true) && h[1] == 9 && h[2] in intArrayOf(18, 20, 22)) out += "امشب شب ${Fa.d(h[2] + 1)} رمضان · لیالی قدر" to QADR
+        return out
     }
 }

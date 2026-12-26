@@ -22,8 +22,12 @@ fun main() {
     // negative controls: the checks must SEE a split when the rule is not applied
     run { val raw = "۱۲ دسامبر ۲۰۲۶"; br.setText(raw); var b = br.first(); var inside = 0; while (b != java.text.BreakIterator.DONE) { if (b in 1 until raw.length) inside++; b = br.next() }
         if (inside == 0) fail("control: BreakIterator found no break in an unprotected date (check is blind)")
-        val ls = NoBreak.wrapUnits("چهارشنبه ۱۱ آذر ۱۴۰۵ | ۱۲ دسامبر ۲۰۲۶ میلادی".split(' '), 150f) { g.textWidth(it, 15f, 1) }
-        if (ls.none { it.endsWith("دسامبر") || it.endsWith("۱۲") || it.startsWith("۲۰۲۶") || it.startsWith("میلادی") }) fail("control: unprotected wrap did not split (check is blind) $ls")
+        // v13.1.7: the width is narrower than the unprotected date itself, so balanced wrapping cannot keep it whole by luck
+        val cw = g.textWidth("۱۲ دسامبر ۲۰۲۶", 15f, 1) - 4f
+        val ls = NoBreak.wrapUnits("چهارشنبه ۱۱ آذر ۱۴۰۵ | ۱۲ دسامبر ۲۰۲۶ میلادی".split(' '), cw) { g.textWidth(it, 15f, 1) }
+        if (ls.any { it.contains("۱۲ دسامبر ۲۰۲۶") }) fail("control: unprotected wrap did not split (check is blind) $ls")
+        val lp = g.wrap("چهارشنبه ۱۱ آذر ۱۴۰۵ | ۱۲ دسامبر ۲۰۲۶ میلادی", cw + 60f, 15f, 1)
+        if (lp.none { it.contains(NoBreak.protect("۱۲ دسامبر ۲۰۲۶ میلادی")) || it.contains(NoBreak.protect("۱۲ دسامبر ۲۰۲۶")) }) fail("control: protected wrap split the date $lp")
         println("controls: unprotected date has $inside break opportunities; unprotected wrap → $ls") }
     for (fs in listOf(1f, 1.3f)) { Theme.fontScale = fs
         for (w in widths) for ((i, dt) in dates.withIndex()) {
@@ -34,7 +38,8 @@ fun main() {
             val line = "$wd $dt | $other"
             val lines = g.wrap(line, w, 15f, 1); checks++
             for (u in listOf(dt, other)) { val pu = NoBreak.protect(u); if (pu.indexOf(' ') >= 0) fail("not protected: «$u» → «$pu»")
-                else if (lines.none { it.contains(pu) }) fail("split «$u» @w=$w fs=$fs → ${lines}") }
+                // v13.1.7: a unit wider than the whole line may fall back to the short Hijri month name (Fa.hShort) — still whole
+                else if (lines.none { it.contains(pu) || it.contains(Fa.hShort(pu)) }) fail("split «$u» @w=$w fs=$fs → ${lines}") }
             // (2) TextView path: fieldsSpan joins units with « | »; simulate Unicode line breaking
             val tv = listOf(wd, dt, other).joinToString("\u2009 | \u2009") { NoBreak.unit(it) }
             br.setText(tv); var b = br.first(); val brk = ArrayList<Int>(); while (b != java.text.BreakIterator.DONE) { brk += b; b = br.next() }

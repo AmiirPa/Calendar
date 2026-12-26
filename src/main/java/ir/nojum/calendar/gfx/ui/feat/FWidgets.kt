@@ -88,27 +88,33 @@ object FW {
     }, pad = 12f)
 
     /** Hero header card used at the top of feature pages. */
-    fun hero(title: String, sub: String, icon: String, color: Int, hgt: Float = 112f, extra: ((G2, Float, Float) -> Unit)? = null) = GlassCard(Custom(hgt) { g, w, h ->
+    /** v13.1.7: the hero grows to hold every subtitle line at the user's font scale (it clipped the 3rd line, e.g. «خود گوشی»). */
+    private fun heroH(sub: String, width: Float, hgt: Float, title: String, extra: Boolean): Float {
+        val g = Measure.g ?: return hgt
+        val tw = width - 80f; val n = g.wrap(sub, tw, 12.5f).size
+        return maxOf(hgt, 56f + (n - 1) * Theme.ts(12.5f) * 1.55f + Theme.ts(12.5f) + 16f)
+    }
+    fun hero(title: String, sub: String, icon: String, color: Int, hgt: Float = 112f, extra: ((G2, Float, Float) -> Unit)? = null) = GlassCard(object : Custom(hgt, null, paint@{ g, w, h ->
         if (Theme.clean) {   // v13 M3E page hero: icon on a tonal cookie shape, headline title, supporting text
             val m = M3.c; Paint13.badge(g, w - 32f, 34f, 28f, icon, 1, m.primaryContainer, m.onPrimaryContainer)
             // v13.1.2 vector art at the end side, only when the title and the subtitle still fit beside it (no overlap, ≤ 3 lines)
             val art = if (extra == null) VecArt.forIcon(icon) else null
-            val withArt = art != null && w >= 300f && g.wrap(sub, w - 80f - 92f, 12.5f).size <= 3 && g.textWidth(title, M3.T.TITLE_L, 2) <= w - 80f - 92f
+            val withArt = art != null && w >= 300f && g.wrap(sub, w - 80f - 92f, 12.5f).size <= g.wrap(sub, w - 80f, 12.5f).size && g.textWidth(title, M3.T.TITLE_L, 2) <= w - 80f - 92f
             if (withArt) VecArt.draw(g, art!!, 10f, (h - 56f) / 2 + 4f, 84f, 56f)
             val tw = if (withArt) w - 80f - 92f else w - 80f
             g.exact { e -> e.textFit(title, w - 74f, 26f, tw, M3.T.TITLE_L, m.onSurface, 1, 2) }
             val lines = g.wrap(sub, tw, 12.5f)
-            var y = 56f; for (l in lines.take(3)) { g.text(l, w - 74f, y, 12.5f, Theme.TEXT2, 1, 0); y += 20f }
-            extra?.invoke(g, w, h); return@Custom
+            var y = 56f; for (l in lines) { g.text(l, w - 74f, y, 12.5f, Theme.TEXT2, 1, 0); y += Theme.ts(12.5f) * 1.55f }
+            extra?.invoke(g, w, h); return@paint
         }
         g.radial(w - 34f, 34f, 70f, intArrayOf(C.a(color, .38f), C.a(color, 0f)))
         g.rrect(w - 60f, 6f, 56f, 56f, 18f, C.a(color, .16f)); g.strokeRRect(w - 59.5f, 6.5f, 55f, 55f, 18f, 1f, C.a(color, .5f))
         Icons.draw(g, icon, w - 32f, 34f, 30f, color, 2.2f)
         g.glowText(title, w - 74f, 26f, 21f, Theme.TEXT, C.a(color, .5f), 10f, 1, 2)
-        val lines = g.wrap(sub, w - 80f - (if (extra != null) 0f else 0f), 12.5f)
-        var y = 56f; for (l in lines.take(3)) { g.text(l, w - 74f, y, 12.5f, Theme.TEXT2, 1, 0); y += 20f }
+        val lines = g.wrap(sub, w - 80f, 12.5f)
+        var y = 56f; for (l in lines) { g.text(l, w - 74f, y, 12.5f, Theme.TEXT2, 1, 0); y += Theme.ts(12.5f) * 1.55f }
         extra?.invoke(g, w, h)
-    }, pad = 14f, glow = color)
+    }) { override fun measure(width: Float): Float { w = width; h = if (extra != null) fixedH else heroH(sub, width, fixedH, title, false); return h } }, pad = 14f, glow = color)
 
     /** Rows of «label … value» drawn in one node. */
     /** Label/value rows. v10: measured — a value that does not fit beside its label moves to its own line(s) under it (no «…»). */

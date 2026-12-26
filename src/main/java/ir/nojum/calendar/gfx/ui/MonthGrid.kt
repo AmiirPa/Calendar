@@ -71,7 +71,7 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
                 phaseCache[key] = try { ir.nojum.calendar.astro.Lunar.phases(t0, t0 + len * 86_400_000L).associate { p ->
                     val o = z.rules.getOffset(java.time.Instant.ofEpochMilli(p.epochMs)).totalSeconds / 60; CalMath.jdnOfMillis(p.epochMs, o) to p.type.ordinal } } catch (_: Throwable) { emptyMap() }
             } finally { phasePending.remove(key); Ui.cacheGen++; Ui.frame(); Ui.poke?.invoke() }
-        }, "phases").apply { isDaemon = true; start() }
+        }, "phases").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
         return emptyMap()
     }
 
@@ -88,6 +88,11 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
             val ym = months(0)
             e.textFit("${Tri.monthName(c, ym[1])} ${Fa.d(ym[0])}", w - 6f, 26f, w - 190f, M3.T.TITLE_L, m.onSurface, 1, 3)
             val tw = e.textWidth("امروز", M3.T.LABEL_L, 3) + 52f
+            // v13.1.7: Hijri month sub-line — «ماه حرام» badge (Quran 9:36) and the month's length (29 / 30 days)
+            if (c == 1) HijriMarks.header(s, ym[0], ym[1]).let { sub -> if (sub.isNotEmpty()) { var x = w - 6f
+                for ((txt, hot) in sub) { val sz = M3.T.LABEL_M; val pw = e.textWidth(txt, sz, 3) + 18f
+                    e.rrect(x - pw, 50f, pw, 24f, 12f, if (hot) m.tertiaryContainer else m.surfaceContainerHigh)
+                    e.text(txt, x - pw / 2, 62f, sz, if (hot) m.onTertiaryContainer else m.onSurfaceVariant, 0, 3); x -= pw + 6f } } }
             e.rrect(0f, 8f, tw, 40f, 20f, m.primary); Icons.draw(e, "today2", tw - 22f, 28f, 20f, m.onPrimary); e.text("امروز", tw - 36f, 28f, M3.T.LABEL_L, m.onPrimary, 1, 3)
             for ((k, cx) in listOf(tw + 26f, tw + 70f).withIndex()) { e.circle(cx, 28f, 20f, m.surfaceContainerHigh)
                 if (k == 1) { e.save(); e.translate(cx, 28f); e.rotate(180f); Icons.draw(e, "chevron", 0f, 0f, 24f, m.onSurface); e.restore() } else Icons.draw(e, "chevron", cx, 28f, 24f, m.onSurface) }
@@ -128,7 +133,9 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
             if (isT) e.fillPath(Shapes.cached("cookie12", cx, cy, shR), m.primary)
             else if (offHol && tint && !isS) e.fillPath(Shapes.cached("circle", cx, cy, shR), C.a(hc, if (Theme.isLight) .14f else .22f))
             val nc = if (isT) m.onPrimary else if (isS) m.onSecondaryContainer else if (offHol) hc else if (wk) Holi.weekend() else m.onSurface
-            e.text(Fa.d(i + 1), cx, cy, M3.T.TITLE_M + 1f, nc, 0, if (offHol || isT) 1 else 3)
+            // v13.1.7: the today number stays inside its cookie shape at large font scales (it touched the edge at 1.3×)
+            val nsz = if (isT) e.fitSize(Fa.d(i + 1), shR * 1.5f, M3.T.TITLE_M + 1f, 1, .7f) else M3.T.TITLE_M + 1f
+            e.text(Fa.d(i + 1), cx, cy, nsz, nc, 0, if (offHol || isT) 1 else 3)
             val sd = Tri.ymd(s, sec, jdn); val sl = if (sd[2] == 1 || i == 0) "${Fa.d(sd[2])} ${Tri.monthName(sec, sd[1])}" else Fa.d(sd[2])
             e.textFit(sl, cx, cy + 25f, cw - 4f, M3.T.LABEL_S, if (offHol || wk) C.a(hc, .8f) else Theme.TEXT3, 0, 0)
             // occasion dots by type (≤ 3, centred under the secondary date)

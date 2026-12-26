@@ -142,7 +142,7 @@ object Icons {
                     .quadTo(cx + r * .4f, cy - r * .75f, cx, cy - r * .5f).close(), sw, c)
                 g.line(cx, cy - r * .5f, cx, cy + r * .62f, sw * .8f, c)
             }
-            "abjad" -> { g.text("ابجد", cx, cy, s * .36f, c, 0, 2) }
+            "abjad" -> { g.text("اب", cx, cy, s * .5f, c, 0, 2) }   // v13.1.7: two letters at a readable size (4 letters were ~7 dp)
             "globe" -> {
                 g.strokeCircle(cx, cy, r * .78f, sw, c); g.line(cx - r * .78f, cy, cx + r * .78f, cy, sw * .8f, c)
                 g.strokePath(Path2().moveTo(cx, cy - r * .78f).quadTo(cx + r * .62f, cy, cx, cy + r * .78f).quadTo(cx - r * .62f, cy, cx, cy - r * .78f).close(), sw * .8f, c)

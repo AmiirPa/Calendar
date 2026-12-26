@@ -244,7 +244,7 @@ object Theme {
         presetIdx = s.themePreset; customAccent = s.accent; fontScale = s.fontScale; weightShift = s.fontWeightShift
         // v13.1.6: home layout — new installs start on «ترکیبی», an existing install keeps the home it had («کلاسیک»)
         if (s.kv.str(Home13.KEY_LAYOUT, "").isEmpty()) s.kv.put(Home13.KEY_LAYOUT, if (s.kv.int("mig.v", 0) > 0) "classic" else "synthesis")
-        migrate1203(s.kv)
+        migrate1203(s.kv); Notif13.migrate1317(s.kv)
         if (!s.kv.bool("mig.v9", false)) { s.kv.put("mig.v9", true); if (s.kv.int("ui.style", 0) == 0) { s.accent = 0; s.accent2 = 0; s.nebulaCsv = ""; s.bgColor = 0 } }
         clean = s.kv.int("ui.style", 0) == 0
         ornate = s.kv.bool("astral.ornate", true)

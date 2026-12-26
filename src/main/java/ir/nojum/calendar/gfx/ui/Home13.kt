@@ -85,8 +85,10 @@ object Home13 {
 
     // ------------------------------------------------------------------ v13.1.6 home layouts («چیدمان صفحه‌ی اصلی»)
     /** id → name. «classic» is the home as it was before 13.1.6 (kept for everyone; upgraders stay on it). */
-    val LAYOUTS = listOf("synthesis" to "ترکیبی", "sunarc" to "کمان خورشید", "focus" to "کارت تمرکز", "classic" to "کلاسیک (صفحه‌ی پیشین)")
+    val LAYOUTS = listOf("synthesis" to "ترکیبی", "sunarc" to "کمان خورشید", "focus" to "کارت تمرکز", "classic" to "کلاسیک (پیشین)")
     const val KEY_LAYOUT = "home.layout"
+    /** v13.1.7: 0 = the main (Jalali) date is the page title (default) · 1 = the Gregorian date is the title, as in 13.1.6 */
+    const val KEY_TITLE_CAL = "home.titleCal"
     fun layout(s: Settings): String = s.kv.str(KEY_LAYOUT, "synthesis").let { v -> if (LAYOUTS.any { it.first == v }) v else "synthesis" }
     /** next prayer: (index in cells7, minutes until it, its time in minutes) — the same rule as the prayer card */
     private fun nextPrayer(app: NojumApp, t: TodayInfo): IntArray {
@@ -119,22 +121,36 @@ object Home13 {
             g.exact { e -> e.textFit("سعد و نحس", w - 16f, 26f, w - 32f, M3.T.LABEL_L, m.onSurfaceVariant, 1, 1, .7f)
                 e.textFit(v.label, w - 16f, 56f, w - 32f, M3.T.TITLE_L, v.color, 1, 2, .7f); e.textFit("مکارم: «${v.keyword}»", w - 16f, 78f, w - 32f, M3.T.LABEL_M, m.onSurfaceVariant, 1, 0, .7f) } }
         fun prayerCard(withArc: Boolean) = tile(118f, onTap = { openOr(app, "prayer", "اوقات شرعی") }, rollKey = "cd-head") { g, w, h -> val m = M3.c; val np = nextPrayer(app, t)
-            g.exact { e -> e.textFit("اذان بعدی", w - 16f, 24f, w * .5f, M3.T.LABEL_L, m.onSurfaceVariant, 1, 1, .7f)
-                e.textFit("${CleanHome.shortPrayer7[np[0]]} ${minToFa(np[2])}", w - 16f, 58f, w * .55f, M3.T.HEADLINE_S, m.onSurface, 1, 2, .7f)
-                Motion.rollText(e, "cd-head", dur(np[1]) + " دیگر", w - 16f, 92f, w * .55f, M3.T.LABEL_L, m.primary, 1, 3, .7f)   // v13.1.6 countdown roll
-                if (withArc) { val aw = w * .36f; arc(e, 16f, 30f, aw, 46f, t, CleanHome.nowMinutes(app), m.primary, C.a(m.onSurfaceVariant, .35f), false)
-                    e.textFit("طلوع ${minToFa(t.sunrise)}", 16f + aw, 96f, aw * .5f, M3.T.LABEL_S, m.onSurfaceVariant, 1, 0, .7f)
-                    e.textFit("غروب ${minToFa(t.sunset)}", 16f, 96f, aw * .5f, M3.T.LABEL_S, m.onSurfaceVariant, -1, 0, .7f) } }
+            // v13.1.7: the text column ends 12 dp before the arc block (it overlapped «طلوع/غروب» at 320 dp × 1.3); a countdown
+            // that does not fit even at 70 % switches to the compact «۱:۵۰ دیگر» form instead of running into the arc
+            val aw = w * .36f; val colW = if (withArc) w - 16f - (16f + aw) - 12f else w * .62f
+            g.exact { e -> e.textFit("اذان بعدی", w - 16f, 24f, colW, M3.T.LABEL_L, m.onSurfaceVariant, 1, 1, .7f)
+                e.textFit("${CleanHome.shortPrayer7[np[0]]} ${minToFa(np[2])}", w - 16f, 58f, colW, M3.T.HEADLINE_S, m.onSurface, 1, 2, .7f)
+                val cdLong = dur(np[1]) + " دیگر"
+                val cd = if (e.textWidth(cdLong, M3.T.LABEL_L * .7f, 3) <= colW) cdLong else "${Fa.d(np[1] / 60)}:${Fa.two(np[1] % 60)} دیگر"
+                Motion.rollText(e, "cd-head", cd, w - 16f, 92f, colW, M3.T.LABEL_L, m.primary, 1, 3, .7f)   // v13.1.6 countdown roll
+                if (withArc) { arc(e, 16f, 30f, aw, 46f, t, CleanHome.nowMinutes(app), m.primary, C.a(m.onSurfaceVariant, .35f), false)
+                    // sunrise / sunset on two short lines under the arc ends (label over time) so they never merge at 1.3×
+                    val half = aw * .5f - 2f
+                    e.textFit("طلوع", 16f + aw, 92f, half, M3.T.LABEL_S, m.onSurfaceVariant, 1, 0, .7f)
+                    e.textFit(minToFa(t.sunrise), 16f + aw, 108f, half, M3.T.LABEL_S, m.onSurface, 1, 2, .7f)
+                    e.textFit("غروب", 16f, 92f, half, M3.T.LABEL_S, m.onSurfaceVariant, -1, 0, .7f)
+                    e.textFit(minToFa(t.sunset), 16f, 108f, half, M3.T.LABEL_S, m.onSurface, -1, 2, .7f) } }
         }.also { tl -> if (withArc) tl.live = { g, w, h -> val m = M3.c; val aw = w * .36f; val nowMin = CleanHome.nowMinutes(app)
             val u = Motion.glide("sunarc-s", sunU(t, nowMin)); val x = 16f + aw - u * aw; val y = 30f + 46f - kotlin.math.sin(u.coerceIn(0f, 1f) * Math.PI).toFloat() * 46f
             g.exact { e -> e.circle(x, y, 6f, C.a(m.primary, .25f)); e.circle(x, y, 4f, m.primary) } } }
         when (lay) {
             "synthesis" -> {   // #20: date block, occasion hero, next adhan with sun arc, سعد و نحس | قمر در عقرب
-                out += TopTitle(Tri.fmt(s, 2, today), s.placeName, "pin") { openOr(app, "places", "مکان") }
+                // v13.1.7: the page title is the main (Jalali) date by default; «تاریخ بزرگ بالای صفحه» (home.titleCal) swaps it to the
+                // Gregorian date as before — the card under it then shows the other calendar
+                val greTop = s.kv.int(KEY_TITLE_CAL, 0) == 1
+                out += TopTitle(if (greTop) Tri.fmt(s, 2, today) else Tri.fmt(s, c, today), s.placeName, "pin") { openOr(app, "places", "مکان") }
                 out += tile(132f, onTap = dayTap) { g, w, h -> val m = M3.c
                     g.exact { e -> e.textFit(wd, w - 16f, 22f, w - 32f, M3.T.TITLE_S, m.onSurfaceVariant, 1, 1, .7f)
-                        e.textFit("${Fa.d(d[2])} ${Tri.monthName(c, d[1])} ${Fa.d(d[0])}", w - 16f, 66f, w - 32f, M3.T.DISPLAY_S, if (hol) m.holiday else m.onSurface, 1, 2, .6f)
-                        e.textFit(Tri.fmt(s, o1, today), w - 16f, 108f, w * .62f, M3.T.BODY_M, m.onSurfaceVariant, 1, 0, .7f)
+                        if (greTop) e.textFit("${Fa.d(d[2])} ${Tri.monthName(c, d[1])} ${Fa.d(d[0])}", w - 16f, 66f, w - 32f, M3.T.DISPLAY_S, if (hol) m.holiday else m.onSurface, 1, 2, .6f)
+                        else { val gd = Tri.ymd(s, if (c == 2) 0 else 2, today)
+                            e.textFit("${Fa.d(gd[2])} ${Tri.monthName(if (c == 2) 0 else 2, gd[1])} ${Fa.d(gd[0])}", w - 16f, 64f, w - 32f, M3.T.HEADLINE_M, if (hol) m.holiday else m.onSurface, 1, 2, .6f) }
+                        e.textFit(Tri.fmt(s, if (!greTop && o1 == 2) o2 else o1, today), w - 16f, 108f, w * .62f, M3.T.BODY_M, m.onSurfaceVariant, 1, 0, .7f)
                         if (hol) { val lb = Tri.offLabel(0, today); val pw = e.textWidth(lb, M3.T.LABEL_M, 3) + 20f; e.rrect(16f, 96f, pw, 24f, 12f, m.errorContainer); e.text(lb, 16f + pw / 2, 108f, M3.T.LABEL_M, m.onErrorContainer, 0, 3) } } }
                 used += "today"
                 if ("scene" !in hid && s.kv.bool("fx.occasion", true)) { out += sceneTile(app); used += "scene" }
@@ -345,9 +361,16 @@ object Home13 {
             // review 2-L7: after sunset the next sunrise is tomorrow's
             val nextRise = if (nowMin > t.sunset) DayCache.get(app.s, DayCache.todayJdn(app.s, app.nowMs()) + 1)?.sunrise ?: t.sunrise else t.sunrise
             if (night) { e.textFit("شب · طلوع بعدی ${minToFa(nextRise)}", w - 16f, y, w - 32f, M3.T.LABEL_L, m.onSurface, 1, 3, .7f) }
-            else { e.textFit(minToFa(t.sunrise), w - 16f, y, (w - 32f) / 3, M3.T.LABEL_L, m.onSurface, 1, 3)
-                e.textFit(minToFa(t.noon), w / 2, y, (w - 32f) / 3, M3.T.LABEL_L, m.onSurfaceVariant, 0, 3)
-                e.textFit(minToFa(t.sunset), 16f, y, (w - 32f) / 3, M3.T.LABEL_L, m.onSurface, -1, 3) }
+            else { // v13.1.7: one common size for the three times, each in its own third with a 6 dp gutter (they merged into
+                   // «۱۶:۵۵۱۱:۵۰۰۶:۴۴» on narrow tiles at 1.3×); below 62 % of the label size the noon time is left out
+                val col = (w - 32f) / 3 - 6f
+                val szs = listOf(t.sunrise, t.noon, t.sunset).map { e.fitSize(minToFa(it), col, M3.T.LABEL_L, 3, .62f) }; val sz = szs.min()
+                val two = e.textWidth(minToFa(t.noon), sz, 3) > col
+                val c2 = if (two) (w - 32f) / 2 - 6f else col
+                val sz2 = if (two) listOf(t.sunrise, t.sunset).minOf { e.fitSize(minToFa(it), c2, M3.T.LABEL_L, 3, .62f) } else sz
+                e.text(minToFa(t.sunrise), w - 16f, y, sz2, m.onSurface, 1, 3)
+                if (!two) e.text(minToFa(t.noon), w / 2, y, sz2, m.onSurfaceVariant, 0, 3)
+                e.text(minToFa(t.sunset), 16f, y, sz2, m.onSurface, -1, 3) }
             e.textFit("طلوع و غروب", w - 16f, 152f, w - 32f, M3.T.TITLE_S, m.onSurface, 1, 1)
         }
     }.also { tl -> tl.live = { g, w, _ ->   // v13.1.2 motion: the Sun sits at the current second on its arc (moves continuously), glow breathes
@@ -419,28 +442,28 @@ object Home13 {
 
     // ------------------------------------------------------------------ month mini grid
     private fun monthTile(app: NojumApp, today: Int): Node {
-        val s = app.s; val c = s.calPrimary.coerceIn(0, 2); val d = Tri.ymd(s, c, today)
-        val start = Tri.monthStart(s, c, d[0], d[1]); val len = Tri.monthLen(s, c, d[0], d[1])
-        val ws = s.weekStart.coerceIn(0, 2)
-        val lead = Math.floorMod(CalMath.weekdaySat0(start) - ws, 7); val rows = (lead + len + 6) / 7
-        val hh = 56f + 28f + rows * 38f + 10f
-        return tile(hh, minuteKey = false, onTap = { app.select(1) }) { g, w, h ->
-            val m = M3.c
-            g.exact { e ->
-                e.textFit("${Tri.monthName(c, d[1])} ${Fa.d(d[0])}", w - 18f, 30f, w * .6f, M3.T.TITLE_M + 1f, m.onSurface, 1, 2)
-                Icons.draw(e, "chevron", 26f, 30f, 18f, m.onSurfaceVariant, 2f)
-                val cw = (w - 20f) / 7f; val x0 = w - 10f
-                for (k in 0 until 7) { val wd = (ws + k) % 7; e.text(Fa.weekdays[wd].take(1), x0 - (k + .5f) * cw, 66f, M3.T.LABEL_M, if (Tri.weekendCol(c, wd)) m.holiday else m.onSurfaceVariant, 0, 1) }
-                for (i in 0 until len) {
-                    val jdn = start + i; val p = lead + i; val col = p % 7; val row = p / 7
-                    val cx = x0 - (col + .5f) * cw; val cy = 96f + row * 38f
-                    val isT = jdn == today; val hol = Tri.holidayIn(c, jdn)
-                    if (isT) e.fillPath(Shapes.scallop(cx, cy, 17f), m.primary)
-                    e.text(Fa.d(i + 1), cx, cy, M3.T.BODY_M + .5f, if (isT) m.onPrimary else if (hol) m.holiday else m.onSurface, 0, if (isT) 2 else 1)
-                    if (!isT && Tri.eventsFor(c, jdn).isNotEmpty()) e.circle(cx, cy + 13f, 2f, if (hol) m.holiday else m.tertiary)
-                }
-            }
-        }
+        // v13.1.7: the calendar tab's month pager on home — horizontal swipe between months (RTL: swipe right → next, same spring),
+        // working ‹ › chevrons and the «امروز» chip in its header, vertical scrolling passes through, a tap on a day opens the day sheet
+        val s = app.s
+        if (CleanHome.cal < 0) CleanHome.cal = s.calPrimary.coerceIn(0, 2)
+        if (CleanHome.selJdn == 0) CleanHome.selJdn = today
+        if (CleanHome.shownY == 0) { val d = Tri.ymd(s, CleanHome.cal, CleanHome.selJdn); CleanHome.shownY = d[0]; CleanHome.shownM = d[1] }
+        val grid = Cal13.monthCard(app, today)
+        // occasion row of the selected day: wraps to a second line (no-split units, no orphan word) instead of being cut
+        val j = CleanHome.selJdn
+        val ev = try { (Tri.eventsFor(0, j) + Tri.extraFor(0, j)).distinctBy { it.title.trim() } } catch (_: Throwable) { emptyList() }
+        if (ev.isEmpty()) return grid
+        val o = ev[0]; val title = ir.nojum.calendar.gfx.data.Terms.plain(o.title)
+        val more = if (ev.size > 1) "و ${Fa.d(ev.size - 1)} مناسبت دیگر" else null
+        val lab = if (j == today) "مناسبت امروز" else "مناسبت ${Fa.weekdays[CalMath.weekdaySat0(j)]} ${Tri.fmt(s, CleanHome.cal, j)}"
+        val row = object : Custom(64f, { ExtraOccList.open(app, o) }, { g, w, h -> val m = M3.c
+            g.exact { e -> e.textFit(lab, w - 16f, 18f, w - 32f, M3.T.LABEL_M, m.onSurfaceVariant, 1, 1, .8f)
+                val bh = e.textBlock(title, w - 16f, 30f, w - 32f, M3.T.TITLE_S, if (o.holiday) m.holiday else m.onSurface, 1, 2, 2)
+                if (more != null) e.textFit(more, w - 16f, 30f + bh + 12f, w - 32f, M3.T.LABEL_M, Theme.TEXT3, 1, 0, .8f) } }) {
+            override fun measure(width: Float): Float { w = width; val g = Measure.g
+                val bh = g?.textBlock(title, width - 16f, 0f, width - 32f, M3.T.TITLE_S, 0, 1, 2, 2, draw = false) ?: 24f
+                h = 30f + bh + (if (more != null) 26f else 10f); return h } }
+        return Column(arrayListOf(grid, cleanCard(row, 6f)), gap = 8f)
     }
 
     // ------------------------------------------------------------------ quick tiles (moon / مکارم / planetary hour)

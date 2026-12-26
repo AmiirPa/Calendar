@@ -8,11 +8,16 @@ import kotlin.math.abs
  * Pure Kotlin. The Android host (app/UiHostView) and the JVM preview harness drive it identically:
  *   layout(wDp, hDp, topInset, bottomInset) → draw(g) each frame → touch(e).
  */
+/** v13.1.7 (audit M3): the one app clock for every page (Feat.now). On a phone it is the system clock; previews and gates set a
+ *  fixed clock through NojumApp.nowMs, so the prayer page, «زمان مانده» and every other feature page agree with home. */
+object AppClock { @JvmStatic @Volatile var src: () -> Long = { System.currentTimeMillis() }; @JvmStatic fun now(): Long = src() }
+
 class NojumApp(val host: UiHost) : UiSurface {
     val s = host.settings
     val bg = Starfield()
     var w = 412f; var h = 915f; var topInset = 24f; var bottomInset = 16f
     var nowMs: () -> Long = { System.currentTimeMillis() }
+    init { val me = this; AppClock.src = { me.nowMs() } }   // v13.1.7 (M3): feature pages read the same clock as home
     /** v13: five destinations in the floating toolbar — today (bento), calendar, sky, tools (incl. reminders), settings. */
     val sections = listOf("home" to "امروز", "calendar" to "تقویم", "planet" to "آسمان", "grid" to "ابزارها", "settings" to "تنظیمات")
     var current = 0

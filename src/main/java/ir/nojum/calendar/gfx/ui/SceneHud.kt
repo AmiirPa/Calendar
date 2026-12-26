@@ -39,7 +39,7 @@ class SceneHud(val m: HudModel, val pxPerDp: () -> Float) : Node(), UiSurface {
     }
     private val nowBtn = Button("اکنون", filled = false, fh = 40f) { m.simMs = System.currentTimeMillis(); m.rate = 1.0; rateSlider.value = 6f; m.playing = true }
     private val sensorBtn = Button("حسگر", "sensor", filled = false, fh = 40f) { m.sensorMode = !m.sensorMode }
-    private val rateSlider = Slider(rateIndex(m.rate).toFloat(), 0f, (rates.size - 1).toFloat(), 1f, rtl = false, format = { rateNames[it.roundToInt()] }) { m.rate = rates[it.roundToInt()]; if (it.roundToInt() == 5) m.playing = false else m.playing = true }
+    private val rateSlider = Slider(rateIndex(m.rate).toFloat(), 0f, (rates.size - 1).toFloat(), 1f, format = { rateNames[it.roundToInt()] }) { m.rate = rates[it.roundToInt()]; if (it.roundToInt() == 5) m.playing = false else m.playing = true }
     override val kids: List<Node> get() = listOfNotNull(backBtn, if (m.timeControls) playBtn else null, if (m.timeControls) nowBtn else null, if (m.timeControls) rateSlider else null, if (m.sensorAvailable) sensorBtn else null)
 
     override fun layout(wDp: Float, hDp: Float, top: Float, bottom: Float) {
@@ -84,7 +84,11 @@ class SceneHud(val m: HudModel, val pxPerDp: () -> Float) : Node(), UiSurface {
         g.gradRRect(0f, 0f, w, top + 90f, 0f, 0f, 0f, 0f, top + 90f, intArrayOf(0xB3000000.toInt(), 0x00000000))
         g.glowText(m.title, w - 76f, top + 26f, 22f, Theme.TEXT, C.a(Theme.accent, .5f), 10f, 1, 2)
         val t = Instant.ofEpochMilli(m.simMs).atZone(Settings.primary?.let { WLegacy.zone(it) } ?: ZoneId.systemDefault())
-        g.text(Fa.d(String.format("%04d/%02d/%02d  %02d:%02d", t.year, t.monthValue, t.dayOfMonth, t.hour, t.minute)) + " · تهران", w - 76f, top + 52f, 12f, Theme.accent, 1, 1)
+        Settings.primary?.let { Sky3dPref.sync(it.kv) }
+        // v13.1.7: the user's own place (it always said «تهران»), Jalali date in the place's zone
+        val jl = ir.nojum.calendar.cal.Jalali.fromJdn(ir.nojum.calendar.cal.CalMath.gregorianToJdn(t.year, t.monthValue, t.dayOfMonth))
+        val place = Settings.primary?.placeName?.takeIf { it.isNotBlank() }
+        g.textFit("${Fa.d(jl.day)} ${Fa.months[jl.month - 1]} ${Fa.d(jl.year)}  ${Fa.time(t.hour, t.minute)}" + (place?.let { " · $it" } ?: ""), w - 76f, top + 52f, w - 92f, 12f, Theme.accent, 1, 1)
         // info card
         if (m.info.isNotEmpty()) {
             val ch = 18f + m.info.size * 22f; val cy = h - bottom - (if (m.timeControls) 84f else 10f) - ch
@@ -101,3 +105,6 @@ class SceneHud(val m: HudModel, val pxPerDp: () -> Float) : Node(), UiSurface {
     override fun touch(e: TouchEvent): Boolean = router.dispatch(e)
     override fun back(): Boolean { m.close(); return true }
 }
+
+/** v13.1.7 «نمای روشن» (sky3d.bright): copies the setting into the GL scene (gl cannot read the settings store itself). */
+object Sky3dPref { @JvmStatic fun sync(kv: KV): Boolean { ir.nojum.calendar.gfx.gl.Gl3dPrefs.bright = kv.bool("sky3d.bright", true); return ir.nojum.calendar.gfx.gl.Gl3dPrefs.bright } }
