@@ -10,8 +10,9 @@ import hashlib, os, struct, sys, zlib, zipfile
 
 try:
     import zopfli.zopfli as zz
-except Exception:  # no zopfli installed: copy through unchanged (the build still works, just without the gain)
-    zz = None
+except Exception as ex:  # v13.1.7: fail loudly — a silent copy-through shipped a larger APK without anyone noticing
+    sys.exit(f"!! apk_zopfli: the Python 'zopfli' module is missing ({ex}); install it with `pip install zopfli` "
+             "or set NJ_NO_ZOPFLI=1 to package without the Zopfli pass")
 
 # STORED in the APK only because aapt2 does not compress them; read whole through Res.open() (Data12.bytes / PlaceDb), never openFd
 FORCE = {"assets/v12/ne_geo.bin"}
