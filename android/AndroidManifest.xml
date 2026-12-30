@@ -651,7 +651,7 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_clock_info"/>
         </receiver>
-        <activity android:name=".app.AdhanActivity" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true"
+        <activity android:name=".app.AdhanActivity" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" android:enableOnBackInvokedCallback="true"
             android:theme="@style/Theme.Nojum.Scene" android:launchMode="singleInstance" android:excludeFromRecents="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode"/>
         <activity android:name=".app.WidgetConfigActivity" android:exported="true" android:theme="@style/Theme.Nojum">

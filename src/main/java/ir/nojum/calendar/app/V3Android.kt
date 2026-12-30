@@ -90,19 +90,37 @@ class AdhanActivity : Activity() {
         try { FontManager.load(this, Notifier.settings(this)) } catch (_: Throwable) {}
         val title = intent.getStringExtra("title") ?: "وقت اذان"; val sub = intent.getStringExtra("text") ?: ""
         val kv = Notifier.settings(this).kv
-        val v = UiHostView(this, AdhanArt(title, sub, intent.getIntExtra("prayer", 4), kv.int("adhan.style", 0), { val n = java.time.LocalTime.now(AppZone.of(Notifier.settings(this))); Fa.time(n.hour, n.minute) }) { AdhanService.stop(this); finish() }, true)
+        val v = UiHostView(this, AdhanArt(title, sub, intent.getIntExtra("prayer", 4), kv.int("adhan.style", 0), { val n = java.time.LocalTime.now(AppZone.of(Notifier.settings(this))); Fa.time(n.hour, n.minute) }) { stopAndClose() }, true)
         v.alwaysAnimate = true
         setContentView(v)
         // v12.2 battery (review M8): the full-screen adhan never keeps the screen lit and animating indefinitely —
         // it closes itself after 5 minutes (an adhan recording is 3-5 min; the audio service stops on its own completion).
         h.postDelayed(end, 5 * 60_000L)
+        // review H2: targetSdk 36 on Android 16 never calls onBackPressed() — the system would just finish the screen while the
+        // adhan keeps playing. Back is an explicit «stop adhan» here, on every API level.
+        if (Build.VERSION.SDK_INT >= 33 && backCb == null) try {
+            val cb = android.window.OnBackInvokedCallback { stopAndClose() }
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb); backCb = cb
+        } catch (t: Throwable) { Log.w(NjApp.TAG, "adhan back", t) }
     }
+    private var backCb: Any? = null
+    private fun stopAndClose() { try { AdhanService.stop(this) } catch (_: Throwable) {}; finish() }
     private val h = android.os.Handler(android.os.Looper.getMainLooper())
     private val end = Runnable { try { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) } catch (_: Throwable) {}; finish() }
     override fun onNewIntent(i: Intent?) { super.onNewIntent(i); if (i != null) { setIntent(i); recreate() } }   // a second adhan shows its own title
     override fun onPause() { super.onPause(); if (isFinishing) h.removeCallbacks(end) }
-    override fun onDestroy() { h.removeCallbacks(end); super.onDestroy() }
-    override fun onBackPressed() { AdhanService.stop(this); finish() }
+    override fun onDestroy() {
+        h.removeCallbacks(end)
+        if (Build.VERSION.SDK_INT >= 33) (backCb as? android.window.OnBackInvokedCallback)?.let { try { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) } catch (_: Throwable) {} }
+        backCb = null
+        super.onDestroy()
+    }
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        if (keyCode == android.view.KeyEvent.KEYCODE_BACK) { stopAndClose(); return true }
+        return super.onKeyDown(keyCode, event)
+    }
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() { stopAndClose() }
     companion object {
         const val CH = "adhan_fullscreen"
         /** Posts a high-priority notification whose full-screen intent opens the adhan screen (over the lock screen). */
