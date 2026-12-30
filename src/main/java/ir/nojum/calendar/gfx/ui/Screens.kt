@@ -605,7 +605,7 @@ object SettingsScreen {
             Seg(listOf("مطابق گوشی", "روشن", "تیره", "سیاه AMOLED"), s.kv.int("ui.mode", 0)) { s.kv.put("ui.mode", it); app.restyle(); h.refreshNotification() },
             SectionTitle("رنگ تأکید"), AccentPicker(if (s.accent != 0) s.accent else Theme.accent) { s.accent = it; Theme.load(s); Ui.cacheGen++; Ui.frame() },
             SectionTitle("اندازه‌ی نوشته"),
-            Slider(s.fontScale, 0.8f, 1.5f, 0.05f, format = { Fa.d((it * 100).roundToInt()) + "٪" }) { s.fontScale = it; Theme.fontScale = it },
+            Slider(s.fontScale, 0.8f, 1.5f, 0.05f, format = { Fa.d((it * 100).roundToInt()) + "٪" }) { app.applyTextSize(it) },
             sw("صحنه‌ی متحرک بالای صفحه‌ی اول", "نوروز، یلدا، اعیاد، سوگواری‌ها و منظره‌ی روزهای عادی", "star", s.kv.bool("fx.occasion", true)) { s.kv.put("fx.occasion", it); ir.nojum.calendar.gfx.ui.occasion.OccasionFx.configure(s.kv); app.rebuild() },
             Button("اعمال در کل برنامه", "check", filled = false) { app.restyle(); h.refreshNotification() }))
         fun rows(ids: List<String>) = ids.mapNotNull { id -> group(id)?.let { gr -> ListItem(gr.title, gr.sub, gr.icon, chevron = true) { openGroup(app, gr.id) } as Node } }
@@ -669,7 +669,7 @@ object SettingsScreen {
         out += card("قلم", "فایل TTF یا OTF را از حافظه یا درایو انتخاب کنید", fontRows + listOf(
             Row(listOf(Button("افزودن قلم", "plus") { h.pickFont() }, Button("وزیرمتن", filled = false) { h.resetFont() }), gap = 10f),
             SectionTitle("اندازه‌ی نوشته"),
-            Slider(s.fontScale, 0.8f, 1.5f, 0.05f, format = { Fa.d((it * 100).roundToInt()) + "٪" }) { s.fontScale = it; Theme.fontScale = it },
+            Slider(s.fontScale, 0.8f, 1.5f, 0.05f, format = { Fa.d((it * 100).roundToInt()) + "٪" }) { app.applyTextSize(it) },
             SectionTitle("ضخامت"),
             TabBar(listOf("نازک", "معمولی", "ضخیم"), s.fontWeightShift + 1) { s.fontWeightShift = it - 1; Theme.weightShift = it - 1 },
             Custom(70f) { g, w, _ -> g.rrect(0f, 0f, w, 70f, 16f, 0x10FFFFFF); g.text("آسمان شب، پر از ستاره‌های درخشان است", w / 2, 24f, 15f, Theme.TEXT, 0, 0)

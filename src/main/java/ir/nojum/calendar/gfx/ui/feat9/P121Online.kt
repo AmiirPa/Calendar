@@ -68,15 +68,16 @@ object Observe121 : P121() {
     class Hr(val ms: Long, val low: Double, val mid: Double, val high: Double, val tot: Double, val rh: Double, val wind: Double, val see: Int?, val tr: Int?, val score: ObsScore121.Result, val sunAlt: Double, val moonAlt: Double)
     class D(val hours: List<Hr>, val src: String, val at: Long, val err: String?)
     private val data = Async<D>()
+    private fun obsKey(c: PlaceStore.Cur): String = "${c.id}|${FT.todayJdn()}|${V121.bortle}"
     override fun content(app: NojumApp): List<Node> {
         val out = ArrayList<Node>(); val c = PlaceStore.current
         out += FW.hero("کیفیت رصد امشب", "${c.name} · ابر سه لایه، seeing، ماه، آلودگی نوری", "eye", 0xFF66E0BD.toInt())
-        out += FW.card(FW.title("آلودگی نوری محل (Bortle)", SkyDark121.ofClass(V121.bortle).fa), SelChips((1..9).map { Fa.d(it) }, V121.bortle - 1) { V121.s().put("sky.bortle", it + 1); data.load("b${Feat.now}", true, { root }) { load() }; refresh() },
+        out += FW.card(FW.title("آلودگی نوری محل (Bortle)", SkyDark121.ofClass(V121.bortle).fa), SelChips((1..9).map { Fa.d(it) }, V121.bortle - 1) { V121.s().put("sky.bortle", it + 1); data.load(obsKey(c), true, { root }) { load() }; refresh() },
             SkyDark121.ofClass(V121.bortle).let { b -> FW.note("حد قدر چشم: ${FT.num(b.nelmLo, 1)} تا ${FT.num(b.nelmHi, 1)} · SQM حدود ${FT.num(b.sqmLo, 2)} تا ${FT.num(b.sqmHi, 2)} mag/arcsec². نقشه‌ی جهانی آلودگی نوری آفلاین در برنامه نیست؛ رده را خودتان انتخاب کنید (مثلاً از lightpollutionmap.info).") },
             V121.tag(V121.Kind.REFERENCE, "انتخاب کاربر", SkyDark121.SRC))
-        data.load("${c.id}|${FT.todayJdn()}|${V121.bortle}", root = { root }) { load() }
+        data.load(obsKey(c), root = { root }) { load() }   // review L5: same key as the Bortle chip → one fetch, not two
         val d = data.data ?: run { out += FW.note("در حال دریافت پیش‌بینی ابر و seeing…", 1); return out }
-        if (d.hours.isEmpty()) { out += FW.errorCard("پیش‌بینی هوا در دسترس نیست", d.err ?: "اتصال اینترنت را بررسی کنید") { data.load("e${Feat.now}", true, { root }) { load() } }; return out }
+        if (d.hours.isEmpty()) { out += FW.errorCard("پیش‌بینی هوا در دسترس نیست", d.err ?: "اتصال اینترنت را بررسی کنید") { data.load(obsKey(c), true, { root }) { load() } }; return out }
         val best = d.hours.maxByOrNull { it.score.score }!!
         out += FW.card(FW.title("بهترین ساعت امشب: ${FT.hm(best.ms)}", "امتیاز ${FT.num(best.score.score, 1)} از ۱۰"),
             FW.kv(best.score.factors.map { "${it.name} (وزن ${FT.num(it.weight * 100, 0)}٪)" to "${it.value} → ${FT.num(it.score * 10, 1)}/۱۰" }, rowH = 32f),

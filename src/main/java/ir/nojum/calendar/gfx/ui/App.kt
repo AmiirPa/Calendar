@@ -152,7 +152,12 @@ class NojumApp(val host: UiHost) : UiSurface {
 
     /** Applies every persisted preference to the theme and the data layer. */
     /** v13.1 instant apply: called (debounced) after any appearance / calendar / format setting is written. */
-    fun liveApply() { Ui.cacheGen++; restyle() }
+    fun liveApply() { if (Ui.now - textSizeAt in 0L..1500L && kotlin.math.abs(s.fontScale - textSizeApplied) < 1e-4f) return   // already applied by applyTextSize
+        Ui.cacheGen++; restyle() }
+    private var textSizeAt = Long.MIN_VALUE / 2; private var textSizeApplied = Float.NaN
+    /** review M9: the in-app text-size slider re-lays out every open screen at once (text used to be drawn at the new size inside
+     *  boxes measured for the old one until «اعمال» or a restart). The slider delivers its value once, on release. */
+    fun applyTextSize(v: Float) { s.fontScale = v; Theme.fontScale = v; textSizeApplied = v; textSizeAt = Ui.now; Ui.cacheGen++; restyle() }
     /** review 1-H1 (ui.startPage): a cold start without a deep link opens the chosen start page. Returns the page opened, or null. */
     fun openStartPage(): String? { val p = s.kv.str("ui.startPage", ""); if (p.isEmpty() || !hasFeature(p)) return null; openFeature(p); return p }
     fun applyPrefs() {
