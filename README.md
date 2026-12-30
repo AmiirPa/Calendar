@@ -33,6 +33,28 @@ Package `ir.nojum.calendar`, minSdk 26, targetSdk 36.
   six groups (calendar, notifications & adhan, prayer times, appearance, widgets, backup) without repeated rows. Advanced accent colour:
   dynamic (wallpaper), 16 curated seeds, custom hue/chroma/tone + hex, 9 M3 scheme variants, 3 contrast levels, live preview; old accent /
   preset / dynamic / high-contrast prefs migrated. New JVM gate `test/v13/flicker_gate.sh`. Not device-tested.
+- **FA (سعد و نحس):** برچسب «سعد / نحس / عادی» برای هر روز فقط از متن‌های منبع‌دار برنامه: مکارم الأخلاق ج۱ ص۴۷۴–۴۷۵ (سی روز ماه قمری) و
+  روزهای نحس سال در بحار الأنوار ج۵۹ ص۵۴، با نام منبع کنار هر قاعده؛ روی تاریخ قمری رسمی ایران (همراه تصحیح ± کاربر، قابل تغییر در خود صفحه).
+  قاعده‌ی روز هفته افزوده نشد، چون متن منبع‌داری برای آن در برنامه نیست. مرز روز: روز قمری از غروب آغاز می‌شود (برچسب‌گذاری شده) و پس از غروب، حکم
+  روز قمری بعد نشان داده می‌شود. کارت حکم امروز با دلیل و منبع، زمان شروع و پایان قمر در عقرب (برجی و صورت فلکی، از جدول همراه برنامه) به وقت محلی،
+  نمای ماه با نشانگر رنگی و راهنما و لمس هر روز برای جزئیات؛ برچسب یکسان در کارت روز، ویجت و اعلان. آزمون‌های JVM با تاریخ‌های تقویم رسمی ۱۴۰۶.
+- **FA (ویجت‌ها، متریال ۳ اکسپرسیو):** RemoteViews جدا برای هر اندازه‌ی گزارش‌شده در اندروید ۱۲+، شعاع گوشه‌ی سیستم (بیرونی و درونی) و ۲۸dp در
+  نسخه‌های قدیم‌تر، نشان تاریخ با شکل «کلوچه‌ای» و «انفجار نرم» (تعطیل)، فاصله‌گذاری ۱۶/۸dp، رنگ برچسب سعد/نحس، maxResize و previewLayout برای همه‌ی
+  ویجت‌ها؛ دکمه‌ی ۴۸dp نوسازی حفظ شد. سلول‌های تقویم: امروز با شکل پر، روز انتخاب‌شده تونال، بی‌انیمیشن.
+- **FA (ادغام صفحه‌های تکراری):** «قمر در عقرب (فهرست)» در «قمر در عقرب» (گرافیکی) و «ساعت‌ها» در «گالری ساعت‌ها» ادغام شد (شناسه‌های قدیمی همان
+  صفحه را باز می‌کنند؛ انتخاب عقربه‌ای/دیجیتال یک بار منتقل می‌شود)؛ ثبت تکراری «فاصله تا دریا» و «مدیریت اعلان‌ها» (که هرگز باز نمی‌شد) حذف شد.
+- **EN (sa'd / nahs):** Each day gets a سعد / نحس / عادی label built only from the sourced texts already in the app — Makarim al-Akhlaq
+  1/474–475 (the 30 lunar days) and the yearly nahs days of Bihar al-Anwar 59/54 — with the source named beside every rule, on the official
+  Iranian Hijri date (with the user's ± correction, adjustable on the page). No weekday rule was added: the app quotes no sourced weekday text.
+  Day boundary: the lunar day starts at sunset (labelled); after sunset the next lunar day's label is shown. Today card with reason and
+  source, Moon-in-Scorpio start/end in local time (sign and constellation, shipped table), month view with coloured markers + legend and
+  tap-for-day; the same label in the day card, widgets and notifications. JVM tests on dates from the official 1406 calendar.
+- **EN (widgets, M3 Expressive):** size-mapped RemoteViews on Android 12+, system widget radius (outer and inner) with a 28 dp fallback,
+  M3E cookie / soft-burst date badges, 16/8 dp padding, sourced sa'd/nahs colour, maxResize + previewLayout for every widget; the 48 dp
+  refresh button stays. Calendar cells: today filled shape, selected tonal, no animation.
+- **EN (duplicate pages merged):** «Moon in Scorpio (list)» → «Moon in Scorpio» (graphic) and «Clocks» → «Clock gallery» (old ids open the
+  kept page; analog/digital choice migrated once at startup); the never-reachable classic «distance to sea» and «notification manager»
+  registrations were removed. Not device-tested; v12 / cliopatria data cannot be restored.
 
 ### 13.2.0 (versionCode 1320)
 - **FA:** رفع ایرادهای بازبینی کامل (هسته، تقویم، رابط کاربری، برنامه): زمان رسمی ایران ‎+03:30 در همه‌ی محاسبه‌های «امروز» (AppTime/IranZone)،
