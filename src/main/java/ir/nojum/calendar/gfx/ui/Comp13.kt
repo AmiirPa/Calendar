@@ -71,13 +71,21 @@ class Tile(fixedH: Float, val fill: (() -> Int)? = null, val onTap: (() -> Unit)
         // rectangle and paints the four rounded corners back in the backdrop colour (anti-aliased caps) — a rounded clip path made
         // every primitive of the scene go through a shape mask. Elsewhere (astral backdrop, render-thread backdrop) it keeps the clip.
         val cap = capColor?.invoke()
-        g.save(); if (cap == null) g.clipRRect(0f, 0f, w, h, r) else g.clipRect(0f, 0f, w, h); paint(g, w, h); live?.invoke(g, w, h)
+        g.save(); if (cap == null) g.clipRRect(0f, 0f, w, h, r) else g.clipRect(0f, 0f, w, h)
+        // review L7: a failing painter shows an error state instead of tearing down the frame / leaving a blank tile
+        try { paint(g, w, h); live?.invoke(g, w, h) } catch (t: Throwable) { PaintError.report(t); PaintError.draw(g, w, h) }
         if (p > .01f) g.exact { e -> e.rect(0f, 0f, w, h, C.a(if (C.lum(bg) > .4) 0xFF000000.toInt() else -1, .08f * p.coerceIn(0f, 1f))) }
         if (cap != null && r > .5f) g.exact { e -> e.fillPath(Corners.path(r, w, h), cap) }
         g.restore(); g.restore()
     }
     /** Backdrop colour for corner caps (see [draw]); null = clip to the rounded shape. */
     var capColor: (() -> Int?)? = null
+    /** review H2: a tile is one element labelled with the text it paints; tappable when it has [onTap] (position taps: [semItems]). */
+    var semItems: ((SemOut) -> Unit)? = null
+    override fun semantics(o: SemOut): Boolean {
+        semItems?.let { it(o); return true }
+        val label = a11yLabel ?: TextRecorder.record(this)
+        if (onTap != null) o.button(label) else o.text(label); return true }
     override fun onTouch(e: TouchEvent): Boolean {
         if (onTap == null && tapAt == null) return false
         when (e.type) { Ev.DOWN -> down = onTap != null; Ev.UP -> { if (hit(e.x, e.y)) { if (onTap != null && down) { Ui.haptic(); onTap.invoke() } else tapAt?.invoke(e.x, e.y) }; down = false }; Ev.CANCEL -> down = false; else -> {} }

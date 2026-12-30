@@ -33,6 +33,8 @@ object DiagPage : FPage() {
             row("اعلان تمام‌صفحه (اندروید ۱۴+)", "fsi", "مجاز", "غیرمجاز — صفحه‌ی اذان روی قفل باز نمی‌شود", "fullScreenPerm"),
             row("بهینه‌سازی باتری", "battery", "برنامه مستثناست", "فعال — سامسونگ ممکن است برنامه را بخواباند", "battery"),
             row("محدودیت پس‌زمینه", "bgr", "بدون محدودیت", "محدود شده — هشدارها نمی‌رسند", "appDetails"))
+        // review L7: cards whose painter failed (shown as «این بخش نمایش داده نشد»)
+        if (PaintError.count > 0) out += FW.card(FW.title("خطاهای نمایش"), ListItem("${Fa.d(PaintError.count)} بار یک کارت نمایش داده نشد", PaintError.last, "close", Theme.RED))
         out += FW.card(FW.title("کانال‌های اعلان"),
             row("اذان و اوقات شرعی", "chPrayer", "فعال (با صدا)", "خاموش یا بی‌صدا", "channel", "prayer"),
             row("تاریخ امروز (دائمی)", "chDate", "فعال", "خاموش", "channel", "date_v1203"),

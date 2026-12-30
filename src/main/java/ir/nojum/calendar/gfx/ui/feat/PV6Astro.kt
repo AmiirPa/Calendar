@@ -81,11 +81,11 @@ object Qamar6Page : FPage() {
             val mi = MoonNow.info()
             g.radial(mx, my, 22f, intArrayOf(0x66FFFFFF, 0x00FFFFFF)); g.circle(mx, my, 11f, 0xFF2A2E3A.toInt()); g.planet("tex/moon.webp", mx, my, 11f, if (mi.waxing) 0f else 180f, mi.illumination.toFloat())
             val (c, n) = state(mode); val inS = c != null
-            g.glowText(if (inS) "قمر در عقرب" else "ماه در ${Wheel.SIGNS[(ml / 30).toInt()]}", cx, cy - 18f, 20f, if (inS) Theme.RED else Theme.TEXT, C.a(if (inS) Theme.RED else Theme.accent, .5f), 10f, 0, 2)
+            g.glowText(if (inS) "قمر در عقرب" else "ماه در ${Wheel.SIGNS[Math.floorMod((ml / 30).toInt(), 12)]}", cx, cy - 18f, 20f, if (inS) Theme.RED else Theme.TEXT, C.a(if (inS) Theme.RED else Theme.accent, .5f), 10f, 0, 2)
             val target = if (inS) c!!.endMs else n?.startMs
             if (target != null) { val sec = ((target - now) / 1000).coerceAtLeast(0)
                 g.text((if (inS) "تا پایان " else "تا آغاز ") + "${Fa.d(sec / 86400)} روز ${Fa.two(((sec % 86400) / 3600).toInt())}:${Fa.two(((sec % 3600) / 60).toInt())}:${Fa.two((sec % 60).toInt())}", cx, cy + 12f, 14f, Theme.accent, 0, 2) }
-            g.text("${FT.deg(ml % 30)} ${Wheel.SIGNS[(ml / 30).toInt()]} · ${MODES[mode].substringBefore(" ·")}", cx, cy + 38f, 11f, Theme.TEXT3, 0, 0)
+            g.text("${FT.deg(ml % 30)} ${Wheel.SIGNS[Math.floorMod((ml / 30).toInt(), 12)]} · ${MODES[mode].substringBefore(" ·")}", cx, cy + 38f, 11f, Theme.TEXT3, 0, 0)
             Ui.ambient()
         }, pad = 8f, glow = Theme.RED)
         // three modes side by side

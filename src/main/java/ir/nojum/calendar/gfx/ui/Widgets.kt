@@ -41,6 +41,7 @@ open class Column(val items: MutableList<Node> = ArrayList(), var gap: Float = 1
 
 /** M3E loading skeleton: content-shaped placeholder cards with a soft travelling shimmer (frames only while visible). */
 class Skeleton(val blocks: FloatArray = floatArrayOf(150f, 96f, 220f, 96f)) : Node() {
+    override fun semantics(o: SemOut): Boolean { o.text(Sem.LOADING); return true }
     override fun measure(width: Float): Float { w = width; h = blocks.sum() + 14f * (blocks.size - 1); return h }
     override fun draw(g: G2) {
         val m = M3.c; val ph = (Ui.sec() % 1.4f) / 1.4f; var y = 0f
@@ -81,12 +82,24 @@ open class Custom(var fixedH: Float, val onTap: (() -> Unit)? = null, val painte
     var pressed = 0f; private var down = false
     /** Tap with local coordinates (for grids drawn inside one Custom). */
     var onTapAt: ((Float, Float) -> Unit)? = null
+    /** review H2: page code can describe the tappable parts of a painter that handles taps by position ([onTapAt]). */
+    var semItems: ((SemOut) -> Unit)? = null
+    override fun semantics(o: SemOut): Boolean {
+        semItems?.let { it(o); return true }
+        val label = a11yLabel ?: TextRecorder.record(this)
+        if (onTap != null) o.button(label) else o.text(label)
+        return true
+    }
     override fun measure(width: Float): Float { w = width; h = fixedH; return h }
     override fun draw(g: G2) { pressed = approach(pressed, if (down) 1f else 0f, 18f); g.setFit(-6f, w + 6f)
         // v13.1.6 press feedback 0.97 for tappable custom tiles (h ≤ 400 dp: not for full-width canvases such as maps)
         val ps = if (pressed > .001f && onTap != null && h <= 400f && Motion.effective() != Motion.OFF) 1f - .03f * pressed else 1f
         g.save(); if (ps != 1f) { g.translate(w / 2, h / 2); g.scale(ps, ps); g.translate(-w / 2, -h / 2) }
-        try { painter(g, w, h) } catch (t: Throwable) { Ui.onPaintError?.invoke(t) } finally { g.restore(); g.setFit(Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY) } }
+        try { if (failed == 0 || Ui.now - failedAt > 5_000L) { painter(g, w, h); failed = 0 } else PaintError.draw(g, w, h) }
+        catch (t: Throwable) { failed++; failedAt = Ui.now; PaintError.report(t); PaintError.draw(g, w, h) }
+        finally { g.restore(); g.setFit(Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY) } }
+    /** review L7: a painter that threw shows an error state (retried every 5 s), not a blank card. */
+    private var failed = 0; private var failedAt = 0L
     override fun onTouch(e: TouchEvent): Boolean {
         if (onTap == null && onTapAt == null) return false
         when (e.type) { Ev.DOWN -> down = true; Ev.UP -> { if (down && hit(e.x, e.y)) { Ui.haptic(); onTap?.invoke(); onTapAt?.invoke(e.x, e.y) }; down = false }; Ev.CANCEL -> down = false; else -> {} }
@@ -94,10 +107,11 @@ open class Custom(var fixedH: Float, val onTap: (() -> Unit)? = null, val painte
     }
 }
 
-class Spacer(val sh: Float) : Node() { override fun measure(width: Float): Float { w = width; h = sh; return h }; override fun draw(g: G2) {} }
+class Spacer(val sh: Float) : Node() { override fun measure(width: Float): Float { w = width; h = sh; return h }; override fun draw(g: G2) {}; override fun semantics(o: SemOut) = true; override fun semText(): String? = "" }
 
 /** Wrapped text block (RTL by default). */
 class Label(var text: String, var size: Float = 14f, var color: Int = Theme.TEXT, var weight: Int = 0, var align: Int = 1, var lh: Float = 1.65f) : Node() {
+    override fun semText(): String = text
     private var lines: List<String> = emptyList()
     private var measureG: G2? = null
     override fun measure(width: Float): Float {
@@ -117,6 +131,17 @@ class Label(var text: String, var size: Float = 14f, var color: Int = Theme.TEXT
     }
     private fun latinFirst(t: String): Boolean { for (c in t) { if (c in 'A'..'Z' || c in 'a'..'z') return true; if (c in '\u0600'..'\u06FF' || c in '\uFB50'..'\uFEFF') return false }; return false
     }
+}
+
+/** review L7: painter failures are counted (diagnostics page) and drawn as a quiet error state instead of an empty card. */
+object PaintError {
+    @JvmStatic @Volatile var count = 0; private set
+    @JvmStatic @Volatile var last = ""; private set
+    const val TEXT = "این بخش نمایش داده نشد"
+    fun report(t: Throwable) { count++; last = (t.javaClass.simpleName + ": " + (t.message ?: "")).take(160); try { Ui.onPaintError?.invoke(t) } catch (_: Throwable) {} }
+    fun draw(g: G2, w: Float, h: Float) { if (w < 40f || h < 20f) return
+        try { g.exact { e -> e.rrect(0f, 0f, w, h, minOf(16f, h / 2), C.a(Theme.TEXT, .05f)); Icons.draw(e, "close", w - 22f, h / 2, 16f, Theme.TEXT3)
+            e.textFit(TEXT, w - 38f, h / 2, w - 48f, 12.5f, Theme.TEXT3, 1, 0) } } catch (_: Throwable) {} }
 }
 
 /** A G2 used for text measurement during layout (set by the host before measuring). */
@@ -140,6 +165,10 @@ class ScrollView(val content: Node, var viewportH: Float = 0f, var topInset: Flo
     private val hy = FloatArray(16); private val ht = LongArray(16); private var hn = 0; private var hi = 0
     override val scrollY: Float get() = pos
     private val maxPos get() = max(0f, content.h + topInset + bottomInset - h)
+    /** review H2 (accessibility scroll): true when the content can move in [dir] (+1 down the page, -1 up). */
+    fun canScroll(dir: Int): Boolean = if (dir > 0) pos < maxPos - .5f else pos > .5f
+    /** Scrolls by [d] dp at once (accessibility page scroll); false when already at that edge. */
+    fun scrollBy(d: Float): Boolean { val np = (pos + d).coerceIn(0f, maxPos); if (np == pos) return false; pos = np; vel = 0f; flingT = 0f; Ui.frame(); return true }
     /** v13.1 pull-to-refresh: pulling the top edge past 72 dp and releasing calls [onRefresh]; the M3E loading indicator shows while
      *  pulled and while [refreshing] answers true. */
     var onRefresh: (() -> Unit)? = null
@@ -284,6 +313,11 @@ object Fling {
 open class GlassCard(val content: Node?, var pad: Float = 16f, var radius: Float = 24f, var glow: Int = 0, val onTap: (() -> Unit)? = null) : Node(), Stretchable {
     override val kids: List<Node> get() = if (content != null) listOf(content) else emptyList()
     private var down = false; private var press = 0f
+    /** review H2: a tappable card is ONE control labelled with everything it shows; a plain card lets its content speak. */
+    override fun semantics(o: SemOut): Boolean {
+        if (onTap == null) return a11yLabel?.let { o.text(it); true } ?: false
+        o.button(a11yLabel ?: content?.let { Sem.textOf(it) } ?: ""); return true
+    }
     override fun measure(width: Float): Float {
         w = width
         if (content != null) { content.x = pad; content.y = pad; h = content.measure(width - pad * 2) + pad * 2 }
@@ -390,6 +424,8 @@ class Button(var label: String, var icon: String? = null, var filled: Boolean = 
     /** v13.1 M3E button style: -1 = from [filled] (filled / tonal), 0 filled, 1 tonal, 2 outlined, 3 text, 4 elevated. */
     var style = -1
     var enabled = true
+    override fun semantics(o: SemOut): Boolean { o.button(a11yLabel ?: label, enabled = enabled); return true }
+    override fun semText(): String = label
     /** Natural width (label + icon + padding) — dialog action rows size buttons to their label. */
     fun natural(g: G2): Float = g.textWidth(label, M3.T.LABEL_L, 3) + (if (icon != null) 28f else 0f) + 48f
     private val ps = M3.Motion.fastSpatial(0f)
@@ -443,6 +479,11 @@ class Chips(items0: List<Pair<String, Int>>, val onTap: ((Int) -> Unit)? = null)
     var items: List<Pair<String, Int>> = items0.map { ir.nojum.calendar.gfx.data.Terms.plain(it.first) to it.second }
     private val boxes = ArrayList<FloatArray>()
     /** v12: a chip never exceeds the row width — a long title wraps inside a taller chip instead of running off screen. */
+    override fun semantics(o: SemOut): Boolean {
+        for ((i, b) in boxes.withIndex()) { val t = items.getOrNull(i)?.first ?: continue
+            if (onTap != null) o.button(t, b[0], b[1], b[2], b[3]) else o.text(t, b[0], b[1], b[2], b[3]) }
+        return true }
+    override fun semText(): String = items.joinToString(Sem.SEP) { it.first }
     private val lines = ArrayList<List<String>>()
     override fun measure(width: Float): Float {
         w = width; boxes.clear(); lines.clear()
@@ -480,7 +521,11 @@ class Chips(items0: List<Pair<String, Int>>, val onTap: ((Int) -> Unit)? = null)
     }
     override fun onTouch(e: TouchEvent): Boolean {
         if (onTap == null) return false
-        if (e.type == Ev.UP) boxes.indexOfFirst { e.x >= it[0] && e.x <= it[0] + it[2] && e.y >= it[1] && e.y <= it[1] + it[3] }.let { if (it >= 0) { Ui.haptic(); onTap.invoke(it) } }
+        // review L2: a chip takes touches up to 8 dp around it (≥ 48 dp tall); the nearest chip wins where the margins meet
+        if (e.type == Ev.UP) { var best = -1; var bd = Float.MAX_VALUE
+            for ((i, b) in boxes.withIndex()) { if (e.x < b[0] - 4f || e.x > b[0] + b[2] + 4f || e.y < b[1] - 8f || e.y > b[1] + b[3] + 8f) continue
+                val d = abs(e.x - (b[0] + b[2] / 2)) + abs(e.y - (b[1] + b[3] / 2)); if (d < bd) { bd = d; best = i } }
+            if (best >= 0) { Ui.haptic(); onTap.invoke(best) } }
         return true
     }
 }
@@ -490,8 +535,13 @@ class Chips(items0: List<Pair<String, Int>>, val onTap: ((Int) -> Unit)? = null)
 class Switch(var on: Boolean, val onChange: (Boolean) -> Unit) : Node() {
     private val t = M3.Motion.fastSpatial(if (on) 1f else 0f)
     private val pr = M3.Motion.fastSpatial(0f); private var down = false
-    override fun measure(width: Float): Float { w = 56f; h = 36f; return h }
+    // review L2: the touch target is 56×48 dp (the drawn switch stays 56×36, centred)
+    override fun measure(width: Float): Float { w = 56f; h = 48f; return h }
+    override fun semantics(o: SemOut): Boolean { o.button(a11yLabel ?: Sem.SWITCH_NAME, role = Sem.SWITCH, checked = if (on) 1 else 0); return true }
     override fun draw(g: G2) {
+        g.save(); g.translate(0f, (h - 36f) / 2); try { drawSwitch(g) } finally { g.restore() } }
+    private fun drawSwitch(g: G2) {
+        val h = 36f
         // #102: the checked state is an accent-filled track + knob on the on-side, drawn with exact colours (Dark/LightAdapt used to remap
         // the pastel accent and the white knob, so ON looked like OFF) and never glow-dependent; Lite snaps instead of animating.
         t.target = if (on) 1f else 0f; val v = if (Ui.lite && !Theme.clean) { t.snap(t.target); t.target } else t.step()   // v13: M3 switches spring on interaction (settles → no frames)
@@ -571,6 +621,12 @@ class Slider(var value: Float, val min: Float, val max: Float, val step: Float =
         if (changed && (nv == min || nv == max || nv == defV)) Ui.haptic()
         value = nv; if (changed || force) onChange(value)
     }
+    /** review H2: an adjustable element (TalkBack volume keys / swipe up-down): one step per action, delivered like a release. */
+    override fun semantics(o: SemOut): Boolean {
+        o.add((a11yLabel?.let { "$it${Sem.SEP}" } ?: "") + format(value), Sem.ADJUST, adjust = { d ->
+            val st = if (step > 0f) step else (max - min) / 20f
+            val nv = (value + d * st).coerceIn(min, max); if (nv != value) { value = nv; onChange(nv); Ui.frame() } })
+        return true }
     /** Drag: continuous, unsnapped, local only (the page is NOT rebuilt mid-drag, so the gesture can't be lost). */
     private fun dragTo(f: Float) { val nv = (min + (max - min) * f).coerceIn(min, max); if ((nv == min || nv == max) && nv != value) Ui.haptic(); value = nv; pending = true }
     override fun draw(g: G2) {
@@ -670,8 +726,10 @@ class Slider(var value: Float, val min: Float, val max: Float, val step: Float =
 
 /** Segmented tab bar with a springy glowing indicator. RTL: index 0 at the right. */
 class TabBar(val tabs: List<String>, var selected: Int = 0, val onSelect: (Int) -> Unit) : Node() {
+    override fun semantics(o: SemOut): Boolean { val tw = w / tabs.size
+        for ((i, t) in tabs.withIndex()) o.button(t, w - (i + 1) * tw, 0f, tw, h, role = Sem.TAB, selected = i == selected); return true }
     private val ind = Spring(selected.toFloat(), 260f, 26f)
-    override fun measure(width: Float): Float { w = width; h = 42f; return h }
+    override fun measure(width: Float): Float { w = width; h = 48f; return h }   // review L2: 48 dp touch target (was 42)
     override fun draw(g: G2) {
         val tw = w / tabs.size; ind.target = selected.toFloat(); val p = if (Ui.lite) { ind.snap(ind.target); ind.target } else ind.step()
         val ix = w - (p + 1) * tw
@@ -697,6 +755,11 @@ class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, va
     /** v13 M3E floating toolbar: an elevated pill (surfaceContainer) holding the destinations; the active one sits in a
      *  springing secondaryContainer indicator pill (56×32) behind its icon, label below. Width follows the item count. */
     private fun pw() = minOf(w, 76f * items.size + 16f)
+    override fun semantics(o: SemOut): Boolean {
+        if (Theme.clean) { val pw = pw(); val px = (w - pw) / 2; val iw = (pw - 16f) / items.size
+            for ((i, it) in items.withIndex()) o.button(it.second, px + pw - 8f - (i + 1) * iw, h - 68f, iw, 68f, role = Sem.TAB, selected = i == selected) }
+        else { val iw = w / items.size; for ((i, it) in items.withIndex()) o.button(it.second, w - (i + 1) * iw, 0f, iw, h, role = Sem.TAB, selected = i == selected) }
+        return true }
     private fun drawClean(g: G2) {
         val m = M3.c; val pw = pw(); val px = (w - pw) / 2; val ph = 68f; val py = h - ph
         GlassCard.elevated(g, px, py, pw, ph, ph / 2, if (Theme.isLight) m.surfaceContainerLowest else m.surfaceContainerHigh)
@@ -751,6 +814,14 @@ class ListItem(var title: String, var subtitle: String? = null, var icon: String
                var trailing: Node? = null, var value: String? = null, val chevron: Boolean = false, val onTap: (() -> Unit)? = null) : Node() {
     override val kids: List<Node> get() = trailing?.let { listOf(it) } ?: emptyList()
     init { subtitle = subtitle?.let { ir.nojum.calendar.gfx.data.Terms.plain(it) }; value = value?.let { ir.nojum.calendar.gfx.data.Terms.plain(it) } }
+    override fun semText(): String = listOfNotNull(title, subtitle, value).joinToString(Sem.SEP)
+    /** review H2: one element per row — title, subtitle and value; a trailing switch makes the row a switch (a click toggles it). */
+    override fun semantics(o: SemOut): Boolean {
+        val label = a11yLabel ?: semText(); val t = trailing
+        if (t is Switch) { o.button(label, role = Sem.SWITCH, checked = if (t.on) 1 else 0, tapX = t.x + t.w / 2, tapY = t.y + t.h / 2); return true }
+        if (onTap != null) o.button(label) else o.text(label)
+        return t == null || t is Label
+    }
     private var down = false; private var rip = 0f; private var ripX = 0f; private var ripY = 0f
     // v8: title/subtitle wrap inside the space left of the icon and right of the switch/value/chevron (no overlap in RTL)
     private var tLines: List<String> = emptyList(); private var sLines: List<String> = emptyList()
@@ -865,9 +936,11 @@ class SegRow(val row: Node) : Node() {
     companion object { fun layoutGroup(c: Column) { val rs = c.items.filterIsInstance<SegRow>(); rs.forEachIndexed { i, r -> r.top = i == 0; r.bottom = i == rs.size - 1 } } }
 }
 
-class Divider : Node() { override fun measure(width: Float): Float { w = width; h = 1f; return h }; override fun draw(g: G2) = if (Theme.clean) g.exact { e -> e.rect(12f, 0f, w - 24f, 1f, M3.c.outlineVariant) } else g.gradRRect(0f, 0f, w, 1f, 0f, 0f, 0f, w, 0f, intArrayOf(0x00FFFFFF, Theme.HAIRLINE, 0x00FFFFFF)) }
+class Divider : Node() { override fun semantics(o: SemOut) = true; override fun semText(): String? = ""; override fun measure(width: Float): Float { w = width; h = 1f; return h }; override fun draw(g: G2) = if (Theme.clean) g.exact { e -> e.rect(12f, 0f, w - 24f, 1f, M3.c.outlineVariant) } else g.gradRRect(0f, 0f, w, 1f, 0f, 0f, 0f, w, 0f, intArrayOf(0x00FFFFFF, Theme.HAIRLINE, 0x00FFFFFF)) }
 
 class SectionTitle(val t: String, val sub: String? = null) : Node() {
+    override fun semantics(o: SemOut): Boolean { o.text(t, heading = true); if (sub != null) o.text(sub); return true }
+    override fun semText(): String = listOfNotNull(t, sub).joinToString(Sem.SEP)
     // v12: measured — the title line and the (wrapping) subtitle lines are sized from the font scale, so long subtitles no
     // longer run off screen and nothing overlaps at 1.3×.
     private var tl: List<String> = emptyList(); private var sl: List<String> = emptyList()
@@ -896,6 +969,8 @@ class SectionTitle(val t: String, val sub: String? = null) : Node() {
 
 /** iOS-style wheel picker with fling and snap; items rendered with perspective fade. */
 class WheelPicker(val items: List<String>, var index: Int, val rowH: Float = 40f, val rows: Int = 5, val onChange: (Int) -> Unit) : Node() {
+    override fun semantics(o: SemOut): Boolean { o.add(items.getOrElse(index) { "" }, Sem.ADJUST, adjust = { d -> val ni = (index + d).coerceIn(0, items.size - 1)
+        if (ni != index) { index = ni; off = ni * rowH; vel = 0f; onChange(ni); Ui.frame() } }); return true }
     private var off = index * rowH; private var vel = 0f; private var drag = false; private var lastY = 0f; private var lastT = 0L
     override fun measure(width: Float): Float { w = width; h = rowH * rows; return h }
     override fun draw(g: G2) {
