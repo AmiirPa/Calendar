@@ -84,7 +84,8 @@ enum class Activity(val id: String, val fa: String) {
 
 object Zodiac {
     val SIGNS = listOf("حمل", "ثور", "جوزا", "سرطان", "اسد", "سنبله", "میزان", "عقرب", "قوس", "جدی", "دلو", "حوت")
-    fun norm(x: Double): Double { var a = x % 360.0; if (a < 0) a += 360.0; return a }
+    /** [0, 360): a tiny negative input (−1e−15 % 360 + 360) rounds to exactly 360.0 in floating point — clamped to 0 so sign index ≤ 11. */
+    fun norm(x: Double): Double { var a = x % 360.0; if (a < 0) a += 360.0; return if (a >= 360.0) 0.0 else a }
     /** 0 = حمل ... 11 = حوت */
     fun sign(lon: Double): Int = (norm(lon) / 30.0).toInt().coerceIn(0, 11)
     fun degInSign(lon: Double): Double = norm(lon) % 30.0
