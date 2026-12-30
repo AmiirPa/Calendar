@@ -25,6 +25,7 @@
         android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@style/Theme.Nojum" android:supportsRtl="true" android:hardwareAccelerated="true"
         android:largeHeap="true" android:allowBackup="true" android:usesCleartextTraffic="false"
+        android:dataExtractionRules="@xml/data_extraction_rules" android:fullBackupContent="@xml/full_backup_content"
         android:resizeableActivity="true">
         <activity android:name=".app.MainActivity" android:exported="true" android:launchMode="singleTask" android:enableOnBackInvokedCallback="true"
             android:screenOrientation="unspecified" android:windowSoftInputMode="adjustResize"

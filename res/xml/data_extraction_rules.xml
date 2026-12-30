@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- review H4 (Android 12+): back up only the user's own data. The decoded LZMA caches (files/lz: ir.bin ≈ 17 MB, ne_geo.bin),
+     the SQLite copies (files/db12), the direct-boot copies, perf_ring.txt and cache/ are rebuilt from the APK and would push the
+     backup over the 25 MB Auto Backup quota, which skips the WHOLE backup. Include rules → everything else is excluded.
+     Device-specific prefs keys (alarm plan, notification signatures, diagnostics) are scrubbed after a restore (BackupScrub). -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="nojum.xml"/>
+        <include domain="file" path="fonts/"/>
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="nojum.xml"/>
+        <include domain="file" path="fonts/"/>
+        <include domain="file" path="adhan_audio"/>
+        <include domain="file" path="salawat_audio"/>
+    </device-transfer>
+</data-extraction-rules>

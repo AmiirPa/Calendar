@@ -23,6 +23,7 @@ class NjApp : Application() {
         }
         // review 1-H2: started for a locked-boot adhan (direct boot) → credential-encrypted prefs are unreadable; nothing else runs
         if (DirectBootAdhan.locked(this)) return
+        BackupScrub.check(this)   // review H4: before anything reads alarm/notification bookkeeping restored from another phone
         wire(this)
         try { migrateV8(this) } catch (t: Throwable) { Log.e(TAG, "migrate", t) }
         try { migrateV9(this) } catch (t: Throwable) { Log.e(TAG, "migrate9", t) }
