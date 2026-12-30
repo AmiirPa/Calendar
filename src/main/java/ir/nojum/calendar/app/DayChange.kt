@@ -97,8 +97,27 @@ object DayChange {
  * so only a minimal date notification is posted from the device-protected mirror; the full refresh follows at BOOT_COMPLETED.
  */
 class RestartReceiver : BroadcastReceiver() {
+    companion object {
+        /** Protected system broadcasts: only the system can send them, so they are trusted as they come. */
+        private val SYSTEM = setOf(Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_DATE_CHANGED, Intent.ACTION_LOCALE_CHANGED,
+            Intent.ACTION_USER_UNLOCKED, "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED")
+        private val QUICKBOOT = setOf("android.intent.action.QUICKBOOT_POWERON", "com.htc.intent.action.QUICKBOOT_POWERON")
+        /** review L15: the receiver stays exported only for the OEM quick-boot actions, which any app could send. A quick-boot
+         *  broadcast is honoured once per boot and only in the first 10 minutes after it; everything else is ignored, so another app
+         *  cannot make us re-render notifications, widgets and launcher aliases in a loop. */
+        fun quickbootAllowed(ctx: Context): Boolean {
+            val up = android.os.SystemClock.elapsedRealtime()
+            if (up > 10 * 60_000L) return false
+            val bootAt = (System.currentTimeMillis() - up) / 60_000L   // boot time in minutes: stable within one boot
+            val sp = DayChange.sp(ctx)
+            if (sp.getLong("boot.quick", -1L) in (bootAt - 1)..(bootAt + 1)) return false
+            sp.edit().putLong("boot.quick", bootAt).apply(); return true
+        }
+    }
     override fun onReceive(ctx: Context, intent: Intent) {
         val a = intent.action ?: return
+        if (a !in SYSTEM && !(a in QUICKBOOT && !DirectBootAdhan.locked(ctx) && quickbootAllowed(ctx))) { Log.i(NjApp.TAG, "restart receiver: ignored $a"); return }
         if (a == Intent.ACTION_LOCKED_BOOT_COMPLETED) { val pr = goAsync(); Thread { try { DirectBootAdhan.scheduleNext(ctx) } catch (t: Throwable) { Log.w(NjApp.TAG, "direct boot adhan", t) }   // review 1-H2
             try { Notifier.directBoot(ctx) } catch (t: Throwable) { Log.w(NjApp.TAG, "direct boot", t) } finally { pr.finish() } }.start(); return }
         // v12.0.11 (bug 6, Samsung): show the date at once — the foreground service posts a quick date line before the astronomy
