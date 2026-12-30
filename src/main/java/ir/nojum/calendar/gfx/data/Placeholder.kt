@@ -174,8 +174,14 @@ object Placeholder : PlanetPositions, MoonEphemeris, EarthSun, SkyCatalog, SkyBo
         val m = (24 * l) / 709; val d = l - (709 * m) / 24; val y = 30 * n + j - 30
         return DateParts(y, m, d)
     }
+    /** M2: the app's own Hijri date (user's mode) when it is cheap — table months / arithmetic calendars; tabular otherwise. */
+    fun hijriCheap(jdn: Int): DateParts = try {
+        val mode = Real.hijriMode
+        val cheap = mode != ir.nojum.calendar.cal.HijriMode.ASTRONOMICAL && (mode != ir.nojum.calendar.cal.HijriMode.IRAN || jdn < ir.nojum.calendar.cal.Hijri.iranTableEndJdn)
+        if (cheap) ir.nojum.calendar.cal.Hijri.fromJdn(jdn, mode).let { DateParts(it.year, it.month, it.day) } else hijriTabular(jdn)
+    } catch (_: Throwable) { hijriTabular(jdn) }
     /** JDN (civil, noon-based integer) of the local date of [ms] in [zone]. */
-    fun localJdn(ms: Long, zone: String): Int { val ld = Instant.ofEpochMilli(ms).atZone(ZoneId.of(zone)).toLocalDate(); return g2d(ld.year, ld.monthValue, ld.dayOfMonth) }
+    fun localJdn(ms: Long, zone: String): Int = ir.nojum.calendar.cal.AppTime.localJdn(ms, zone)   // H3
     /** Weekday 0 = Saturday. */
     fun weekdaySat0(jdn: Int) = ((jdn + 2) % 7)
 
@@ -214,7 +220,7 @@ object Placeholder : PlanetPositions, MoonEphemeris, EarthSun, SkyCatalog, SkyBo
 
     override fun today(utcMillis: Long, lat: Double, lon: Double, zone: String): TodayInfo {
         val jdn = localJdn(utcMillis, zone)
-        val off = ZoneId.of(zone).rules.getOffset(Instant.ofEpochMilli(utcMillis)).totalSeconds / 60
+        val off = ir.nojum.calendar.cal.AppTime.offsetMin(zone, utcMillis)
         val (nMin, dec) = noon(jdn, lon, off).let { it[0] to it[1] }
         fun at(alt: Double, morning: Boolean) = ha(lat, dec, alt).let { if (it.isNaN()) -1 else (nMin + (if (morning) -1 else 1) * it * 4).roundToInt() }
         val sunrise = at(-0.833, true); val sunset = at(-0.833, false); val noonM = nMin.roundToInt()
@@ -222,7 +228,7 @@ object Placeholder : PlanetPositions, MoonEphemeris, EarthSun, SkyCatalog, SkyBo
         val midnight = ((sunset + (fajr + 1440)) / 2) % 1440
         val prayer = listOf(TimeRow("اذان صبح", fajr, "star"), TimeRow("طلوع آفتاب", sunrise, "sun"), TimeRow("اذان ظهر", noonM, "sun"),
             TimeRow("غروب آفتاب", sunset, "moon"), TimeRow("اذان مغرب", maghrib, "moon"), TimeRow("نیمه‌شب شرعی", midnight, "clock"))
-        val j = d2j(jdn); val g = d2g(jdn); val h = hijriTabular(jdn); val wd = weekdaySat0(jdn)
+        val j = d2j(jdn); val g = d2g(jdn); val h = hijriCheap(jdn); val wd = weekdaySat0(jdn)
         val ms = moon(utcMillis); val mEcl = moonEcl(utcMillis)
         val signs = arrayOf("حمل", "ثور", "جوزا", "سرطان", "اسد", "سنبله", "میزان", "عقرب", "قوس", "جدی", "دلو", "حوت")
         val phaseName = when (ms.phaseDeg) { in 0.0..10.0 -> "ماه نو"; in 10.0..80.0 -> "هلال افزاینده"; in 80.0..100.0 -> "تربیع اول"; in 100.0..170.0 -> "احدب افزاینده"
@@ -238,7 +244,7 @@ object Placeholder : PlanetPositions, MoonEphemeris, EarthSun, SkyCatalog, SkyBo
         val vis = Body.values().filter { it != Body.EARTH }.filter { b -> val gv = helio(b, utcMillis) - e; abs(((atan2(gv.y, gv.x) - sl) / D2R + 540) % 360 - 180) > 18 }.map { it.fa }
         val occs = occ(j.m, j.d) + listOf(Occasion("ماه در برج ${signs[(mEcl[0] / 30).toInt()]}", false, 3))
         return TodayInfo(j, wd, g, h, occs, sunrise, noonM, sunset, prayer, ms.illumination, ms.ageDays, ms.phaseDeg < 180, Terms.plain(phaseName),
-            (mEcl[0] / 30).toInt().let { if (Terms.on) Terms.sign(it) else signs[it] }, mEcl[0] in 210.0..240.0, "ساعت $ruler", if (ruler in listOf("مشتری", "زهره", "قمر", "شمس")) "سعد" else "نحس",
+            (mEcl[0] / 30).toInt().let { if (Terms.on) Terms.sign(it) else signs[it] }, mEcl[0] in 210.0..240.0, "ساعت $ruler", "—",   // M2: no unsourced «سعد/نحس» label (removed app-wide in v12.2)
             vis, wd == 6 || occs.any { it.holiday })
     }
 }

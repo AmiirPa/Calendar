@@ -112,6 +112,8 @@ object Hijri {
     private val IR_FIRST_IDX get() = monthIndex(IR_FIRST_Y, IR_FIRST_M)
     val IRAN_TABLE_FIRST get() = IntArray(2).also { it[0] = IR_FIRST_Y; it[1] = IR_FIRST_M }
     val IRAN_TABLE_LAST_INDEX get() = IR_FIRST_IDX + IR_STARTS.size - 1
+    /** First JDN after which IRAN-mode dates may need a crescent prediction (start of the last official month + 29). */
+    val iranTableEndJdn: Int get() = IR_STARTS[IR_STARTS.size - 1] + 29
 
     private val overrides = HashMap<Int, Int>()          // monthIndex -> start jdn (user / announced)
     private val predicted = HashMap<Int, Int>()          // cache for IRAN mode beyond table
