@@ -198,7 +198,7 @@ object Theme {
     val CARD: Int get() = if (clean) m.tile else if (amoled && !light) 0xFF0E0E12.toInt() else if (persian) (if (isLight) 0xFFFBF6EA.toInt() else 0xFF1B2A4A.toInt()) else if (isLight) 0xFFFFFFFF.toInt() else 0xFF1A1C2D.toInt()
     val CHIP: Int get() = if (clean) (if (isLight) m.surfaceContainerHigh else m.tileHigh) else if (persian) (if (isLight) 0xFFEFE4C9.toInt() else 0xFF243659.toInt()) else if (isLight) 0xFFF1F0FA.toInt() else 0xFF24273B.toInt()
     /** #97/#93: نحس / بدیمن → red, ممتزج → amber, سعد / خوش‌یمن → green (checked in that order: «نحس (بدیمن)» never turns green). */
-    fun saadColor(@Suppress("UNUSED_PARAMETER") s: String): Int = TEXT2   // v12.2: no sa'd/nahs colours (no sourced colour scale)
+    fun saadColor(s: String): Int = when { s.startsWith("نحس") -> RED; s.startsWith("سعد") -> GREEN; else -> TEXT2 }   // 13.2.1: colour follows the sourced label (SaadRules)
     val SHADOW: Int get() = if (persian) (if (isLight) 0x1E5A4320 else 0x80050A18.toInt()) else if (isLight) 0x14202840 else 0x66000000
     const val CLEAN_INDIGO = 0xFF3446B4.toInt()
     const val CLEAN_INDIGO_DARK = 0xFF8E9CFF.toInt()
