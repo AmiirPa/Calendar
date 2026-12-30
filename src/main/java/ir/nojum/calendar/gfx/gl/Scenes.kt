@@ -53,7 +53,7 @@ class SolarSystemScene(e: Engine) : Scene(e) {
     private val rotH = doubleArrayOf(1407.6, -5832.5, 23.934, 24.623, 9.925, 10.656, -17.24, 16.11)
     private val sunR = 1.5f
     private var orbits: Mesh? = null; private var orbitEpoch = Long.MIN_VALUE
-    override fun onContextLost() { orbits = null; orbitEpoch = Long.MIN_VALUE }
+    override fun onContextLost() { orbits = null; orbitEpoch = Long.MIN_VALUE; pendingOrbit = null }
     private val pos = Array(8) { FloatArray(3) }
     var focus = -1
     var trueScale = false
@@ -62,27 +62,39 @@ class SolarSystemScene(e: Engine) : Scene(e) {
 
     /** Compressed distance scale: r_scene = 4.4·r_AU^0.6 + margin. v13.1.7: margin 1.2 → 2.8 so Mercury (≈ 5.3) and Venus (≈ 6.4)
      *  sit well clear of the Sun's corona (radius 3.9) and glare (radius 6.0 at 0.25 alpha, drawn under the planets). */
-    private fun scale(v: V3): FloatArray { val r = v.len(); val k = (if (trueScale) 10.0 * r else 4.4 * r.pow(0.6) + 2.8) / r; return Frames.eclToGlw(v.x * k, v.y * k, v.z * k) }
+    private fun scale(v: V3, ts: Boolean = trueScale): FloatArray { val r = v.len(); val k = (if (ts) 10.0 * r else 4.4 * r.pow(0.6) + 2.8) / r; return Frames.eclToGlw(v.x * k, v.y * k, v.z * k) }
 
-    private fun buildOrbits() {
-        val data = ArrayList<Float>()
+    /** review L1: orbit vertices (8 orbits × 360 segments × 2 ends × xyz+rgba) straight into a FloatArray (no ~40k boxed Floats). */
+    private fun orbitData(t0: Long, ts: Boolean): FloatArray {
         val cols = arrayOf(floatArrayOf(.7f, .7f, .75f), floatArrayOf(.95f, .8f, .5f), floatArrayOf(.4f, .7f, 1f), floatArrayOf(1f, .5f, .35f),
             floatArrayOf(.95f, .75f, .55f), floatArrayOf(.95f, .85f, .6f), floatArrayOf(.6f, .9f, .95f), floatArrayOf(.45f, .6f, 1f))
+        val n = 360; val out = FloatArray(Body.values().size * n * 2 * 7); var k = 0
         for (b in Body.values()) {
-            val n = 360; var prev: FloatArray? = null
+            var prev: FloatArray? = null
             for (i in 0..n) {
-                val t = simMs + (b.periodDays * 86400000.0 * i / n).toLong()
-                val p = scale(Providers.planets.helio(b, t))
+                val t = t0 + (b.periodDays * 86400000.0 * i / n).toLong()
+                val p = scale(Providers.planets.helio(b, t), ts)
                 if (prev != null) { val c = cols[b.ordinal]; val a = 0.18f + 0.5f * (1f - i.toFloat() / n)
-                    for (q in arrayOf(prev, p)) { data += q[0]; data += q[1]; data += q[2]; data += c[0]; data += c[1]; data += c[2]; data += a } }
+                    for (q in arrayOf(prev, p)) { out[k++] = q[0]; out[k++] = q[1]; out[k++] = q[2]; out[k++] = c[0]; out[k++] = c[1]; out[k++] = c[2]; out[k++] = a } }
                 prev = p
             }
         }
-        orbits?.release(); orbits = Mesh.colored(data.toFloatArray(), GL_LINES); orbitEpoch = simMs
+        return if (k == out.size) out else out.copyOf(k)
+    }
+    @Volatile private var pendingOrbit: FloatArray? = null; @Volatile private var pendingEpoch = 0L
+    @Volatile private var orbitBuilding = false; private var orbitTrue = false
+    private fun buildOrbits() { orbits?.release(); orbits = Mesh.colored(orbitData(simMs, trueScale), GL_LINES); orbitEpoch = simMs; orbitTrue = trueScale }
+    /** review L1: the periodic rebuild (every 30 simulated days ≈ 6 s at 5 days/s) runs on a worker; the GL thread only uploads. */
+    private fun requestOrbits() {
+        if (orbitBuilding) return; orbitBuilding = true; val t0 = simMs; val ts = trueScale
+        Thread({ try { val d = orbitData(t0, ts); pendingEpoch = t0; pendingOrbit = d } catch (_: Throwable) {} finally { orbitBuilding = false } }, "nj-orbits").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1; start() }
+        orbitTrue = ts
     }
 
     override fun render(dt: Float) {
-        if (orbits == null || abs(simMs - orbitEpoch) > 86400000L * 30) buildOrbits()
+        pendingOrbit?.let { d -> pendingOrbit = null; if (orbits != null) { orbits?.release(); orbits = Mesh.colored(d, GL_LINES); orbitEpoch = pendingEpoch } }
+        if (orbits == null) buildOrbits()   // first frame / new context: synchronous once
+        else if (abs(simMs - orbitEpoch) > 86400000L * 30 || orbitTrue != trueScale) requestOrbits()
         for (b in Body.values()) { val p = scale(Providers.planets.helio(b, simMs)); pos[b.ordinal] = p }
         if (focus >= 0) cam.focus(pos[focus][0], pos[focus][1], pos[focus][2])
         cam.update(dt, aspect, 0.05f, 3000f)
