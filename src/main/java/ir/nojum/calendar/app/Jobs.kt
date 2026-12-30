@@ -24,10 +24,6 @@ object Jobs {
         val js = ctx.getSystemService(JobScheduler::class.java) ?: return
         try { js.schedule(JobInfo.Builder(WG_NOW, ComponentName(ctx, NjJob::class.java)).setMinimumLatency(0).setOverrideDeadline(10_000L).build()) } catch (t: Throwable) { Log.w(NjApp.TAG, "wg now", t) }
     }
-    private fun scheduleWidgets(ctx: Context, js: JobScheduler) {
-        if (js.getPendingJob(WG) != null) return
-        try { js.schedule(JobInfo.Builder(WG, ComponentName(ctx, NjJob::class.java)).setPeriodic(6 * 3600_000L, 60 * 60_000L).setPersisted(true).build()) } catch (t: Throwable) { Log.w(NjApp.TAG, "wg job", t) }
-    }
     /** v12.2 «zero battery when closed»: no network job (the weather widget shows the forecast cached when the user last opened the
      *  weather screen). v12.4 (review N8): one persisted, inexact daily widget redraw is kept while any widget exists — it is the only
      *  thing that brings widgets back after a reboot on phones whose OEM blocks BOOT_COMPLETED (MIUI / One UI auto-start off). */
@@ -49,16 +45,6 @@ object Jobs {
         (listOf(DateWidget::class.java, PrayerWidget::class.java, MoonWidget::class.java, CountdownWidget::class.java, ClockWidget::class.java, W12Clock::class.java,
             AstroWidget::class.java, TripleWidget::class.java, WeatherWidget::class.java) + W9.ALL).any { mgr.getAppWidgetIds(ComponentName(ctx, it)).isNotEmpty() }
     } catch (_: Throwable) { true }
-    @Suppress("unused") private fun scheduleLegacy(ctx: Context) {
-        val js = ctx.getSystemService(JobScheduler::class.java) ?: return
-        scheduleWidgets(ctx, js)
-        val has = try { AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, WeatherWidget::class.java)).isNotEmpty() } catch (_: Throwable) { false }
-        if (!has) { js.cancel(WX); return }
-        if (js.getPendingJob(WX) != null) return   // idempotent
-        val ji = JobInfo.Builder(WX, ComponentName(ctx, NjJob::class.java))
-            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(3 * 3600_000L, 30 * 60_000L).setPersisted(true).build()
-        try { js.schedule(ji) } catch (t: Throwable) { Log.w(NjApp.TAG, "job", t) }
-    }
 }
 
 class NjJob : JobService() {

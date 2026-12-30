@@ -1,7 +1,8 @@
 #!/bin/bash
 # #103 notification font + digits gate. Usage: test/v12/notif_font_gate.sh [src_root]   (exit 1 on any failure)
-T=/workspace/work/tools; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
-N=/workspace/work/nj; J=${NJ_JARS:-$N/build/jars}; STD=$T/kotlinc/kotlinc/lib/kotlin-stdlib.jar; O=/tmp/nfg; rm -rf $O; mkdir -p $O
+NJ_ROOT=${NJ_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}; export NJ_ROOT   # repo root
+T=${NJ_TOOLS:-/workspace/work/tools}; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
+N=$NJ_ROOT; J=${NJ_JARS:-$N/build/jars}; STD=$T/kotlinc/kotlinc/lib/kotlin-stdlib.jar; O=/tmp/nfg; rm -rf $O; mkdir -p $O
 python3 $N/test/v12/notif_font_static.py ${1:-}; st=$?
 python3 $N/test/v12/notif_icon_static.py ${1:-} || st=1   # #104 one day-number icon
 CP=$J/core.jar:$J/astro.jar:$J/cal.jar:$J/places.jar:$J/ikh.jar:$J/conv.jar:$J/data.jar:$J/gl.jar:$J/ui.jar

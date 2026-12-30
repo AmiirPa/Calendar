@@ -9,7 +9,7 @@ import kotlin.math.abs
 
 /** prayer2: prayer times of two places side by side, with live countdowns and the minute difference. */
 object Prayer2Page : FPage() {
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
     var dayOff = 0
     private fun load(k: String, def: PlaceStore.Cur): PlaceStore.Cur {
         val s = app?.s?.kv?.str(k, "") ?: ""; val p = s.split('|'); if (p.size < 6) return def
@@ -54,7 +54,7 @@ object Prayer2Page : FPage() {
                     g.text(if (dm == 0) "هم‌زمان" else "${Fa.d(abs(dm))} د ${if (dm > 0) "دیرتر" else "زودتر"}", c3, y, 10.5f, if (dm > 0) Theme.RED else Theme.GREEN, 0, 1) }
             }
         }, pad = 14f, glow = Theme.accent)
-        val diffTz = za.rules.getOffset(java.time.Instant.ofEpochMilli(Feat.now)).totalSeconds - zb.rules.getOffset(java.time.Instant.ofEpochMilli(Feat.now)).totalSeconds
+        val diffTz = ir.nojum.calendar.core.AppTime.offsetSec(za, Feat.now) - ir.nojum.calendar.core.AppTime.offsetSec(zb, Feat.now)
         out += FW.note("ساعت هر ستون به وقت محلی همان شهر است" + (if (diffTz != 0) " (اختلاف ساعت رسمی ${FT.num(abs(diffTz) / 3600.0, 1)} ساعت)" else "") + "؛ «اختلاف» فاصله‌ی واقعی دو لحظه است. روش محاسبه همان تنظیم صفحه‌ی اوقات شرعی است: ${s.method.titleFa}.", 1, Theme.TEXT3, 11.5f)
         out += FW.pills(listOf("جابه‌جایی دو شهر" to { save("p2.a", b); save("p2.b", a); refresh() }, "شهر اول = مکان فعلی" to { save("p2.a", PlaceStore.current); refresh() }, "امروز" to { dayOff = 0; refresh() }))
         return out

@@ -1,5 +1,7 @@
 package ir.nojum.calendar.cal
 
+import ir.nojum.calendar.core.AppTime
+
 /** One cell of a Jalali month grid. */
 class DayCell(
     val jdn: Int,
@@ -61,10 +63,11 @@ object CalendarData {
             val jdn = first - lead + k
             val inMonth = jdn >= first && jdn < first + len
             val wd = CalMath.weekdaySat0(jdn)
-            val events = if (inMonth || fillAdjacent) Events.forJdn(jdn, hijriMode, includeAstronomical) else emptyList()
+            val hd = Hijri.fromJdn(jdn, hijriMode)   // M3: computed once, shared with Events
+            val events = if (inMonth || fillAdjacent) Events.forJdn(jdn, hijriMode, includeAstronomical, hijri = hd) else emptyList()
             val off = events.any { it.holiday }
             if (inMonth) { occ.addAll(events); if (off || wd == 6) holidays++ }
-            cells.add(DayCell(jdn, Jalali.fromJdn(jdn), GregorianDate.fromJdn(jdn), Hijri.fromJdn(jdn, hijriMode),
+            cells.add(DayCell(jdn, Jalali.fromJdn(jdn), GregorianDate.fromJdn(jdn), hd,
                 wd, inMonth, jdn == todayJdn, wd == 6, off, events))
         }
         val g1 = GregorianDate.fromJdn(first); val g2 = GregorianDate.fromJdn(first + len - 1)
@@ -89,8 +92,8 @@ object CalendarData {
         val total = ((lead + len + 6) / 7) * 7
         return (0 until total).map { k ->
             val jdn = first - lead + k; val wd = CalMath.weekdaySat0(jdn)
-            val ev = Events.forJdn(jdn, hijriMode)
-            DayCell(jdn, Jalali.fromJdn(jdn), GregorianDate.fromJdn(jdn), Hijri.fromJdn(jdn, hijriMode), wd,
+            val hd = Hijri.fromJdn(jdn, hijriMode); val ev = Events.forJdn(jdn, hijriMode, hijri = hd)
+            DayCell(jdn, Jalali.fromJdn(jdn), GregorianDate.fromJdn(jdn), hd, wd,
                 jdn >= first && jdn < first + len, jdn == todayJdn, wd == 6, ev.any { it.holiday }, ev)
         }.chunked(7)
     }
@@ -103,8 +106,8 @@ object CalendarData {
         val total = ((lead + len + 6) / 7) * 7
         return (0 until total).map { k ->
             val jdn = first - lead + k; val wd = CalMath.weekdaySat0(jdn)
-            val ev = Events.forJdn(jdn, mode)
-            DayCell(jdn, Jalali.fromJdn(jdn), GregorianDate.fromJdn(jdn), Hijri.fromJdn(jdn, mode), wd,
+            val hd = Hijri.fromJdn(jdn, mode); val ev = Events.forJdn(jdn, mode, hijri = hd)
+            DayCell(jdn, Jalali.fromJdn(jdn), GregorianDate.fromJdn(jdn), hd, wd,
                 jdn >= first && jdn < first + len, jdn == todayJdn, wd == 6, ev.any { it.holiday }, ev)
         }.chunked(7)
     }
@@ -116,7 +119,6 @@ object CalendarData {
 
     /** JDN of today in [zone]. */
     fun todayJdn(zone: java.time.ZoneId = java.time.ZoneId.of("Asia/Tehran"), nowMillis: Long = System.currentTimeMillis()): Int {
-        val off = zone.rules.getOffset(java.time.Instant.ofEpochMilli(nowMillis)).totalSeconds / 60
-        return CalMath.jdnOfMillis(nowMillis, off)
+        return AppTime.localJdn(nowMillis, zone)   // H3: Iran pinned to +03:30 whatever the device tzdata
     }
 }

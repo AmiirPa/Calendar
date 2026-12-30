@@ -86,7 +86,7 @@ object Rss {
 }
 
 object OnlinePage : FPage() {
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
     @JvmStatic var tab = 0; @JvmStatic var mview = 0; private var feed = -1; private var cat = 0; private var newName = ""; private var newUrl = ""
     private val news = Async<List<Rss.Item>>()
     private val market = Async<Fetched<IranMarket.Snapshot>>()

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- review H4 (Android 8-11): same policy as data_extraction_rules.xml — settings, reminders, places (all in nojum.xml) and
+     imported fonts; never the derived caches (files/lz, files/db12) or cache/. Audio files are left out of the cloud copy
+     (size); a missing adhan file falls back to the alarm tone. -->
+<full-backup-content>
+    <include domain="sharedpref" path="nojum.xml"/>
+    <include domain="file" path="fonts/"/>
+</full-backup-content>

@@ -191,7 +191,7 @@ object DateFmt {
     fun h(y: Int, m: Int, d: Int) = fmt(hFmt, y, m, d, Fa.hMonths)
     /** «۵:۳۰ ب‌ظ» in 12 h mode, «۱۷:۳۰» otherwise. */
     fun time(h: Int, m: Int): String = if (!h12) Fa.time(h, m) else { val hh = if (h % 12 == 0) 12 else h % 12; Fa.d(hh) + ":" + Fa.two(m) + (if (h < 12) " ق‌ظ" else " ب‌ظ") }
-    fun digits(s: String): String = when (widgetDigits) { 1 -> { val o = Fa.persian; Fa.persian = true; val r = Fa.norm(s); Fa.persian = o; r }; 2 -> { val o = Fa.persian; Fa.persian = false; val r = Fa.norm(s); Fa.persian = o; r }; else -> s }
+    fun digits(s: String): String = when (widgetDigits) { 1 -> Fa.withDigits(true) { Fa.norm(s) }; 2 -> Fa.withDigits(false) { Fa.norm(s) }; else -> s }   // app #10: per-thread, no swap
 }
 
 /** Prayer preferences shared by the app, notifications and widgets (method, Asr school, Isha/shafaq angle, high latitude). */

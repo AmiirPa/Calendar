@@ -46,11 +46,14 @@ object ExtraEvents {
 
 /** All occasions of a civil day (official + extra), categorised; cached per day. */
 object DayOccs {
-    private val cache = HashMap<Int, List<Occ>>()
+    /** key: day + the Hijri mode and the user's ± Hijri correction (Events.forJdn depends on both; a changed setting must not
+     *  keep showing the old Hijri-based occasions) */
+    private val cache = HashMap<String, List<Occ>>()
     fun of(jdn: Int): List<Occ> {
-        synchronized(cache) { cache[jdn]?.let { return it + extraOcc(jdn) } }
+        val key = "$jdn|${ir.nojum.calendar.cal.Events.defaultHijriMode}|${ir.nojum.calendar.cal.Hijri.userAdjustDays}"
+        synchronized(cache) { cache[key]?.let { return it + extraOcc(jdn) } }
         val l = (try { Events.forJdn(jdn) } catch (_: Exception) { emptyList() }).map { o -> val c = EvCat.of(o); Occ(jdn, o.title, o.holiday, c, if (o.holiday) Theme.RED else EvCat.colors[c], o.def.note) } + ExtraEvents.on(jdn)
-        synchronized(cache) { if (cache.size > 1200) cache.clear(); cache[jdn] = l }
+        synchronized(cache) { if (cache.size > 1200) cache.clear(); cache[key] = l }
         return l + extraOcc(jdn)
     }
     private fun extraOcc(jdn: Int) = ir.nojum.calendar.gfx.data.ExtraOccasions.of(jdn).map { Occ(jdn, it.title, false, EvCat.EXTRA, 0xFF2F9E62.toInt(), listOf(it.cat, it.src).filter { s -> s.isNotEmpty() }.joinToString(" · ")) }   // v12.3 #135

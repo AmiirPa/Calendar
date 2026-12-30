@@ -241,7 +241,7 @@ object Simple {
                 g.exact { e -> e.shadowRRect(0f, 0f, w, h, 28f, 18f, SHADOW, 6f)
                     e.gradRRect(0f, 0f, w, h, 28f, 0f, 0f, 0f, h, intArrayOf(CARD, CARD2))
                     val h = sceneH
-                    val now = app.nowMs(); val off = zone.rules.getOffset(java.time.Instant.ofEpochMilli(now)).totalSeconds / 60
+                    val now = app.nowMs(); val off = ir.nojum.calendar.core.AppTime.offsetSec(zone, now) / 60
                     SeasonFx.zoneOffMin = off; O.tick(now, off, !Theme.isLight)
                     val drawn = try { if (Ui.lite || Ui.reduceMotion || Ui.saver) { val key = "simpleocc|$jdn|${w.toInt()}x${h.toInt()}|${Theme.paletteKey}|${Theme.isLight}|${java.time.Instant.ofEpochMilli(now).atZone(zone).hour}"
                             var ok = false; e.cached(key, 0f, 0f, w, h) { c -> ok = O.draw(c, 0f, 0f, w, h, 12f, 28f) }; ok || O.current() != null }
@@ -404,7 +404,7 @@ object Simple {
     /** Simple widget, [small] = 2×2 (weekday, day number, month, holiday, next adhan) else 4×2. Static drawing: a soft sky gradient
      *  by the hour (day / twilight / night with stars), the Moon's phase disc, a holiday chip and the next adhan in a pill with its icon. */
     fun paintWidget(g: G2, w: Float, h: Float, s: Settings, t: TodayInfo, now: Long, small: Boolean) = g.exact { e ->
-        val z = zone(s); val off = z.rules.getOffset(java.time.Instant.ofEpochMilli(now)).totalSeconds / 60; val jdn = CalMath.jdnOfMillis(now, off)
+        val z = zone(s); val off = ir.nojum.calendar.core.AppTime.offsetSec(z, now) / 60; val jdn = CalMath.jdnOfMillis(now, off)
         val j = Jalali.fromJdn(jdn); val hol = holiday(jdn)
         val zt = java.time.Instant.ofEpochMilli(now).atZone(z); val nm = zt.hour * 60 + zt.minute
         val ph = skyPhase(t, nm); val c = sky(ph); val tx = c[2]; val tx2 = c[3]
@@ -440,7 +440,7 @@ object Simple {
     /** Notification: a coloured day disc (red on holidays) with the day number, the weekday + date in one big line, then the next
      *  adhan with its mosque icon and the Moon phase disc; text colours follow the shade (dark/light) at ≥ 7:1. */
     fun paintNotif(g: G2, w: Float, h: Float, s: Settings, t: TodayInfo, now: Long, dark: Boolean = !Theme.isLight) = g.exact { e ->
-        val z = zone(s); val off = z.rules.getOffset(java.time.Instant.ofEpochMilli(now)).totalSeconds / 60; val jdn = CalMath.jdnOfMillis(now, off)
+        val z = zone(s); val off = ir.nojum.calendar.core.AppTime.offsetSec(z, now) / 60; val jdn = CalMath.jdnOfMillis(now, off)
         val hol = holiday(jdn); val zt = java.time.Instant.ofEpochMilli(now).atZone(z); val nm = zt.hour * 60 + zt.minute
         val rows = prayers(t); val nx = nextIdx(rows, nm); val j = Jalali.fromJdn(jdn)
         val fg = if (!dark) 0xFF111111.toInt() else -1; val red = if (!dark) 0xFF9E0B0B.toInt() else 0xFFFF9C94.toInt()

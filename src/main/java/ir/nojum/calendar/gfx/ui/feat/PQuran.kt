@@ -26,6 +26,17 @@ object QuranData {
     fun display(s: Int, a: Int): String { val t = uthmani()[suras[s - 1].start + a - 1]; return if (a == 1 && s != 1 && t.startsWith("$BISMILLAH ")) t.substring(BISMILLAH.length + 1) else t }
     /** āyah-end marker inside the same run (U+06DD + Arabic-Indic digits). */
     fun withMarker(t: String, a: Int): String = "$t\u00A0\u06DD" + a.toString().map { '\u0660' + (it - '0') }.joinToString("")
+    /** review M8: true once the display text is decoded (pages build without blocking the UI thread on the LZMA decode). */
+    fun uthLoaded(): Boolean = uth != null
+    /** The translation if it is already decoded, else null (never decodes; see [trans]). */
+    fun transLoaded(key: String): List<String>? = if (key.isEmpty()) null else synchronized(tr) { tr[key] }
+    /** Normalised search skeleton of every āyah (built once, off the UI thread, by the first search). */
+    @Volatile private var normAr: List<String>? = null
+    fun normArabic(): List<String> = normAr ?: arabic().map { norm(it) }.also { normAr = it }
+    init {   // review M7: the decoded translations / search index (several MB) are released when the app is in the background
+        MemTrim.register("quran") { level -> if (level >= MemTrim.BACKGROUND || level == MemTrim.RUNNING_CRITICAL) { synchronized(tr) { tr.clear() }; normAr = null } }
+    }
+    /** Decodes on first use (LZMA, up to tens of ms on a phone): call from a worker, or after [transLoaded] said it is ready. */
     fun trans(key: String): List<String>? = if (key.isEmpty()) null else synchronized(tr) { tr.getOrPut(key) {
         // v12.4 size: every translation (incl. Elahi Ghomshei, Tanzil fa.ghomshei — notice in licenses12/) is one line per āyah in
         // assets/quran/fa_<key>.txt; the Quran is no longer stored a second time in v12db/quran.sqlite.
@@ -62,7 +73,7 @@ class ArabicFrame(val child: Node, val pad: Float = 20f) : Node() {
 }
 
 object QuranPage : FPage() {
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
     private var sura = 0            // 0 = index
     private var page = 0
     private var tab = 0             // 0 suras, 1 juz, 2 search, 3 settings
@@ -89,7 +100,11 @@ object QuranPage : FPage() {
         else listOf(Theme.TEXT, 0xFFFFF3D6.toInt(), 0xFFD7F5E9.toInt(), 0xFFFFFFFF.toInt())).map { C.ensureContrast(it, Theme.CARD, 7.0) }
     private val TNAMES = listOf("پیش‌فرض", "کاغذی", "سبز ملایم", "پررنگ")
 
-    override fun onOpen(app: NojumApp) { this.app = app; Feat.bg("quran") { QuranData.arabic(); refreshAsync() } }
+    override fun onOpen(app: NojumApp) { this.app = app
+        // review M8: every LZMA-stored text this page needs is decoded on a worker (the display text and the chosen translation too)
+        Feat.bg("quran") { QuranData.arabic(); QuranData.uthmani(); QuranData.trans(QuranData.TRANS[trIdx.coerceIn(0, QuranData.TRANS.lastIndex)].second); refreshAsync() } }
+    /** A note shown while a text is still being decoded off the UI thread; the page rebuilds itself when it is ready. */
+    private fun loadingCard(what: String): Node = FW.card(FW.note("$what در حال بارگذاری…"))
 
     fun openAt(s: Int, a: Int) { sura = s; page = (a - 1) / PER; refresh() }
 
@@ -117,11 +132,31 @@ object QuranPage : FPage() {
         return out
     }
 
+    // review M8: the search ran inside content() on every keystroke (LZMA decode of the translation + 2 × 6,236 normalisations on
+    // the UI thread). It now runs on a worker, debounced 250 ms; only the newest query's result is shown.
+    @Volatile private var hitsKey = ""
+    @Volatile private var hits: List<Triple<Int, Int, String>>? = null
+    @Volatile private var searchGen = 0
     private fun searchResults(q: String): Node {
-        val nq = QuranData.norm(q); val ar = QuranData.arabic(); val tk = QuranData.TRANS[trIdx.coerceIn(0, QuranData.TRANS.lastIndex)].second.ifEmpty { "makarem" }; val tr = QuranData.trans(tk)!!
-        val hits = ArrayList<Triple<Int, Int, String>>()
+        val tk = QuranData.TRANS[trIdx.coerceIn(0, QuranData.TRANS.lastIndex)].second.ifEmpty { "makarem" }; val key = "$tk|$q"
+        val done = hits
+        if (hitsKey == key && done != null) return resultCard(done)
+        val gen = ++searchGen
+        Feat.bg("quran-search") {
+            Thread.sleep(250); if (gen != searchGen) return@bg
+            val r = runSearch(q, tk); if (gen != searchGen) return@bg
+            hits = r; hitsKey = key; refreshAsync()
+        }
+        return FW.card(FW.note("در حال جست‌وجو…"))
+    }
+    private fun runSearch(q: String, tk: String): List<Triple<Int, Int, String>> {
+        val nq = QuranData.norm(q); val ar = QuranData.normArabic(); val tr = QuranData.trans(tk) ?: List(ar.size) { "" }
+        val out = ArrayList<Triple<Int, Int, String>>()
         loop@ for (s in QuranData.suras) for (a in 1..s.ayas) { val i = s.start + a - 1
-            if (QuranData.norm(ar[i]).contains(nq) || tr[i].contains(q)) { hits += Triple(s.idx, a, tr[i]); if (hits.size >= 80) break@loop } }
+            if (ar[i].contains(nq) || tr.getOrElse(i) { "" }.contains(q)) { out += Triple(s.idx, a, tr.getOrElse(i) { "" }); if (out.size >= 80) break@loop } }
+        return out
+    }
+    private fun resultCard(hits: List<Triple<Int, Int, String>>): Node {
         if (hits.isEmpty()) return FW.card(FW.note("نتیجه‌ای پیدا نشد."))
         return FW.card(listOf(FW.title("${Fa.d(hits.size)}${if (hits.size >= 80) "+" else ""} نتیجه"), RowList(hits.map { RowList.Row4("${QuranData.suras[it.first - 1].name} · ${Fa.d(it.second)}", it.third, null, 0xFF5CF29A.toInt()) }, 58f) { openAt(hits[it].first, hits[it].second) }))
     }
@@ -135,15 +170,17 @@ object QuranPage : FPage() {
         ListItem("رنگی کردن اعراب", "حرکات، تنوین، تشدید و سکون با رنگ جداگانه", "palette", trailing = Switch(harakatOn) { harakatOn = it; refresh() }),
         FW.title("رنگ اعراب"), SelChips(HNAMES, harakatHue, HCOL[harakatHue]) { harakatHue = it; refresh() },
         FW.title("رنگ متن"), SelChips(TNAMES, textHue) { textHue = it; refresh() },
-        FW.title("پیش‌نمایش"), ArabicFrame(TashkeelLabel(QuranData.withMarker(QuranData.aya(1, 1), 1), size, TCOL[textHue], if (harakatOn) HCOL[harakatHue] else TCOL[textHue], font)))
+        FW.title("پیش‌نمایش"), if (QuranData.uthLoaded()) ArabicFrame(TashkeelLabel(QuranData.withMarker(QuranData.aya(1, 1), 1), size, TCOL[textHue], if (harakatOn) HCOL[harakatHue] else TCOL[textHue], font)) else FW.note("متن قرآن در حال بارگذاری…"))
 
     private fun reader(app: NojumApp): List<Node> {
+        if (!QuranData.uthLoaded()) { Feat.bg("quran-text") { QuranData.uthmani(); refreshAsync() }; return listOf(loadingCard("متن قرآن")) }
         val s = QuranData.suras[sura - 1]; val pages = (s.ayas + PER - 1) / PER; page = page.coerceIn(0, pages - 1)
         val out = ArrayList<Node>()
         out += FW.stepper("سوره‌ی ${s.name}", "${s.tname} · ${Fa.d(s.ayas)} آیه · بخش ${Fa.d(page + 1)} از ${Fa.d(pages)}", { if (page > 0) page-- else if (sura < 114) { sura++; page = 0 }; refresh() }, { if (page < pages - 1) page++ else if (sura > 1) { sura--; page = 0 }; refresh() })
         out += FW.pills(listOf("فهرست" to { sura = 0; refresh() }, "بخش قبل" to { if (page > 0) { page--; refresh() } }, "بخش بعد" to { if (page < pages - 1) { page++; refresh() } }))
         val tc = TCOL[textHue]; val hc = if (harakatOn) HCOL[harakatHue] else tc
-        val tk = QuranData.TRANS[trIdx.coerceIn(0, QuranData.TRANS.lastIndex)].second; val tr = QuranData.trans(tk)
+        val tk = QuranData.TRANS[trIdx.coerceIn(0, QuranData.TRANS.lastIndex)].second; val tr = QuranData.transLoaded(tk)
+        if (tk.isNotEmpty() && tr == null) { Feat.bg("quran-tr") { QuranData.trans(tk); refreshAsync() }; out += loadingCard("ترجمه") }
         if (page == 0 && sura != 1 && sura != 9) out += ArabicFrame(TashkeelLabel(QuranData.BISMILLAH, size, tc, hc, font))   // v13.1.2 framed
         val from = page * PER + 1; val to = minOf(s.ayas, from + PER - 1)
         for (a in from..to) {

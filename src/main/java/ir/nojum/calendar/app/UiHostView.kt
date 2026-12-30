@@ -50,12 +50,15 @@ class UiHostView(ctx: Context, var surface: UiSurface, private val transparent: 
     var onFrame: (() -> Unit)? = null
     private var psAt = 0L; private var powerSave = false
 
-    init { isFocusable = true; isHapticFeedbackEnabled = true; Ui.lastTouch = System.currentTimeMillis(); if (!transparent) Ui.poke = { postInvalidate() } }
+    /** this view's redraw hook (owner clears [Ui.poke] in onDestroy only while it is still this one) */
+    val pokeFn: () -> Unit = { postInvalidate() }
+    init { isFocusable = true; isHapticFeedbackEnabled = true; Ui.lastTouch = System.currentTimeMillis(); if (!transparent) Ui.poke = pokeFn }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
         if (Build.VERSION.SDK_INT >= 30) {
             val i = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
             topInset = i.top / density; bottomInset = i.bottom / density
+            if (!transparent) { Ui.insetL = i.left / density; Ui.insetR = i.right / density }   // sides known before the first layout (no late re-layout)
         } else { @Suppress("DEPRECATION") run { topInset = insets.systemWindowInsetTop / density; bottomInset = insets.systemWindowInsetBottom / density } }
         // v12.0.11 (bug 16): rounded display corners — keep the top title and the bottom bar out of the curve: at least the depth
         // where a 45° ray meets the corner arc (r·(1−1/√2) ≈ 0.29 r). Android 12+ reports the real corner radii.
@@ -157,7 +160,7 @@ object SettingsSync {
     private var last = 0L
     private val PREFIX = listOf("widget.", "wcfg.", "notif.", "n12.", "n13.", "n14.", "n6.", "n8.", "nt.", "fmt.", "sec.", "ui.", "theme", "digits", "place.", "prayer", "adhan.", "hijri", "font", "icon", "status", "astral", "dyn", "w9.", "cal.", "tz.", "sal.", "ayat", "todo.", "personal", "rem", "fx.", "sec.", "astro", "qamar", "hour", "saad", "occ", "lang", "num", "week")
     private val run = Runnable { val c = ctx ?: return@Runnable; last = System.currentTimeMillis()
-        Thread { try { NjApp.warmUpBlocking(c); Notifier.refreshAll(c, "settings") } catch (t: Throwable) { android.util.Log.w(NjApp.TAG, "settings sync", t) } }.start() }
+        Notifier.refreshAsync(c, "settings") }   // review M10: merged with other pending refreshes
     /** v13.1 instant apply: keys that change what the app itself shows → the open screens restyle on the next frame (debounced
      *  120 ms, coalesced); the notification + widgets follow 250 ms later (was 1.2–3 s). */
     private val UI_PREFIX = listOf("ui.", "theme", "font", "cal.", "fmt.", "digits", "num", "week", "fx.", "home", "src.", "astral", "prayer", "hijri", "place.",

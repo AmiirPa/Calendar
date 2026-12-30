@@ -69,10 +69,18 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
                 val g = CalMath.jdnToGregorian(start)
                 val t0 = java.time.LocalDate.of(g[0], g[1], g[2]).atStartOfDay(z).toInstant().toEpochMilli()
                 phaseCache[key] = try { ir.nojum.calendar.astro.Lunar.phases(t0, t0 + len * 86_400_000L).associate { p ->
-                    val o = z.rules.getOffset(java.time.Instant.ofEpochMilli(p.epochMs)).totalSeconds / 60; CalMath.jdnOfMillis(p.epochMs, o) to p.type.ordinal } } catch (_: Throwable) { emptyMap() }
+                    val o = ir.nojum.calendar.core.AppTime.offsetSec(z, p.epochMs) / 60; CalMath.jdnOfMillis(p.epochMs, o) to p.type.ordinal } } catch (_: Throwable) { emptyMap() }
             } finally { phasePending.remove(key); Ui.cacheGen++; Ui.frame(); Ui.poke?.invoke() }
         }, "phases").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
         return emptyMap()
+    }
+
+    /** perf: the header title string was rebuilt (month name + Persian digits) on every frame of a swipe */
+    private var titleKey = 0L; private var titleStr = ""
+    private fun title(y: Int, mo: Int): String {
+        val k = ((y.toLong() * 13 + mo) * 3 + c) * 2 + (if (Fa.persian) 1 else 0)
+        if (k != titleKey || titleStr.isEmpty()) { titleStr = "${Tri.monthName(c, mo)} ${Fa.d(y)}"; titleKey = k }
+        return titleStr
     }
 
     override fun draw(g: G2) {
@@ -86,7 +94,7 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
         g.exact { e ->
             // header row (title + «today» + prev / next) stays put
             val ym = months(0)
-            e.textFit("${Tri.monthName(c, ym[1])} ${Fa.d(ym[0])}", w - 6f, 26f, w - 190f, M3.T.TITLE_L, m.onSurface, 1, 3)
+            e.textFit(title(ym[0], ym[1]), w - 6f, 26f, w - 190f, M3.T.TITLE_L, m.onSurface, 1, 3)
             val tw = e.textWidth("امروز", M3.T.LABEL_L, 3) + 52f
             // v13.1.7: Hijri month sub-line — «ماه حرام» badge (Quran 9:36) and the month's length (29 / 30 days)
             if (c == 1) HijriMarks.header(s, ym[0], ym[1]).let { sub -> if (sub.isNotEmpty()) { var x = w - 6f
@@ -94,7 +102,7 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
                     e.rrect(x - pw, 50f, pw, 24f, 12f, if (hot) m.tertiaryContainer else m.surfaceContainerHigh)
                     e.text(txt, x - pw / 2, 62f, sz, if (hot) m.onTertiaryContainer else m.onSurfaceVariant, 0, 3); x -= pw + 6f } } }
             e.rrect(0f, 8f, tw, 40f, 20f, m.primary); Icons.draw(e, "today2", tw - 22f, 28f, 20f, m.onPrimary); e.text("امروز", tw - 36f, 28f, M3.T.LABEL_L, m.onPrimary, 1, 3)
-            for ((k, cx) in listOf(tw + 26f, tw + 70f).withIndex()) { e.circle(cx, 28f, 20f, m.surfaceContainerHigh)
+            for (k in 0..1) { val cx = if (k == 0) tw + 26f else tw + 70f; e.circle(cx, 28f, 20f, m.surfaceContainerHigh)
                 if (k == 1) { e.save(); e.translate(cx, 28f); e.rotate(180f); Icons.draw(e, "chevron", 0f, 0f, 24f, m.onSurface); e.restore() } else Icons.draw(e, "chevron", cx, 28f, 24f, m.onSurface) }
             val cw = w / 7f; val ws = s.weekStart.coerceIn(0, 2)
             for (k in 0 until 7) { val wd = (ws + k) % 7; val x = w - (k + 1) * cw; val we = Tri.weekendCol(c, wd)
@@ -145,6 +153,27 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
             ph[jdn]?.let { q -> PhaseIcon.draw(e, cx + cw * .36f, cy - 15f, 4.5f, q, m.onSurfaceVariant) }
         }
     }
+
+    // ---- review H2: accessibility — month title, «امروز», previous / next month and one element per day cell with the full date
+    override fun semantics(o: SemOut): Boolean {
+        val ym = months(0); o.text("${Tri.monthName(c, ym[1])} ${Fa.d(ym[0])}", 190f, 4f, w - 190f, 44f, heading = true)
+        val tw = (Measure.g?.textWidth(Sem.TODAY, M3.T.LABEL_L, 3) ?: 60f) + 52f
+        o.button(Sem.TODAY, 0f, 4f, tw, 48f, tapX = tw / 2, tapY = 28f)
+        o.button(Sem.PREV_MONTH, tw + 4f, 4f, 44f, 48f, tapX = tw + 26f, tapY = 28f)
+        o.button(Sem.NEXT_MONTH, tw + 48f, 4f, 44f, 48f, tapX = tw + 70f, tapY = 28f)
+        if (off != 0f || settling) return true
+        val y = ym[0]; val mo = ym[1]; val start = Tri.monthStart(s, c, y, mo); val len = Tri.monthLen(s, c, y, mo); val ws = s.weekStart.coerceIn(0, 2)
+        val lead = Math.floorMod(CalMath.weekdaySat0(start) - ws, 7); val cw = w / 7f; val sec = if (c == 0) 2 else 0
+        for (i in 0 until len) { val jdn = start + i; val p = lead + i; val cx = w - (p % 7 + 1) * cw; val cy = top + (p / 7) * rowH
+            val sd = Tri.ymd(s, sec, jdn); val ev = Tri.eventsFor(c, jdn)
+            val parts = ArrayList<String>()
+            parts += "${Fa.weekdays[CalMath.weekdaySat0(jdn)]} ${Fa.d(i + 1)} ${Tri.monthName(c, mo)} ${Fa.d(y)}"
+            parts += "${Fa.d(sd[2])} ${Tri.monthName(sec, sd[1])} ${Fa.d(sd[0])}"
+            if (jdn == today) parts += Sem.TODAY
+            if (ev.any { it.holiday } || Tri.weekend(c, jdn)) parts += Sem.HOLIDAY
+            ev.take(3).forEach { parts += it.title }
+            o.button(parts.joinToString(Sem.SEP), cx, cy, cw, rowH, role = Sem.CELL, selected = jdn == CleanHome.selJdn) }
+        return true }
 
     // ---- gestures: tap (cells / header) and the direction-locked horizontal pager
     private var dx0 = 0f; private var dy0 = 0f; private var paging = false; private var decided = false; private var lastX = 0f; private var lastT = 0L; private var vx = 0f

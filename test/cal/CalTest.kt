@@ -9,7 +9,7 @@ fun check(name: String, ok: Boolean, info: String = "") {
 }
 fun g(y: Int, m: Int, d: Int) = CalMath.gregorianToJdn(y, m, d)
 fun gs(jdn: Int) = GregorianDate.fromJdn(jdn).toString()
-val T = "/workspace/work/nj/tools/cal"
+val T = "${System.getenv("NJ_ROOT") ?: "."}/tools/cal"
 
 fun main() {
     val t0 = System.currentTimeMillis()
@@ -68,6 +68,13 @@ fun main() {
     check("UQ 1318-01-01 = 1900-04-30", Hijri.toJdn(1318, 1, 1, HijriMode.UMM_AL_QURA) == g(1900, 4, 30))
     check("UQ 1500-12-30 → 2077-11-16", Hijri.toJdn(1500, 12, 30, HijriMode.UMM_AL_QURA) == g(2077, 11, 16))
     check("Iran 1405-08-22 = 3 Jumada II 1448", Hijri.fromJdn(g(2026, 11, 13)).let { it.year == 1448 && it.month == 6 && it.day == 3 })
+    // official 1406 calendar (Calendar Center, Institute of Geophysics — final version, 1405/08/20)
+    for ((ym, ymd) in listOf(intArrayOf(1448, 11) to intArrayOf(2027, 4, 8), intArrayOf(1448, 12) to intArrayOf(2027, 5, 8), intArrayOf(1449, 1) to intArrayOf(2027, 6, 6),
+            intArrayOf(1449, 2) to intArrayOf(2027, 7, 6), intArrayOf(1449, 9) to intArrayOf(2028, 1, 28), intArrayOf(1449, 10) to intArrayOf(2028, 2, 27)))
+        check("Iran ${ym[0]}-${ym[1]}-01 = ${ymd.joinToString("-")} (official 1406)", Hijri.monthStart(ym[0], ym[1], HijriMode.IRAN) == g(ymd[0], ymd[1], ymd[2]) && Hijri.isIranMonthOfficial(ym[0], ym[1]))
+    check("Iran 1449-11 is a prediction", !Hijri.isIranMonthOfficial(1449, 11))
+    check("UQ edge 1500/12 is 29/30 days", Hijri.monthLength(1500, 12, HijriMode.UMM_AL_QURA) in 29..30)
+    check("UQ edge 1317/12 is 29/30 days", Hijri.monthLength(1317, 12, HijriMode.UMM_AL_QURA) in 29..30)
     // full day-by-day check against time.ir 1405 calendar (day_list hijri day per day)
     run {
         val js = File("$T/timeir_1405.json").readText()
@@ -98,10 +105,10 @@ fun main() {
         println("  crescent predictor vs official month starts 1442/09–1448/10: $ok/$n  misses: $miss")
         check("predictor >= 90%", ok * 100 >= 90 * n)
     }
-    println("  official Iranian month starts 1445–1448:")
-    for (y in 1445..1448) println("   $y: " + (1..12).joinToString(" ") { m -> "${m}:" + gs(Hijri.monthStart(y, m, HijriMode.IRAN)).substring(5) + (if (Hijri.isIranMonthOfficial(y, m)) "" else "*") })
+    println("  official Iranian month starts 1445–1449:")
+    for (y in 1445..1449) println("   $y: " + (1..12).joinToString(" ") { m -> "${m}:" + gs(Hijri.monthStart(y, m, HijriMode.IRAN)).substring(5) + (if (Hijri.isIranMonthOfficial(y, m)) "" else "*") })
     println("   (* = predicted)")
-    println("  next predicted (Iran) 1448/11 … 1449/12: " + (11..24).joinToString(" ") { k -> val y = 1448 + (k - 1) / 12; val m = (k - 1) % 12 + 1; "$y/$m=" + gs(Hijri.monthStart(y, m, HijriMode.IRAN)) })
+    println("  Iran 1448/11 … 1450/12 (* = predicted): " + (11..36).joinToString(" ") { k -> val y = 1448 + (k - 1) / 12; val m = (k - 1) % 12 + 1; "$y/$m=" + gs(Hijri.monthStart(y, m, HijriMode.IRAN)) + (if (Hijri.isIranMonthOfficial(y, m)) "" else "*") })
     Hijri.userAdjustDays = 1
     check("user adjust +1", Hijri.fromJdn(g(2026, 11, 13)).day == 2)
     Hijri.userAdjustDays = 0
@@ -147,7 +154,7 @@ fun main() {
     val city = mapOf("Tehran" to doubleArrayOf(35.6961, 51.4231), "Mashhad" to doubleArrayOf(36.2972, 59.6067), "Tabriz" to doubleArrayOf(38.0800, 46.2919),
         "Zahedan" to doubleArrayOf(29.4963, 60.8629), "BandarAbbas" to doubleArrayOf(27.1832, 56.2666), "Sari" to doubleArrayOf(36.5633, 53.0601))
     val keys = listOf(PrayerTime.FAJR, PrayerTime.SUNRISE, PrayerTime.DHUHR, PrayerTime.SUNSET, PrayerTime.MAGHRIB, PrayerTime.MIDNIGHT)
-    val rows = File("/workspace/work/nj/test/cal/official_prayer_1405.txt").readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+    val rows = File("${System.getenv("NJ_ROOT") ?: "."}/test/cal/official_prayer_1405.txt").readLines().filter { it.isNotBlank() && !it.startsWith("#") }
     val hist = IntArray(3); var cells = 0; val outliers = ArrayList<String>()
     val table = StringBuilder("| city | date | Fajr | Sunrise | Dhuhr | Sunset | Maghrib | Midnight |\n|---|---|---|---|---|---|---|---|\n")
     for (l in rows) {
@@ -166,7 +173,7 @@ fun main() {
     }
     println(table)
     println("  cells=$cells exact=${hist[0]} ±1=${hist[1]} >1=${hist[2]}  outliers: $outliers")
-    File("/workspace/work/nj/test/cal/prayer_verification.md").writeText(table.toString() + "\ncells=$cells exact=${hist[0]} ±1min=${hist[1]} >1min=${hist[2]}\noutliers: $outliers\n")
+    File("${System.getenv("NJ_ROOT") ?: "."}/test/cal/prayer_verification.md").writeText(table.toString() + "\ncells=$cells exact=${hist[0]} ±1min=${hist[1]} >1min=${hist[2]}\noutliers: $outliers\n")
     check("prayer ≤1 min except transcription outliers", hist[2] <= 2)
     // today in Tehran per time.ir homepage (fetched 1405/08/22): 05:10 06:38 11:49 16:59 17:17 23:05
     val today = PrayerCalc.compute(g(2026, 11, 13), 35.6961, 51.4231)

@@ -1,0 +1,22 @@
+# decoded size and CRC-32 of every <path>.lzma asset (checked by core/Res on decode; an entry whose size differs from the
+# .lzma header is treated as stale and skipped). Regenerate whenever an .lzma asset is rebuilt.
+astro/elpmpp02.bin	233480	3eec52b1
+astro/stars.bin	309929	8ec39d04
+astro/vsop87d.bin	321744	d1ae3761
+feat/coast.bin	235880	94b248e2
+feat/world_holidays.txt	554781	05d7bb4b
+feat/world_holidays_fa.tsv	287452	327c76e1
+geo/world50.bin	322087	11aa9994
+places/ir.bin	17150274	e3a9de86
+places/world.bin	6504748	e05f633b
+quran/ar.txt	1316454	0483a88c
+quran/fa_ansarian.txt	1612175	de6be786
+quran/fa_fooladvand.txt	1302687	aa096d33
+quran/fa_ghomshei.txt	1545599	67c78c0b
+quran/fa_makarem.txt	1473633	246fa56b
+quran/quran-uthmani.txt	1384612	3389503f
+v12/ne_geo.bin	2926414	b0347111
+v12/shrines.bin	303154	40f6ff29
+v12/tzdb.bin	364772	ddb1f375
+v121/hip_ext.tsv	576415	ca149144
+v121/occ_extra.tsv	10715697	fe1aa48a

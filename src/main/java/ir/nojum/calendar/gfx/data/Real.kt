@@ -5,6 +5,7 @@ import ir.nojum.calendar.astro.Lunar
 import ir.nojum.calendar.astro.StarCatalog
 import ir.nojum.calendar.astro.EarthFrame
 import ir.nojum.calendar.astro.AstroTime
+import ir.nojum.calendar.core.AppTime
 import ir.nojum.calendar.cal.CalMath
 import ir.nojum.calendar.cal.Events
 import ir.nojum.calendar.cal.EventType
@@ -35,12 +36,15 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
     var log: (String, Throwable?) -> Unit = { m, t -> System.err.println("Real: $m ${t ?: ""}") }
     private val warned = HashSet<String>()
 
-    private inline fun <T> guard(tag: String, fallback: () -> T, f: () -> T): T {
-        if (!ready) return fallback()
-        return try { f() } catch (t: Throwable) {
+    private inline fun <T> guard(tag: String, fallback: () -> T, f: () -> T): T = guardOk(tag, fallback, f).first
+
+    /** M2: like [guard] but also says whether the real computation succeeded — fallback results must never be cached. */
+    private inline fun <T> guardOk(tag: String, fallback: () -> T, f: () -> T): Pair<T, Boolean> {
+        if (!ready) return fallback() to false
+        return try { f() to true } catch (t: Throwable) {
             lastError = "$tag: $t"
             synchronized(warned) { if (warned.add(tag)) log("failed $tag → placeholder", t) }
-            fallback()
+            fallback() to false
         }
     }
 
@@ -61,7 +65,9 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
         val hm = when (hijri) { 1 -> HijriMode.UMM_AL_QURA; 2 -> HijriMode.TABULAR; 3 -> HijriMode.ASTRONOMICAL; else -> HijriMode.IRAN }
         val pm = ir.nojum.calendar.cal.PrayerMethod.values().let { it[prayer.coerceIn(0, it.size - 1)] }
         if (hm == hijriMode && pm == prayerSettings.method && intl == includeIntl && astro == includeAstro) return
-        hijriMode = hm; prayerSettings = ir.nojum.calendar.cal.PrayerSettings(method = pm); includeIntl = intl; includeAstro = astro
+        hijriMode = hm; Events.defaultHijriMode = hm; includeIntl = intl; includeAstro = astro
+        // L9: keep the user's prayer customisations (Asr school, angles, offsets…) — only the method changes here
+        if (pm != prayerSettings.method) prayerSettings = prayerSettings.copy(method = pm)
         synchronized(todayCache) { todayCache.clear() }; synchronized(monthCache) { monthCache.clear() }
     }
     /** review 4-H3: user correction of the Iranian / astronomical lunar date (±1/±2 days, Settings › تقویم), and announced month
@@ -69,10 +75,12 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
     fun setHijriAdjust(days: Int, starts: String) {
         val d = days.coerceIn(-2, 2); val key = "$d|$starts"
         if (key == hijriAdjKey) return; hijriAdjKey = key
-        Hijri.userAdjustDays = -d; Hijri.clearOverrides()   // [days] shifts the DATE (+1 = one day later); Hijri's value shifts the month START
+        Hijri.userAdjustDays = -d   // [days] shifts the DATE (+1 = one day later); Hijri's value shifts the month START
+        val ov = HashMap<Int, Int>()
         for (e in starts.split(',')) { val p = e.split('='); val ym = p.getOrNull(0)?.split('-'); val j = p.getOrNull(1)?.trim()?.toIntOrNull()
-            if (ym != null && ym.size == 2 && j != null) try { Hijri.setMonthStart(ym[0].trim().toInt(), ym[1].trim().toInt(), j) } catch (_: Throwable) {} }
-        Hijri.clearCaches(); synchronized(todayCache) { todayCache.clear() }; synchronized(monthCache) { monthCache.clear() }
+            if (ym != null && ym.size == 2 && j != null) try { ov[Hijri.monthIndex(ym[0].trim().toInt(), ym[1].trim().toInt())] = j } catch (_: Throwable) {} }
+        // M4: predictions are computed without the ± correction, so they are only recomputed when the announced starts change
+        Hijri.setOverrides(ov); synchronized(todayCache) { todayCache.clear() }; synchronized(monthCache) { monthCache.clear() }
     }
     @Volatile private var hijriAdjKey = "0|"
     /** v6: full prayer preferences (Asr school, Isha/Fajr angles, high latitude) on top of [configure]. */
@@ -83,6 +91,9 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
     private fun types(): Set<EventType> = EventType.values().filter { (includeIntl || it != EventType.INTERNATIONAL) && (includeAstro || it != EventType.ASTRONOMICAL) }.toSet()
 
     fun install() {
+        // L5 / H3: one ΔT model (astro's USNO table) for the cal engine, and the bundled tz database for zone ids the device lacks
+        CalMath.deltaTModel = { jd -> AstroTime.deltaT(jd) }
+        AppTime.bundled = { id, sec -> ir.nojum.calendar.places.Data12.tz?.zone(id)?.offsetAt(sec) }
         Providers.today = this; Providers.moon = this; Providers.skyBodies = this
         // Planet orbits & sub-solar point: Placeholder's Keplerian elements are already arc-minute accurate and cheap
         // enough for 120 Hz rendering; the precise VSOP87 path is used for the dashboard text instead.
@@ -96,6 +107,8 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
         try { Ephemeris.preload() } catch (t: Throwable) { log("ephemeris preload", t) }
         try { Events.all() } catch (t: Throwable) { log("events", t) }
         ready = true
+        // M4: predicted Iranian month starts (beyond the official table) up to the end of next Hijri year, off the UI thread
+        try { Hijri.prewarm(Hijri.fromJdn(ir.nojum.calendar.core.IranZone.todayJdn(), HijriMode.TABULAR).year + 1) } catch (t: Throwable) { log("hijri prewarm", t) }
         try { starsReal } catch (t: Throwable) { log("stars", t) }
         log("warm-up ${System.currentTimeMillis() - t0} ms", null)
     }
@@ -106,17 +119,17 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
     private val monthCache = object : LinkedHashMap<Int, MonthInfo>(32, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Int, MonthInfo>?) = size > 30 }
 
     override fun today(utcMillis: Long, lat: Double, lon: Double, zone: String): TodayInfo {
-        val key = "${utcMillis / 60000}|${"%.3f".format(lat)}|${"%.3f".format(lon)}|$zone"
+        val key = "${utcMillis / 60000}|${"%.3f".format(java.util.Locale.ROOT, lat)}|${"%.3f".format(java.util.Locale.ROOT, lon)}|$zone"
         synchronized(todayCache) { todayCache[key]?.let { return it } }
         // #133: before warm-up the cheap Placeholder answers, but prayer/sun times always come from the ONE prayer engine
         // (PrayerCalc with the user's settings) — the Placeholder's own NOAA formula differed by 1–2 minutes.
-        val r = guard("today", { exactPrayer(Placeholder.today(utcMillis, lat, lon, zone), utcMillis, lat, lon, zone) }) { computeToday(utcMillis, lat, lon, zone) }
-        if (ready) synchronized(todayCache) { todayCache[key] = r }
+        val (r, ok) = guardOk("today", { exactPrayer(Placeholder.today(utcMillis, lat, lon, zone), utcMillis, lat, lon, zone) }) { computeToday(utcMillis, lat, lon, zone) }
+        if (ok) synchronized(todayCache) { todayCache[key] = r }   // M2: a fallback is returned but not cached, so the next call retries
         return r
     }
 
     private fun exactPrayer(t: TodayInfo, ms: Long, lat: Double, lon: Double, zoneId: String): TodayInfo = try {
-        val zone = ZoneId.of(zoneId); val offMin = zone.rules.getOffset(Instant.ofEpochMilli(ms)).totalSeconds / 60
+        val zone = ZoneId.of(zoneId); val offMin = AppTime.offsetMin(zone, ms)
         val pd = PrayerCalc.compute(CalMath.jdnOfMillis(ms, offMin), lat, lon, elevM, zone, prayerSettings)
         val rows = prayerRows(pd)
         t.copy(sunrise = rows[1].minutesOfDay, noon = rows[2].minutesOfDay, sunset = rows[3].minutesOfDay, prayer = rows, isha = pd.minutes[PrayerTime.ISHA]?.let { if (it < 0) -1 else it % 1440 } ?: -1)
@@ -131,7 +144,7 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
 
     private fun computeToday(ms: Long, lat: Double, lon: Double, zoneId: String): TodayInfo {
         val zone = ZoneId.of(zoneId)
-        val offMin = zone.rules.getOffset(Instant.ofEpochMilli(ms)).totalSeconds / 60
+        val offMin = AppTime.offsetMin(zone, ms)   // H3: Iran +03:30 even on pre-2022b tzdata
         val jdn = CalMath.jdnOfMillis(ms, offMin)
         val j = Jalali.fromJdn(jdn)
         val g = CalMath.jdnToGregorian(jdn)
@@ -153,7 +166,7 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
         val phaseNames = arrayOf("ماه نو", "هلال افزاینده", "تربیع اول", "احدب افزاینده", "بدر کامل", "احدب کاهنده", "تربیع دوم", "هلال کاهنده")
         // ---- occasions
         val occ = ArrayList<Occasion>()
-        for (o in Events.forJdn(jdn, hijriMode, includeAstronomical = includeAstro, types = types())) {
+        for (o in Events.forJdn(jdn, hijriMode, includeAstronomical = includeAstro, types = types(), hijri = h0)) {
             val kind = when (o.def.calendar) { ir.nojum.calendar.cal.EventCalendar.SOLAR -> 0; ir.nojum.calendar.cal.EventCalendar.HIJRI -> 1
                 ir.nojum.calendar.cal.EventCalendar.GREGORIAN -> 2; else -> 3 }
             occ += Occasion(o.title, o.holiday, kind, o.def.id)
@@ -199,8 +212,7 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
 
     /** Planetary hours covering [fromMs]..+36 h at (lat, lon) — yesterday's night through tomorrow. */
     fun planetaryHours(fromMs: Long, lat: Double, lon: Double, zone: ZoneId = ZoneId.systemDefault()): List<ir.nojum.calendar.ikh.PlanetaryHour> {
-        val off = zone.rules.getOffset(Instant.ofEpochMilli(fromMs)).totalSeconds / 60
-        val jdn = CalMath.jdnOfMillis(fromMs, off)
+        val jdn = AppTime.localJdn(fromMs, zone)
         val out = ArrayList<ir.nojum.calendar.ikh.PlanetaryHour>()
         for (k in -1..1) sunDay(jdn + k, lat, lon, zone)?.let { out.addAll(PlanetaryHours.hours(it)) }
         return out.filter { it.end > fromMs && it.start < fromMs + 36 * 3600_000L }.sortedBy { it.start }
@@ -209,7 +221,7 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
     override fun month(jy: Int, jm: Int): MonthInfo {
         val key = jy * 100 + jm
         synchronized(monthCache) { monthCache[key]?.let { return it } }
-        val r = guard("month", { Placeholder.month(jy, jm) }) {
+        val (r, ok) = guardOk("month", { Placeholder.month(jy, jm) }) {
             val n = Jalali.monthLength(jy, jm); val j1 = Jalali.toJdn(jy, jm, 1)
             val hol = BooleanArray(n + 1); val ev = HashMap<Int, List<Occasion>>()
             for (d in 1..n) {
@@ -220,7 +232,7 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
             val g = CalMath.jdnToGregorian(j1)
             MonthInfo(jy, jm, n, CalMath.weekdaySat0(j1), hol, DateParts(g[0], g[1], g[2]), ev)
         }
-        if (ready) synchronized(monthCache) { monthCache[key] = r }
+        if (ok) synchronized(monthCache) { monthCache[key] = r }   // M2: never cache the degraded Placeholder month
         return r
     }
 

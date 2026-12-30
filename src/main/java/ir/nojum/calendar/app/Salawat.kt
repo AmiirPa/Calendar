@@ -17,7 +17,7 @@ object Salawat {
     /** Next (time, slot) from [now], or null when off. */
     fun next(s: Settings, now: Long): Pair<Long, Int>? {
         if (!s.kv.bool("sal.on", false)) return null
-        val z = Alerts.zone(s); val today = java.time.LocalDate.now(z)
+        val z = Alerts.zone(s); val today = ir.nojum.calendar.core.AppTime.localDateTime(System.currentTimeMillis(), z).toLocalDate()
         var best: Pair<Long, Int>? = null
         for (d in 0..1) for (slot in 0..1) { if (!slotOn(s, slot)) continue; val m = time(s, slot)
             val at = today.plusDays(d.toLong()).atTime(m / 60, m % 60).atZone(z).toInstant().toEpochMilli()

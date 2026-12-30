@@ -6,7 +6,7 @@ import ir.nojum.calendar.gfx.ui.*
 /** prayer: prayer times for the chosen place with method selection, month table, qibla link. */
 object PrayerPage : FPage() {
     var dayOff = 0
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
     private val SHORT = mapOf(PrayerMethod.TEHRAN to "ژئوفیزیک تهران", PrayerMethod.JAFARI to "لوا، قم", PrayerMethod.MWL to "رابطة العالم", PrayerMethod.ISNA to "ISNA",
         PrayerMethod.EGYPT to "مصر", PrayerMethod.MAKKAH to "ام‌القری", PrayerMethod.KARACHI to "کراچی")
 
@@ -123,7 +123,7 @@ object PrayerPage : FPage() {
         }
         n.onTapAt = { x, y -> val i = ((y - 40f) / (rh + 4f)).toInt()
             if (y > 40f && i in ORDER.indices && x < 64f) { val p = ORDER[i]; app.s.kv.put("adhan.on.${p.name}", !adhanOn(app, p)); Ui.haptic()
-                if (!app.s.prayerAlerts && !adhanOn(app, p).not()) { app.s.prayerAlerts = true; app.host.requestNotificationPermission() }
+                if (!app.s.prayerAlerts && !adhanOn(app, p).not()) { app.s.prayerAlerts = true; NotifHint.turnedOn(app) }
                 app.host.rescheduleAlerts(); refresh() }
             else if (y > 40f) Feat.openFeature(app, "adhan") }
         return cleanCard(n, 12f)

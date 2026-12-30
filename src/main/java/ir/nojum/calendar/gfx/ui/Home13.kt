@@ -62,6 +62,7 @@ object Home13 {
         val lay = layout(s); val used = HashSet<String>()
         if (lay == "classic") out += TopTitle("تقویم نجوم", s.placeName, "pin") { openOr(app, "places", "مکان") }
         else try { out += layoutHead(app, lay, today, t, hid, used) } catch (_: Throwable) { out += TopTitle("تقویم نجوم", s.placeName, "pin") { openOr(app, "places", "مکان") } }
+        NotifHint.card(app)?.let { out += it }   // non-modal: a feature is on but POST_NOTIFICATIONS is missing (never a dialog on launch)
         for (id in order(s)) {
             if (id in hid || id in used) continue
             try { when (id) {
@@ -490,7 +491,7 @@ object Home13 {
         OM.lat = s.lat.toDouble(); OM.lon = s.lon.toDouble()
         OM.realWeather = OM.weatherOf(s.kv.int("n8.wxcode", -1)); OM.realWeatherAt = s.kv.str("n8.wxat", "0").toLongOrNull() ?: 0L
         val zoneNow = DayCache.zone(s)
-        SeasonFx.zoneOffMin = zoneNow.rules.getOffset(java.time.Instant.ofEpochMilli(app.nowMs())).totalSeconds / 60
+        SeasonFx.zoneOffMin = ir.nojum.calendar.core.AppTime.offsetMin(zoneNow, app.nowMs())
         // v13.1: the occasion scene is the hero at the TOP of home; on an ordinary day it is a compact daily scene
         val O0 = ir.nojum.calendar.gfx.ui.occasion.OccasionFx
         val isOcc = try { O0.tick(app.nowMs(), SeasonFx.zoneOffMin, !Theme.isLight); O0.ctx.occ != ir.nojum.calendar.gfx.ui.occasion.Occ.DAILY } catch (_: Throwable) { false }
@@ -498,7 +499,7 @@ object Home13 {
         val todayOcc = try { Tri.events(DayCache.todayJdn(s, app.nowMs())).firstOrNull { it.kind != 3 } } catch (_: Throwable) { null }
         return Tile(if (isOcc) 248f else 128f, onTap = todayOcc?.let { o -> { ExtraOccList.open(app, o) } }) { g, w, h ->
             val O = ir.nojum.calendar.gfx.ui.occasion.OccasionFx
-            val nowE = app.nowMs(); O.tick(nowE, zoneNow.rules.getOffset(java.time.Instant.ofEpochMilli(nowE)).totalSeconds / 60, !Theme.isLight)
+            val nowE = app.nowMs(); O.tick(nowE, ir.nojum.calendar.core.AppTime.offsetSec(zoneNow, nowE) / 60, !Theme.isLight)
             if (Ui.lite && !isOcc) { val key = "occlite|${DayCache.todayJdn(s, nowE)}|${w.toInt()}x${h.toInt()}|${Theme.paletteKey}|${Theme.isLight}|${java.time.Instant.ofEpochMilli(nowE).atZone(zoneNow).hour}"
                 g.exact { e -> e.cached(key, 0f, 0f, w, h) { c -> O.draw(c, 0f, 0f, w, h, 12f, 0f) } } }
             else if (app.sectionCovered && O.current() != null) {

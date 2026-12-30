@@ -33,6 +33,8 @@ object DiagPage : FPage() {
             row("اعلان تمام‌صفحه (اندروید ۱۴+)", "fsi", "مجاز", "غیرمجاز — صفحه‌ی اذان روی قفل باز نمی‌شود", "fullScreenPerm"),
             row("بهینه‌سازی باتری", "battery", "برنامه مستثناست", "فعال — سامسونگ ممکن است برنامه را بخواباند", "battery"),
             row("محدودیت پس‌زمینه", "bgr", "بدون محدودیت", "محدود شده — هشدارها نمی‌رسند", "appDetails"))
+        // review L7: cards whose painter failed (shown as «این بخش نمایش داده نشد»)
+        if (PaintError.count > 0) out += FW.card(FW.title("خطاهای نمایش"), ListItem("${Fa.d(PaintError.count)} بار یک کارت نمایش داده نشد", PaintError.last, "close", Theme.RED))
         out += FW.card(FW.title("کانال‌های اعلان"),
             row("اذان و اوقات شرعی", "chPrayer", "فعال (با صدا)", "خاموش یا بی‌صدا", "channel", "prayer"),
             row("تاریخ امروز (دائمی)", "chDate", "فعال", "خاموش", "channel", "date_v1203"),
@@ -54,7 +56,7 @@ object DiagPage : FPage() {
     }
 }
 
-private fun jdnOf(ms: Long): Int { val z = FT.zone(); return ir.nojum.calendar.cal.CalMath.jdnOfMillis(ms, z.rules.getOffset(java.time.Instant.ofEpochMilli(ms)).totalSeconds / 60) }
+private fun jdnOf(ms: Long): Int { val z = FT.zone(); return ir.nojum.calendar.cal.CalMath.jdnOfMillis(ms, ir.nojum.calendar.core.AppTime.offsetSec(z, ms) / 60) }
 private fun KV.long0(k: String): Long = (raw(k) as? Number)?.toLong() ?: 0L
 
 object TodoPage : FPage() {
@@ -92,9 +94,9 @@ object TodoPage : FPage() {
         else { newCard += FW.title("یادآور"); newCard += SelChips(listOf("بدون یادآور", "۱ ساعت دیگر", "۳ ساعت دیگر", "فردا ۹ صبح"), dueH + 1) { dueH = it - 1; refresh() } }
         newCard += Button("افزودن", "plus") { if (text.isNotBlank()) { val now = Feat.now
             val rule = if (REP[rep] == "p") "p:${PR[pIdx].name}:${OFF[pOff]}" else REP[rep]
-            var due = when (dueH) { 0 -> now + 3_600_000L; 1 -> now + 3 * 3_600_000L; 2 -> java.time.LocalDate.now(z).plusDays(1).atTime(9, 0).atZone(z).toInstant().toEpochMilli(); else -> 0L }
+            var due = when (dueH) { 0 -> now + 3_600_000L; 1 -> now + 3 * 3_600_000L; 2 -> ir.nojum.calendar.core.AppTime.localDateTime(System.currentTimeMillis(), z).toLocalDate().plusDays(1).atTime(9, 0).atZone(z).toInstant().toEpochMilli(); else -> 0L }
             if (rule.startsWith("p:")) due = Todo12.firstPrayerRelative(rule, now, z, c.lat, c.lon)
-            if (rule.isNotEmpty() && due == 0L) due = java.time.LocalDate.now(z).plusDays(1).atTime(9, 0).atZone(z).toInstant().toEpochMilli()
+            if (rule.isNotEmpty() && due == 0L) due = ir.nojum.calendar.core.AppTime.localDateTime(System.currentTimeMillis(), z).toLocalDate().plusDays(1).atTime(9, 0).atZone(z).toInstant().toEpochMilli()
             save(app, l + Todo12.Task(text.trim(), false, due, prio, cat.trim(), rule, emptyList(), "", now)); text = ""; dueH = -1; rep = 0; prio = 0; refresh() } }
         out += FW.card(newCard)
         // ---- search + filters

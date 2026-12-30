@@ -1,5 +1,7 @@
 package ir.nojum.calendar.cal
 
+import ir.nojum.calendar.core.AppTime
+
 import ir.nojum.calendar.core.Res
 import java.time.ZoneId
 
@@ -31,13 +33,18 @@ class Occasion(val def: EventDef, val jdn: Int, val instantMillis: Long? = null)
  */
 object Events {
     @Volatile private var defs: List<EventDef>? = null
-    private val bySolar = HashMap<Int, MutableList<EventDef>>()
-    private val byHijri = HashMap<Int, MutableList<EventDef>>()
-    private val byGreg = HashMap<Int, MutableList<EventDef>>()
-    private val ruled = ArrayList<EventDef>()
-    private val astro = ArrayList<EventDef>()
+    // L4: built locally in [load] and published together (a failed load leaves nothing half-filled, no duplicates on retry)
+    @Volatile private var bySolar: Map<Int, List<EventDef>> = emptyMap()
+    @Volatile private var byHijri: Map<Int, List<EventDef>> = emptyMap()
+    @Volatile private var byGreg: Map<Int, List<EventDef>> = emptyMap()
+    @Volatile private var ruled: List<EventDef> = emptyList()
+    @Volatile private var astro: List<EventDef> = emptyList()
     /** zone used to place astronomical instants onto civil days */
-    @JvmStatic var zone: ZoneId = ZoneId.of("Asia/Tehran")
+    @JvmStatic @Volatile var zone: ZoneId = ZoneId.of("Asia/Tehran")
+        set(v) { if (v != field) { field = v; synchronized(astroYears) { astroYears.clear() } } }
+    /** L8: the user's lunar reckoning; the default of every API below (Real.configure sets it), so callers that pass nothing
+     *  follow the user's setting instead of silently using IRAN. */
+    @JvmStatic @Volatile var defaultHijriMode: HijriMode = HijriMode.IRAN
 
     @Suppress("UNCHECKED_CAST")
     @Synchronized fun load(path: String = "cal/events.json"): List<EventDef> {
@@ -60,17 +67,20 @@ object Events {
             )
         }.toMutableList()
         list.addAll(loadAdded())
+        val bs = HashMap<Int, MutableList<EventDef>>(); val bh = HashMap<Int, MutableList<EventDef>>(); val bg = HashMap<Int, MutableList<EventDef>>()
+        val ru = ArrayList<EventDef>(); val ast = ArrayList<EventDef>()
         for (e in list) {
             when {
-                e.calendar == EventCalendar.ASTRONOMICAL -> astro.add(e)
+                e.calendar == EventCalendar.ASTRONOMICAL -> ast.add(e)
                 e.rule == "fixed" -> when (e.calendar) {
-                    EventCalendar.SOLAR -> bySolar.getOrPut(e.month * 32 + e.day) { ArrayList() }.add(e)
-                    EventCalendar.HIJRI -> byHijri.getOrPut(e.month * 32 + e.day) { ArrayList() }.add(e)
-                    else -> byGreg.getOrPut(e.month * 32 + e.day) { ArrayList() }.add(e)
+                    EventCalendar.SOLAR -> bs.getOrPut(e.month * 32 + e.day) { ArrayList() }.add(e)
+                    EventCalendar.HIJRI -> bh.getOrPut(e.month * 32 + e.day) { ArrayList() }.add(e)
+                    else -> bg.getOrPut(e.month * 32 + e.day) { ArrayList() }.add(e)
                 }
-                else -> ruled.add(e)
+                else -> ru.add(e)
             }
         }
+        bySolar = bs; byHijri = bh; byGreg = bg; ruled = ru; astro = ast
         defs = list
         return list
     }
@@ -88,29 +98,41 @@ object Events {
         }.toList()
     } catch (_: Throwable) { emptyList() }
 
+    val ALL_TYPES: Set<EventType> = EventType.values().toSet()
+
     /**
      * Occasions on civil day [jdn].
-     * @param hijriMode lunar reckoning used for lunar-dated occasions (default Iran official)
-     * @param includeAstronomical add equinoxes/solstices, moon phases, sun-over-Kaaba (computed)
+     * @param hijriMode lunar reckoning used for the NON-holiday lunar occasions (default: [defaultHijriMode], the user's setting).
+     *   M1: lunar occasions that are official public holidays («تعطیل رسمی», by definition Iran's) are always placed by the
+     *   official Iranian calendar ([HijriMode.IRAN]), so choosing Umm al-Qura / tabular / astronomical never moves Iran's red days.
+     * @param includeAstronomical add equinoxes/solstices, moon phases, sun-over-Kaaba (computed; cached per Gregorian year — M3)
+     * @param hijri the already computed Hijri date of [jdn] in [hijriMode] (M3: saves a conversion per cell); null = compute
      */
-    fun forJdn(jdn: Int, hijriMode: HijriMode = HijriMode.IRAN, includeAstronomical: Boolean = true,
-               types: Set<EventType> = EventType.values().toSet()): List<Occasion> {
+    @JvmOverloads
+    fun forJdn(jdn: Int, hijriMode: HijriMode = defaultHijriMode, includeAstronomical: Boolean = true,
+               types: Set<EventType> = ALL_TYPES, hijri: HijriDate? = null): List<Occasion> {
         load()
         val out = ArrayList<Occasion>()
         val j = Jalali.fromJdn(jdn)
         val g = CalMath.jdnToGregorian(jdn)
-        val h = Hijri.fromJdn(jdn, hijriMode)
+        val h = hijri?.takeIf { it.mode == hijriMode } ?: Hijri.fromJdn(jdn, hijriMode)
+        val hIr = if (hijriMode == HijriMode.IRAN) h else Hijri.fromJdn(jdn, HijriMode.IRAN)
         bySolar[j.month * 32 + j.day]?.forEach { out.add(Occasion(it, jdn)) }
-        byHijri[h.month * 32 + h.day]?.forEach { out.add(Occasion(it, jdn)) }
+        // M1: holidays by the official calendar, the rest by the user's reckoning
+        byHijri[hIr.month * 32 + hIr.day]?.forEach { if (it.holiday) out.add(Occasion(it, jdn)) }
+        byHijri[h.month * 32 + h.day]?.forEach { if (!it.holiday) out.add(Occasion(it, jdn)) }
         byGreg[g[1] * 32 + g[2]]?.forEach { out.add(Occasion(it, jdn)) }
-        for (e in ruled) if (matchesRule(e, jdn, j, g, h, hijriMode)) out.add(Occasion(e, jdn))
+        for (e in ruled) {
+            val lunarHoliday = e.calendar == EventCalendar.HIJRI && e.holiday && hijriMode != HijriMode.IRAN
+            if (if (lunarHoliday) matchesRule(e, jdn, j, g, hIr, HijriMode.IRAN) else matchesRule(e, jdn, j, g, h, hijriMode)) out.add(Occasion(e, jdn))
+        }
         if (includeAstronomical) out.addAll(astronomical(jdn))
         return out.filter { it.type in types }.sortedWith(compareBy({ !it.holiday }, { it.type.ordinal }))
     }
 
-    /** Official public holiday (excludes ordinary Fridays). */
+    /** Official public holiday (excludes ordinary Fridays). Holidays are always Iran-official (M1), whatever [hijriMode]. */
     fun isOfficialHoliday(jdn: Int, hijriMode: HijriMode = HijriMode.IRAN) =
-        forJdn(jdn, hijriMode, includeAstronomical = false).any { it.holiday }
+        forJdn(jdn, HijriMode.IRAN, includeAstronomical = false).any { it.holiday }
 
     /** Red day in the Iranian calendar: Friday or official holiday. */
     fun isHoliday(jdn: Int, hijriMode: HijriMode = HijriMode.IRAN) =
@@ -167,28 +189,42 @@ object Events {
 
     private fun localJdn(jdUT: Double): Int {
         val ms = CalMath.jdToMillis(jdUT)
-        val off = zone.rules.getOffset(java.time.Instant.ofEpochMilli(ms)).totalSeconds / 60
-        return CalMath.jdnOfMillis(ms, off)
+        return AppTime.localJdn(ms, zone)   // H3
+    }
+
+    /** M3: astronomical occasions of one Gregorian year (civil JDN in [zone] → occasions), computed once per year. */
+    private val astroYears = object : LinkedHashMap<Int, Map<Int, List<Occasion>>>(8, .75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<Int, Map<Int, List<Occasion>>>?) = size > 6
+    }
+
+    private fun astroYear(gy: Int): Map<Int, List<Occasion>> {
+        synchronized(astroYears) { astroYears[gy]?.let { return it } }
+        val first = CalMath.gregorianToJdn(gy, 1, 1); val last = CalMath.gregorianToJdn(gy + 1, 1, 1) - 1
+        val m = HashMap<Int, MutableList<Occasion>>()
+        fun put(e: EventDef, t: Double) { val d = localJdn(t); if (d in first..last) m.getOrPut(d) { ArrayList() }.add(Occasion(e, d, CalMath.jdToMillis(t))) }
+        for (e in astro) {
+            when (e.rule) {
+                "season" -> put(e, SolarCalc.seasonJdUT(gy, e.kind))
+                "moon_phase" -> {
+                    // every phase of this kind from mid-December to mid-January of the next year; each found once (dedup by civil day)
+                    val seen = HashSet<Int>(); var t = first - 20.0
+                    while (t < last + 20.0) {
+                        val p = MoonCalc.phaseNear(t, e.kind * 90.0)
+                        val d = localJdn(p); if (d in first..last && seen.add(d)) m.getOrPut(d) { ArrayList() }.add(Occasion(e, d, CalMath.jdToMillis(p)))
+                        t = p + 29.530588   // |p − t| < 15 d, so this always advances and never skips a lunation
+                    }
+                }
+                "qibla_sun" -> for (t in Qibla.sunOverKaabaJdUT(gy)) put(e, t)
+            }
+        }
+        val r: Map<Int, List<Occasion>> = m
+        synchronized(astroYears) { astroYears[gy] = r }
+        return r
     }
 
     /** Computed astronomical occasions falling on civil day [jdn] (in [zone]). */
     fun astronomical(jdn: Int): List<Occasion> {
         load()
-        val out = ArrayList<Occasion>()
-        val gy = CalMath.jdnToGregorian(jdn)[0]
-        for (e in astro) {
-            when (e.rule) {
-                "season" -> {
-                    val t = SolarCalc.seasonJdUT(gy, e.kind)
-                    if (localJdn(t) == jdn) out.add(Occasion(e, jdn, CalMath.jdToMillis(t)))
-                }
-                "moon_phase" -> {
-                    val t = MoonCalc.phaseNear(jdn.toDouble(), e.kind * 90.0)
-                    if (localJdn(t) == jdn) out.add(Occasion(e, jdn, CalMath.jdToMillis(t)))
-                }
-                "qibla_sun" -> for (t in Qibla.sunOverKaabaJdUT(gy)) if (localJdn(t) == jdn) out.add(Occasion(e, jdn, CalMath.jdToMillis(t)))
-            }
-        }
-        return out
+        return astroYear(CalMath.jdnToGregorian(jdn)[0])[jdn] ?: emptyList()
     }
 }

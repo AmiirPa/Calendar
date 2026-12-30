@@ -5,7 +5,7 @@ import java.nio.ByteBuffer
 
 /**
  * Offline place database: every Iranian city and village (assets/places/ir.bin) + world cities with population
- * ≥ 500 (assets/places/world.bin). Both files load lazily on first use; world.bin is only opened when a query needs
+ * ≥ 15 000 plus every capital / admin seat (assets/places/world.bin, GeoNames cities500 filtered — tools/places/WORLD_BIN.md). Both files load lazily on first use; world.bin is only opened when a query needs
  * it (Latin search, search outside a province filter, GPS fix outside Iran / near a border).
  *
  * On Android, the app can hand over memory-mapped buffers ([useBuffers]) for zero-copy loading (store *.bin
@@ -80,7 +80,7 @@ object PlaceDb {
         val cc = if (inIrGrid) countryAt(lat, lon) else null
         // review 4-H2 (v13.1.1): the simplified Natural Earth border (~1 km) put 159 census villages of Iran «abroad» (Asia/Karachi,
         // Kabul, Baku …). A fix within 3 km of an Iranian census record (population > 0, not a known foreign row) stays in Iran.
-        val nearCensus = inIrGrid && cc != null && cc != "IR" && ir.nearest(lat, lon, 3, 3.0) { r -> (ir.place(r).population ?: 0) > 0 && ir.place(r).id !in FOREIGN_IN_IR }.isNotEmpty()
+        val nearCensus = inIrGrid && cc != null && cc != "IR" && ir.nearest(lat, lon, 3, 3.0) { r -> ir.place(r).let { p -> (p.population ?: 0) > 0 && p.id !in FOREIGN_IN_IR } }.isNotEmpty()   // L9: one Place per candidate
         val abroad = cc != null && cc != "IR" && !nearCensus
         if (inIrGrid && !abroad) {
             for ((r, d) in ir.nearest(lat, lon, limit + FOREIGN_IN_IR.size, maxKm, acceptOf(ir))) { val p = ir.place(r)

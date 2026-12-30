@@ -138,22 +138,39 @@ object IconSwitcher {
         val day = ComponentName(ctx, "ir.nojum.calendar.LauncherDay"); val night = ComponentName(ctx, "ir.nojum.calendar.LauncherNight")
         val mode = s.kv.int("icon.mode", 0)   // 0 follows the phone light/dark theme (12.0.11: mipmap-anydpi-v26 light, mipmap-night-anydpi-v26 dark), 1 dynamic day/night, 2 fixed day
         val wantDay = when (mode) { 2 -> true; 1 -> isDay(s); else -> false }
-        fun set(c: ComponentName, on: Boolean) {
-            val st = if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-            if (pm.getComponentEnabledSetting(c) != st) pm.setComponentEnabledSetting(c, st, PackageManager.DONT_KILL_APP)
+        // review L17: every component change makes the launcher reload its shortcuts. Only real changes are made: a component in
+        // its manifest default state counts as that default (the 124 day aliases ship disabled, LauncherNight enabled), the new
+        // alias is enabled before the old one is disabled, and on API 33+ all changes go to the system as ONE batch.
+        val changes = ArrayList<Pair<ComponentName, Boolean>>()
+        fun set(c: ComponentName, on: Boolean, manifestOn: Boolean = false) {
+            val cur = when (pm.getComponentEnabledSetting(c)) {
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> manifestOn
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+                else -> false }
+            if (cur != on) changes += c to on
+        }
+        fun commit() {
+            if (changes.isEmpty()) return
+            val ordered = changes.sortedBy { if (it.second) 0 else 1 }   // enable first: never a moment with no launcher entry
+            fun st(on: Boolean) = if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            if (Build.VERSION.SDK_INT >= 33) try {
+                pm.setComponentEnabledSettings(ordered.map { PackageManager.ComponentEnabledSetting(it.first, st(it.second), PackageManager.DONT_KILL_APP) }); return
+            } catch (t: Throwable) { Log.w(NjApp.TAG, "icon batch", t) }
+            for ((c, on) in ordered) pm.setComponentEnabledSetting(c, st(on), PackageManager.DONT_KILL_APP)
         }
         try {
-            if (mode == 3) {   // v6: today's day number on the launcher icon (one alias per day 1..31)
+            if (mode == 3) {   // v6: today's day number on the launcher icon (one alias per day 1..31) — experimental: launchers may reload/move the icon daily
                 val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id)
                 val dn = when (s.kv.int("icon.dayCal", 0)) { 1 -> t.hijri.d; 2 -> t.gregorian.d; else -> t.jalali.d }.coerceIn(1, 31)
                 val st = s.kv.int("icon.dayStyle", 0).coerceIn(0, 3)   // v12.0.9: 0 classic, 1 astrolabe night ۱۲, 2 astrolabe day ۱۲, 3 astrolabe night 12
                 fun alias(style: Int, k: Int) = ComponentName(ctx, if (style == 0) "ir.nojum.calendar.LauncherD$k" else "ir.nojum.calendar.LauncherS${style}D$k")
                 set(alias(st, dn), true)
                 for (style in 0..3) for (k in 1..31) if (style != st || k != dn) set(alias(style, k), false)
-                set(day, false); set(night, false); return
+                set(day, false); set(night, false, manifestOn = true); commit(); return
             }
             for (k in 1..31) { set(ComponentName(ctx, "ir.nojum.calendar.LauncherD$k"), false); for (style in 1..3) set(ComponentName(ctx, "ir.nojum.calendar.LauncherS${style}D$k"), false) }
-            if (wantDay) { set(day, true); set(night, false) } else { set(night, true); set(day, false) } } catch (t: Throwable) { Log.w(NjApp.TAG, "icon", t) }
+            if (wantDay) { set(day, true); set(night, false, manifestOn = true) } else { set(night, true, manifestOn = true); set(day, false) }
+            commit() } catch (t: Throwable) { Log.w(NjApp.TAG, "icon", t) }
     }
     fun isDay(s: Settings): Boolean = try {
         val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id)
@@ -191,7 +208,7 @@ object WArt {
     }
     fun countdown(g: G2, w: Float, h: Float, s: Settings) {
         bg(g, w, h, s)
-        val z = AppZone.of(s); val off = z.rules.getOffset(Instant.now()).totalSeconds / 60; val today = CalMath.jdnOfMillis(System.currentTimeMillis(), off)
+        val z = AppZone.of(s); val off = ir.nojum.calendar.core.AppTime.offsetSec(z, java.time.Instant.now()) / 60; val today = CalMath.jdnOfMillis(System.currentTimeMillis(), off)
         val items = Personal.items(s.kv).sortedBy { Personal.daysLeft(it, today) }.filter { Personal.daysLeft(it, today) >= 0 }.take(3)
         if (items.isEmpty()) { g.text("روزشماری ثبت نشده", w / 2, h / 2, 13f, Theme.TEXT2, 0, 0); return }
         val rh = (h - 16f) / items.size
@@ -224,7 +241,8 @@ abstract class ArtWidget : AppWidgetProvider() {
         return (if (g.bool("sec.widget", false)) 1 else 0) + (if (g.bool("fmt.h12", false)) 2 else 0) + 4 * s.kv.int("widget.tap", 0) }
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) { for (id in ids) forget(id); Notifier.async(this, ctx) { for (id in ids) draw(ctx, mgr, id) } }
     override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, o: android.os.Bundle?) { forget(id); Notifier.async(this, ctx) { draw(ctx, mgr, id) } }
-    fun draw(ctx: Context, mgr: AppWidgetManager, id: Int) {
+    fun draw(ctx: Context, mgr: AppWidgetManager, id: Int) { Notifier.rendering { drawLocked(ctx, mgr, id) } }   // review M10: one render at a time
+    private fun drawLocked(ctx: Context, mgr: AppWidgetManager, id: Int) {
         try {
             lastCtx = ctx.applicationContext
             val base = Notifier.prefs(ctx); val s = Settings(WidgetKV(base.kv, id)); val o = mgr.getAppWidgetOptions(id)
@@ -235,8 +253,10 @@ abstract class ArtWidget : AppWidgetProvider() {
             WStyle.sysNight = (android.content.res.Resources.getSystem().configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
             // v13.1: M3 widget corners = the launcher's radius on Android 12+
             if (android.os.Build.VERSION.SDK_INT >= 31) try { WStyle.sysRadius = ctx.resources.getDimension(android.R.dimen.system_app_widget_background_radius) / d0 } catch (_: Throwable) {}
-            FontManager.withWidgetFont(ctx, WStyle.font(s)) { WStyle.themed(s, this is W9) { paint(AndroidG2(ctx, c, d, wDp.toFloat(), hDp.toFloat()), wDp.toFloat(), hDp.toFloat(), s) } }
+            val spoken = AndroidG2.collectingText { FontManager.withWidgetFont(ctx, WStyle.font(s)) { WStyle.themed(s, this is W9) { paint(AndroidG2(ctx, c, d, wDp.toFloat(), hDp.toFloat()), wDp.toFloat(), hDp.toFloat(), s) } } }.second
             val rv = views2(ctx, bmp, s, wDp.toFloat(), hDp.toFloat())   // review N6: the real dp size, not the downscaled bitmap's
+            // review L3: TalkBack reads the date/time/prayer text actually drawn into the bitmap (the clock widgets' TextClock speaks itself)
+            try { rv.setContentDescription(R.id.widget_image, spoken.ifEmpty { ctx.getString(R.string.app_name) }) } catch (_: Throwable) {}
             // v12: per-widget tap action (configuration screen)
             when (s.kv.int("widget.tap", 0)) {
                 1, 2 -> rv.setOnClickPendingIntent(R.id.widget_image, PendingIntent.getActivity(ctx, 9000 + id, Intent(ctx, MainActivity::class.java).putExtra("open", if (s.kv.int("widget.tap", 0) == 1) "month" else "prayer")
@@ -251,7 +271,7 @@ abstract class ArtWidget : AppWidgetProvider() {
             try { rv.setOnClickPendingIntent(R.id.w_refresh, PendingIntent.getBroadcast(ctx, 9800, Intent(Notifier.ACTION_REFRESH).setClass(ctx, DailyReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)) } catch (_: Throwable) {}
             // v12.2 battery (M9): identical pixels + same tap config → no RemoteViews IPC / launcher redraw
             val sig = run { val px = IntArray(bmp.width * bmp.height); bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
-                31 * (31 * px.contentHashCode() + rvKey(ctx, s)) + (bmp.width * 13 + bmp.height) }
+                31 * (31 * (31 * px.contentHashCode() + rvKey(ctx, s)) + spoken.hashCode()) + (bmp.width * 13 + bmp.height) }
             if (drawn[id] == sig) { bmp.recycle(); return }
             mgr.updateAppWidget(id, rv); drawn[id] = sig
         } catch (t: Throwable) { Log.e(NjApp.TAG, "widget ${javaClass.simpleName}", t) }

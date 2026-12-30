@@ -153,9 +153,11 @@ class AwtG2(val img: BufferedImage, val dpScale: Float) : G2 {
         var f = font(size, weight); var tl = tlay(s, f, g2.fontRenderContext)
         if (fitL != Float.NEGATIVE_INFINITY || fitR != Float.POSITIVE_INFINITY) {
             val avail = when (align) { 1 -> x - fitL; -1 -> fitR - x; else -> 2f * minOf(x - fitL, fitR - x) }
-            if (avail.isFinite() && avail >= 12f && tl.advance > avail) { val k = avail / tl.advance
-                f = f.deriveFont(f.size2D * maxOf(k * .98f, AUTOSIZE_MIN)); tl = tlay(s, f, g2.fontRenderContext)
-                if (k < AUTOSIZE_MIN && Check.on) Check.fit += "FIT-OVERFLOW «${s0.take(40)}» needs ${(k * 100).toInt()}% (> 1 autosize step)" } }
+            if (avail.isFinite() && avail >= 12f && tl.advance > avail + .5f) { val k = avail / tl.advance
+                // review M2 (same rule as AndroidG2.fit): shrink exactly to fit, floor 80 % of the designed size (or of the scaled size when smaller)
+                val cur = f.size2D; val floor = AUTOSIZE_MIN * minOf(size, cur)
+                f = f.deriveFont(maxOf(cur * k, floor)); tl = tlay(s, f, g2.fontRenderContext)
+                if (cur * k < floor && Check.on) Check.fit += "FIT-OVERFLOW «${s0.take(40)}» needs ${(k * 100).toInt()}% (> 1 autosize step)" } }
         val wd = tl.advance; val bx = when (align) { -1 -> x; 1 -> x - wd; else -> x - wd / 2 }
         val fm = g2.getFontMetrics(f); val base = y + (fm.ascent - fm.descent) / 2f
         g2.color = c(color); tl.draw(g2, bx, base)

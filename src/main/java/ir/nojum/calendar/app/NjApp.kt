@@ -22,12 +22,9 @@ class NjApp : Application() {
             prev?.uncaughtException(t, e)
         }
         // review 1-H2: started for a locked-boot adhan (direct boot) → credential-encrypted prefs are unreadable; nothing else runs
-        if (DirectBootAdhan.locked(this)) return
-        wire(this)
-        try { migrateV8(this) } catch (t: Throwable) { Log.e(TAG, "migrate", t) }
-        try { migrateV9(this) } catch (t: Throwable) { Log.e(TAG, "migrate9", t) }
-        try { Notifier.channels(this) } catch (t: Throwable) { Log.e(TAG, "channels", t) }
-        try { DayChange.registerLive(this) } catch (t: Throwable) { Log.e(TAG, "live", t) }
+        // review M8: the process can outlive the lock — the rest of the start-up then runs at the first unlock (initUnlocked)
+        if (DirectBootAdhan.locked(this)) { waitForUnlock(this); return }
+        initUnlocked(this)
         try { DayChange.onProcessStart(this) } catch (t: Throwable) { Log.e(TAG, "start", t) }
     }
 
@@ -44,6 +41,37 @@ class NjApp : Application() {
             val sp = ctx.getSharedPreferences("nojum", Context.MODE_PRIVATE)
             if (sp.getBoolean("mig.v9n", false)) return
             sp.edit().putInt("notif.iconStyle", 1).putBoolean("mig.v9n", true).apply()
+        }
+        @Volatile private var unlockedInit = false
+        /** Start-up that needs credential-encrypted storage: backup scrub, wiring, migrations, channels and the live day-change
+         *  receiver. Idempotent; called from onCreate, and (review M8) from the boot/unlock path when the process was started
+         *  before the first unlock (direct-boot adhan), where onCreate had to skip it. */
+        fun initUnlocked(ctx: Context) {
+            val app = ctx.applicationContext ?: ctx
+            if (unlockedInit || DirectBootAdhan.locked(app)) return
+            synchronized(this) {
+                if (unlockedInit) return
+                unlockedInit = true
+                BackupScrub.check(app)   // review H4: before anything reads alarm/notification bookkeeping restored from another phone
+                wire(app)
+                try { migrateV8(app) } catch (t: Throwable) { Log.e(TAG, "migrate", t) }
+                try { migrateV9(app) } catch (t: Throwable) { Log.e(TAG, "migrate9", t) }
+                try { Notifier.channels(app) } catch (t: Throwable) { Log.e(TAG, "channels", t) }
+                try { DayChange.registerLive(app) } catch (t: Throwable) { Log.e(TAG, "live", t) }
+            }
+        }
+        /** Locked start: ACTION_USER_UNLOCKED reaches only runtime receivers, so one is registered here; BOOT_COMPLETED
+         *  (RestartReceiver) calls [initUnlocked] as well — whichever comes first wins. */
+        private fun waitForUnlock(app: Context) {
+            try {
+                val r = object : android.content.BroadcastReceiver() { override fun onReceive(c: Context, i: android.content.Intent) {
+                    try { app.unregisterReceiver(this) } catch (_: Throwable) {}
+                    val pr = goAsync()
+                    Thread { try { initUnlocked(app); NjApp.warmUpBlocking(app); Notifier.refreshAll(app, "user_unlocked") } catch (t: Throwable) { Log.w(TAG, "unlock init", t) } finally { pr.finish() } }.start()
+                } }
+                val f = android.content.IntentFilter(android.content.Intent.ACTION_USER_UNLOCKED)
+                if (android.os.Build.VERSION.SDK_INT >= 33) app.registerReceiver(r, f, Context.RECEIVER_NOT_EXPORTED) else app.registerReceiver(r, f)
+            } catch (t: Throwable) { Log.w(TAG, "unlock receiver", t) }
         }
         @Volatile private var wired = false
         @Volatile private var warming = false

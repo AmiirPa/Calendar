@@ -11,7 +11,7 @@ object PlacesPage : FPage() {
     private var results: List<Place> = emptyList(); private var resKey = ""
     private var gn: List<ir.nojum.calendar.places.Places12.P> = emptyList(); private var gnKey = ""
     private val near = Async<List<NearPlace>>()
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
 
     /** Feed a GPS fix (shell / location layer): selects the nearest known place. Call from any thread. */
     @JvmStatic fun gpsFix(lat: Double, lon: Double) {
@@ -128,7 +128,7 @@ object PlacesPage : FPage() {
     ), 3, 62f, 15f), FW.kv(listOf("منطقه زمانی" to c.tz, "اختلاف با تهران" to tzDiff(c.tz)))), gap = 10f), pad = 12f, glow = Theme.accent)
 
     private fun tzDiff(tz: String): String = try {
-        val now = java.time.Instant.now(); val a = java.time.ZoneId.of(tz).rules.getOffset(now).totalSeconds; val b = FT.TEHRAN.rules.getOffset(now).totalSeconds
+        val now = java.time.Instant.now(); val a = ir.nojum.calendar.core.AppTime.offsetSec(java.time.ZoneId.of(tz), now); val b = ir.nojum.calendar.core.AppTime.offsetSec(FT.TEHRAN, now)
         val d = (a - b) / 60; if (d == 0) "هم‌زمان" else (if (d > 0) "+" else "−") + Fa.d(Math.abs(d) / 60) + ":" + Fa.two(Math.abs(d) % 60)
     } catch (_: Exception) { "—" }
 }

@@ -1,5 +1,7 @@
 package ir.nojum.calendar.cal
 
+import ir.nojum.calendar.core.AppTime
+
 import ir.nojum.calendar.cal.CalMath.DEG
 import ir.nojum.calendar.cal.CalMath.RAD
 import java.time.LocalDate
@@ -197,13 +199,7 @@ object PrayerCalc {
      * tzdata older than 2022b still apply +04:30 in summer, which would shift every displayed time by one hour.
      * Iran is therefore pinned to +03:30 after that date regardless of the device's tz database.
      */
-    fun utcOffsetSec(zone: ZoneId, at: java.time.Instant): Int {
-        val id = zone.id
-        if ((id == "Asia/Tehran" || id == "Iran") && at.epochSecond >= IRAN_NO_DST_FROM) return 12600
-        return zone.rules.getOffset(at).totalSeconds
-    }
-    /** 2022-09-21T20:30:00Z = 1401/06/31 00:00 IRST; Iran's last DST period ended 2022-09-21 24:00 IRDT (19:30Z). */
-    private const val IRAN_NO_DST_FROM = 1663792200L
+    fun utcOffsetSec(zone: ZoneId, at: java.time.Instant): Int = AppTime.offsetSec(zone, at)   // H3: one shared rule (Iran pinned to +03:30)
 
     /**
      * Solar transit (apparent noon) JD UT on civil date [jdn] at longitude [lon] (east +).

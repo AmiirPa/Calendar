@@ -14,5 +14,7 @@ fail=0; tot=0
 for f in $O/check/g_*.txt; do n=$(grep -c "^  " $f); tot=$((tot+n)); [ $n -gt 0 ] && { fail=1; echo "FAIL $(basename $f .txt): $n"; grep "^  " $f | sort | uniq -c | sort -rn | head -8; }; done
 c=$(ls $O/check/g_*.txt 2>/dev/null | wc -l)
 echo "gate: $c configurations, $tot issue(s)"
-[ $c -eq 12 ] && [ $fail -eq 0 ] && { date > $N/test/v10/gate.ok; echo GATE PASS; exit 0; }
+# stamp = the md5 of the exact ui/feat/feat9 jars that passed; build.sh pkg compares content, not mtimes (a stale feat.jar cannot ship)
+J=${NJ_JARS:-${NJ_BUILD:-$N/build}/jars}
+[ $c -eq 12 ] && [ $fail -eq 0 ] && { { date; for m in ui feat feat9; do echo "$m $(md5sum < $J/$m.jar | cut -d' ' -f1)"; done; } > $N/test/v10/gate.ok; echo GATE PASS; exit 0; }
 rm -f $N/test/v10/gate.ok; echo GATE FAIL; exit 1

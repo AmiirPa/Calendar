@@ -149,20 +149,38 @@ object C {
 /** Persian digits and small text helpers. */
 object Fa {
     private const val FD = "۰۱۲۳۴۵۶۷۸۹"
-    /** false = Latin digits everywhere (Settings.persianDigits). */
-    @JvmStatic var persian = true
+    /** The UI's digit setting (Settings.persianDigits, set by Theme.load): false = Latin digits everywhere. */
+    @Volatile private var appPersian = true
+    /** app #10: a background render (date notification, widgets, a widget's own «digits» option) runs with its own digit style on
+     *  ITS thread only ([withDigits]); the UI thread keeps reading the app setting, so it never flips mid-frame (the old code swapped
+     *  this global and asked the UI to redraw afterwards). */
+    private val threadPersian = ThreadLocal<Boolean?>()
+    /** perf: number of [withDigits] scopes open on any thread — 0 (the normal case while the UI draws) skips the ThreadLocal lookup
+     *  that would otherwise run for every drawn string */
+    private val scopes = java.util.concurrent.atomic.AtomicInteger(0)
+    /** Digit style in effect on the calling thread. Assigning sets the app-wide (UI) setting. */
+    @JvmStatic var persian: Boolean
+        get() = if (scopes.get() == 0) appPersian else threadPersian.get() ?: appPersian
+        set(v) { appPersian = v }
+    /** Runs [block] with digit style [p] on this thread only (nests; restores the previous per-thread value). */
+    @JvmStatic fun <T> withDigits(p: Boolean, block: () -> T): T {
+        val prev = threadPersian.get(); threadPersian.set(p); scopes.incrementAndGet()
+        try { return block() } finally { threadPersian.set(prev); scopes.decrementAndGet() }
+    }
     fun d(s: String): String { if (!persian) return s; val sb = StringBuilder(s.length); for (ch in s) sb.append(if (ch in '0'..'9') FD[ch - '0'] else ch); return sb.toString() }
     /**
      * Normalises stray digits in any drawn string so the whole app follows the digit setting:
      * Persian on → ASCII digits not glued to Latin letters become Persian; off → Persian/Arabic-Indic digits become ASCII.
      * Quran faces (weight ≥ 10) are left untouched.
      */
-    private val cache = object : LinkedHashMap<String, String>(256, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, String>?) = size > 600 }
-    private var cacheP = true
+    private class Lru : LinkedHashMap<String, String>(256, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, String>?) = size > 600 }
+    /** one memo per digit style, so a worker rendering Latin digits never clears (or pollutes) the UI's Persian memo */
+    private val cacheFa = Lru(); private val cacheEn = Lru()
     /** Digits + v9 bidi isolation, memoised (called for every drawn string). */
     fun norm(s: String, weight: Int = 0): String {
         if (weight >= 10 || s.isEmpty()) return s
-        synchronized(cache) { if (cacheP != persian) { cache.clear(); cacheP = persian }; cache[s]?.let { return it } }
+        val p = persian; val cache = if (p) cacheFa else cacheEn
+        synchronized(cache) { cache[s]?.let { return it } }
         val r = Bidi.isolate(norm0(s))
         synchronized(cache) { cache[s] = r }
         return r

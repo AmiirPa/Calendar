@@ -32,7 +32,23 @@ object Ui {
     @JvmStatic var holdScroll = false
     /** review 2-M1: true while a finger is down (set by the touch router); a card under the finger never serves its cached layer. */
     @JvmStatic var pointerDown = false
-    var host: UiHost? = null
+    /** review M6: held weakly — a recreated or destroyed MainActivity is no longer kept alive (with its view and bitmap graph) by this
+     *  static. The live host is strongly referenced by the framework and by its NojumApp, so the reference never vanishes early. */
+    private var hostRef: java.lang.ref.WeakReference<UiHost>? = null
+    var host: UiHost? get() = hostRef?.get(); set(v) { hostRef = if (v == null) null else java.lang.ref.WeakReference(v) }
+    /** The main app surface (weak, M6): set by [NojumApp] when it is created; read by [UiState], [canGoBack] and accessibility. */
+    private var appRef: java.lang.ref.WeakReference<NojumApp>? = null
+    @JvmStatic var app: NojumApp? get() = appRef?.get(); set(v) { appRef = if (v == null) null else java.lang.ref.WeakReference(v) }
+    /** review H3: horizontal safe-area insets in dp (system bars + display cutout, e.g. the side navigation bar in landscape and a
+     *  side punch-hole). Set by the host / [HostBridge] before it calls [UiSurface.layout]; the app lays content out between them. */
+    @JvmStatic @Volatile var insetL = 0f
+    @JvmStatic @Volatile var insetR = 0f
+    /** review M1: true while a back gesture has something to do inside the app (a dialog / sheet, a page, or a tab other than the
+     *  first). The host registers its predictive-back callback only while this is true, so at the root the system plays its own
+     *  back-to-home animation. */
+    @JvmStatic fun canGoBack(): Boolean = app?.canGoBack() ?: false
+    /** Called (UI thread) whenever [canGoBack] changes; the host toggles its OnBackInvokedCallback from it. */
+    @JvmStatic var onBackStateChanged: ((Boolean) -> Unit)? = null
     /** Counts redraw requests; a node whose draw adds none is static and may be served from a cached layer. */
     @JvmStatic var reqCount = 0L
     /** Bumped on every touch release and content rebuild: cached card layers are re-rendered. */
@@ -84,6 +100,14 @@ object Ui {
     fun haptic() { host?.haptic() }
 }
 
+/** review M6: a weakly held property (`private var app: NojumApp? by Weak()`) for long-lived objects that must not pin a page,
+ *  the app or its Activity after the activity is recreated. */
+class Weak<T : Any>(init: T? = null) {
+    private var r: java.lang.ref.WeakReference<T>? = init?.let { java.lang.ref.WeakReference(it) }
+    operator fun getValue(thisRef: Any?, p: kotlin.reflect.KProperty<*>): T? = r?.get()
+    operator fun setValue(thisRef: Any?, p: kotlin.reflect.KProperty<*>, v: T?) { r = if (v == null) null else java.lang.ref.WeakReference(v) }
+}
+
 /** Services the platform provides to the pure UI (Android Activity or JVM harness). */
 interface UiHost {
     val settings: Settings
@@ -100,7 +124,11 @@ interface UiHost {
     fun applyFont() {}
     /** Opens a full-screen OpenGL scene: "solar", "moon", "earth", "sky". */
     fun openScene(id: String) {}
+    /** Shows the system POST_NOTIFICATIONS prompt (only ever called from a user action: a notification switch turned on, or
+     *  the button on [NotifHint]'s in-page card — never on launch/resume, see LaunchPolicy). */
     fun requestNotificationPermission() {}
+    /** True when a notification feature needs POST_NOTIFICATIONS and it is not granted (Android 13+). */
+    fun notificationPermissionMissing(): Boolean = false
     fun requestExactAlarm() {}
     fun exactAlarmAllowed(): Boolean = true
     fun refreshNotification() {}
@@ -164,6 +192,23 @@ abstract class Node {
     /** Called on every node under the finger at DOWN (before targeting), so scroll containers can track the gesture start. */
     open fun preDown(e: TouchEvent) {}
     fun hit(px: Float, py: Float) = px >= 0 && py >= 0 && px <= w && py <= h
+
+    // ---- review H2: accessibility semantics (see Semantics.kt)
+    /** Spoken label that replaces whatever the node would describe itself as (set by page code for icon-only controls). */
+    var a11yLabel: String? = null
+    /** Text this node contributes when an ancestor merges its subtree into one label (a tappable card); null = describe generically. */
+    open fun semText(): String? = null
+    /** Describes this node to [o] in local coordinates. Return true when the subtree is covered (children are not walked).
+     *  Default: an explicit [a11yLabel] or [semText]; a container lets its children speak; any other leaf is described by the
+     *  text it draws — a button when its class handles touches, else text. */
+    open fun semantics(o: SemOut): Boolean {
+        a11yLabel?.let { if (Sem.handlesTouch(this)) o.button(it) else o.text(it); return true }
+        semText()?.let { o.text(it); return true }
+        if (kids.isNotEmpty()) return false
+        val t = TextRecorder.record(this)
+        if (Sem.handlesTouch(this) && this !is ScrollView) o.button(t) else o.text(t)
+        return true
+    }
 
     fun drawKids(g: G2) {
         val sy = scrollY

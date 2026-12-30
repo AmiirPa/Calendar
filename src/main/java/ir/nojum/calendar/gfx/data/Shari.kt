@@ -31,8 +31,9 @@ object Shari {
     class Day(val sunset: Long, val maghrib: Long, val fajrNext: Long, val sunriseNext: Long, val fajr: Long, val sunrise: Long, val transit: Long,
               val midnightJafari: Long, val midnightKhomeini: Long, val lastThird: Long, val zawalMid: Long, val fastMs: Long)
 
-    fun day(jdn: Int, lat: Double, lon: Double, zone: ZoneId, s: PrayerSettings = Real.prayerSettings): Day? {
-        val a = PrayerCalc.compute(jdn, lat, lon, 0.0, zone, s); val b = PrayerCalc.compute(jdn + 1, lat, lon, 0.0, zone, s)
+    /** M6: [elevM] defaults to the current place's elevation ([Real.elevM]) so this page matches the prayer times shown elsewhere. */
+    fun day(jdn: Int, lat: Double, lon: Double, zone: ZoneId, s: PrayerSettings = Real.prayerSettings, elevM: Double = Real.elevM): Day? {
+        val a = PrayerCalc.compute(jdn, lat, lon, elevM, zone, s); val b = PrayerCalc.compute(jdn + 1, lat, lon, elevM, zone, s)
         fun g(p: ir.nojum.calendar.cal.PrayerDay, t: PrayerTime) = p.exactMillis[t]?.takeIf { it != Long.MIN_VALUE }
         val ss = g(a, PrayerTime.SUNSET) ?: return null; val fn = g(b, PrayerTime.FAJR) ?: return null; val rn = g(b, PrayerTime.SUNRISE) ?: return null
         val sr = g(a, PrayerTime.SUNRISE) ?: return null; val fj = g(a, PrayerTime.FAJR) ?: return null; val tr = g(a, PrayerTime.DHUHR) ?: return null

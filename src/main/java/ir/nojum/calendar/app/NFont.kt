@@ -48,9 +48,9 @@ object NFont {
         val s = try { Notifier.settings(ctx) } catch (_: Throwable) { null }
         FontManager.assets = ctx.applicationContext.assets; FontManager.appCtx = ctx.applicationContext
         if (s != null) try { FontManager.load(ctx, s); DateFmt.load(s.kv) } catch (_: Throwable) { }
-        val old = Fa.persian
-        if (s != null) Fa.persian = persian(s.kv)
-        try { block() } finally { Fa.persian = old }
+        // app #10: the notification digit setting applies to this render thread only (Fa.withDigits) — the on-screen UI keeps its own
+        val want = if (s != null) persian(s.kv) else Fa.persian
+        Fa.withDigits(want) { block() }
     }
 
     /** Typefaces (regular, bold) of notification font [font]: 0 app font (live), 1 Scheherazade New, 2 phone font. */

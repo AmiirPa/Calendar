@@ -290,7 +290,7 @@ object CalendarScreen {
         val wd = (mi.firstWeekday + selDay - 1) % 7 // weekday name index (Sat = 0), independent of week start
         val rows = ArrayList<Node>()
         rows += ListItem("${Fa.weekdays[wd]} ${Fa.d(selDay)} ${Fa.months[viewM - 1]}", if (mi.holidays[selDay]) "تعطیل" else "روز کاری", "calendar", if (mi.holidays[selDay]) Theme.RED else 0)
-        val diff = try { ir.nojum.calendar.cal.Jalali.toJdn(viewY, viewM, selDay) - (java.time.LocalDate.now().toEpochDay() + 2440588).toInt() } catch (_: Exception) { 0 }
+        val diff = try { ir.nojum.calendar.cal.Jalali.toJdn(viewY, viewM, selDay) - DayCache.todayJdn(app.s, app.nowMs())   /* was LocalDate.now(): the DEVICE zone */ } catch (_: Exception) { 0 }
         rows += ListItem(daysLabel(diff), daysDetail(diff), "clock", if (diff == 0) Theme.accent else if (diff > 0) Theme.GREEN else Theme.TEXT3)
         for (o in ev) rows += ListItem(o.title, (if (o.holiday) "تعطیل رسمی" else "مناسبت") + " · " + daysLabel(diff) + (if (o.kind != 3) " · توضیحات" else ""), "star", if (o.holiday) Theme.RED else Theme.accent2,
             chevron = true, onTap = { ExtraOccList.open(app, o) })   // occasion tap fix: one path for every row (astro rows open the events page)
@@ -331,41 +331,6 @@ object CalendarScreen {
         val row = Row(listOf(WheelPicker((1..31).map { Fa.d(it) }, d - 1) { d = it + 1 }, WheelPicker(Fa.months.toList(), m - 1) { m = it + 1 }, WheelPicker(years, (y - 1).coerceIn(0, 2999)) { y = it + 1 }), floatArrayOf(1f, 1.6f, 1.2f), gap = 6f)
         app.showDialog(Dialog("برو به تاریخ", row, listOf("برو" to { viewY = y; viewM = m; selDay = d.coerceAtMost(Providers.today.month(y, m).days); tab = 0; app.rebuild() }, "انصراف" to {})))
     }
-}
-
-object AstroScreen {
-    fun build(app: NojumApp): MutableList<Node> {
-        val out = ArrayList<Node>()
-        out += Header("نجوم", "رصدخانه‌ی جیبی · سه‌بعدی و بلادرنگ")
-        out += scene(app, "solar", "منظومه شمسی", "موقعیت واقعی سیارات · جابه‌جایی در زمان", "tex/saturn.webp", 0xFFE8C27A.toInt(), true)
-        out += Row(listOf(small(app, "moon", "ماه", "فاز دقیق و رقص ماه", "tex/moon.webp", 0xFFCFD6E6.toInt()), small(app, "earth", "زمین", "شب و روز زنده", "tex/earth_day.webp", 0xFF5CB8FF.toInt())), gap = 12f)
-        out += scene(app, "sky", "افلاک‌نما", "گوشی را به آسمان بگیرید · صورت‌های فلکی", "tex/milkyway.webp", 0xFF9C8CFF.toInt(), false)
-        out += ListCard(listOf(ListItem("فاصله‌ها", "فاصله‌ی لحظه‌ای خورشید، ماه و سیارات از شهر شما", "sun", 0xFFFFB84A.toInt(), chevron = true) { openOr(app, "distance", "") },
-            ListItem("رویدادهای نجومی", "کسوف، خسوف، مقارنه‌ها و بارش شهابی", "star", chevron = true) { openOr(app, "events", "رویدادهای نجومی") },
-            ListItem("ستارگان و صورت‌های فلکی", "نام فارسی ستاره‌ها و ۸۸ صورت فلکی", "moon", chevron = true) { openOr(app, "stars", "") }, ListItem("اسطرلاب و ساعت نجومی", "اسطرلاب زنده برای عرض جغرافیایی شما", "compass", chevron = true) { openOr(app, "astrolabe", "") }, ListItem("تاریخچه‌ی گرفتگی‌ها", "خورشید و ماه‌گرفتگی‌ها از ۱۹۰۰ تا ۲۱۰۰", "sun", chevron = true) { openOr(app, "eclipses", "") }, ListItem("واژه‌نامه‌ی نجوم", "معنی فارسی اصطلاحات نجومی", "abjad", chevron = true) { openOr(app, "glossary", "") }), "ابزارهای رصدی")
-        return out
-    }
-    private fun scene(app: NojumApp, id: String, t: String, sub: String, tex: String, glow: Int, planet: Boolean) = GlassCard(Custom(170f) { g, w, h ->
-        if (planet) {
-            val cx = 92f; val cy = h / 2
-            g.radial(cx, cy, 110f, intArrayOf(C.a(glow, .35f), C.a(glow, 0f)))
-            for (k in 0..3) g.strokeCircle(cx, cy, 30f + k * 18f, .8f, C.a(glow, .18f))
-            fun ring(a0: Float) { g.save(); g.translate(cx, cy); g.rotate(-20f); g.scale(1f, .26f); g.strokeArc(0f, 0f, 68f, a0, 180f, 9f, 0x99D8C9A0.toInt(), false); g.strokeArc(0f, 0f, 56f, a0, 180f, 5f, 0x66C9B48A, false); g.restore() }
-            ring(180f); g.planet(tex, cx, cy, 40f, 210f, .95f); ring(0f)
-        } else {
-            g.save(); g.clipRRect(-14f, -14f, w + 28f, h + 28f, 24f); g.image(tex, -14f, -14f, w + 28f, h + 28f, .85f); g.restore()
-            g.gradRRect(-14f, -14f, w + 28f, h + 28f, 24f, 0f, 0f, w, 0f, intArrayOf(0x00000000, 0xCC000000.toInt()))
-            Icons.draw(g, "sensor", 70f, h / 2, 58f, C.a(glow, .9f), 2.4f)
-        }
-        g.text(t, w - 4f, 52f, 24f, Theme.TEXT, 1, 2); g.text(sub, w - 4f, 86f, 12.5f, Theme.TEXT2, 1, 0)
-        g.rrect(w - 112f, 112f, 108f, 34f, 17f, C.a(glow, .2f)); g.strokeRRect(w - 112f, 112f, 108f, 34f, 17f, 1f, C.a(glow, .7f))
-        g.text("ورود ←", w - 58f, 129f, 13f, glow, 0, 2)
-    }, pad = 14f, glow = glow, onTap = { app.host.openScene(id) })
-    private fun small(app: NojumApp, id: String, t: String, sub: String, tex: String, glow: Int) = GlassCard(Custom(168f) { g, w, h ->
-        g.radial(w / 2, 62f, 70f, intArrayOf(C.a(glow, .3f), C.a(glow, 0f)))
-        g.planet(tex, w / 2, 62f, 44f, 200f, .8f, 0f)
-        g.text(t, w / 2, 126f, 17f, Theme.TEXT, 0, 2); g.text(sub, w / 2, 150f, 11.5f, Theme.TEXT2, 0, 0)
-    }, pad = 12f, glow = glow, onTap = { app.host.openScene(id) })
 }
 
 object ToolsScreen {
@@ -423,7 +388,7 @@ object ToolsScreen {
             Entry("m-occasions", "star", "مناسبت‌ها", "روزشمار مناسبت‌ها، تکمیلی، دانشنامه، تعطیلات جهان", listOf("events", "v121-occextra", "occwiki", "world-events")),
             Entry("m-time", "clock", "روزشمار و زمان", "روزشمار و تولد، مانده‌ی زمان، ساعت جهانی، مقیاس‌های زمان", listOf("countdown", "remaining", "worldclock", "v121-time")),
             Entry("m-year", "sun", "سال و فصل‌ها", "تحویل سال، خورشید و زمین، ماه و سیارات، مقایسه‌ی دو سال", listOf("nowruz", "sun-earth-year", "moon-planets-year", "year-compare")),
-            Entry("m-history", "book", "تاریخ و کشورها", "تقویم تاریخ ایران، نقشه‌ی تاریخی، کشورها", listOf("iran-history", "histmap", "countries"))),
+            Entry("m-history", "book", "تاریخ و کشورها", if (ir.nojum.calendar.places.Data12.histShipped) "تقویم تاریخ ایران، نقشه‌ی تاریخی، کشورها" else "تقویم تاریخ ایران، کشورها", listOf("iran-history", "histmap", "countries"))),
         "اوقات شرعی و مذهبی" to listOf(
             Entry("m-prayer", "mosque", "اوقات شرعی", "امروز، دو شهر، اوقات دقیق", listOf("prayer", "prayer2", "shari-exact")),
             Entry("m-qibla", "compass", "قبله و جهت‌ها", "قبله‌نما، قطب‌نما و تراز، حرم‌ها", listOf("qibla", "compass6", "shrines")),
@@ -605,7 +570,7 @@ object SettingsScreen {
             Seg(listOf("مطابق گوشی", "روشن", "تیره", "سیاه AMOLED"), s.kv.int("ui.mode", 0)) { s.kv.put("ui.mode", it); app.restyle(); h.refreshNotification() },
             SectionTitle("رنگ تأکید"), AccentPicker(if (s.accent != 0) s.accent else Theme.accent) { s.accent = it; Theme.load(s); Ui.cacheGen++; Ui.frame() },
             SectionTitle("اندازه‌ی نوشته"),
-            Slider(s.fontScale, 0.8f, 1.5f, 0.05f, format = { Fa.d((it * 100).roundToInt()) + "٪" }) { s.fontScale = it; Theme.fontScale = it },
+            Slider(s.fontScale, 0.8f, 1.5f, 0.05f, format = { Fa.d((it * 100).roundToInt()) + "٪" }) { app.applyTextSize(it) },
             sw("صحنه‌ی متحرک بالای صفحه‌ی اول", "نوروز، یلدا، اعیاد، سوگواری‌ها و منظره‌ی روزهای عادی", "star", s.kv.bool("fx.occasion", true)) { s.kv.put("fx.occasion", it); ir.nojum.calendar.gfx.ui.occasion.OccasionFx.configure(s.kv); app.rebuild() },
             Button("اعمال در کل برنامه", "check", filled = false) { app.restyle(); h.refreshNotification() }))
         fun rows(ids: List<String>) = ids.mapNotNull { id -> group(id)?.let { gr -> ListItem(gr.title, gr.sub, gr.icon, chevron = true) { openGroup(app, gr.id) } as Node } }
@@ -669,7 +634,7 @@ object SettingsScreen {
         out += card("قلم", "فایل TTF یا OTF را از حافظه یا درایو انتخاب کنید", fontRows + listOf(
             Row(listOf(Button("افزودن قلم", "plus") { h.pickFont() }, Button("وزیرمتن", filled = false) { h.resetFont() }), gap = 10f),
             SectionTitle("اندازه‌ی نوشته"),
-            Slider(s.fontScale, 0.8f, 1.5f, 0.05f, format = { Fa.d((it * 100).roundToInt()) + "٪" }) { s.fontScale = it; Theme.fontScale = it },
+            Slider(s.fontScale, 0.8f, 1.5f, 0.05f, format = { Fa.d((it * 100).roundToInt()) + "٪" }) { app.applyTextSize(it) },
             SectionTitle("ضخامت"),
             TabBar(listOf("نازک", "معمولی", "ضخیم"), s.fontWeightShift + 1) { s.fontWeightShift = it - 1; Theme.weightShift = it - 1 },
             Custom(70f) { g, w, _ -> g.rrect(0f, 0f, w, 70f, 16f, 0x10FFFFFF); g.text("آسمان شب، پر از ستاره‌های درخشان است", w / 2, 24f, 15f, Theme.TEXT, 0, 0)
@@ -776,9 +741,10 @@ object SettingsScreen {
     private fun gPrayer(app: NojumApp): MutableList<Node> {
         val s = app.s; val h = app.host
         val out = ArrayList<Node>()
+        NotifHint.card(app)?.let { out += it }
         out += ListCard(listOf<Node>(
             ListItem("روش محاسبه‌ی اوقات شرعی", prayerMethods.getOrElse(s.prayerMethod) { prayerMethods[0] }, "clock", chevron = true) { prayerPicker(app) },
-            sw("یادآور اذان", "اعلان در اوقات شرعی", "clock", s.prayerAlerts) { s.prayerAlerts = it; h.requestNotificationPermission(); h.rescheduleAlerts() },
+            sw("یادآور اذان", "اعلان در اوقات شرعی", "clock", s.prayerAlerts) { s.prayerAlerts = it; if (it) NotifHint.turnedOn(app); h.rescheduleAlerts() },
             ), "اوقات شرعی")
         out += ListCard(listOf<Node>(
             ListItem("اوقات شرعی", "روش، عصر جعفری/حنفی، شفق عشاء، مختصات دستی", "clock", chevron = true) { openOr(app, "prayerset", "اوقات شرعی") },
@@ -791,16 +757,17 @@ object SettingsScreen {
     private fun gNotif(app: NojumApp): MutableList<Node> {
         val s = app.s; val h = app.host
         val out = ArrayList<Node>()
+        NotifHint.card(app)?.let { out += it }
         // ---- notifications
         out += ListCard(listOf(
-            sw("اعلان دائمی تاریخ", "تاریخ امروز با عدد روز در نوار وضعیت", "bell", s.ongoingNotification) { s.ongoingNotification = it; h.requestNotificationPermission(); h.refreshNotification() },
+            sw("اعلان دائمی تاریخ", "تاریخ امروز با عدد روز در نوار وضعیت", "bell", s.ongoingNotification) { s.ongoingNotification = it; if (it) NotifHint.turnedOn(app); h.refreshNotification() },
             sw("اعلان ثابت (غیرقابل حذف)", "سرویس پیش‌زمینه‌ی سبک؛ اگر کنار زده شود بی‌درنگ برمی‌گردد · بدون کار در پس‌زمینه", "battery", s.kv.bool("nt.fgs", false)) { s.kv.put("nt.fgs", it); h.refreshNotification() },
             sw("ساعت سیاره‌ای در اعلان", "سیاره‌ی ساعت جاری و متن مکارم امروز", "clock", s.notifShowHour) { s.notifShowHour = it; h.rescheduleAlerts() },
             sw("اعلان با قلم برنامه", "متن اعلان با قلم انتخابی شما", "font", s.notifCustomFont) { s.notifCustomFont = it; h.refreshNotification() },
-            sw("آغاز ساعت زهره و مشتری", "هشدار", "star", s.hourAlertSaad) { s.hourAlertSaad = it; h.requestNotificationPermission(); h.rescheduleAlerts() },
-            sw("آغاز ساعت زحل و مریخ", "هشدار", "moon", s.hourAlertNahs) { s.hourAlertNahs = it; h.requestNotificationPermission(); h.rescheduleAlerts() },
-            sw("آغاز ساعات ممتزج", "خورشید، عطارد، ماه", "sun", s.hourAlertMixed) { s.hourAlertMixed = it; h.requestNotificationPermission(); h.rescheduleAlerts() },
-            sw("یادآور اذان", "اعلان در اوقات شرعی", "clock", s.prayerAlerts) { s.prayerAlerts = it; h.requestNotificationPermission(); h.rescheduleAlerts() },
+            sw("آغاز ساعت زهره و مشتری", "هشدار", "star", s.hourAlertSaad) { s.hourAlertSaad = it; if (it) h.requestNotificationPermission(); h.rescheduleAlerts() },
+            sw("آغاز ساعت زحل و مریخ", "هشدار", "moon", s.hourAlertNahs) { s.hourAlertNahs = it; if (it) h.requestNotificationPermission(); h.rescheduleAlerts() },
+            sw("آغاز ساعات ممتزج", "خورشید، عطارد، ماه", "sun", s.hourAlertMixed) { s.hourAlertMixed = it; if (it) h.requestNotificationPermission(); h.rescheduleAlerts() },
+            sw("یادآور اذان", "اعلان در اوقات شرعی", "clock", s.prayerAlerts) { s.prayerAlerts = it; if (it) NotifHint.turnedOn(app); h.rescheduleAlerts() },
             ListItem("هشدارهای دقیق", if (h.exactAlarmAllowed()) "مجاز است" else "نیاز به اجازه — بزنید", "check", if (h.exactAlarmAllowed()) Theme.GREEN else Theme.RED, chevron = true) { h.requestExactAlarm() }), "اعلان‌ها")
         out += ListCard(listOf<Node>(
             ListItem("اعلان‌ها", "هر نوع اعلان جدا: نمایش، قلم، اندازه، چینش، زمان، صدا · نوار وضعیت", "bell", chevron = true) { openOr(app, "notifs", "اعلان‌ها") },
@@ -864,7 +831,7 @@ object SettingsScreen {
             Sources.AREAS.map { (k, n) -> sw(n, null, "info", s.kv.bool("src.$k", Sources.def(k))) { s.kv.put("src.$k", it); app.liveApply(); h.refreshNotification() } }, "منبع‌ها")
         // ---- moon in scorpio
         out += card("قمر در عقرب", "زمان‌ها از موتور نجومی برنامه (ELP/MPP02) تا دقیقه", seg("مبنای محاسبه", listOf("برج عقرب (منطقة‌البروج)", "صورت فلکی عقرب"), s.scorpioMode) { s.scorpioMode = it; app.restyle(); h.rescheduleAlerts() } + listOf(
-            sw("هشدار شروع", "پیش از ورود ماه به عقرب", "bell", s.qamarAlerts) { s.qamarAlerts = it; h.requestNotificationPermission(); h.rescheduleAlerts() },
+            sw("هشدار شروع", "پیش از ورود ماه به عقرب", "bell", s.qamarAlerts) { s.qamarAlerts = it; if (it) h.requestNotificationPermission(); h.rescheduleAlerts() },
             SectionTitle("زمان هشدار پیش از شروع"),
             Slider(s.scorpioLeadMin.toFloat(), 0f, 720f, 15f, format = { v -> val m = v.roundToInt(); if (m == 0) "هم‌زمان" else if (m % 60 == 0) "${Fa.d(m / 60)} ساعت" else "${Fa.d(m / 60)}:${Fa.two(m % 60)}" }) { s.scorpioLeadMin = it.roundToInt(); h.rescheduleAlerts() },
             sw("هشدار پایان", "هنگام خروج ماه از عقرب", "moon", s.scorpioEndAlert) { s.scorpioEndAlert = it; h.rescheduleAlerts() }))

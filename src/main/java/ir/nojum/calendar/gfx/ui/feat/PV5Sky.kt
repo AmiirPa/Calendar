@@ -449,7 +449,7 @@ object Planetarium : FPage() {
     private val SPEED_FA = listOf("زنده", "۶۰×", "۱۰ دقیقه/ثانیه", "۱ ساعت/ثانیه", "۶ ساعت/ثانیه")
     private var playBase = 0L; private var playReal = 0L
     private var sel: Pair<Int, Int> = -1 to -1
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
 
     fun now(): Long {
         if (speed == 0) return Feat.now + offset

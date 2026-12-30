@@ -101,7 +101,7 @@ class PageRoot(val app: NojumApp, val builder: () -> List<Node>) : Node() {
 
 /** Base for page objects: keeps the root so state changes can refresh the page. */
 abstract class FPage {
-    var root: PageRoot? = null
+    var root: PageRoot? by Weak()   // review M6: the page root (and through it NojumApp → Activity) is not pinned by the page object
     fun page(app: NojumApp): MutableList<Node> { val r = PageRoot(app) { content(app) }; root = r; onOpen(app); return mutableListOf(r) }
     open fun onOpen(app: NojumApp) {}
     abstract fun content(app: NojumApp): List<Node>
@@ -118,7 +118,7 @@ object FT {
     fun zdt(ms: Long, z: ZoneId = zone()): ZonedDateTime = Instant.ofEpochMilli(ms).atZone(z)
     fun hm(ms: Long, z: ZoneId = zone()): String { val t = zdt(ms, z); return DateFmt.time(t.hour, t.minute) }
     fun hms(ms: Long, z: ZoneId = zone()): String { val t = zdt(ms, z); return Fa.time(t.hour, t.minute) + ":" + Fa.two(t.second) }
-    fun jdnOf(ms: Long, z: ZoneId = zone()): Int { val off = z.rules.getOffset(Instant.ofEpochMilli(ms)).totalSeconds / 60; return CalMath.jdnOfMillis(ms, off) }
+    fun jdnOf(ms: Long, z: ZoneId = zone()): Int { val off = ir.nojum.calendar.core.AppTime.offsetSec(z, ms) / 60; return CalMath.jdnOfMillis(ms, off) }
     fun todayJdn(): Int = jdnOf(Feat.now)
     fun jalali(jdn: Int): JalaliDate = Jalali.fromJdn(jdn)
     /** «سه‌شنبه ۲۵ آبان ۱۴۰۵» */

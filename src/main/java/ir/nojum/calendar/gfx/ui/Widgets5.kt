@@ -114,7 +114,7 @@ object WArt5 {
 
     fun countdown(g: G2, w: Float, h: Float, s: Settings) {
         WLegacy.bg(g, w, h, s)
-        val z = WLegacy.zone(s); val off = z.rules.getOffset(Instant.now()).totalSeconds / 60; val today = ir.nojum.calendar.cal.CalMath.jdnOfMillis(System.currentTimeMillis(), off)
+        val z = WLegacy.zone(s); val off = ir.nojum.calendar.core.AppTime.offsetSec(z, java.time.Instant.now()) / 60; val today = ir.nojum.calendar.cal.CalMath.jdnOfMillis(System.currentTimeMillis(), off)
         val items = Personal.items(s.kv).map { it to Personal.daysLeft(it, today) }.filter { it.second >= 0 }.sortedBy { it.second }.take(if (h > 150) 4 else 3)
         val al = Aln(align(s), w, 16f)
         if (items.isEmpty()) { t(g, s, "روزشماری ثبت نشده", al.tx(), h / 2, 13f, Theme.TEXT2, al.a, 1); return }

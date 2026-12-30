@@ -56,7 +56,7 @@ object AstroAlerts {
         } catch (_: Throwable) {}
         // sunrise / sunset of this place (today and the next days)
         if ("sun" in on) try {
-            val z = Alerts.zone(s); val d0 = java.time.LocalDate.now(z)
+            val z = Alerts.zone(s); val d0 = ir.nojum.calendar.core.AppTime.localDateTime(System.currentTimeMillis(), z).toLocalDate()
             for (i in 0..2) { val d = d0.plusDays(i.toLong()); val noon = d.atTime(12, 0).atZone(z).toInstant().toEpochMilli()
                 val t = ir.nojum.calendar.gfx.data.Providers.today.today(noon, s.lat.toDouble(), s.lon.toDouble(), z.id)
                 val st = d.atStartOfDay(z).toInstant().toEpochMilli()
