@@ -50,7 +50,9 @@ class UiHostView(ctx: Context, var surface: UiSurface, private val transparent: 
     var onFrame: (() -> Unit)? = null
     private var psAt = 0L; private var powerSave = false
 
-    init { isFocusable = true; isHapticFeedbackEnabled = true; Ui.lastTouch = System.currentTimeMillis(); if (!transparent) Ui.poke = { postInvalidate() } }
+    /** this view's redraw hook (owner clears [Ui.poke] in onDestroy only while it is still this one) */
+    val pokeFn: () -> Unit = { postInvalidate() }
+    init { isFocusable = true; isHapticFeedbackEnabled = true; Ui.lastTouch = System.currentTimeMillis(); if (!transparent) Ui.poke = pokeFn }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
         if (Build.VERSION.SDK_INT >= 30) {

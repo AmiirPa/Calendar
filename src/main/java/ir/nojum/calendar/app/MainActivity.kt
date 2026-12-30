@@ -56,6 +56,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         val a = NojumApp(this)
         a.onError = { m, t -> Log.e(NjApp.TAG, m, t) }
         app = a
+        applyWindowBg()   // the theme is loaded now
         val v = UiHostView(this, a)
         view = v
         try { ir.nojum.calendar.gfx.ui.UiState.restore(savedInstanceState) } catch (t: Throwable) { Log.w(NjApp.TAG, "ui state restore", t) }   // after the UI host (NojumApp + its view) exists
@@ -93,11 +94,22 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
     /** true only after the user explicitly asked for their position (the permission result then applies it). */
     private var locWanted = false
 
+    /** The window background behind the UI view (seen at start and during transitions) follows light/dark instead of always black:
+     *  before the theme is loaded ([early]) from the «حالت نمایش» setting / system night mode, afterwards the theme's own background. */
+    private fun applyWindowBg(early: Boolean = false) {
+        val c = try {
+            if (!early) Theme.BG
+            else { val dark = when (settings.kv.int("ui.mode", 0)) { 1 -> false; 2, 3 -> true; else -> Theme.systemDark }
+                if (dark) Color.BLACK else 0xFFF4F3FB.toInt() }
+        } catch (_: Throwable) { Color.BLACK }
+        try { window.decorView.setBackgroundColor(c or 0xFF000000.toInt()) } catch (_: Throwable) {}
+    }
+
     private fun setupWindow() {
         val w = window
         w.statusBarColor = Color.TRANSPARENT
         w.navigationBarColor = Color.TRANSPARENT
-        w.decorView.setBackgroundColor(Color.BLACK)
+        applyWindowBg(early = true)
         if (Build.VERSION.SDK_INT >= 30) {
             w.setDecorFitsSystemWindows(false)
         } else {
@@ -182,7 +194,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         val dark = (c.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         if (dark != Theme.systemDark) {
             Theme.systemDark = dark; ir.nojum.calendar.gfx.ui.WStyle.sysNight = dark
-            try { Theme.load(settings); AndroidG2.clearCaches(); app?.restyle() } catch (t: Throwable) { Log.w(NjApp.TAG, "theme switch", t) }
+            try { Theme.load(settings); AndroidG2.clearCaches(); app?.restyle(); applyWindowBg() } catch (t: Throwable) { Log.w(NjApp.TAG, "theme switch", t) }
             Notifier.refreshAsync(applicationContext, "settings")
         }
     }
@@ -523,6 +535,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         // (a new MainActivity may already have taken over)
         if (Ui.host === this) Ui.host = null
         SettingsSync.onUi = null
+        view?.let { v -> if (Ui.poke === v.pokeFn) Ui.poke = null }   // the view's invalidate lambda pins this activity (cleared only while it is still ours)
         if (compassOn) compass(false)
         V6Hooks.heading = null
         locSeq++; locHandler.removeCallbacksAndMessages(null)

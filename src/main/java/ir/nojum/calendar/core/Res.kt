@@ -67,7 +67,8 @@ object Res {
     /** Points the decode cache at [base]/lz/[tag] and removes caches of other app versions. */
     @JvmStatic fun lzCache(base: File, tag: String) {
         val root = File(base, "lz"); lzDir = File(root, tag)
-        try { root.listFiles()?.forEach { if (it.name != tag) it.deleteRecursively() } } catch (_: Throwable) {}
+        // caches of older versions are deleted on a worker (after an upgrade this is several MB of files; wire() runs on the main thread)
+        Thread({ try { root.listFiles()?.forEach { if (it.name != tag) it.deleteRecursively() } } catch (_: Throwable) {} }, "nojum-lz-clean").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
     }
     fun bytes(path: String): ByteArray = open(path).use { it.readBytes() }
     fun text(path: String): String = String(bytes(path), Charsets.UTF_8)
