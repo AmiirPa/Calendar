@@ -23,19 +23,39 @@ object Res {
         "quran/ar.txt", "quran/quran-uthmani.txt", "quran/fa_ansarian.txt", "quran/fa_fooladvand.txt", "quran/fa_ghomshei.txt", "quran/fa_makarem.txt",
         "v121/occ_extra.tsv", "v12/tzdb.bin", "astro/elpmpp02.bin", "astro/vsop87d.bin", "v121/hip_ext.tsv", "feat/world_holidays.txt",
         "feat/world_holidays_fa.tsv", "astro/stars.bin", "v12/shrines.bin")
-    @JvmField val LZ_DISK: Set<String> = hashSetOf("places/ir.bin", "v12/ne_geo.bin")
+    /** M5: v121/occ_extra.tsv (10.7 MB decoded, read from the Home screen on every launch) is decoded once per app version too. */
+    @JvmField val LZ_DISK: Set<String> = hashSetOf("places/ir.bin", "v12/ne_geo.bin", "v121/occ_extra.tsv")
     @JvmStatic @Volatile var lzDir: File? = null
     /** first-use decode times (ms) for the diagnostics page / size report */
     @JvmField val lzLog: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
     private val lzLock = Any()
+    /** M7: expected (decoded size, CRC-32) per LZMA asset, from assets/lzma.crc32; empty when the file is absent. */
+    private val lzCrc: Map<String, Pair<Long, Long>> by lazy {
+        try {
+            String(provider("lzma.crc32").use { it.readBytes() }, Charsets.UTF_8).lineSequence().filter { it.isNotBlank() && !it.startsWith("#") }
+                .mapNotNull { l -> val p = l.split('\t'); if (p.size < 3) null else p[0] to (p[1].trim().toLong() to p[2].trim().toLong(16)) }.toMap()
+        } catch (_: Throwable) { emptyMap() }
+    }
+    /** Size the .lzma header of [path] announces (reads 13 bytes), or −1. */
+    private fun lzHeaderSize(path: String): Long = try {
+        provider("$path.lzma").use { s -> val h = ByteArray(13); var n = 0; while (n < 13) { val r = s.read(h, n, 13 - n); if (r < 0) break; n += r }; if (n == 13) Lzma.size(h) else -1L }
+    } catch (_: Throwable) { -1L }
+
     private fun lzOpen(path: String): InputStream? {
         val dir = if (path in LZ_DISK) lzDir else null
         val f = dir?.let { File(it, path.replace('/', '_')) }
-        if (f != null && f.isFile && f.length() > 0) return f.inputStream()
+        // M7: a cached file is only trusted when its length matches the size in the .lzma header (a half-written cache is ignored)
+        if (f != null && f.isFile && f.length() > 0 && f.length() == lzHeaderSize(path)) return f.inputStream()
         val packed = try { provider("$path.lzma").use { it.readBytes() } } catch (_: Throwable) { return null }
         synchronized(lzLock) {
             if (f != null && f.isFile && f.length() == Lzma.size(packed)) return f.inputStream()
-            val t0 = System.nanoTime(); val raw = Lzma.decode(packed)
+            val t0 = System.nanoTime(); val raw = Lzma.decode(packed)   // throws IOException on corrupt/truncated data
+            lzCrc[path]?.let { (sz, crc) ->
+                if (sz == raw.size.toLong()) {   // a size mismatch means the table is stale for a rebuilt asset → not checked
+                    val c = java.util.zip.CRC32().also { it.update(raw) }.value
+                    if (c != crc) throw java.io.IOException("lzma: CRC mismatch for $path (corrupt asset)")
+                }
+            }
             lzLog.add("$path ${packed.size}→${raw.size} B ${(System.nanoTime() - t0) / 1_000_000} ms")
             if (f != null) try {
                 f.parentFile?.mkdirs(); val tmp = File(f.path + ".tmp"); tmp.writeBytes(raw)
