@@ -167,8 +167,7 @@ object Events {
 
     private fun localJdn(jdUT: Double): Int {
         val ms = CalMath.jdToMillis(jdUT)
-        val off = zone.rules.getOffset(java.time.Instant.ofEpochMilli(ms)).totalSeconds / 60
-        return CalMath.jdnOfMillis(ms, off)
+        return AppTime.localJdn(ms, zone)   // H3
     }
 
     /** Computed astronomical occasions falling on civil day [jdn] (in [zone]). */

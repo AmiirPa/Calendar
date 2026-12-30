@@ -116,7 +116,6 @@ object CalendarData {
 
     /** JDN of today in [zone]. */
     fun todayJdn(zone: java.time.ZoneId = java.time.ZoneId.of("Asia/Tehran"), nowMillis: Long = System.currentTimeMillis()): Int {
-        val off = zone.rules.getOffset(java.time.Instant.ofEpochMilli(nowMillis)).totalSeconds / 60
-        return CalMath.jdnOfMillis(nowMillis, off)
+        return AppTime.localJdn(nowMillis, zone)   // H3: Iran pinned to +03:30 whatever the device tzdata
     }
 }
