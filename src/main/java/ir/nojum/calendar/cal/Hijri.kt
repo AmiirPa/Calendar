@@ -127,7 +127,7 @@ object Hijri {
     /** Replaces all injected starts at once; predictions are only recomputed when the set actually changed (M4). */
     fun setOverrides(starts: Map<Int, Int>) = synchronized(lk) { if (starts != overrides) { overrides.clear(); overrides.putAll(starts); predicted.clear(); gen++ } }
     /** Drops every cached prediction (only needed when [refPlaces] / [ruleMinOdehV] change — NOT for [userAdjustDays]). */
-    fun clearCaches() = synchronized(lk) { predicted.clear(); astroCache.clear(); gen++ }
+    fun clearCaches() { synchronized(lk) { predicted.clear(); astroCache.clear(); gen++ } }
     private fun dropPredictionsAfter(i: Int) { predicted.keys.removeAll { it >= i || it < IR_FIRST_IDX }; gen++ }
 
     /** M4: computes the predicted IRAN month starts up to the end of Hijri year [untilYear] (blocking — call off the UI thread). */
