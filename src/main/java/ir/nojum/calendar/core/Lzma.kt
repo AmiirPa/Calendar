@@ -15,7 +15,17 @@ object Lzma {
 
     fun size(header: ByteArray): Long { var n = 0L; for (i in 0 until 8) n = n or ((header[5 + i].toLong() and 0xFF) shl (8 * i)); return n }
 
-    fun decode(src: ByteArray): ByteArray {
+    /**
+     * M7: fails EARLY and always with an [java.io.IOException] (callers that only catch IOException handle it): a read past the end of
+     * [src] (truncated file) throws at once instead of feeding zeros, and malformed headers / distances are wrapped too.
+     * (Measured on the shipped assets: a valid stream never reads past its end — the encoder's flush leaves ≥ 5 spare bytes.)
+     */
+    @Throws(java.io.IOException::class)
+    fun decode(src: ByteArray): ByteArray = try { decodeRaw(src) } catch (e: java.io.IOException) { throw e } catch (e: RuntimeException) {
+        throw java.io.IOException(e.message ?: "lzma: corrupt data", e)
+    }
+
+    private fun decodeRaw(src: ByteArray): ByteArray {
         require(src.size >= 13) { "lzma: short header" }
         var p = src[0].toInt() and 0xFF
         require(p < 9 * 5 * 5) { "lzma: bad properties" }
@@ -29,7 +39,7 @@ object Lzma {
 
     private class D(val src: ByteArray, var ip: Int, val out: ByteArray, val lc: Int, val lp: Int, val pb: Int) {
         var range = -1; var code = 0
-        fun next(): Int = if (ip < src.size) src[ip++].toInt() and 0xFF else 0
+        fun next(): Int = if (ip < src.size) src[ip++].toInt() and 0xFF else throw java.io.EOFException("lzma: truncated input (${src.size} B)")
 
         fun bit(pr: ShortArray, i: Int): Int {
             val v = pr[i].toInt(); val bound = (range ushr 11) * v

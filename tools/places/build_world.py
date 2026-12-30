@@ -115,6 +115,9 @@ st = dict(world_places=len(out), persian_total=sum(1 for x in out if x['nameFa']
           countries=len(countries), countries_translit=sum(1 for c in countries.values() if c['translit']),
           admin1=len(admin1), admin1_translit=sum(1 for a in admin1.values() if a['translit']),
           wikidata_countries_fetched=len(glob.glob('wd/wd_*.tsv')), dictionary_words=sum(1 for w in D.v if D.get(w)))
+MIN_POP = int(os.environ.get('MIN_POP', '0'))   # size: keep capitals / admin seats and places with population >= MIN_POP (shipped: 15000)
+if MIN_POP > 0: out = [p for p in out if (p['pop'] or 0) >= MIN_POP or p['kind'] != 'CITY']
+st['world_places_kept'] = len(out); st['min_pop'] = MIN_POP
 pickle.dump(dict(places=out, countries=countries, admin1=admin1), open('work/world_places.pkl', 'wb'))
 json.dump(st, open('work/world_stats.json', 'w'), indent=1, ensure_ascii=False)
 

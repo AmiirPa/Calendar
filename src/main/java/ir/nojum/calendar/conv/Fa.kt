@@ -40,7 +40,13 @@ object Fa {
 
     /** Parses user input with any digit script, thousands separators, '٫' decimal. Returns null if invalid. */
     fun parseNumber(input: String): BigDecimal? {
-        var t = toLatinDigits(input.trim()).replace(",", "").replace(" ", "").replace("\u200c", "").replace("_", "")
+        val raw = input.trim()
+        var t = toLatinDigits(raw).replace(" ", "").replace("\u200c", "").replace("_", "").replace('\u060C', ',')   // ، Arabic comma
+        // L7: a single comma with no other decimal mark, followed by 1–2 digits (or more than 3), is a decimal comma: «3,5» = 3.5,
+        // «1,25» = 1.25 (European keyboards). «1,000» / «12,345,678» and the explicit Arabic thousands mark «٬» stay grouping.
+        val decimalComma = raw.indexOf(THOUSANDS_SEP) < 0 && t.count { it == ',' } == 1 && t.none { it == '.' || it == '٫' } &&
+            Regex("\\d,(\\d{1,2}|\\d{4,})$").containsMatchIn(t)
+        t = if (decimalComma) t.replace(',', '.') else t.replace(",", "")
         t = t.replace('٫', '.').replace(Regex("(?<=\\d)/(?=\\d)"), ".")   // v12.4 (review logic-L5): «۳/۵» and «۳٫۵» = 3.5
         if (t.startsWith("+")) t = t.substring(1)
         if (t.isEmpty()) return null

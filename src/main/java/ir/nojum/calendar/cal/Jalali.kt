@@ -124,7 +124,7 @@ data class JalaliDate(val year: Int, val month: Int, val day: Int) : Comparable<
     fun toGregorian(): GregorianDate = GregorianDate.fromJdn(jdn)
     fun toHijri(mode: HijriMode = HijriMode.IRAN): HijriDate = Hijri.fromJdn(jdn, mode)
     override fun compareTo(other: JalaliDate) = jdn.compareTo(other.jdn)
-    override fun toString() = "%04d/%02d/%02d".format(year, month, day)
+    override fun toString() = String.format(java.util.Locale.ROOT, "%04d/%02d/%02d", year, month, day)   // L6: ASCII digits on every locale
 
     companion object {
         fun of(y: Int, m: Int, d: Int): JalaliDate { require(Jalali.isValid(y, m, d)) { "invalid Jalali $y/$m/$d" }; return JalaliDate(y, m, d) }
@@ -138,7 +138,7 @@ data class GregorianDate(val year: Int, val month: Int, val day: Int) : Comparab
     val weekday: Int get() = CalMath.weekdaySat0(jdn)
     fun toJalali() = Jalali.fromJdn(jdn)
     override fun compareTo(other: GregorianDate) = jdn.compareTo(other.jdn)
-    override fun toString() = "%04d-%02d-%02d".format(year, month, day)
+    override fun toString() = String.format(java.util.Locale.ROOT, "%04d-%02d-%02d", year, month, day)   // L6
     companion object {
         fun fromJdn(jdn: Int): GregorianDate { val g = CalMath.jdnToGregorian(jdn); return GregorianDate(g[0], g[1], g[2]) }
     }

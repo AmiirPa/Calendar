@@ -67,9 +67,16 @@ object CalMath {
         (jdn - 2440588L) * 86400000L - offsetMinutes * 60000L
 
     /**
-     * ΔT = TT − UT in seconds. Espenak & Meeus (NASA, 2006) polynomial expressions; adequate (few s) 1600–2150.
+     * ΔT = TT − UT in seconds. L5: ONE model app-wide — [deltaTModel] (JD → s) is wired by the host to astro.AstroTime.deltaT
+     * (IERS/USNO monthly table, ≈ 69 s in 2026, smooth extrapolation to 2150; gfx/data/Real.install does it — the cal module cannot
+     * depend on astro/). Unwired (plain JVM tests) or failing, the Espenak & Meeus polynomials ([deltaTPoly], ≈ 71.7 s for 2026) apply.
      */
-    fun deltaT(yearFrac: Double): Double {
+    @JvmStatic @Volatile var deltaTModel: ((Double) -> Double)? = null
+    fun deltaT(yearFrac: Double): Double =
+        deltaTModel?.let { m -> try { m(J2000 + (yearFrac - 2000.0) * 365.25) } catch (_: Throwable) { null } } ?: deltaTPoly(yearFrac)
+
+    /** Espenak & Meeus (NASA, 2006) polynomial expressions; adequate (few s) 1600–2150. */
+    fun deltaTPoly(yearFrac: Double): Double {
         val y = yearFrac
         return when {
             y < 1600 -> { val u = (y - 1820) / 100; -20 + 32 * u * u }
