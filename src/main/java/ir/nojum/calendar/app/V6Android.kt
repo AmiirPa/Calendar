@@ -161,5 +161,22 @@ class AodActivity : Activity() {
         }
         val v = UiHostView(this, surf, false)
         setContentView(v)
+        // review L20: the screen is never kept lit forever — on battery it closes after «aod.minutes» (default 10), while charging
+        // after «aod.minutesCharging» (default 60); unplugging restarts the shorter battery limit
+        limitKv = s.kv; armTimeout()
+        try { val f = android.content.IntentFilter().apply { addAction(android.content.Intent.ACTION_POWER_CONNECTED); addAction(android.content.Intent.ACTION_POWER_DISCONNECTED) }
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(power, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(power, f); powerReg = true } catch (_: Throwable) {}
     }
+    private var limitKv: KV? = null
+    private val h = android.os.Handler(android.os.Looper.getMainLooper())
+    private val end = Runnable { try { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) } catch (_: Throwable) {}; finish() }
+    private var powerReg = false
+    private val power = object : BroadcastReceiver() { override fun onReceive(c: Context, i: android.content.Intent) { armTimeout() } }
+    private fun charging(): Boolean = try { (getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager).isCharging } catch (_: Throwable) { false }
+    private fun armTimeout() {
+        val kv = limitKv
+        val min = if (charging()) (kv?.int("aod.minutesCharging", 60) ?: 60) else (kv?.int("aod.minutes", 10) ?: 10)
+        h.removeCallbacks(end); h.postDelayed(end, min.coerceIn(1, 24 * 60) * 60_000L)
+    }
+    override fun onDestroy() { h.removeCallbacks(end); if (powerReg) try { unregisterReceiver(power) } catch (_: Throwable) {}; powerReg = false; super.onDestroy() }
 }
