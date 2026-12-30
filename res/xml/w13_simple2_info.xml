@@ -3,4 +3,5 @@
     android:minWidth="110dp" android:minHeight="110dp" android:targetCellWidth="2" android:targetCellHeight="2"
     android:minResizeWidth="110dp" android:minResizeHeight="80dp" android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen|keyguard" android:updatePeriodMillis="0" android:initialLayout="@layout/widget_date"
+    android:maxResizeWidth="640dp" android:maxResizeHeight="640dp" android:previewLayout="@layout/wprev_l_w13_simple2"
     android:previewImage="@drawable/wprev_simple2" android:description="@string/w13_simple2"/>
