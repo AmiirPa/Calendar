@@ -290,7 +290,7 @@ object CalendarScreen {
         val wd = (mi.firstWeekday + selDay - 1) % 7 // weekday name index (Sat = 0), independent of week start
         val rows = ArrayList<Node>()
         rows += ListItem("${Fa.weekdays[wd]} ${Fa.d(selDay)} ${Fa.months[viewM - 1]}", if (mi.holidays[selDay]) "تعطیل" else "روز کاری", "calendar", if (mi.holidays[selDay]) Theme.RED else 0)
-        val diff = try { ir.nojum.calendar.cal.Jalali.toJdn(viewY, viewM, selDay) - (java.time.LocalDate.now().toEpochDay() + 2440588).toInt() } catch (_: Exception) { 0 }
+        val diff = try { ir.nojum.calendar.cal.Jalali.toJdn(viewY, viewM, selDay) - IranToday.jdn(app.s, app.nowMs())   /* was LocalDate.now(): the DEVICE zone */ } catch (_: Exception) { 0 }
         rows += ListItem(daysLabel(diff), daysDetail(diff), "clock", if (diff == 0) Theme.accent else if (diff > 0) Theme.GREEN else Theme.TEXT3)
         for (o in ev) rows += ListItem(o.title, (if (o.holiday) "تعطیل رسمی" else "مناسبت") + " · " + daysLabel(diff) + (if (o.kind != 3) " · توضیحات" else ""), "star", if (o.holiday) Theme.RED else Theme.accent2,
             chevron = true, onTap = { ExtraOccList.open(app, o) })   // occasion tap fix: one path for every row (astro rows open the events page)
