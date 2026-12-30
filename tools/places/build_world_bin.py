@@ -21,7 +21,8 @@ from norm import faKey, latKey, skelFa, skelLat, translit, fixFa, FA_LETTERS, ha
 
 KINDS = ['CAPITAL', 'PROVINCE_CAPITAL', 'COUNTY_SEAT', 'CITY', 'VILLAGE', 'HAMLET', 'LOCALITY']
 FA_CODE = {c: 0x80 + i for i, c in enumerate(FA_LETTERS)}
-OUT = os.environ.get('OUT', '/workspace/work/nj/assets/places/')
+NJ_ROOT = os.environ.get('NJ_ROOT') or os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))
+OUT = os.environ.get('OUT', NJ_ROOT + '/assets/places/')
 os.makedirs(OUT, exist_ok=True)
 
 def encFa(k):
