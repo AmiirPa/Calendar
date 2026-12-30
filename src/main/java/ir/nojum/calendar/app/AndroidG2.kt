@@ -261,24 +261,30 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
     private var fitL = Float.NEGATIVE_INFINITY; private var fitR = Float.POSITIVE_INFINITY
     private val fitStack = ArrayList<Float>()
     override fun setFit(l: Float, r: Float) { fitL = l; fitR = r }
-    /** v10: one autosize step only — shrinks to at most 80 % so [t] stays inside the fit bounds; NEVER ellipsizes (the user's rule:
-     *  no «…» anywhere). Layouts are sized so this step is rarely needed; the JVM checker fails the build when a text needs more. */
-    private fun fit(t: String, x: Float, align: Int, p: Paint): String {
+    /** v10: one autosize step only; NEVER ellipsizes (the user's rule: no «…» anywhere). Layouts are sized so this step is rarely
+     *  needed; the JVM checker fails the build when a text needs more.
+     *  review M2: the text keeps the size the user's font scale (phone font size × in-app «اندازه‌ی نوشته») gave it unless it truly
+     *  overflows its fit bounds (more than half a pixel), and then it shrinks by exactly the amount that makes it fit — no extra
+     *  margin, no fixed «80 % of the enlarged size» step that threw away most of the enlargement. The floor is 80 % of the
+     *  designed size [size] (or of the scaled size when the user made text smaller), so an enlarged text is never drawn smaller
+     *  than an un-enlarged one would be in the same place. */
+    private fun fit(t: String, x: Float, align: Int, p: Paint, size: Float): String {
         if (fitL == Float.NEGATIVE_INFINITY && fitR == Float.POSITIVE_INFINITY) return t
         val avail = when (align) { 1 -> x - fitL; -1 -> fitR - x; else -> 2f * minOf(x - fitL, fitR - x) }
         if (!avail.isFinite() || avail < 12f) return t
-        val w0 = p.measureText(t); if (w0 <= avail) return t
-        p.textSize = p.textSize * maxOf(avail / w0 * .98f, .8f)
+        val w0 = p.measureText(t); if (w0 <= avail + .5f) return t
+        val cur = p.textSize; val floor = .8f * minOf(size, cur)
+        p.textSize = maxOf(cur * (avail / w0), floor)
         return t
     }
     override fun text(s: String, x: Float, y: Float, size: Float, color: Int, align: Int, weight: Int) {
         if (s.isEmpty()) return
-        val p = tp(size, weight, color, align); val t = fit(Fa.norm(s, weight), x, align, p); val fm = fmR; p.getFontMetrics(fm)
+        val p = tp(size, weight, color, align); val t = fit(Fa.norm(s, weight), x, align, p, size); val fm = fmR; p.getFontMetrics(fm)
         canvas.drawText(t, x, y - (fm.ascent + fm.descent) / 2f, p)
     }
     override fun textWidth(s: String, size: Float, weight: Int): Float = tp(size, weight, -1, -1).measureText(Fa.norm(s, weight))
     override fun glowText(s: String, x: Float, y: Float, size: Float, color: Int, glow: Int, radius: Float, align: Int, weight: Int) {
-        val p = tp(size, weight, color, align); val t = fit(Fa.norm(s, weight), x, align, p); val fm = fmR; p.getFontMetrics(fm); val by = y - (fm.ascent + fm.descent) / 2f
+        val p = tp(size, weight, color, align); val t = fit(Fa.norm(s, weight), x, align, p, size); val fm = fmR; p.getFontMetrics(fm); val by = y - (fm.ascent + fm.descent) / 2f
         if (Ui.lite) { canvas.drawText(t, x, by, p); return }
         p.setShadowLayer(radius, 0f, 0f, ca(glow)); canvas.drawText(t, x, by, p); p.clearShadowLayer(); canvas.drawText(t, x, by, p)
     }
