@@ -76,9 +76,10 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         // thread could block on). It loads lazily on the first feature lookup; the extra-occasions hook is set in NjApp.wire.
         try { imeBar = ImeBar.install(this, root, v, kv) } catch (t: Throwable) { Log.w(NjApp.TAG, "imebar", t) }   // v12.3 #136
         applyRefreshRate()
+        holdFirstFrame(root)
         NjApp.warmUp(this) {
             // real ephemeris/calendar data arrived → rebuild screens, refresh notification & widgets
-            app?.rebuild(); view?.invalidate()
+            app?.rebuild(); dataApplied = true; view?.invalidate()
             Notifier.refreshAsync(applicationContext)
         }
         // review 1-H1 (ui.startPage): a cold start without a deep link opens the chosen start page
@@ -89,6 +90,26 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         if (ir.nojum.calendar.gfx.ui.Simple.on) initTts()
         // v13.1.2: a cold start opens NO dialog or sheet (fresh install and upgrades alike) — see LaunchPolicy
         try { ir.nojum.calendar.gfx.ui.LaunchPolicy.coldStart(kv, { kv.sp.contains(it) }, java.util.TimeZone.getDefault().id) } catch (t: Throwable) { Log.w(NjApp.TAG, "launch", t) }
+    }
+
+    /** jump fix: the first frame used to be drawn with placeholder day data and then rebuilt when the ephemeris/calendar tables
+     *  finished loading (cards changed height and content right after the app appeared). The first draw now waits — the system
+     *  launch screen stays up — until that data is ready, at most [FIRST_FRAME_WAIT_MS]; a slow device falls back to the old path. */
+    private val FIRST_FRAME_WAIT_MS = 900L
+    /** set once the warm-up callback rebuilt the screens with the real data */
+    @Volatile private var dataApplied = false
+    private fun holdFirstFrame(root: View) {
+        if (ir.nojum.calendar.gfx.data.Real.ready) return
+        val t0 = android.os.SystemClock.uptimeMillis()
+        val vto = root.viewTreeObserver
+        vto.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                if (dataApplied || android.os.SystemClock.uptimeMillis() - t0 > FIRST_FRAME_WAIT_MS) {
+                    try { root.viewTreeObserver.removeOnPreDrawListener(this) } catch (_: Throwable) {}
+                    return true }
+                return false   // the view root schedules the next traversal itself
+            }
+        })
     }
 
     /** true only after the user explicitly asked for their position (the permission result then applies it). */
@@ -173,7 +194,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         if ((lastDayKey.isNotEmpty() && lastDayKey != key) || (ir.nojum.calendar.gfx.ui.CleanHome.builtJdn != 0 && dayNow != ir.nojum.calendar.gfx.ui.CleanHome.builtJdn)) app?.rebuild()
         lastDayKey = key
         // permission granted/revoked in system settings while we were away → the NotifHint card follows (no dialog)
-        notificationPermissionMissing().let { m -> if (lastNotifMissing != null && lastNotifMissing != m) app?.rebuild(); lastNotifMissing = m }
+        permMissingNow().let { m -> val was = lastNotifMissing; lastNotifMissing = m; if (was != null && was != m) app?.rebuild() }
         lastFeat = null; ticker.removeCallbacksAndMessages(null); ticker.post(tick); applyFullscreen()
         backdrop?.onResume(); try { Perf.onResume(this) } catch (_: Throwable) {}
         SettingsSync.ctx = applicationContext
@@ -448,7 +469,8 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
 
     /** LaunchPolicy: POST_NOTIFICATIONS is never asked on launch/resume. The switches ask when the user turns a notification
      *  feature on; when one is already on without the permission, gfx/ui/NotifHint shows a non-modal card with an «اجازه دادن» button. */
-    override fun notificationPermissionMissing(): Boolean =
+    override fun notificationPermissionMissing(): Boolean = lastNotifMissing ?: permMissingNow()   // perf: cached (refreshed on resume / result)
+    private fun permMissingNow(): Boolean =
         Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
 
     override fun requestExactAlarm() {
@@ -568,7 +590,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         }
         val ni = permissions.indexOf(Manifest.permission.POST_NOTIFICATIONS)
         if (ni >= 0) {
-            app?.rebuild()   // NotifHint card shows/hides with the result
+            lastNotifMissing = permMissingNow(); app?.rebuild()   // NotifHint card shows/hides with the result
             if (grantResults.getOrNull(ni) == PackageManager.PERMISSION_GRANTED) refreshNotification()
             else if (settings.ongoingNotification || settings.prayerAlerts) app?.toast("بدون اجازه‌ی اعلان، تاریخ در نوار وضعیت و یادآورها نمایش داده نمی‌شوند. هر وقت خواستید از تنظیمات اعلان دوباره روشنش کنید.")
         }

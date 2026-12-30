@@ -241,13 +241,15 @@ class NojumApp(val host: UiHost) : UiSurface {
      *  250 ms, again only for the visible section and the top page. review H3: content sits between [Ui.insetL] and [Ui.insetR]. */
     override fun layout(wDp: Float, hDp: Float, top: Float, bottom: Float) {
         Theme.uiThread = Thread.currentThread()
+        // jump fix: attach (accessibility, side insets, font scale) BEFORE the first layout reads Ui.insetL/R — attaching after it
+        // changed the side insets right after the first frame, which discarded every screen and rebuilt them 250 ms later (visible jump)
+        if (!laidOut && Sem.onAndroid) try { HostBridge.autoAttach(host) } catch (_: Throwable) {}
         val l = Ui.insetL.coerceIn(0f, wDp / 3); val r = Ui.insetR.coerceIn(0f, wDp / 3)
         val widthChanged = wDp != w || l != insL || r != insR
         w = wDp; h = hDp; topInset = top; bottomInset = bottom; insL = l; insR = r; rootNode.w = w; rootNode.h = h
         placeNav()   // v12.2: nav measured first → the screens' nav band uses its real height
         if (widthChanged && laidOut) { for (i in screens.indices) if (i != current) screens[i] = null; pendingRebuildAt = Ui.now.takeIf { it != 0L } ?: 1L
             for ((k, p) in pages.withIndex()) if (k < pages.lastIndex) p.stale = true }
-        if (!laidOut && Sem.onAndroid) try { HostBridge.autoAttach(host) } catch (_: Throwable) {}   // review H2/H3/M2: accessibility, side insets, font scale
         laidOut = true
         ensure(current)
         for (d in dialogs) placeDialog(d)

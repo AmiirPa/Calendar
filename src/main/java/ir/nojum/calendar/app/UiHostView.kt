@@ -58,6 +58,7 @@ class UiHostView(ctx: Context, var surface: UiSurface, private val transparent: 
         if (Build.VERSION.SDK_INT >= 30) {
             val i = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
             topInset = i.top / density; bottomInset = i.bottom / density
+            if (!transparent) { Ui.insetL = i.left / density; Ui.insetR = i.right / density }   // sides known before the first layout (no late re-layout)
         } else { @Suppress("DEPRECATION") run { topInset = insets.systemWindowInsetTop / density; bottomInset = insets.systemWindowInsetBottom / density } }
         // v12.0.11 (bug 16): rounded display corners — keep the top title and the bottom bar out of the curve: at least the depth
         // where a 45° ray meets the corner arc (r·(1−1/√2) ≈ 0.29 r). Android 12+ reports the real corner radii.
