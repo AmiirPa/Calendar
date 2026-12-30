@@ -301,6 +301,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
      *  is really missing; when allowed just says so. */
     private fun openFullScreenSettings() {
         if (AdhanActivity.canFullScreen(this)) { app?.toast("نمایش تمام‌صفحه‌ی اذان مجاز است"); return }
+        fsiPrompted = true
         app?.toast("برای نمایش تمام‌صفحه‌ی اذان، اجازه‌ی «اعلان تمام‌صفحه» را روشن کنید؛ تا آن زمان اذان به‌صورت اعلان بازشو می‌آید")
         try { if (Build.VERSION.SDK_INT >= 34) startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).setData(Uri.parse("package:$packageName"))) }
         catch (t: Throwable) { try { startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)) } catch (_: Throwable) {} }
