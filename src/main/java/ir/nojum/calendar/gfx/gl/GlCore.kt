@@ -20,10 +20,32 @@ private const val TAG = "NojumGL"
 fun floatBuf(a: FloatArray): FloatBuffer = ByteBuffer.allocateDirect(a.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(a); position(0) }
 fun intBuf(a: IntArray): IntBuffer = ByteBuffer.allocateDirect(a.size * 4).order(ByteOrder.nativeOrder()).asIntBuffer().apply { put(a); position(0) }
 
-/** Set when any shader fails to compile/link or the GL thread throws; SceneActivity then falls back to the 2D renderer. */
+/** Set when a shader fails to compile/link or the GL thread throws; SceneActivity then falls back to the 2D renderer.
+ *  review M4: no longer a process-wide flag that is never reset. A failure blocks 3D only for a back-off window that doubles
+ *  with each failure (transient: 20 s → 10 min; shader compile/link: 2 min → 30 min), and a shader failure is forgotten at once
+ *  when the GL renderer string changes (driver update, GPU switch). [failed] reads false again after the window. */
 object GlStatus {
-    @Volatile var failed = false; @Volatile var reason = ""
-    fun fail(m: String) { if (!failed) reason = m; failed = true }
+    @Volatile var reason = ""
+    /** Number of shader compile/link failures recorded in this process (SceneView compares before/after its own init). */
+    @Volatile var shaderFailures = 0; private set
+    @Volatile private var transientN = 0; @Volatile private var shaderN = 0
+    @Volatile private var blockedUntil = 0L
+    @Volatile private var renderer = ""
+    val failed: Boolean get() = System.currentTimeMillis() < blockedUntil
+    /** Shader compile / link failure. */
+    @Volatile private var lastShaderAt = 0L
+    fun fail(m: String) { reason = m; shaderFailures++; val now = System.currentTimeMillis()
+        if (now - lastShaderAt > 5_000L) shaderN++; lastShaderAt = now   // several programs failing in one init count once
+        block(minOf(30L * 60_000L, 120_000L shl (shaderN - 1).coerceIn(0, 4))) }
+    /** Any other GL-thread failure (init / resize / frame throw, context loss mid-frame). */
+    fun transient(m: String) { if (reason.isEmpty() || !failed) reason = m; transientN++
+        block(minOf(10L * 60_000L, 20_000L shl (transientN - 1).coerceIn(0, 5))) }
+    private fun block(ms: Long) { blockedUntil = maxOf(blockedUntil, System.currentTimeMillis() + ms) }
+    /** A GL context came up on [r] (GL_RENDERER): a different renderer clears every earlier verdict. */
+    fun onContext(r: String) { if (r.isNotEmpty() && r != renderer) { if (renderer.isNotEmpty()) reset(); renderer = r } }
+    /** A scene ran cleanly for a while: transient failures are forgiven (the back-off starts small again). */
+    fun healthy() { transientN = 0 }
+    fun reset() { transientN = 0; shaderN = 0; blockedUntil = 0L; reason = "" }
 }
 
 /** Linked GLSL program with a uniform-location cache. */
