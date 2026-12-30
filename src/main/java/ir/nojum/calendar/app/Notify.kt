@@ -517,10 +517,7 @@ class DailyReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) { Notifier.async(this, ctx) { Notifier.refreshAll(ctx, if (intent.action == DayChange.ACTION_MIDNIGHT) "midnight" else "refresh") } }
 }
 
-/** BOOT_COMPLETED / package replaced / exact-alarm permission granted → reschedule. */
-class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(ctx: Context, intent: Intent) { Notifier.async(this, ctx) { Notifier.channels(ctx); Notifier.refreshAll(ctx) } }
-}
+// review L18: the old BootReceiver (never in the manifest) was removed — RestartReceiver (DayChange.kt) handles boot.
 
 /** Home-screen date widget; artwork drawn by the same toolkit as the app (WidgetArt). */
 class DateWidget : AppWidgetProvider() {

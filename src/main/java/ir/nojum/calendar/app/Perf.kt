@@ -9,7 +9,7 @@ import android.os.Looper
 import java.io.File
 
 /**
- * #105 «گزارش کندی» — on-device jank/freeze recorder (on by default during the debug period, KV perf.rec).
+ * #105 «گزارش کندی» — on-device jank/freeze recorder (off by default; the user turns it on, KV perf.rec).
  *  - Main-thread watchdog: Looper message logging marks the start/end of every dispatch (two volatile stores, no allocation by us).
  *    A sampler thread checks every 50 ms ONLY while the activity is resumed; while a dispatch has run > 100 ms it grabs the main
  *    thread's stack (max 4 samples). A dispatch > 100 ms becomes a «block» event: duration, what was dispatched, the stack samples.
