@@ -124,7 +124,11 @@ interface UiHost {
     fun applyFont() {}
     /** Opens a full-screen OpenGL scene: "solar", "moon", "earth", "sky". */
     fun openScene(id: String) {}
+    /** Shows the system POST_NOTIFICATIONS prompt (only ever called from a user action: a notification switch turned on, or
+     *  the button on [NotifHint]'s in-page card — never on launch/resume, see LaunchPolicy). */
     fun requestNotificationPermission() {}
+    /** True when a notification feature needs POST_NOTIFICATIONS and it is not granted (Android 13+). */
+    fun notificationPermissionMissing(): Boolean = false
     fun requestExactAlarm() {}
     fun exactAlarmAllowed(): Boolean = true
     fun refreshNotification() {}

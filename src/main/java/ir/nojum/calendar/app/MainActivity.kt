@@ -151,6 +151,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         try { if (o == "month") { CleanHome.view = 0; app?.select(1); app?.rebuild() } else app?.openFeature(o) } catch (t: Throwable) { Log.w(NjApp.TAG, "open $o", t) } }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); handleOpen(i) }
 
+    private var lastNotifMissing: Boolean? = null
     override fun onResume() {
         super.onResume()
         try { if (DynamicColor.install(this) && Theme.useDynamic) { app?.restyle(); Notifier.refreshAsync(applicationContext) } } catch (_: Throwable) {}
@@ -159,6 +160,8 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         val dayNow = try { ir.nojum.calendar.gfx.ui.DayCache.todayJdn(settings, System.currentTimeMillis()) } catch (_: Throwable) { 0 }
         if ((lastDayKey.isNotEmpty() && lastDayKey != key) || (ir.nojum.calendar.gfx.ui.CleanHome.builtJdn != 0 && dayNow != ir.nojum.calendar.gfx.ui.CleanHome.builtJdn)) app?.rebuild()
         lastDayKey = key
+        // permission granted/revoked in system settings while we were away → the NotifHint card follows (no dialog)
+        notificationPermissionMissing().let { m -> if (lastNotifMissing != null && lastNotifMissing != m) app?.rebuild(); lastNotifMissing = m }
         lastFeat = null; ticker.removeCallbacksAndMessages(null); ticker.post(tick); applyFullscreen()
         backdrop?.onResume(); try { Perf.onResume(this) } catch (_: Throwable) {}
         SettingsSync.ctx = applicationContext
@@ -167,7 +170,6 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         updateBackCallback()
         app?.onPageChange = { ticker.removeCallbacks(tick); ticker.post(tick); updateBackCallback() }
         try { Ui.systemPowerSave = (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode; Theme.load(settings) } catch (_: Throwable) {}   // v13.1: every setting applies the same moment (no restart / «apply» button)
-        maybeAskNotificationsOnce()
         ir.nojum.calendar.gfx.ui.occasion.OccasionFx.visible = true   // #83: scenes animate only while the app is on screen
         // (battery saver → OccasionFx.powerSave is set by Theme.load from Ui.saver)
         view?.invalidate()
@@ -432,15 +434,10 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         try { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF) } catch (t: Throwable) { Log.w(NjApp.TAG, "notif perm", t) }
     }
 
-    /** review C1: on Android 13+ the status-bar date (on by default) needs POST_NOTIFICATIONS. It is asked ONCE, on the first
-     *  resume after install/upgrade (never from onCreate — LaunchPolicy keeps the start path dialog-free), and only while a
-     *  notification feature is on. A denial is respected: the app works without it and the toggles ask again (or open settings). */
-    private fun maybeAskNotificationsOnce() {
-        if (Build.VERSION.SDK_INT < 33 || kv.bool("perm.notif.asked", false)) return
-        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
-        if (!(settings.ongoingNotification || settings.prayerAlerts)) return
-        view?.postDelayed({ if (!isFinishing && hasWindowFocus() && !kv.bool("perm.notif.asked", false)) requestNotificationPermission() }, 600L)
-    }
+    /** LaunchPolicy: POST_NOTIFICATIONS is never asked on launch/resume. The switches ask when the user turns a notification
+     *  feature on; when one is already on without the permission, gfx/ui/NotifHint shows a non-modal card with an «اجازه دادن» button. */
+    override fun notificationPermissionMissing(): Boolean =
+        Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
 
     override fun requestExactAlarm() {
         if (Build.VERSION.SDK_INT >= 31 && !exactAlarmAllowed()) {
@@ -558,6 +555,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         }
         val ni = permissions.indexOf(Manifest.permission.POST_NOTIFICATIONS)
         if (ni >= 0) {
+            app?.rebuild()   // NotifHint card shows/hides with the result
             if (grantResults.getOrNull(ni) == PackageManager.PERMISSION_GRANTED) refreshNotification()
             else if (settings.ongoingNotification || settings.prayerAlerts) app?.toast("بدون اجازه‌ی اعلان، تاریخ در نوار وضعیت و یادآورها نمایش داده نمی‌شوند. هر وقت خواستید از تنظیمات اعلان دوباره روشنش کنید.")
         }

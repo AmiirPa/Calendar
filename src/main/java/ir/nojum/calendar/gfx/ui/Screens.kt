@@ -741,9 +741,10 @@ object SettingsScreen {
     private fun gPrayer(app: NojumApp): MutableList<Node> {
         val s = app.s; val h = app.host
         val out = ArrayList<Node>()
+        NotifHint.card(app)?.let { out += it }
         out += ListCard(listOf<Node>(
             ListItem("روش محاسبه‌ی اوقات شرعی", prayerMethods.getOrElse(s.prayerMethod) { prayerMethods[0] }, "clock", chevron = true) { prayerPicker(app) },
-            sw("یادآور اذان", "اعلان در اوقات شرعی", "clock", s.prayerAlerts) { s.prayerAlerts = it; h.requestNotificationPermission(); h.rescheduleAlerts() },
+            sw("یادآور اذان", "اعلان در اوقات شرعی", "clock", s.prayerAlerts) { s.prayerAlerts = it; if (it) NotifHint.turnedOn(app); h.rescheduleAlerts() },
             ), "اوقات شرعی")
         out += ListCard(listOf<Node>(
             ListItem("اوقات شرعی", "روش، عصر جعفری/حنفی، شفق عشاء، مختصات دستی", "clock", chevron = true) { openOr(app, "prayerset", "اوقات شرعی") },
@@ -756,16 +757,17 @@ object SettingsScreen {
     private fun gNotif(app: NojumApp): MutableList<Node> {
         val s = app.s; val h = app.host
         val out = ArrayList<Node>()
+        NotifHint.card(app)?.let { out += it }
         // ---- notifications
         out += ListCard(listOf(
-            sw("اعلان دائمی تاریخ", "تاریخ امروز با عدد روز در نوار وضعیت", "bell", s.ongoingNotification) { s.ongoingNotification = it; h.requestNotificationPermission(); h.refreshNotification() },
+            sw("اعلان دائمی تاریخ", "تاریخ امروز با عدد روز در نوار وضعیت", "bell", s.ongoingNotification) { s.ongoingNotification = it; if (it) NotifHint.turnedOn(app); h.refreshNotification() },
             sw("اعلان ثابت (غیرقابل حذف)", "سرویس پیش‌زمینه‌ی سبک؛ اگر کنار زده شود بی‌درنگ برمی‌گردد · بدون کار در پس‌زمینه", "battery", s.kv.bool("nt.fgs", false)) { s.kv.put("nt.fgs", it); h.refreshNotification() },
             sw("ساعت سیاره‌ای در اعلان", "سیاره‌ی ساعت جاری و متن مکارم امروز", "clock", s.notifShowHour) { s.notifShowHour = it; h.rescheduleAlerts() },
             sw("اعلان با قلم برنامه", "متن اعلان با قلم انتخابی شما", "font", s.notifCustomFont) { s.notifCustomFont = it; h.refreshNotification() },
-            sw("آغاز ساعت زهره و مشتری", "هشدار", "star", s.hourAlertSaad) { s.hourAlertSaad = it; h.requestNotificationPermission(); h.rescheduleAlerts() },
-            sw("آغاز ساعت زحل و مریخ", "هشدار", "moon", s.hourAlertNahs) { s.hourAlertNahs = it; h.requestNotificationPermission(); h.rescheduleAlerts() },
-            sw("آغاز ساعات ممتزج", "خورشید، عطارد، ماه", "sun", s.hourAlertMixed) { s.hourAlertMixed = it; h.requestNotificationPermission(); h.rescheduleAlerts() },
-            sw("یادآور اذان", "اعلان در اوقات شرعی", "clock", s.prayerAlerts) { s.prayerAlerts = it; h.requestNotificationPermission(); h.rescheduleAlerts() },
+            sw("آغاز ساعت زهره و مشتری", "هشدار", "star", s.hourAlertSaad) { s.hourAlertSaad = it; if (it) h.requestNotificationPermission(); h.rescheduleAlerts() },
+            sw("آغاز ساعت زحل و مریخ", "هشدار", "moon", s.hourAlertNahs) { s.hourAlertNahs = it; if (it) h.requestNotificationPermission(); h.rescheduleAlerts() },
+            sw("آغاز ساعات ممتزج", "خورشید، عطارد، ماه", "sun", s.hourAlertMixed) { s.hourAlertMixed = it; if (it) h.requestNotificationPermission(); h.rescheduleAlerts() },
+            sw("یادآور اذان", "اعلان در اوقات شرعی", "clock", s.prayerAlerts) { s.prayerAlerts = it; if (it) NotifHint.turnedOn(app); h.rescheduleAlerts() },
             ListItem("هشدارهای دقیق", if (h.exactAlarmAllowed()) "مجاز است" else "نیاز به اجازه — بزنید", "check", if (h.exactAlarmAllowed()) Theme.GREEN else Theme.RED, chevron = true) { h.requestExactAlarm() }), "اعلان‌ها")
         out += ListCard(listOf<Node>(
             ListItem("اعلان‌ها", "هر نوع اعلان جدا: نمایش، قلم، اندازه، چینش، زمان، صدا · نوار وضعیت", "bell", chevron = true) { openOr(app, "notifs", "اعلان‌ها") },
@@ -829,7 +831,7 @@ object SettingsScreen {
             Sources.AREAS.map { (k, n) -> sw(n, null, "info", s.kv.bool("src.$k", Sources.def(k))) { s.kv.put("src.$k", it); app.liveApply(); h.refreshNotification() } }, "منبع‌ها")
         // ---- moon in scorpio
         out += card("قمر در عقرب", "زمان‌ها از موتور نجومی برنامه (ELP/MPP02) تا دقیقه", seg("مبنای محاسبه", listOf("برج عقرب (منطقة‌البروج)", "صورت فلکی عقرب"), s.scorpioMode) { s.scorpioMode = it; app.restyle(); h.rescheduleAlerts() } + listOf(
-            sw("هشدار شروع", "پیش از ورود ماه به عقرب", "bell", s.qamarAlerts) { s.qamarAlerts = it; h.requestNotificationPermission(); h.rescheduleAlerts() },
+            sw("هشدار شروع", "پیش از ورود ماه به عقرب", "bell", s.qamarAlerts) { s.qamarAlerts = it; if (it) h.requestNotificationPermission(); h.rescheduleAlerts() },
             SectionTitle("زمان هشدار پیش از شروع"),
             Slider(s.scorpioLeadMin.toFloat(), 0f, 720f, 15f, format = { v -> val m = v.roundToInt(); if (m == 0) "هم‌زمان" else if (m % 60 == 0) "${Fa.d(m / 60)} ساعت" else "${Fa.d(m / 60)}:${Fa.two(m % 60)}" }) { s.scorpioLeadMin = it.roundToInt(); h.rescheduleAlerts() },
             sw("هشدار پایان", "هنگام خروج ماه از عقرب", "moon", s.scorpioEndAlert) { s.scorpioEndAlert = it; h.rescheduleAlerts() }))

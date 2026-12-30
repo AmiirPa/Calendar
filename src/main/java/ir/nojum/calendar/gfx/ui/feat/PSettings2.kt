@@ -18,7 +18,7 @@ object AdhanPage : FPage() {
         val out = ArrayList<Node>()
         val c = PlaceStore.current; val day = PrayerCalc.compute(FT.todayJdn(), c.lat, c.lon, c.elev, FT.zone(), PrayerPage.settings())
         out += FW.hero("اذان‌گو", "هشدار اذان و پیش از اذان به افق ${c.name}", "bell", 0xFF5CF29A.toInt())
-        out += FW.card(ListItem("فعال‌سازی اذان‌گو", if (app.s.prayerAlerts) "روشن" else "خاموش", "bell", trailing = Switch(app.s.prayerAlerts) { app.s.prayerAlerts = it; if (it) app.host.requestNotificationPermission(); changed() }),
+        out += FW.card(ListItem("فعال‌سازی اذان‌گو", if (app.s.prayerAlerts) "روشن" else "خاموش", "bell", trailing = Switch(app.s.prayerAlerts) { app.s.prayerAlerts = it; if (it) NotifHint.turnedOn(app); changed() }),
             ListItem("نمایش اذان بعدی در اعلان‌بار", "مثلاً «ظهر ۱۲:۰۵» کنار تاریخ", "eye", trailing = Switch(kv.bool("notif.prayerLine", true)) { kv.put("notif.prayerLine", it); changed() }),
             ListItem("پیش‌اذان مستقل", "هشدار قبل از اذان حتی وقتی اذان خاموش است", "clock", trailing = Switch(kv.bool("adhan.preAlone", false)) { kv.put("adhan.preAlone", it); changed() }))
         for ((i, p) in ALL.withIndex()) {
@@ -76,7 +76,7 @@ object NotifCenterPage : FPage() {
         val newer = mapOf("notif.align" to "n12.align", "notif.size" to "n12.size", "notif.mode2" to "notif.render", "notif.bg" to "nt.bg")
         fun ch(k: String, items: List<String>, def: Int) = SelChips(items, kv.int(k, def), Theme.accent, 12.5f) { kv.put(k, it); newer[k]?.let { n -> kv.put(n, null) }; app.host.rescheduleAlerts(); refresh() }
         out += FW.card(FW.title("اعلان‌بار (اعلان دائمی تاریخ)"),
-            ListItem("نمایش در نوار اعلان و صفحه‌ی قفل", null, "bell", trailing = Switch(s.ongoingNotification) { s.ongoingNotification = it; app.host.rescheduleAlerts() }),
+            ListItem("نمایش در نوار اعلان و صفحه‌ی قفل", null, "bell", trailing = Switch(s.ongoingNotification) { s.ongoingNotification = it; if (it) NotifHint.turnedOn(app); app.host.rescheduleAlerts() }),
             FW.title("تقویم‌های نمایش‌داده‌شده"),
             sw("شمسی", null, "calendar", "notif.cal.j", true), sw("قمری", null, "moon", "notif.cal.h", true), sw("میلادی", null, "globe", "notif.cal.g", true),
             FW.title("تقویم اصلی (عنوان اعلان)"), ch("notif.primary", listOf("شمسی", "قمری", "میلادی"), s.calPrimary),

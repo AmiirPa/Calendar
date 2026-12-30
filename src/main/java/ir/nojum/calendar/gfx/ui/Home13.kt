@@ -62,6 +62,7 @@ object Home13 {
         val lay = layout(s); val used = HashSet<String>()
         if (lay == "classic") out += TopTitle("تقویم نجوم", s.placeName, "pin") { openOr(app, "places", "مکان") }
         else try { out += layoutHead(app, lay, today, t, hid, used) } catch (_: Throwable) { out += TopTitle("تقویم نجوم", s.placeName, "pin") { openOr(app, "places", "مکان") } }
+        NotifHint.card(app)?.let { out += it }   // non-modal: a feature is on but POST_NOTIFICATIONS is missing (never a dialog on launch)
         for (id in order(s)) {
             if (id in hid || id in used) continue
             try { when (id) {
