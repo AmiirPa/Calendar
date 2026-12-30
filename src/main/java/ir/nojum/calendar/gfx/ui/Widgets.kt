@@ -129,7 +129,7 @@ object Measure { var g: G2? = null }
  * Android-12-style stretch overscroll that springs back (the "jelly" edge), a gentle velocity squash while flinging,
  * and a fading scrollbar. Only children intersecting the viewport are drawn (see Node.drawKids + G2.visible).
  */
-class ScrollView(val content: Node, var viewportH: Float = 0f, val topInset: Float = 0f, val bottomInset: Float = 0f, var clipBottom: Float = 0f) : Node() {
+class ScrollView(val content: Node, var viewportH: Float = 0f, var topInset: Float = 0f, var bottomInset: Float = 0f, var clipBottom: Float = 0f) : Node() {
     override val kids: List<Node> get() = listOf(content)
     var pos = 0f; private var vel = 0f; private var dragging = false
     private var lastY = 0f; private var startY = 0f; private var lastT = 0L; private var barA = 0f
@@ -774,11 +774,14 @@ class ListItem(var title: String, var subtitle: String? = null, var icon: String
         val tx = if (icon != null) w - 58f else w - 4f
         val avail = tx - leftReserve()
         tLines = wrap(title, 15f, if (Theme.clean) 3 else 1, avail); sLines = subtitle?.let { wrap(it, if (Theme.clean) 12.5f else 12f, 0, avail) } ?: emptyList()
-        val textH = tLines.size * 20f + sLines.size * 17f
+        val textH = tLines.size * lhT() + sLines.size * lhS()
         h = maxOf(if (subtitle != null) 64f else 54f, textH + 18f)
         trailing?.let { it.x = 4f; it.y = (h - it.h) / 2 }
         return h
     }
+    // review M2: line heights follow the effective text scale (in-app × phone font size) — rows grow instead of overlapping
+    private fun lhT() = maxOf(20f, Theme.ts(15f) * 1.33f)
+    private fun lhS() = maxOf(17f, Theme.ts(12.5f) * 1.36f)
     private val ps = M3.Motion.fastSpatial(0f)
     /** v13.1 M3E list item: 40 dp leading icon in a tonal shaped container that morphs (square → cookie) while pressed, title in
      *  title-medium (medium weight) onSurface, supporting text body-medium onSurfaceVariant, trailing value in primary, Material
@@ -796,12 +799,12 @@ class ListItem(var title: String, var subtitle: String? = null, var icon: String
         }
         val tl = if (tLines.isEmpty()) listOf(title) else tLines
         val sl = if (subtitle == null) emptyList() else if (sLines.isEmpty()) listOf(subtitle!!) else sLines
-        val total = tl.size * 20f + sl.size * 17f
-        var y = h / 2 - total / 2 + 10f
+        val lt = lhT(); val lsub = lhS(); val total = tl.size * lt + sl.size * lsub
+        var y = h / 2 - total / 2 + lt / 2
         g.exact { e ->
-            for (l in tl) { e.text(l, tx, y, 15f, m.onSurface, 1, 3); y += 20f }
-            y += -1.5f
-            for (l in sl) { e.text(l, tx, y, 12.5f, m.onSurfaceVariant, 1, 0); y += 17f }
+            for (l in tl) { e.text(l, tx, y, 15f, m.onSurface, 1, 3); y += lt }
+            y += (lsub - lt) / 2
+            for (l in sl) { e.text(l, tx, y, 12.5f, m.onSurfaceVariant, 1, 0); y += lsub }
             var lx = 6f
             if (chevron) { Icons.draw(e, "chevron", lx + 9f, h / 2, 22f, m.onSurfaceVariant); lx += 24f }
             if (value != null) e.text(value!!, lx, h / 2, 13.5f, m.primary, -1, 3)
@@ -819,11 +822,11 @@ class ListItem(var title: String, var subtitle: String? = null, var icon: String
         }
         val tl = if (tLines.isEmpty()) listOf(title) else tLines
         val sl = if (subtitle == null) emptyList() else if (sLines.isEmpty()) listOf(subtitle!!) else sLines
-        val total = tl.size * 20f + sl.size * 17f
-        var y = h / 2 - total / 2 + 10f
-        for (l in tl) { g.text(l, tx, y, 15f, Theme.TEXT, 1, 1); y += 20f }
-        y += -1.5f
-        for (l in sl) { g.text(l, tx, y, 12f, Theme.TEXT3, 1, 0); y += 17f }
+        val lt = lhT(); val lsub = lhS(); val total = tl.size * lt + sl.size * lsub
+        var y = h / 2 - total / 2 + lt / 2
+        for (l in tl) { g.text(l, tx, y, 15f, Theme.TEXT, 1, 1); y += lt }
+        y += (lsub - lt) / 2
+        for (l in sl) { g.text(l, tx, y, 12f, Theme.TEXT3, 1, 0); y += lsub }
         var lx = 6f
         if (chevron) { Icons.draw(g, "chevron", lx + 8f, h / 2, 18f, Theme.TEXT3, 1.8f); lx += 22f }
         if (value != null) g.text(value!!, lx, h / 2, 13.5f, Theme.accent, -1, 1)
@@ -963,6 +966,11 @@ class Dialog(val title: String, val body: Node, val buttons: List<Pair<String, (
     var closing = false
     var onClosed: (() -> Unit)? = null
     private val col = Column(gap = 16f)
+    /** review H4: the body scrolls inside the dialog when the whole dialog would not fit the safe area. */
+    private val bodyScroll = ScrollView(body)
+    /** review H3/H4: safe area (dp) the dialog / sheet must stay inside — set by the app before [measure]. */
+    var safeL = 0f; var safeR = 0f; var safeT = 0f; var safeB = 0f
+    private var dTop = 0f
     private val btns = buttons.mapIndexed { i, (l, f) -> Button(l, filled = i == 0, fh = if (Theme.clean) 40f else 46f) { f(); dismiss() }.also { b -> if (Theme.clean && i > 0) b.style = 3 } }
     init { col.items += Label(title, if (Theme.clean) M3.T.HEADLINE_S else 18f, Theme.TEXT, if (Theme.clean) 3 else 2, 1, if (Theme.clean) M3.T.LH_HEADLINE else 1.65f); col.items += body
         // v12.0.11: long button labels («خاموش کردن یادآور») were clipped in a 2-up row → stack them full-width
@@ -983,7 +991,23 @@ class Dialog(val title: String, val body: Node, val buttons: List<Pair<String, (
     /** v9: bottom sheet (full width, slides up from the bottom edge). */
     var sheet = false
     private var drag = 0f; private var dragging = false; private var dy0 = 0f; private val back = M3.Motion.spatial(0f)
-    override fun measure(width: Float): Float { w = width; cw = if (sheet) width else min(width - 40f, if (Theme.clean) 360f else 380f); ch = col.measure(cw - (if (Theme.clean) 48f else 40f)) + (if (Theme.clean) 48f else 40f) + (if (sheet) 24f else 0f); col.x = (width - cw) / 2 + (if (Theme.clean) 24f else 20f); return h }
+    override fun measure(width: Float): Float {
+        w = width; val band = (width - safeL - safeR).coerceAtLeast(160f)
+        cw = if (sheet) band else min(band - 40f, if (Theme.clean) 360f else 380f)
+        val padIn = if (Theme.clean) 48f else 40f; val extra = padIn + (if (sheet) 24f + safeB else 0f)
+        // review H4: never taller than the safe area (sheet: under the status bar; dialog: 24 dp clear of both bars). When the whole
+        // column does not fit, the body becomes a scroll view with the height that is left — title and buttons stay reachable.
+        val maxCh = if (sheet) h - safeT - 8f else h - safeT - safeB - 48f
+        if (col.items.size > 1 && col.items[1] !== body) col.items[1] = body
+        ch = col.measure(cw - padIn) + extra
+        if (h > 0f && ch > maxCh && col.items.size > 1) {
+            val rest = ch - body.h; val vh = (maxCh - rest).coerceAtLeast(96f)
+            bodyScroll.viewportH = vh; col.items[1] = bodyScroll
+            ch = col.measure(cw - padIn) + extra
+        }
+        col.x = safeL + (band - cw) / 2 + (if (Theme.clean) 24f else 20f)
+        dTop = safeT + ((h - safeT - safeB) - ch) / 2; if (dTop < safeT) dTop = safeT
+        return h }
     fun dismiss() { closing = true; appear.target = 0f; Ui.frame() }
     override fun draw(g: G2) {
         // v13.1.6 day-sheet spring: a bottom sheet rises on a near-critically damped spring (380 / ζ .85 → settles in ~250 ms, a hint
@@ -998,13 +1022,13 @@ class Dialog(val title: String, val body: Node, val buttons: List<Pair<String, (
         g.exact { e -> e.rect(0f, 0f, w, h, C.a(if (Theme.clean) 0x52000000 else if (Theme.isLight) 0x8C1A1D3D.toInt() else 0xB3000000.toInt(), dimA)) }
         if (sheet) {
             val top = h - ch * a.coerceIn(0f, 1.05f) + drag.coerceAtLeast(0f); col.y = top + 26f
-            GlassCard.clean(g, 0f, top, w, ch + 40f, M3.R.XL, if (Theme.clean) M3.c.surfaceContainerLow else Theme.CARD)
+            GlassCard.clean(g, 0f, top, w, ch + 40f, M3.R.XL, if (Theme.clean) M3.c.surfaceContainerLow else Theme.CARD)   // surface runs under the nav bar; content stops above it (safeB in ch)
             g.exact { e -> e.rrect(w / 2 - 16f, top + 10f, 32f, 4f, 2f, C.a(M3.c.onSurfaceVariant, .4f)) }
             drawKids(g); return
         }
-        val top = (h - ch) / 2; col.y = top + (if (Theme.clean) 24f else 20f)
+        val top = dTop; col.y = top + (if (Theme.clean) 24f else 20f)
         g.save(); g.alphaLayer(a.coerceIn(0f, 1f)); val s = .9f + .1f * a; g.translate(w / 2, h / 2); g.scale(s, s); g.translate(-w / 2, -h / 2)
-        val x = (w - cw) / 2
+        val x = safeL + ((w - safeL - safeR) - cw) / 2
         if (Theme.clean) GlassCard.elevated(g, x, top, cw, ch, M3.R.XL, M3.c.surfaceContainerHigh) else { g.rrect(x, top, cw, ch, 28f, if (Theme.isLight) 0xF7FFFFFF.toInt() else 0xF20D0B16.toInt()); GlassCard.glass(g, x, top, cw, ch, 28f, Theme.accent) }
         drawKids(g); g.restore()
     }
@@ -1030,5 +1054,5 @@ class Dialog(val title: String, val body: Node, val buttons: List<Pair<String, (
             }
             return true
         }
-        if (e.type == Ev.UP && (if (sheet) e.y < h - ch else (e.y < (h - ch) / 2 || e.y > (h + ch) / 2))) dismiss(); return true }
+        if (e.type == Ev.UP && (if (sheet) e.y < h - ch else (e.y < dTop || e.y > dTop + ch))) dismiss(); return true }
 }

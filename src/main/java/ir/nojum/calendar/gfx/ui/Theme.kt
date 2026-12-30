@@ -229,7 +229,22 @@ object Theme {
     /** Typography scale (dp before user font scale). */
     var fontScale = 1f
     var weightShift = 0
-    fun ts(s: Float) = s * fontScale
+    /** review M2: the phone's font size (Settings › Display › Font size, incl. Android 14's non-linear 130–200 %) now applies to the
+     *  whole app, not only «حالت ساده» — on top of the in-app «اندازه‌ی نوشته» factor. It is applied only to what the app UI draws
+     *  ([uiThread], set by NojumApp on layout / draw), so widgets and notifications rendered on workers keep their sizes, and not in
+     *  Simple mode, which sizes itself from the same value ([Simple.sp]). Large text grows less (as the platform's FontScaleConverter). */
+    @JvmStatic @Volatile var uiThread: Thread? = null
+    fun ts(s: Float): Float { val k = s * fontScale; val f = Simple.sysFont
+        if (f == 1f || Simple.on || Thread.currentThread() !== uiThread) return k
+        return k * sysK(k, f.coerceIn(.85f, 2f)) }
+    /** Multiplier for a size [k] (dp) at phone font scale [f]: linear up to 130 % and for body text; above that, text larger than 18 dp
+     *  grows progressively less (30 dp → ⅔ of the extra, 100 dp → none), like Android 14's non-linear font scaling. */
+    fun sysK(k: Float, f: Float): Float {
+        if (f <= 1.3f || k <= 18f) return f
+        val share = if (k <= 30f) 1f - (k - 18f) / 12f * .33f else (.67f - (k - 30f) / 105f).coerceAtLeast(0f)
+        return 1f + (f - 1f) * share }
+    /** Effective text scale for body text (in-app × phone), for layouts that size rows from it. */
+    val textK: Float get() = ts(14f) / 14f
     fun w(weight: Int) = if (weight == 3) (if (weightShift == 0) 3 else if (weightShift > 0) 1 else 0) else (weight + weightShift).coerceIn(0, 2)   // 3 = medium
 
     /** v12.0.3 one-time upgrade: standard (non-bitmap) date notification, plain-Persian terms ON, a digits-only status icon
