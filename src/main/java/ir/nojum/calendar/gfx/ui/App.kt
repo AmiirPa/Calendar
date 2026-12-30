@@ -53,7 +53,7 @@ class NojumApp(val host: UiHost) : UiSurface {
     private class FeatRef(val title: String, val sub: String, val build: (NojumApp) -> MutableList<Node>)
     private val featCache = HashMap<String, FeatRef?>()
     /** v12.2: removed unsourced sa'd/nahs pages → the sourced «سعد و نحس (با منبع)» page (old shortcuts, widgets and notifications keep working). */
-    private val ALIAS = mapOf("saadnahs" to "saad122", "saadcal" to "saad122", "month-ikh" to "saad122", "activity-hours" to "saad122")
+    private val ALIAS = mapOf("saadnahs" to "saad122", "saadcal" to "saad122", "month-ikh" to "saad122", "activity-hours" to "saad122") + Merge1321.ALIAS
     private fun lookup(id0: String): FeatRef? { dynPages[id0]?.let { return it }; val id = ALIAS[id0] ?: id0; return lookup0(id) }
     /** v13: pages built by the shell itself (day details, reminders) — opened like feature pages, with the same back header. */
     private val dynPages = HashMap<String, FeatRef>()
@@ -196,6 +196,7 @@ class NojumApp(val host: UiHost) : UiSurface {
     fun openStartPage(): String? { val p = s.kv.str("ui.startPage", ""); if (p.isEmpty() || !hasFeature(p)) return null; openFeature(p); return p }
     fun applyPrefs() {
         Sources.kv = s.kv
+        Merge1321.migrate(s.kv)
         Theme.load(s); bg.animate = s.particles && s.animIntensity > 0.01f
         GlassCard.strength = s.kv.float("ui.glass", 1f); GlassCard.frost = s.kv.float("ui.blur", .2f); ir.nojum.calendar.gfx.data.EarthTex.labels = s.kv.bool("earth.labels", true)
         try { ir.nojum.calendar.gfx.data.Real.configure(s.hijriMethod, s.prayerMethod, s.showIntlDays, s.showAstroEvents); ir.nojum.calendar.gfx.data.Real.hijriAtMaghrib = s.kv.bool("cal.hijriMaghrib", false)
@@ -478,5 +479,27 @@ class PageHeader(val title: String, val sub: String, val onBack: () -> Unit) : N
         if (e.x < w - 60f || (Theme.clean && e.y > 56f)) return false
         when (e.type) { Ev.DOWN -> down = true; Ev.UP -> { if (down) { Ui.haptic(); onBack() }; down = false }; Ev.CANCEL -> down = false; else -> {} }
         Ui.frame(); return true
+    }
+}
+
+/**
+ * 13.2.1: duplicate tool pages merged — one page per function. A removed page's id still opens the kept page (deep links, widgets,
+ * search, saved start page), its menu entries are gone, and its settings are carried over to the kept page once, at startup.
+ *  - «قمر در عقرب (فهرست)» scorpio → «قمر در عقرب» qamar6 (same 12-month list, plus the three methods side by side)
+ *  - «ساعت‌ها» clocks (ClockStudio) → «گالری ساعت‌ها» clocks6: analog/digital choice carried over (clock.analog → clock6.digital);
+ *    the style indexes are not carried (the two pages draw different clock sets); AOD has its own page (aod)
+ *  - classic «فاصله تا دریا» sea and «مدیریت اعلان‌ها» notifs registrations: shadowed by the v12 pages with the same ids (never reachable);
+ *    their registrations were removed, the v12 pages stay
+ */
+object Merge1321 {
+    val ALIAS = mapOf("scorpio" to "qamar6", "clocks" to "clocks6")
+    private const val FLAG = "merge1321.done"
+    fun migrate(kv: KV) {
+        if (kv.bool(FLAG, false)) return
+        try {
+            if (kv.raw("clock.analog") != null && kv.raw("clock6.digital") == null) kv.put("clock6.digital", !kv.bool("clock.analog", true))
+            ALIAS[kv.str("ui.startPage", "")]?.let { kv.put("ui.startPage", it) }
+        } catch (_: Throwable) {}
+        kv.put(FLAG, true)
     }
 }

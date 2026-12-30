@@ -343,7 +343,7 @@ object ToolsScreen {
             Tool("remaining", "clock", "مانده‌ی زمان", "حلقه، باتری، ساعت شنی"), Tool("worldclock", "globe", "ساعت جهانی", "اختلاف ساعت"),
             Tool("clocks6", "clock", "گالری ساعت‌ها", "۲۴ مدل عقربه‌ای و دیجیتال"), Tool("aod", "eye", "همیشه‌روشن (AOD)", "ساعت و تاریخ روی قفل")),
         "سعد و نحس (تقویم سنتی، با منبع)" to listOf(Tool("hourwheel", "clock", "چرخ ۲۴ ساعت کواکب", "هر تاریخ، حتی گذشته"), Tool("qamar6", "moon", "قمر در عقرب (گرافیکی)", "استوایی، نجومی، صورت فلکی"), Tool("hours", "clock", "ساعات کواکب", "امروز"),
-            Tool("scorpio", "moon", "قمر در عقرب (فهرست)", "۱۲ ماه آینده"), Tool("mansions6", "moon", "منازل ماه", "۲۸ منزل با زمان ورود"),
+            Tool("mansions6", "moon", "منازل ماه", "۲۸ منزل با زمان ورود"),
             Tool("dignities", "star", "شرف، وبال و حدود", "جدول‌های بطلمیوس"), Tool("natal6", "planet", "زایچه (محاسبه)", "طالع، خانه‌ها، نظرها")),
         "آسمان و نجوم" to listOf(Tool("hub-121", "planet", "نجوم علمی و ابزارهای ۱۲.۱", "۲۶ صفحه‌ی تازه · روش و منبع هر عدد"), Tool("saad122", "book", "سعد و نحس (با منبع)", "مکارم، بحار، کافی، المیزان"), Tool("planetarium", "eye", "افلاک‌نما", "آسمان واقعی همین لحظه"), Tool("skyday", "sun", "گرگ‌ومیش و نور روز", "ساعت طلایی و آبی، گرفت"), Tool("sunscene", "sun", "طلوع و غروب زنده", "افق متحرک"), Tool("sunmoon-charts", "sun", "نمودارهای خورشید و ماه", "مسیر فصلی، سایه، ارتفاع ماه"), Tool("telescope-calc", "eye", "ماشین‌حساب تلسکوپ", "بزرگ‌نمایی، تفکیک، قرص ایری"), Tool("planet-compare", "planet", "مقایسه‌ی سیارات", "اندازه، سرعت، حلقه‌ی رجعی"), Tool("sun-earth-year", "sun", "خورشید و زمین در یک سال", "ورود به برج‌ها، طول روز، آنالما، حضیض زمین"), Tool("moon-planets-year", "planet", "ماه و سیارات در یک سال", "حضیض و اوج ماه، کشیدگی، قدر و قطر سیارات"), Tool("moon-occult", "moon", "اختفا و اجتماع ماه", "پوشاندن ستاره و سیاره، بیشترین ارتفاع ماه"), Tool("transits-mv", "sun", "گذر عطارد و زهره", "عبور از روی قرص خورشید"), Tool("planet-motion", "planet", "سرعت و مقابله‌ی سیارات", "رجعت، مقابله با خورشید"), Tool("night-altaz", "star", "اجرام در شب", "ارتفاع و سمت از غروب تا طلوع"), Tool("year-compare", "calendar", "مقایسه‌ی دو سال", "تحویل، طول فصل‌ها، ماه‌های قمری"),
             Tool("moonring", "moon", "ماه و منازل", "حلقه‌ی ۲۸ منزل"), Tool("sky", "eye", "آسمان شب", "سیارات و رجعت"), Tool("stars", "star", "ستارگان", "۸۸ صورت فلکی"), Tool("eclipses", "sun", "گرفتگی‌ها", "۱۹۰۰ تا ۲۱۰۰"),
@@ -396,7 +396,7 @@ object ToolsScreen {
             Entry("m-religcal", "moon", "تقویم مذهبی", "تقویم شیعه، محرم و صفر، ماه‌های قمری، محاسبات شرعی", listOf("shia", "muharram", "hijri-months", "islamcalc"))),
         "سعد و نحس (تقویم سنتی، با منبع)" to listOf(
             Entry("m-saad", "star", "سعد و نحس و ساعات", "با منبع، ساعات کواکب، چرخ ۲۴ ساعت", listOf("saad122", "hours", "hourwheel")),
-            Entry("m-moonscorp", "moon", "ماه، عقرب و منازل", "قمر در عقرب (گرافیکی و فهرست)، منازل، حلقه‌ی ماه", listOf("qamar6", "scorpio", "mansions6", "moonring")),
+            Entry("m-moonscorp", "moon", "ماه، عقرب و منازل", "قمر در عقرب، منازل، حلقه‌ی ماه", listOf("qamar6", "mansions6", "moonring")),
             Entry("m-natal", "planet", "زایچه و احکام", "زایچه، شرف و وبال و حدود", listOf("natal6", "dignities"))),
         "زندگی و کار" to listOf(
             Entry("m-plans", "list", "کارها و برنامه‌ها", "کارها، شیفت کاری، برنامه‌ی کلاسی، یادداشت‌ها", listOf("todo", "shifts", "timetable", "notes")),
