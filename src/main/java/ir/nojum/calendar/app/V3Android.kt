@@ -163,7 +163,8 @@ class WidgetConfigActivity : Activity() {
         try { DynamicColor.install(this) } catch (_: Throwable) {}
         try { Theme.load(base) } catch (_: Throwable) {}
         try { FontManager.load(this, base) } catch (_: Throwable) {}
-        Ui.host = null
+        // review L13 / UI: Ui.host is NOT touched here — it belongs to MainActivity (nulling it stopped a place change from
+        // rescheduling adhans until the app was reopened). MainActivity restores it in onResume anyway.
         // the real painter of THIS widget (v9 designs, original art widgets, or the classic date widget)
         val cls = try { AppWidgetManager.getInstance(this).getAppWidgetInfo(id)?.provider?.className } catch (_: Throwable) { null }
         val art: ArtWidget? = try { if (cls != null) Class.forName(cls).newInstance() as? ArtWidget else null } catch (_: Throwable) { null }

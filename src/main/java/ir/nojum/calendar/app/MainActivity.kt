@@ -58,13 +58,14 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         app = a
         val v = UiHostView(this, a)
         view = v
+        try { ir.nojum.calendar.gfx.ui.UiState.restore(savedInstanceState) } catch (t: Throwable) { Log.w(NjApp.TAG, "ui state restore", t) }   // after the UI host (NojumApp + its view) exists
         // v10: backdrop + particles on a render thread (TextureView) behind the transparent UI view
         val root = android.widget.FrameLayout(this)
         // v12.4 lite (default): no backdrop TextureView / render thread at all — the UI view paints a flat static background itself,
         // which removes one full-screen layer of overdraw and a second rendering thread. Full graphics keep the backdrop.
-        if (!Ui.lite) try { val bd = BackdropView(this, a); backdrop = bd; root.addView(bd, android.widget.FrameLayout.LayoutParams(-1, -1)); SeasonFx.external = true; v.onFrame = { bd.wake(); Perf.screenNow(a.currentFeature ?: SEC[a.current.coerceIn(0, 3)], Ui.lastTouch) } }
+        if (!Ui.lite) try { val bd = BackdropView(this, a); backdrop = bd; root.addView(bd, android.widget.FrameLayout.LayoutParams(-1, -1)); SeasonFx.external = true; v.onFrame = { bd.wake(); Perf.screenNow(a.currentFeature ?: SEC[a.current.coerceIn(0, 3)], Ui.lastTouch); updateBackCallback() } }
         catch (t: Throwable) { Log.w(NjApp.TAG, "backdrop", t); SeasonFx.external = false }
-        else { SeasonFx.external = false; v.onFrame = { Perf.screenNow(a.currentFeature ?: SEC[a.current.coerceIn(0, 3)], Ui.lastTouch) } }
+        else { SeasonFx.external = false; v.onFrame = { Perf.screenNow(a.currentFeature ?: SEC[a.current.coerceIn(0, 3)], Ui.lastTouch); updateBackCallback() } }
         root.addView(v, android.widget.FrameLayout.LayoutParams(-1, -1))
         try { Perf.install(this) } catch (t: Throwable) { Log.w(NjApp.TAG, "perf", t) }   // #105 recorder
         setContentView(root)
@@ -162,7 +163,9 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         backdrop?.onResume(); try { Perf.onResume(this) } catch (_: Throwable) {}
         SettingsSync.ctx = applicationContext
         SettingsSync.onUi = { app?.liveApply() }
-        app?.onPageChange = { ticker.removeCallbacks(tick); ticker.post(tick) }
+        Ui.host = this   // review L13 / UI: another screen (widget settings) may have replaced it; place changes reschedule adhans through it
+        updateBackCallback()
+        app?.onPageChange = { ticker.removeCallbacks(tick); ticker.post(tick); updateBackCallback() }
         try { Ui.systemPowerSave = (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode; Theme.load(settings) } catch (_: Throwable) {}   // v13.1: every setting applies the same moment (no restart / «apply» button)
         maybeAskNotificationsOnce()
         ir.nojum.calendar.gfx.ui.occasion.OccasionFx.visible = true   // #83: scenes animate only while the app is on screen
@@ -252,15 +255,38 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
     private fun backInApp(): Boolean {
         imeBar?.let { if (it.visible) { it.hide(); return true } }
         val handled = try { app?.back() ?: false } catch (t: Throwable) { false }
-        view?.invalidate(); return handled
+        view?.invalidate(); updateBackCallback(); return handled
     }
-    /** v13.1.7 predictive back (Android 13+; the manifest opts this activity in with android:enableOnBackInvokedCallback):
-     *  in-app pages close first; at the root the task goes to the background like the system default for a launcher activity. */
+    /** v13.1.7 predictive back (Android 13+; the manifest opts this activity in with android:enableOnBackInvokedCallback).
+     *  review L14: the callback is registered ONLY while there is something to go back to inside the app (keyboard bar, dialog,
+     *  feature page, a tab other than Today). At the root it is unregistered, so the system plays its back-to-home animation
+     *  and does its own default. Re-evaluated on every frame/touch (cheap) and on page changes. */
     private var backCb: Any? = null
-    private fun registerPredictiveBack() {
-        if (Build.VERSION.SDK_INT < 33 || backCb != null) return
-        val cb = android.window.OnBackInvokedCallback { if (!backInApp()) { if (isTaskRoot) moveTaskToBack(true) else finish() } }
-        onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb); backCb = cb
+    private var backRegistered = false
+    private fun registerPredictiveBack() { updateBackCallback() }
+    private val canGoBackM: java.lang.reflect.Method? by lazy { try { NojumApp::class.java.methods.firstOrNull { it.name == "canGoBack" && it.parameterTypes.isEmpty() } } catch (_: Throwable) { null } }
+    private val dialogsF: java.lang.reflect.Field? by lazy { try { NojumApp::class.java.getDeclaredField("dialogs").apply { isAccessible = true } } catch (_: Throwable) { null } }
+    private fun hasInAppBack(): Boolean {
+        if (imeBar?.visible == true) return true
+        val a = app ?: return false
+        canGoBackM?.let { m -> return try { m.invoke(a) as? Boolean ?: true } catch (_: Throwable) { true } }
+        if (a.currentFeature != null || a.current != 0) return true
+        val f = dialogsF ?: return true   // unknown app state → keep handling back in-app (the previous behaviour)
+        return try { (f.get(a) as? Collection<*>)?.isNotEmpty() ?: true } catch (_: Throwable) { true }
+    }
+    private fun updateBackCallback() {
+        if (Build.VERSION.SDK_INT < 33 || isDestroyed) return
+        val want = hasInAppBack()
+        if (want == backRegistered) return
+        try {
+            val cb = (backCb as? android.window.OnBackInvokedCallback) ?: android.window.OnBackInvokedCallback {
+                if (!backInApp()) { if (isTaskRoot) moveTaskToBack(true) else finish() }
+                updateBackCallback()
+            }.also { backCb = it }
+            if (want) onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb)
+            else onBackInvokedDispatcher.unregisterOnBackInvokedCallback(cb)
+            backRegistered = want
+        } catch (t: Throwable) { Log.w(NjApp.TAG, "back callback", t) }
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean = super.onKeyUp(keyCode, event)
@@ -485,7 +511,30 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
                 if (r >= android.speech.tts.TextToSpeech.LANG_AVAILABLE) { tts?.language = loc; true } else false } catch (_: Throwable) { false }
             ir.nojum.calendar.gfx.ui.Simple.ttsOk = ok
             runOnUiThread { if (ok && ir.nojum.calendar.gfx.ui.Simple.on) app?.rebuild() } } } catch (t: Throwable) { Log.w(NjApp.TAG, "tts", t) } }
-    override fun onDestroy() { try { tts?.shutdown() } catch (_: Throwable) {}; tts = null; super.onDestroy() }
+    override fun onDestroy() {
+        try { tts?.shutdown() } catch (_: Throwable) {}; tts = null
+        // review L13: no static reference keeps the destroyed activity alive — cleared only when it still points at THIS one
+        // (a new MainActivity may already have taken over)
+        if (Ui.host === this) Ui.host = null
+        SettingsSync.onUi = null
+        if (compassOn) compass(false)
+        V6Hooks.heading = null
+        locSeq++; locHandler.removeCallbacksAndMessages(null)
+        ticker.removeCallbacksAndMessages(null)
+        if (Build.VERSION.SDK_INT >= 33) (backCb as? android.window.OnBackInvokedCallback)?.let { if (backRegistered) try { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) } catch (_: Throwable) {} }
+        backRegistered = false
+        super.onDestroy()
+    }
+
+    // integration hooks with gfx/ui (fix-ui): memory trimming and UI state across process death / recreation
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        try { ir.nojum.calendar.gfx.ui.MemTrim.trim(level) } catch (t: Throwable) { Log.w(NjApp.TAG, "trim", t) }
+    }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        try { ir.nojum.calendar.gfx.ui.UiState.save(outState) } catch (t: Throwable) { Log.w(NjApp.TAG, "ui state save", t) }
+    }
     private fun hasLocation() = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
     /** Asked only when a feature needs the position (place picker «مکان من», automatic place). */
     private fun askLocation() { try { requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION), REQ_PERMS) } catch (_: Throwable) {} }
