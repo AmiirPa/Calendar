@@ -65,7 +65,9 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
         val hm = when (hijri) { 1 -> HijriMode.UMM_AL_QURA; 2 -> HijriMode.TABULAR; 3 -> HijriMode.ASTRONOMICAL; else -> HijriMode.IRAN }
         val pm = ir.nojum.calendar.cal.PrayerMethod.values().let { it[prayer.coerceIn(0, it.size - 1)] }
         if (hm == hijriMode && pm == prayerSettings.method && intl == includeIntl && astro == includeAstro) return
-        hijriMode = hm; prayerSettings = ir.nojum.calendar.cal.PrayerSettings(method = pm); includeIntl = intl; includeAstro = astro
+        hijriMode = hm; Events.defaultHijriMode = hm; includeIntl = intl; includeAstro = astro
+        // L9: keep the user's prayer customisations (Asr school, angles, offsets…) — only the method changes here
+        if (pm != prayerSettings.method) prayerSettings = prayerSettings.copy(method = pm)
         synchronized(todayCache) { todayCache.clear() }; synchronized(monthCache) { monthCache.clear() }
     }
     /** review 4-H3: user correction of the Iranian / astronomical lunar date (±1/±2 days, Settings › تقویم), and announced month
@@ -159,7 +161,7 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
         val phaseNames = arrayOf("ماه نو", "هلال افزاینده", "تربیع اول", "احدب افزاینده", "بدر کامل", "احدب کاهنده", "تربیع دوم", "هلال کاهنده")
         // ---- occasions
         val occ = ArrayList<Occasion>()
-        for (o in Events.forJdn(jdn, hijriMode, includeAstronomical = includeAstro, types = types())) {
+        for (o in Events.forJdn(jdn, hijriMode, includeAstronomical = includeAstro, types = types(), hijri = h0)) {
             val kind = when (o.def.calendar) { ir.nojum.calendar.cal.EventCalendar.SOLAR -> 0; ir.nojum.calendar.cal.EventCalendar.HIJRI -> 1
                 ir.nojum.calendar.cal.EventCalendar.GREGORIAN -> 2; else -> 3 }
             occ += Occasion(o.title, o.holiday, kind, o.def.id)
