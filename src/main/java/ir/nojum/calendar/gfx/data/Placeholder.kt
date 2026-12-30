@@ -181,7 +181,7 @@ object Placeholder : PlanetPositions, MoonEphemeris, EarthSun, SkyCatalog, SkyBo
         if (cheap) ir.nojum.calendar.cal.Hijri.fromJdn(jdn, mode).let { DateParts(it.year, it.month, it.day) } else hijriTabular(jdn)
     } catch (_: Throwable) { hijriTabular(jdn) }
     /** JDN (civil, noon-based integer) of the local date of [ms] in [zone]. */
-    fun localJdn(ms: Long, zone: String): Int = ir.nojum.calendar.cal.AppTime.localJdn(ms, zone)   // H3
+    fun localJdn(ms: Long, zone: String): Int = ir.nojum.calendar.core.AppTime.localJdn(ms, zone)   // H3
     /** Weekday 0 = Saturday. */
     fun weekdaySat0(jdn: Int) = ((jdn + 2) % 7)
 
@@ -220,7 +220,7 @@ object Placeholder : PlanetPositions, MoonEphemeris, EarthSun, SkyCatalog, SkyBo
 
     override fun today(utcMillis: Long, lat: Double, lon: Double, zone: String): TodayInfo {
         val jdn = localJdn(utcMillis, zone)
-        val off = ir.nojum.calendar.cal.AppTime.offsetMin(zone, utcMillis)
+        val off = ir.nojum.calendar.core.AppTime.offsetMin(zone, utcMillis)
         val (nMin, dec) = noon(jdn, lon, off).let { it[0] to it[1] }
         fun at(alt: Double, morning: Boolean) = ha(lat, dec, alt).let { if (it.isNaN()) -1 else (nMin + (if (morning) -1 else 1) * it * 4).roundToInt() }
         val sunrise = at(-0.833, true); val sunset = at(-0.833, false); val noonM = nMin.roundToInt()

@@ -5,7 +5,7 @@ import ir.nojum.calendar.astro.Lunar
 import ir.nojum.calendar.astro.StarCatalog
 import ir.nojum.calendar.astro.EarthFrame
 import ir.nojum.calendar.astro.AstroTime
-import ir.nojum.calendar.cal.AppTime
+import ir.nojum.calendar.core.AppTime
 import ir.nojum.calendar.cal.CalMath
 import ir.nojum.calendar.cal.Events
 import ir.nojum.calendar.cal.EventType
@@ -91,6 +91,9 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
     private fun types(): Set<EventType> = EventType.values().filter { (includeIntl || it != EventType.INTERNATIONAL) && (includeAstro || it != EventType.ASTRONOMICAL) }.toSet()
 
     fun install() {
+        // L5 / H3: one ΔT model (astro's USNO table) for the cal engine, and the bundled tz database for zone ids the device lacks
+        CalMath.deltaTModel = { jd -> AstroTime.deltaT(jd) }
+        AppTime.bundled = { id, sec -> ir.nojum.calendar.places.Data12.tz?.zone(id)?.offsetAt(sec) }
         Providers.today = this; Providers.moon = this; Providers.skyBodies = this
         // Planet orbits & sub-solar point: Placeholder's Keplerian elements are already arc-minute accurate and cheap
         // enough for 120 Hz rendering; the precise VSOP87 path is used for the dashboard text instead.
@@ -105,7 +108,7 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
         try { Events.all() } catch (t: Throwable) { log("events", t) }
         ready = true
         // M4: predicted Iranian month starts (beyond the official table) up to the end of next Hijri year, off the UI thread
-        try { Hijri.prewarm(Hijri.fromJdn(ir.nojum.calendar.cal.IranZone.todayJdn(), HijriMode.TABULAR).year + 1) } catch (t: Throwable) { log("hijri prewarm", t) }
+        try { Hijri.prewarm(Hijri.fromJdn(ir.nojum.calendar.core.IranZone.todayJdn(), HijriMode.TABULAR).year + 1) } catch (t: Throwable) { log("hijri prewarm", t) }
         try { starsReal } catch (t: Throwable) { log("stars", t) }
         log("warm-up ${System.currentTimeMillis() - t0} ms", null)
     }

@@ -1,4 +1,4 @@
-package ir.nojum.calendar.cal
+package ir.nojum.calendar.core
 
 import java.time.Instant
 import java.time.ZoneId
@@ -20,12 +20,9 @@ object AppTime {
     const val IRAN_NO_DST_FROM = 1663792200L
     const val IRAN_OFFSET_SEC = 12600
 
-    /** Bundled-tzdb lookup (zone id, UTC epoch second) → offset seconds or null. Wired lazily to places.Data12.tz (see [bundledDefault]). */
+    /** Bundled-tzdb lookup (zone id, UTC epoch second) → offset seconds or null. The cal module cannot see places/, so the host
+     *  wires it to places.Data12.tz (gfx/data/Real.install does). Null → unknown zone ids fall back to UTC. */
     @JvmStatic @Volatile var bundled: ((String, Long) -> Int?)? = null
-
-    private fun bundledDefault(id: String, sec: Long): Int? = try {
-        ir.nojum.calendar.places.Data12.tz?.zone(id)?.offsetAt(sec)
-    } catch (_: Throwable) { null }
 
     fun isIran(id: String) = id == "Asia/Tehran" || id == "Iran"
 
@@ -42,15 +39,15 @@ object AppTime {
         if (isIran(zoneId) && sec >= IRAN_NO_DST_FROM) return IRAN_OFFSET_SEC
         val z = zoneOrNull(zoneId)
         if (z != null) return z.rules.getOffset(Instant.ofEpochMilli(utcMillis)).totalSeconds
-        return (bundled ?: ::bundledDefault)(zoneId, sec) ?: 0
+        return try { bundled?.invoke(zoneId, sec) } catch (_: Throwable) { null } ?: 0
     }
 
     @JvmStatic fun offsetMin(zone: ZoneId, utcMillis: Long): Int = offsetSec(zone, utcMillis) / 60
     @JvmStatic fun offsetMin(zoneId: String, utcMillis: Long): Int = offsetSec(zoneId, utcMillis) / 60
 
     /** Local civil day (JDN) of [utcMillis] in [zone]. */
-    @JvmStatic fun localJdn(utcMillis: Long, zone: ZoneId): Int = CalMath.jdnOfMillis(utcMillis, offsetMin(zone, utcMillis))
-    @JvmStatic fun localJdn(utcMillis: Long, zoneId: String): Int = CalMath.jdnOfMillis(utcMillis, offsetMin(zoneId, utcMillis))
+    @JvmStatic fun localJdn(utcMillis: Long, zone: ZoneId): Int = jdnOf(utcMillis, offsetMin(zone, utcMillis))
+    @JvmStatic fun localJdn(utcMillis: Long, zoneId: String): Int = jdnOf(utcMillis, offsetMin(zoneId, utcMillis))
     /** Today's local civil day (JDN) in [zone]. */
     @JvmStatic fun todayJdn(zone: ZoneId = ZoneId.systemDefault(), nowMillis: Long = System.currentTimeMillis()): Int = localJdn(nowMillis, zone)
     /** Minutes after local midnight (0‥1439) of [utcMillis] in [zone]. */
@@ -91,6 +88,9 @@ object AppTime {
         val s = if (sec < 0) '-' else '+'; val a = Math.abs(sec)
         return String.format(java.util.Locale.ROOT, "%c%02d:%02d", s, a / 3600, a / 60 % 60)
     }
+
+    /** JDN of the civil date containing [ms] at a fixed offset (= cal's jdnOfMillis; core cannot depend on cal). */
+    private fun jdnOf(ms: Long, offMin: Int): Int = (Math.floorDiv(ms + offMin * 60000L, 86400000L) + 2440588L).toInt()
 
     private fun zoneOrNull(id: String): ZoneId? = try { ZoneId.of(id) } catch (_: Throwable) { null }
 }

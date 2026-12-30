@@ -26,7 +26,11 @@ object Data12 {
     val shrinesX: List<ShrineX> by lazy { try { readShrinesV2(bytes("shrines.bin")) } catch (_: Throwable) { shrines.map { ShrineX(it, 0, 3, "", "", "", "", "") } } }
     val constellations: Pair<List<NjStar>, List<NjConstellation>> by lazy { try { readConstellations(bytes("const88.bin")) } catch (_: Throwable) { emptyList<NjStar>() to emptyList() } }
     val geo: Map<String, List<GeoFeature>> by lazy { try { readGeoLayers(bytes("ne_geo.bin")) } catch (_: Throwable) { emptyMap() } }
+    /** H2: v12/cliopatria.njhm (Cliopatria polities, ~30 MB) is NOT shipped — it was never committed and its generator is not in the
+     *  repository. [hist] is then null; UI must check [hasHist] and hide the historical-map entry (or show [HIST_MISSING_FA]). */
     val hist: HistMap? by lazy { try { readHistMap(bytes("cliopatria.njhm")) } catch (_: Throwable) { null } }
+    val hasHist: Boolean get() = hist != null
+    const val HIST_MISSING_FA = "داده‌ی نقشه‌ی تاریخی در این نسخه همراه برنامه نیست"
     val tz: TzDb? by lazy { try { TzDb(bytes("tzdb.bin")) } catch (_: Throwable) { null } }
     val wmm: Wmm? by lazy { try { Wmm(bytes("wmm2025.bin")) } catch (_: Throwable) { null } }
 

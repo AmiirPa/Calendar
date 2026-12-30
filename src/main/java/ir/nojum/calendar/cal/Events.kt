@@ -1,5 +1,7 @@
 package ir.nojum.calendar.cal
 
+import ir.nojum.calendar.core.AppTime
+
 import ir.nojum.calendar.core.Res
 import java.time.ZoneId
 

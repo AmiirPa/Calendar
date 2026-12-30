@@ -42,9 +42,9 @@ object Todo12 {
     fun next(rule: String, due: Long, after: Long, zone: ZoneId, lat: Double, lon: Double): Long {
         if (rule.isEmpty() || due <= 0) return 0L
         // H3: wall-clock maths through AppTime (Iran pinned to +03:30), not the device tzdata
-        val tod = ir.nojum.calendar.cal.AppTime.localDateTime(due, zone).toLocalTime().toSecondOfDay().toLong()
-        fun atJdn(jdn: Int): Long = ir.nojum.calendar.cal.AppTime.localToUtcMillis(jdn, tod, zone)
-        val j0 = ir.nojum.calendar.cal.AppTime.localJdn(due, zone)
+        val tod = ir.nojum.calendar.core.AppTime.localDateTime(due, zone).toLocalTime().toSecondOfDay().toLong()
+        fun atJdn(jdn: Int): Long = ir.nojum.calendar.core.AppTime.localToUtcMillis(jdn, tod, zone)
+        val j0 = ir.nojum.calendar.core.AppTime.localJdn(due, zone)
         var k = 1; var guard = 0
         while (guard++ < 4000) {
             val t: Long = when {
@@ -70,7 +70,7 @@ object Todo12 {
 
     /** First due time of a prayer-relative rule from [from] on. */
     fun firstPrayerRelative(rule: String, from: Long, zone: ZoneId, lat: Double, lon: Double): Long {
-        val j = ir.nojum.calendar.cal.AppTime.localJdn(from, zone)
+        val j = ir.nojum.calendar.core.AppTime.localJdn(from, zone)
         val p = rule.split(':'); val pt = try { PrayerTime.valueOf(p[1]) } catch (_: Exception) { return 0L }; val mins = p.getOrNull(2)?.toIntOrNull() ?: 0
         for (d in 0..2) { val ms = PrayerCalc.compute(j + d, lat, lon, Real.elevM, zone, Real.prayerSettings).epochMillis[pt] ?: continue
             if (ms != Long.MIN_VALUE && ms + mins * 60_000L > from) return ms + mins * 60_000L }

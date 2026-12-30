@@ -1,5 +1,7 @@
 package ir.nojum.calendar.cal
 
+import ir.nojum.calendar.core.AppTime
+
 /** One cell of a Jalali month grid. */
 class DayCell(
     val jdn: Int,

@@ -1,5 +1,7 @@
 package ir.nojum.calendar.cal
 
+import ir.nojum.calendar.core.AppTime
+
 import ir.nojum.calendar.cal.CalMath.DEG
 import ir.nojum.calendar.cal.CalMath.RAD
 import java.time.LocalDate
