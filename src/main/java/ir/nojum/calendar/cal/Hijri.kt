@@ -115,18 +115,20 @@ object Hijri {
     /** First JDN after which IRAN-mode dates may need a crescent prediction (start of the last official month + 29). */
     val iranTableEndJdn: Int get() = IR_STARTS[IR_STARTS.size - 1] + 29
 
+    private val lk = Any()                                // guards the three maps and [gen]
+    private var gen = 0                                   // bumped whenever cached predictions are invalidated
     private val overrides = HashMap<Int, Int>()          // monthIndex -> start jdn (user / announced)
     private val predicted = HashMap<Int, Int>()          // cache for IRAN mode beyond table
     private val astroCache = HashMap<Int, Int>()         // cache for ASTRONOMICAL mode
 
     /** Inject an officially announced month start (e.g. 1 Shawwal) — overrides the table / prediction. */
-    @Synchronized fun setMonthStart(y: Int, m: Int, jdn: Int) { val i = monthIndex(y, m); if (overrides.put(i, jdn) != jdn) dropPredictionsAfter(i) }
-    @Synchronized fun clearOverrides() { if (overrides.isNotEmpty()) { overrides.clear(); predicted.clear() } }
+    fun setMonthStart(y: Int, m: Int, jdn: Int) = synchronized(lk) { val i = monthIndex(y, m); if (overrides.put(i, jdn) != jdn) dropPredictionsAfter(i) }
+    fun clearOverrides() = synchronized(lk) { if (overrides.isNotEmpty()) { overrides.clear(); predicted.clear(); gen++ } }
     /** Replaces all injected starts at once; predictions are only recomputed when the set actually changed (M4). */
-    @Synchronized fun setOverrides(starts: Map<Int, Int>) { if (starts != overrides) { overrides.clear(); overrides.putAll(starts); predicted.clear() } }
+    fun setOverrides(starts: Map<Int, Int>) = synchronized(lk) { if (starts != overrides) { overrides.clear(); overrides.putAll(starts); predicted.clear(); gen++ } }
     /** Drops every cached prediction (only needed when [refPlaces] / [ruleMinOdehV] change — NOT for [userAdjustDays]). */
-    @Synchronized fun clearCaches() { predicted.clear(); astroCache.clear() }
-    private fun dropPredictionsAfter(i: Int) { predicted.keys.removeAll { it >= i || it < IR_FIRST_IDX } }
+    fun clearCaches() = synchronized(lk) { predicted.clear(); astroCache.clear(); gen++ }
+    private fun dropPredictionsAfter(i: Int) { predicted.keys.removeAll { it >= i || it < IR_FIRST_IDX }; gen++ }
 
     /** M4: computes the predicted IRAN month starts up to the end of Hijri year [untilYear] (blocking — call off the UI thread). */
     fun prewarm(untilYear: Int) { try { iranMonthStartRaw(monthIndex(untilYear, 12)) } catch (_: Throwable) {} }
@@ -152,64 +154,65 @@ object Hijri {
     }
 
     /** Pure astronomical start of the month whose conjunction is nearest to the tabular month start. */
-    @Synchronized fun astronomicalMonthStart(y: Int, m: Int): Int {
+    fun astronomicalMonthStart(y: Int, m: Int): Int {
         val idx = monthIndex(y, m)
-        astroCache[idx]?.let { return it }
+        val g: Int
+        synchronized(lk) { astroCache[idx]?.let { return it }; g = gen }
+        // M4/L4: the crescent scan runs OUTSIDE the lock, so table look-ups on the UI thread never wait for a background prediction
         val approx = tabularToJdn(y, m, 1)
         val conj = MoonCalc.newMoonNear(approx - 1.0)
         // local (IRST) civil day of the conjunction
-        var eve = CalMath.jdnOfMillis(CalMath.jdToMillis(conj), 210)
+        val eve = CalMath.jdnOfMillis(CalMath.jdToMillis(conj), 210)
         var start = -1
         for (k in 0..3) { if (crescentSeenEveningOf(eve + k)) { start = eve + k + 1; break } }
         if (start < 0) start = eve + 3
-        astroCache[idx] = start
+        synchronized(lk) { if (g == gen) astroCache[idx] = start }
         return start
     }
 
-    @Synchronized private fun iranMonthStartRaw(idx: Int): Int {
-        overrides[idx]?.let { return it }
+    private fun iranMonthStartRaw(idx: Int): Int {
         val first = IR_FIRST_IDX; val last = IRAN_TABLE_LAST_INDEX
-        if (idx in first..last) return IR_STARTS[idx - first]
-        predicted[idx]?.let { return it }
-        if (idx > last) {
-            // walk forward from the nearest known month
-            var k = idx - 1
-            while (k > last && !overrides.containsKey(k) && !predicted.containsKey(k)) k--
-            var prev = overrides[k] ?: predicted[k] ?: IR_STARTS[k - first]
-            for (i in k + 1..idx) {
-                val o = overrides[i]
-                val v = o ?: (if (crescentSeenEveningOf(prev + 28)) prev + 29 else prev + 30)
-                if (o == null) predicted[i] = v
-                prev = v
+        val g: Int; val k: Int; var anchor: Int
+        synchronized(lk) {
+            overrides[idx]?.let { return it }
+            if (idx in first..last) return IR_STARTS[idx - first]
+            predicted[idx]?.let { return it }
+            g = gen
+            var kk = idx
+            if (idx > last) {
+                kk = idx - 1
+                while (kk > last && !overrides.containsKey(kk) && !predicted.containsKey(kk)) kk--
+            } else {
+                kk = idx + 1
+                while (kk < first && !overrides.containsKey(kk) && !predicted.containsKey(kk)) kk++
             }
-            return prev
-        } else {
-            var k = idx + 1
-            while (k < first && !overrides.containsKey(k) && !predicted.containsKey(k)) k++
-            var next = overrides[k] ?: predicted[k] ?: IR_STARTS[k - first]
-            for (i in k - 1 downTo idx) {
-                val o = overrides[i]
-                val v = o ?: astronomicalMonthStart(Math.floorDiv(i, 12), Math.floorMod(i, 12) + 1).coerceIn(next - 30, next - 29)
-                if (o == null) predicted[i] = v
-                next = v
-            }
-            return next
+            k = kk; anchor = overrides[kk] ?: predicted[kk] ?: IR_STARTS[kk - first]
         }
+        // walk from the nearest known month; crescent computations outside the lock, results published if nothing changed meanwhile
+        val range = if (idx > last) (k + 1..idx) else (k - 1 downTo idx)
+        for (i in range) {
+            val o = synchronized(lk) { overrides[i] }
+            val v = o ?: if (idx > last) (if (crescentSeenEveningOf(anchor + 28)) anchor + 29 else anchor + 30)
+                         else astronomicalMonthStart(Math.floorDiv(i, 12), Math.floorMod(i, 12) + 1).coerceIn(anchor - 30, anchor - 29)
+            if (o == null) synchronized(lk) { if (g == gen) predicted[i] = v }
+            anchor = v
+        }
+        return anchor
     }
 
     /** True when (y,m) in IRAN mode comes from the published official table or an injected override (false ⇒ «پیش‌بینی»). */
     fun isIranMonthOfficial(y: Int, m: Int): Boolean = iranMonthSource(y, m) != IranSource.PREDICTED
 
     /** Where the IRAN-mode start of (y,m) comes from (L4: read under the lock). */
-    @Synchronized fun iranMonthSource(y: Int, m: Int): IranSource {
+    fun iranMonthSource(y: Int, m: Int): IranSource = synchronized(lk) {
         val idx = monthIndex(y, m)
-        return when {
+        when {
             overrides.containsKey(idx) -> IranSource.ANNOUNCED
             idx in IR_FIRST_IDX..IRAN_TABLE_LAST_INDEX -> IranSource.OFFICIAL_CALENDAR   // review 4-L1: the last table month is official too
             else -> IranSource.PREDICTED
         }
     }
-    @Synchronized private fun isOverride(idx: Int) = overrides.containsKey(idx)
+    private fun isOverride(idx: Int) = synchronized(lk) { overrides.containsKey(idx) }
 
     // ---------------- generic API ----------------
     fun monthStart(y: Int, m: Int, mode: HijriMode): Int = when (mode) {
