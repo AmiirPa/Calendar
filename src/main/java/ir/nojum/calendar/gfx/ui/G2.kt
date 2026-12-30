@@ -155,14 +155,17 @@ object Fa {
      *  ITS thread only ([withDigits]); the UI thread keeps reading the app setting, so it never flips mid-frame (the old code swapped
      *  this global and asked the UI to redraw afterwards). */
     private val threadPersian = ThreadLocal<Boolean?>()
+    /** perf: number of [withDigits] scopes open on any thread — 0 (the normal case while the UI draws) skips the ThreadLocal lookup
+     *  that would otherwise run for every drawn string */
+    private val scopes = java.util.concurrent.atomic.AtomicInteger(0)
     /** Digit style in effect on the calling thread. Assigning sets the app-wide (UI) setting. */
     @JvmStatic var persian: Boolean
-        get() = threadPersian.get() ?: appPersian
+        get() = if (scopes.get() == 0) appPersian else threadPersian.get() ?: appPersian
         set(v) { appPersian = v }
     /** Runs [block] with digit style [p] on this thread only (nests; restores the previous per-thread value). */
     @JvmStatic fun <T> withDigits(p: Boolean, block: () -> T): T {
-        val prev = threadPersian.get(); threadPersian.set(p)
-        try { return block() } finally { threadPersian.set(prev) }
+        val prev = threadPersian.get(); threadPersian.set(p); scopes.incrementAndGet()
+        try { return block() } finally { threadPersian.set(prev); scopes.decrementAndGet() }
     }
     fun d(s: String): String { if (!persian) return s; val sb = StringBuilder(s.length); for (ch in s) sb.append(if (ch in '0'..'9') FD[ch - '0'] else ch); return sb.toString() }
     /**

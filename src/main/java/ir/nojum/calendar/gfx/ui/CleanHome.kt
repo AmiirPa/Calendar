@@ -33,9 +33,22 @@ object DayCache {
     /** Cached day info, or null while it is computed on a worker thread (the UI redraws when it lands). */
     fun get(s: Settings, jdn: Int): TodayInfo? {
         // review N-M7: the key covers every input of the day data (place, zone, all prayer preferences, hijri method)
-        val k = "${s.lat},${s.lon},${zone(s).id},${s.kv.int("prayer.method", 0)},${ir.nojum.calendar.gfx.data.Real.prayerSettings.hashCode()},${s.kv.float("place.elev", 0f)},${s.hijriMethod},${ir.nojum.calendar.gfx.data.Terms.on},${ir.nojum.calendar.cal.Hijri.userAdjustDays}"
+        val k = key(s)
         if (k != key) { key = k; m.clear() }
         m[jdn]?.let { return it }
+        return request(s, k, jdn)
+    }
+    /** perf: the key string (place, zone, prayer settings, Hijri method…) was rebuilt for every call — several per drawn frame from the
+     *  home tiles. It is now built at most once per frame (Ui.now) per Settings object; a settings change shows up on the next frame. */
+    @Volatile private var keyAt = -1L; @Volatile private var keyFor: Settings? = null; @Volatile private var keyMemo = ""; @Volatile private var keyGen = -1
+    private fun key(s: Settings): String {
+        val now = Ui.now
+        // reused only within the same drawn frame, with no touch (= possible settings change) and no cache bump since it was built
+        if (now != 0L && now == keyAt && keyFor === s && Ui.lastTouch < now && keyGen == Ui.cacheGen) return keyMemo
+        val k = keyRaw(s); keyMemo = k; keyFor = s; keyAt = now; keyGen = Ui.cacheGen; return k
+    }
+    private fun keyRaw(s: Settings): String = "${s.lat},${s.lon},${zone(s).id},${s.kv.int("prayer.method", 0)},${ir.nojum.calendar.gfx.data.Real.prayerSettings.hashCode()},${s.kv.float("place.elev", 0f)},${s.hijriMethod},${ir.nojum.calendar.gfx.data.Terms.on},${ir.nojum.calendar.cal.Hijri.userAdjustDays}"
+    private fun request(s: Settings, k: String, jdn: Int): TodayInfo? {
         // review 1-M4/2-M4: inputs captured with the key; a worker started for an older key never writes into the new cache;
         // a bounded pool instead of one thread per day
         val pk = "$k#$jdn"

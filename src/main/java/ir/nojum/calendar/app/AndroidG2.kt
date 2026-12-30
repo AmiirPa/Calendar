@@ -107,11 +107,13 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
         /** review L3: while a widget renders, every text drawn on this thread is collected here so the widget's ImageView gets the
          *  real rendered text as its runtime contentDescription (TalkBack otherwise reads nothing / a static label). */
         private val spokenTL = ThreadLocal<StringBuilder?>()
+        /** perf: open collectors on any thread; 0 while the UI draws → [spoke] returns without touching the ThreadLocal */
+        private val collectors = java.util.concurrent.atomic.AtomicInteger(0)
         fun <T> collectingText(block: () -> T): Pair<T, String> {
-            val sb = StringBuilder(); val prev = spokenTL.get(); spokenTL.set(sb)
-            try { return block() to sb.toString() } finally { spokenTL.set(prev) }
+            val sb = StringBuilder(); val prev = spokenTL.get(); spokenTL.set(sb); collectors.incrementAndGet()
+            try { return block() to sb.toString() } finally { spokenTL.set(prev); collectors.decrementAndGet() }
         }
-        private fun spoke(s: String) { val sb = spokenTL.get() ?: return; val t = s.replace('\n', ' ').trim(); if (t.isEmpty() || sb.length > 600) return
+        private fun spoke(s: String) { if (collectors.get() == 0) return; val sb = spokenTL.get() ?: return; val t = s.replace('\n', ' ').trim(); if (t.isEmpty() || sb.length > 600) return
             if (sb.isNotEmpty()) sb.append("، "); sb.append(t) }
         private val layers = LinkedHashMap<String, Bitmap>(64, .75f, true)
         private var layerPx = 0L
