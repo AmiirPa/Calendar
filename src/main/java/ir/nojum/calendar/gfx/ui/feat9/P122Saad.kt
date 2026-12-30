@@ -28,7 +28,7 @@ object Saad122 : P121() {
     private val data = Async<D>()
     private val found = Async<List<SaadCalendar.Hit>>()
 
-    private fun tzHours(jdn: Int): Double { val z = FT.zone(); return z.rules.getOffset(FT.localDate(jdn).atTime(12, 0).atZone(z).toInstant()).totalSeconds / 3600.0 }
+    private fun tzHours(jdn: Int): Double { val z = FT.zone(); return ir.nojum.calendar.core.AppTime.offsetSec(z, FT.localDate(jdn).atTime(12, 0).atZone(z).toInstant()) / 3600.0 }
     private fun msOf(jd: Double) = Math.round((jd - 2440587.5) * 86_400_000.0)
     private fun hm(jd: Double) = FT.hm(msOf(jd))
     private fun place() = PlaceStore.current.let { SaadBridge.place(it.name, it.lat, it.lon) }

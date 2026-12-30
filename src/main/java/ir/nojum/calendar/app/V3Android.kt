@@ -90,7 +90,7 @@ class AdhanActivity : Activity() {
         try { FontManager.load(this, Notifier.settings(this)) } catch (_: Throwable) {}
         val title = intent.getStringExtra("title") ?: "وقت اذان"; val sub = intent.getStringExtra("text") ?: ""
         val kv = Notifier.settings(this).kv
-        val v = UiHostView(this, AdhanArt(title, sub, intent.getIntExtra("prayer", 4), kv.int("adhan.style", 0), { val n = java.time.LocalTime.now(AppZone.of(Notifier.settings(this))); Fa.time(n.hour, n.minute) }) { stopAndClose() }, true)
+        val v = UiHostView(this, AdhanArt(title, sub, intent.getIntExtra("prayer", 4), kv.int("adhan.style", 0), { val n = ir.nojum.calendar.core.AppTime.localDateTime(System.currentTimeMillis(), AppZone.of(Notifier.settings(this))).toLocalTime(); Fa.time(n.hour, n.minute) }) { stopAndClose() }, true)
         v.alwaysAnimate = true
         setContentView(v)
         // v12.2 battery (review M8): the full-screen adhan never keeps the screen lit and animating indefinitely —

@@ -208,7 +208,7 @@ object WArt {
     }
     fun countdown(g: G2, w: Float, h: Float, s: Settings) {
         bg(g, w, h, s)
-        val z = AppZone.of(s); val off = z.rules.getOffset(Instant.now()).totalSeconds / 60; val today = CalMath.jdnOfMillis(System.currentTimeMillis(), off)
+        val z = AppZone.of(s); val off = ir.nojum.calendar.core.AppTime.offsetSec(z, java.time.Instant.now()) / 60; val today = CalMath.jdnOfMillis(System.currentTimeMillis(), off)
         val items = Personal.items(s.kv).sortedBy { Personal.daysLeft(it, today) }.filter { Personal.daysLeft(it, today) >= 0 }.take(3)
         if (items.isEmpty()) { g.text("روزشماری ثبت نشده", w / 2, h / 2, 13f, Theme.TEXT2, 0, 0); return }
         val rh = (h - 16f) / items.size

@@ -34,7 +34,7 @@ object Cal13 {
         val z = DayCache.zone(app.s); val g = CalMath.jdnToGregorian(start)
         val t0 = java.time.LocalDate.of(g[0], g[1], g[2]).atStartOfDay(z).toInstant().toEpochMilli()
         return try { ir.nojum.calendar.astro.Lunar.phases(t0, t0 + len * 86_400_000L).associate { p ->
-            val off = z.rules.getOffset(java.time.Instant.ofEpochMilli(p.epochMs)).totalSeconds / 60
+            val off = ir.nojum.calendar.core.AppTime.offsetSec(z, p.epochMs) / 60
             CalMath.jdnOfMillis(p.epochMs, off) to p.type.ordinal } } catch (_: Throwable) { emptyMap() }
     }
 

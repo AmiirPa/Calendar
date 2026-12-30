@@ -290,7 +290,7 @@ object CalendarScreen {
         val wd = (mi.firstWeekday + selDay - 1) % 7 // weekday name index (Sat = 0), independent of week start
         val rows = ArrayList<Node>()
         rows += ListItem("${Fa.weekdays[wd]} ${Fa.d(selDay)} ${Fa.months[viewM - 1]}", if (mi.holidays[selDay]) "تعطیل" else "روز کاری", "calendar", if (mi.holidays[selDay]) Theme.RED else 0)
-        val diff = try { ir.nojum.calendar.cal.Jalali.toJdn(viewY, viewM, selDay) - IranToday.jdn(app.s, app.nowMs())   /* was LocalDate.now(): the DEVICE zone */ } catch (_: Exception) { 0 }
+        val diff = try { ir.nojum.calendar.cal.Jalali.toJdn(viewY, viewM, selDay) - DayCache.todayJdn(app.s, app.nowMs())   /* was LocalDate.now(): the DEVICE zone */ } catch (_: Exception) { 0 }
         rows += ListItem(daysLabel(diff), daysDetail(diff), "clock", if (diff == 0) Theme.accent else if (diff > 0) Theme.GREEN else Theme.TEXT3)
         for (o in ev) rows += ListItem(o.title, (if (o.holiday) "تعطیل رسمی" else "مناسبت") + " · " + daysLabel(diff) + (if (o.kind != 3) " · توضیحات" else ""), "star", if (o.holiday) Theme.RED else Theme.accent2,
             chevron = true, onTap = { ExtraOccList.open(app, o) })   // occasion tap fix: one path for every row (astro rows open the events page)
@@ -388,7 +388,7 @@ object ToolsScreen {
             Entry("m-occasions", "star", "مناسبت‌ها", "روزشمار مناسبت‌ها، تکمیلی، دانشنامه، تعطیلات جهان", listOf("events", "v121-occextra", "occwiki", "world-events")),
             Entry("m-time", "clock", "روزشمار و زمان", "روزشمار و تولد، مانده‌ی زمان، ساعت جهانی، مقیاس‌های زمان", listOf("countdown", "remaining", "worldclock", "v121-time")),
             Entry("m-year", "sun", "سال و فصل‌ها", "تحویل سال، خورشید و زمین، ماه و سیارات، مقایسه‌ی دو سال", listOf("nowruz", "sun-earth-year", "moon-planets-year", "year-compare")),
-            Entry("m-history", "book", "تاریخ و کشورها", "تقویم تاریخ ایران، نقشه‌ی تاریخی، کشورها", listOf("iran-history", "histmap", "countries"))),
+            Entry("m-history", "book", "تاریخ و کشورها", if (ir.nojum.calendar.places.Data12.histShipped) "تقویم تاریخ ایران، نقشه‌ی تاریخی، کشورها" else "تقویم تاریخ ایران، کشورها", listOf("iran-history", "histmap", "countries"))),
         "اوقات شرعی و مذهبی" to listOf(
             Entry("m-prayer", "mosque", "اوقات شرعی", "امروز، دو شهر، اوقات دقیق", listOf("prayer", "prayer2", "shari-exact")),
             Entry("m-qibla", "compass", "قبله و جهت‌ها", "قبله‌نما، قطب‌نما و تراز، حرم‌ها", listOf("qibla", "compass6", "shrines")),

@@ -191,7 +191,7 @@ object Alerts {
         else cancel(ctx, RC_PRAYER)
         // ---- personal reminders (birthdays / countdowns): checked at 09:00 local each day
         try {
-            val z9 = java.time.LocalDate.now(zone(s)).atTime(NotifTypes.at(s.kv, "reminder") / 60, NotifTypes.at(s.kv, "reminder") % 60).atZone(zone(s)).toInstant().toEpochMilli()
+            val z9 = ir.nojum.calendar.core.AppTime.localDateTime(System.currentTimeMillis(), zone(s)).toLocalDate().atTime(NotifTypes.at(s.kv, "reminder") / 60, NotifTypes.at(s.kv, "reminder") % 60).atZone(zone(s)).toInstant().toEpochMilli()
             val at = if (z9 > now + 1000) z9 else z9 + 86_400_000L
             if (Personal.items(s.kv).any { it.remind }) setClock(ctx, RC_PERSONAL, "personal", at) else cancel(ctx, RC_PERSONAL)
         } catch (t: Throwable) { Log.w(NjApp.TAG, "personal", t) }
@@ -209,13 +209,13 @@ object Alerts {
             val need = ids.any { id -> ir.nojum.calendar.gfx.ui.WClock12.style(Settings(WidgetKV(s.kv, id))) == 5  } ||
                 listOf(W13Simple2::class.java, W13Simple4::class.java).any { android.appwidget.AppWidgetManager.getInstance(ctx).getAppWidgetIds(android.content.ComponentName(ctx, it)).isNotEmpty() }   // «حالت ساده» widgets show the next adhan
             val z = zone(s); val t = ir.nojum.calendar.gfx.data.Providers.today.today(now, s.lat.toDouble(), s.lon.toDouble(), z.id)
-            val d0 = java.time.LocalDate.now(z).atStartOfDay(z).toInstant().toEpochMilli()
+            val d0 = ir.nojum.calendar.core.AppTime.localDateTime(System.currentTimeMillis(), z).toLocalDate().atStartOfDay(z).toInstant().toEpochMilli()
             val nx = t.prayer.map { d0 + it.minutesOfDay * 60_000L + 30_000L }.filter { it > now }.minOrNull()
             if (need && nx != null) set(ctx, RC_WPRAY, "wrefresh", nx, 0, wake = false) else cancel(ctx, RC_WPRAY)
         } catch (t: Throwable) { Log.w(NjApp.TAG, "wpray", t) }
         // ---- v12.0.3: daily notifications at the user's time (sa'd/nahs of the day, today's occasions) + صلوات خاصه
         for ((t, rc) in listOf("saad" to RC_SAAD, "occasion" to RC_OCC)) try {
-            if (NotifTypes.on(s.kv, t)) { val m = NotifTypes.at(s.kv, t); val d0 = java.time.LocalDate.now(zone(s)).atTime(m / 60, m % 60).atZone(zone(s)).toInstant().toEpochMilli()
+            if (NotifTypes.on(s.kv, t)) { val m = NotifTypes.at(s.kv, t); val d0 = ir.nojum.calendar.core.AppTime.localDateTime(System.currentTimeMillis(), zone(s)).toLocalDate().atTime(m / 60, m % 60).atZone(zone(s)).toInstant().toEpochMilli()
                 set(ctx, rc, t, if (d0 > now + 1000) d0 else d0 + 86_400_000L, windowMs = 5 * 60_000L) } else cancel(ctx, rc)
         } catch (e: Throwable) { Log.w(NjApp.TAG, t, e) }
         try { Salawat.next(s, now)?.let { (at, slot) -> setClock(ctx, RC_SAL, "salawat", at, slot.toLong()) } ?: cancel(ctx, RC_SAL) } catch (e: Throwable) { Log.w(NjApp.TAG, "salawat", e) }
@@ -392,7 +392,7 @@ object Alerts {
                 if (s.kv.int("adhan.display", 0) == 1) AdhanActivity.show(ctx, title, "${fmt(at)} به افق ${s.placeName}", 1)
                 if (mode == 3) vibrate(ctx) }
             "personal" -> if (!late && NotifTypes.on(s.kv, "reminder")) try {
-                val off = zone.rules.getOffset(Instant.ofEpochMilli(now)).totalSeconds / 60; val today = CalMath.jdnOfMillis(now, off)
+                val off = ir.nojum.calendar.core.AppTime.offsetSec(zone, now) / 60; val today = CalMath.jdnOfMillis(now, off)
                 val lines = ArrayList<String>()
                 for (it in Personal.items(s.kv)) { if (!it.remind) continue; val d = Personal.daysLeft(it, today)
                     if (it.kind == 1 && d == 0) lines += "امروز تولد/سالگرد «${it.title}» است (${Fa.d(Personal.age(it, today))} سالگی)"

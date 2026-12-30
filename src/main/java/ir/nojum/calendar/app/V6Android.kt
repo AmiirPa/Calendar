@@ -81,7 +81,7 @@ object Notif6 {
         channels(ctx); feat(); V6Hooks.prepare?.invoke(s); V6Android.install(ctx)
         val st = V6Android.style(kv); val d = ctx.resources.displayMetrics.density
         val wDp = (ctx.resources.displayMetrics.widthPixels / d - 56f).coerceIn(220f, 460f)
-        val now = System.currentTimeMillis(); val z = AppZone.of(s); val off = z.rules.getOffset(java.time.Instant.ofEpochMilli(now)).totalSeconds / 60
+        val now = System.currentTimeMillis(); val z = AppZone.of(s); val off = ir.nojum.calendar.core.AppTime.offsetSec(z, now) / 60
         val jdn = ir.nojum.calendar.cal.CalMath.jdnOfMillis(now, off)
         fun post(id: Int, ch: String, title: String, text: String, hS: Float, hB: Float, ongoing: Boolean, item: String = "", draw: (G2, Float, Float) -> Unit) {
             val small = Notifier.art(ctx, (wDp * d).toInt(), (hS * d).toInt()) { g -> draw(g, wDp, hS) }

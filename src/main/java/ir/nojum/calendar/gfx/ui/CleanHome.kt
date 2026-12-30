@@ -1,5 +1,7 @@
 package ir.nojum.calendar.gfx.ui
 
+import ir.nojum.calendar.core.AppTime
+import ir.nojum.calendar.core.IranZone
 import ir.nojum.calendar.cal.CalMath
 import ir.nojum.calendar.cal.Hijri
 import ir.nojum.calendar.cal.HijriMode
@@ -13,20 +15,6 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.min
 
-/** «Today» without device-clock or stale-tzdata surprises. A place in Iran (country IR, or zone Asia/Tehran with no other zone
- *  override) uses Iran Standard Time, a fixed UTC+03:30: Iran abolished DST in 2022, but phones with older tz data still jump to
- *  +04:30 in summer and would roll the day over an hour early. An empty place zone used to fall back to the DEVICE zone. Only
- *  «today» uses this — historical dates keep the full zone rules. (Self-contained; the core module's central Iran zone API can
- *  replace it once merged.) */
-object IranToday {
-    @JvmField val IRST: java.time.ZoneOffset = java.time.ZoneOffset.ofHoursMinutes(3, 30)
-    fun isIran(s: Settings): Boolean { val ov = s.kv.str("tz.override", ""); if (ov.isNotEmpty() && ov != "Asia/Tehran") return false
-        val tz = s.kv.str("place.tz", ""); val cc = s.kv.str("place.cc", "")
-        return tz == "Asia/Tehran" || ov == "Asia/Tehran" || (cc == "IR" && (tz.isEmpty() || tz == "Asia/Tehran")) || (tz.isEmpty() && cc.isEmpty()) }   // no place yet: the app's default place is Tehran
-    fun zone(s: Settings): java.time.ZoneId = if (isIran(s)) IRST else WLegacy.zone(s)
-    fun jdn(s: Settings, now: Long): Int { val z = zone(s); val off = z.rules.getOffset(java.time.Instant.ofEpochMilli(now)).totalSeconds / 60; return CalMath.jdnOfMillis(now, off) }
-}
-
 /** Day data cache: TodayInfo for any local day, computed off the UI thread. */
 object DayCache {
     private val m = ConcurrentHashMap<Int, TodayInfo>()
@@ -34,8 +22,14 @@ object DayCache {
     @Volatile var key = ""
     fun zone(s: Settings): java.time.ZoneId = WLegacy.zone(s)
     fun noonMs(s: Settings, jdn: Int): Long { val g = CalMath.jdnToGregorian(jdn); return java.time.LocalDate.of(g[0], g[1], g[2]).atTime(12, 0).atZone(zone(s)).toInstant().toEpochMilli() }
-    /** «Today» in the place's zone; for a place in Iran the fixed +03:30 (no DST since 2022) — see [IranToday]. */
-    fun todayJdn(s: Settings, now: Long): Int = IranToday.jdn(s, now)
+    /** A place in Iran: country IR, or zone Asia/Tehran with no other zone override; no place yet = the default place, Tehran. */
+    fun inIran(s: Settings): Boolean { val ov = s.kv.str("tz.override", ""); if (ov.isNotEmpty() && ov != IranZone.ID) return false
+        val tz = s.kv.str("place.tz", ""); val cc = s.kv.str("place.cc", "")
+        return tz == IranZone.ID || ov == IranZone.ID || (cc == "IR" && (tz.isEmpty() || tz == IranZone.ID)) || (tz.isEmpty() && cc.isEmpty()) }
+    /** «Today» in the place's zone. A place in Iran uses core IranZone (Iran Standard Time, fixed +03:30 since 2022-09-22 even on
+     *  phones with stale tz data, which would roll the day over an hour early in summer); others go through AppTime with the
+     *  place's zone (an empty place zone no longer falls back to the DEVICE zone for Iran). */
+    fun todayJdn(s: Settings, now: Long): Int = if (inIran(s)) IranZone.localJdn(now) else AppTime.localJdn(now, WLegacy.zone(s))
     /** Cached day info, or null while it is computed on a worker thread (the UI redraws when it lands). */
     fun get(s: Settings, jdn: Int): TodayInfo? {
         // review N-M7: the key covers every input of the day data (place, zone, all prayer preferences, hijri method)
@@ -224,10 +218,10 @@ object CleanHome {
             // v12.2 (#134): the scene uses the last REAL weather reading only (unknown → no weather particles)
             OM.realWeather = OM.weatherOf(s.kv.int("n8.wxcode", -1)); OM.realWeatherAt = s.kv.str("n8.wxat", "0").toLongOrNull() ?: 0L
             val zoneNow = DayCache.zone(s)
-            SeasonFx.zoneOffMin = zoneNow.rules.getOffset(java.time.Instant.ofEpochMilli(app.nowMs())).totalSeconds / 60
+            SeasonFx.zoneOffMin = ir.nojum.calendar.core.AppTime.offsetMin(zoneNow, app.nowMs())
             out += Custom(200f, null) { g, w, h ->
                 val O = ir.nojum.calendar.gfx.ui.occasion.OccasionFx
-                val nowE = app.nowMs(); O.tick(nowE, zoneNow.rules.getOffset(java.time.Instant.ofEpochMilli(nowE)).totalSeconds / 60, !Theme.isLight)
+                val nowE = app.nowMs(); O.tick(nowE, ir.nojum.calendar.core.AppTime.offsetSec(zoneNow, nowE) / 60, !Theme.isLight)
                 // review H1 (v12.2): animation time = seconds since this process started drawing (a small Float, so sin(t·k) moves
                 // smoothly; Ui.now/1000 ≈ 1.8e9 only changed every 128 s). Frames are requested through Ui.ambient(), which the host
                 // caps at 30 fps, slows to 1 fps after 25 s without touch and stops after 2 min / in battery saver — never Ui.frame().

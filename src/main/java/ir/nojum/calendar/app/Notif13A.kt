@@ -36,7 +36,7 @@ object Notif13A {
         // countdown target may roll over to tomorrow's Fajr; it is appended (not drawn as a cell) so «بعدی» never goes stale at night
         val rolled = all.firstOrNull { it.second - now >= 30_000L }?.let { r -> if (todayP.any { it.third == r.second }) null else Triple(r.first.name, NotifV8.SHORT[r.first.name] ?: r.first.titleFa, r.second) }
         val personal = if (kv.bool("notif.countdown", true)) try {
-            val off = z.rules.getOffset(java.time.Instant.ofEpochMilli(now)).totalSeconds / 60; val today = ir.nojum.calendar.cal.CalMath.jdnOfMillis(now, off)
+            val off = ir.nojum.calendar.core.AppTime.offsetSec(z, now) / 60; val today = ir.nojum.calendar.cal.CalMath.jdnOfMillis(now, off)
             Personal.items(kv).map { it to Personal.daysLeft(it, today) }.filter { it.second >= 0 }.minByOrNull { it.second }?.let { (it2, d) -> if (d == 0) "امروز: ${it2.title}" else "${Fa.d(d)} روز تا ${it2.title}" } ?: ""
         } catch (_: Throwable) { "" } else ""
         // #132: after the chosen trigger (default shar'i midnight) the row shows TOMORROW's times, marked «فردا» in the sub line.
@@ -170,7 +170,7 @@ class DateService : Service() {
     private fun quick(): Notification {
         Notifier.channels(this)
         val kv = Notifier.settings(this).kv; val z = try { AppZone.of(Notifier.settings(this)) } catch (_: Throwable) { java.time.ZoneId.systemDefault() }
-        val off = z.rules.getOffset(java.time.Instant.now()).totalSeconds / 60
+        val off = ir.nojum.calendar.core.AppTime.offsetSec(z, java.time.Instant.now()) / 60
         val jdn = ir.nojum.calendar.cal.CalMath.jdnOfMillis(System.currentTimeMillis(), off); val j = ir.nojum.calendar.cal.Jalali.fromJdn(jdn)
         val fa = when (kv.int("notif.iconDigits", 0)) { 1 -> true; 2 -> false; else -> Fa.persian }
         return (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, Notifier.CH_TODAY) else @Suppress("DEPRECATION") Notification.Builder(this))

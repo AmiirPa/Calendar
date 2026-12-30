@@ -114,7 +114,7 @@ object WorldClockPage : FPage() {
                     val t = FT.zdt(Feat.now, myZ)
                     ClockArt.analog(g, w - 80f, h / 2, 72f, t.hour, t.minute, t.second + t.nano / 1e9f, 0, Theme.accent)
                     g.text(PlaceStore.current.name, w - 170f, 40f, 20f, Theme.TEXT, 1, 2)
-                    g.text("${myZ.id} · UTC${Cities.offStr(myZ.rules.getOffset(Instant.now()).totalSeconds)}", w - 170f, 70f, 12f, Theme.TEXT2, 1, 0)
+                    g.text("${myZ.id} · UTC${Cities.offStr(ir.nojum.calendar.core.AppTime.offsetSec(myZ, java.time.Instant.now()))}", w - 170f, 70f, 12f, Theme.TEXT2, 1, 0)
                     g.text("فصل: ${Cities.season(PlaceStore.current.lat, Feat.now)}", w - 170f, 98f, 13f, Theme.accent2, 1, 1)
                     g.text(FT.jLong(FT.todayJdn()), w - 170f, 126f, 12f, Theme.TEXT3, 1, 0)
                     Ui.ambient()
@@ -124,7 +124,7 @@ object WorldClockPage : FPage() {
                 if (pick == 0) out += cityPicker { idx -> list = (list + idx).distinct(); pick = -1; refresh() }
                 out += FW.card(FW.title("همه‌ی مناطق زمانی جهان", "اکنون"), RowList(ir.nojum.calendar.conv.TimeZones.zones(Instant.now(), majorOnly = true).take(40).map {
                     val z = ZoneId.of(it.id); val t = Instant.now().atZone(z)
-                    RowList.Row4(it.id, "UTC${Cities.offStr(z.rules.getOffset(Instant.now()).totalSeconds)}" + if (z.rules.isDaylightSavings(Instant.now())) " · ساعت تابستانی" else "", Fa.time(t.hour, t.minute), Theme.accent2)
+                    RowList.Row4(it.id, "UTC${Cities.offStr(ir.nojum.calendar.core.AppTime.offsetSec(z, java.time.Instant.now()))}" + if (z.rules.isDaylightSavings(Instant.now())) " · ساعت تابستانی" else "", Fa.time(t.hour, t.minute), Theme.accent2)
                 }, 50f))
             }
             1 -> {
@@ -132,7 +132,7 @@ object WorldClockPage : FPage() {
                 out += FW.field("شهر دوم", Cities.all[b].fa, "globe", Theme.accent2) { pick = 2; refresh() }
                 if (pick == 1 || pick == 2) out += cityPicker { idx -> if (pick == 1) a = idx else b = idx; pick = -1; refresh() }
                 val ca = Cities.all[a]; val cb = Cities.all[b]; val za = ZoneId.of(ca.tz); val zb = ZoneId.of(cb.tz)
-                val diff = zb.rules.getOffset(Instant.now()).totalSeconds - za.rules.getOffset(Instant.now()).totalSeconds
+                val diff = ir.nojum.calendar.core.AppTime.offsetSec(zb, java.time.Instant.now()) - ir.nojum.calendar.core.AppTime.offsetSec(za, java.time.Instant.now())
                 val ta = Instant.now().atZone(za); val tb = Instant.now().atZone(zb)
                 val dist = Geo.km(ca.lat, ca.lon, cb.lat, cb.lon)
                 out += FW.card(FW.title("${ca.fa} ← → ${cb.fa}"), FW.kv(listOf(
@@ -143,7 +143,7 @@ object WorldClockPage : FPage() {
                     "فاصله‌ی هوایی" to "${FT.group(dist.roundToLong())} کیلومتر",
                     "زمان پرواز تقریبی" to FT.dur((dist / 850.0 * 3600_000 + 1800_000).toLong()))))
                 out += FW.card(FW.title("جدول هم‌زمانی ۲۴ ساعته"), Custom(24 * 26f) { g, w, _ ->
-                    val base = java.time.LocalDate.now(za).atStartOfDay(za)
+                    val base = ir.nojum.calendar.core.AppTime.localDateTime(System.currentTimeMillis(), za).toLocalDate().atStartOfDay(za)
                     for (hh in 0 until 24) { val t1 = base.plusHours(hh.toLong()); val t2 = t1.withZoneSameInstant(zb); val y = hh * 26f
                         val work = t2.hour in 8..17; if (hh % 2 == 0) g.rect(0f, y, w, 26f, 0x08FFFFFF)
                         g.text("${ca.fa} ${Fa.time(t1.hour, 0)}", w - 6f, y + 13f, 12f, Theme.TEXT2, 1, 0)
@@ -158,7 +158,7 @@ object WorldClockPage : FPage() {
                     FW.pills(listOf("خودکار" to { kv?.put("tz.override", ""); FT.override = ""; app.host.rescheduleAlerts(); refresh() })))
                 out += FField("جست‌وجوی منطقه (مثلاً Europe یا Tehran)", q, FInput.EN, "globe", app) { q = it; refresh() }
                 val zs = (if (q.isBlank()) ir.nojum.calendar.conv.TimeZones.zones(Instant.now(), majorOnly = true) else ir.nojum.calendar.conv.TimeZones.search(q)).take(60)
-                out += FW.card(RowList(zs.map { val z = ZoneId.of(it.id); RowList.Row4(it.id, "UTC${Cities.offStr(z.rules.getOffset(Instant.now()).totalSeconds)}", null, Theme.accent, Theme.TEXT2, it.id == cur) }, 50f) { i ->
+                out += FW.card(RowList(zs.map { val z = ZoneId.of(it.id); RowList.Row4(it.id, "UTC${Cities.offStr(ir.nojum.calendar.core.AppTime.offsetSec(z, java.time.Instant.now()))}", null, Theme.accent, Theme.TEXT2, it.id == cur) }, 50f) { i ->
                     kv?.put("tz.override", zs[i].id); FT.override = zs[i].id; app.host.rescheduleAlerts(); app.toast("منطقه‌ی زمانی: ${zs[i].id}"); refresh() })
             }
         }
@@ -167,7 +167,7 @@ object WorldClockPage : FPage() {
     private fun cityPicker(on: (Int) -> Unit): Node = FW.card(RowList(Cities.all.map { RowList.Row4(it.fa, it.en + " · " + it.tz, null, Theme.accent2) }, 50f) { on(it) })
     private fun cityCard(c: Cities.City, now: Long, my: ZoneId, onRemove: () -> Unit): Node = GlassCard(Custom(92f, onTap = onRemove) { g, w, h ->
         val z = ZoneId.of(c.tz); val t = Instant.ofEpochMilli(Feat.now).atZone(z)
-        val diff = z.rules.getOffset(Instant.now()).totalSeconds - my.rules.getOffset(Instant.now()).totalSeconds
+        val diff = ir.nojum.calendar.core.AppTime.offsetSec(z, java.time.Instant.now()) - ir.nojum.calendar.core.AppTime.offsetSec(my, java.time.Instant.now())
         val day = t.hour in 6..18
         ClockArt.analog(g, 44f, h / 2, 38f, t.hour, t.minute, t.second.toFloat(), 1, if (day) 0xFFFFB84A.toInt() else 0xFF7C9CFF.toInt())
         g.text(c.fa, w - 4f, 22f, 17f, Theme.TEXT, 1, 2)

@@ -201,7 +201,7 @@ object Notifier {
         val sunL = if (kv.bool("notif.sun", true)) "طلوع ${minFa(t.sunrise)} · ظهر ${minFa(t.noon)} · غروب ${minFa(t.sunset)}" else ""
         val occ = if (kv.bool("notif.occasion", true)) t.occasions.firstOrNull { it.kind != 3 }?.title ?: "" else ""
         val cd = if (kv.bool("notif.countdown", true)) try {
-            val z = AppZone.of(s); val off = z.rules.getOffset(java.time.Instant.ofEpochMilli(now)).totalSeconds / 60; val today = ir.nojum.calendar.cal.CalMath.jdnOfMillis(now, off)
+            val z = AppZone.of(s); val off = ir.nojum.calendar.core.AppTime.offsetSec(z, now) / 60; val today = ir.nojum.calendar.cal.CalMath.jdnOfMillis(now, off)
             Personal.items(kv).map { it to Personal.daysLeft(it, today) }.filter { it.second >= 0 }.minByOrNull { it.second }?.let { (it2, d) -> if (d == 0) "امروز: ${it2.title}" else "${Fa.d(d)} روز تا ${it2.title}" } ?: "" } catch (_: Throwable) { "" } else ""
         val detail = listOf(parts.joinToString(" · "), sunL, listOf(occ, cd).filter { it.isNotEmpty() }.joinToString(" · ")).filter { it.isNotEmpty() }
         val align = kv.int("notif.align", 0)          // 0 right, 1 centre, 2 left
@@ -429,7 +429,7 @@ object Notifier {
         if (!notifAllowed(ctx)) return
         val d = DayChange.dp(ctx); if (!d.getBoolean("notif.ongoing", true)) return
         val tz = d.getString("place.tz", "") ?: ""
-        val z = DayMath.zone(tz); val off = z.rules.getOffset(java.time.Instant.now()).totalSeconds / 60
+        val z = DayMath.zone(tz); val off = ir.nojum.calendar.core.AppTime.offsetSec(z, java.time.Instant.now()) / 60
         val jdn = CalMath.jdnOfMillis(System.currentTimeMillis(), off); val j = ir.nojum.calendar.cal.Jalali.fromJdn(jdn)
         Fa.withDigits(d.getBoolean("ui.faDigits", true)) {   // app #10: direct-boot digits on this thread only
             val style = d.getInt("notif.iconStyle", 1); val fa = when (d.getInt("notif.iconDigits", 0)) { 1 -> true; 2 -> false; else -> Fa.persian }

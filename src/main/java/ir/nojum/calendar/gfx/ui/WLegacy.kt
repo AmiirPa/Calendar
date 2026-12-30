@@ -28,7 +28,7 @@ object WLegacy {
     fun adj(s: Settings, p: PrayerTime) = s.kv.int("adhan.adj.${p.name}", 0)
     /** (prayer, epoch ms incl. the user's per-prayer correction) for today and tomorrow, sorted. */
     fun prayerTimes(s: Settings, now: Long): List<Pair<PrayerTime, Long>> {
-        val z = zone(s); val off = z.rules.getOffset(Instant.ofEpochMilli(now)).totalSeconds / 60; val jdn = CalMath.jdnOfMillis(now, off)
+        val z = zone(s); val off = ir.nojum.calendar.core.AppTime.offsetSec(z, now) / 60; val jdn = CalMath.jdnOfMillis(now, off)
         val out = ArrayList<Pair<PrayerTime, Long>>()
         for (k in 0..1) {
             val pd = PrayerCalc.compute(jdn + k, s.lat.toDouble(), s.lon.toDouble(), s.kv.float("place.elev", 0f).toDouble(), z, Real.prayerSettings)
