@@ -288,6 +288,18 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         FontManager.delete(this, file)
         if (settings.customFont == file) resetFont() else { app?.restyle(); app?.toast("قلم حذف شد") }
     }
+    /** review M11: «add to phone calendar» — the permission is checked and requested on the UI thread; after a grant the insert
+     *  continues by itself (onRequestPermissionsResult, REQ_CAL), so the user does not have to tap again. */
+    private var calPending = false
+    private fun calInsertWithPermission() {
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.WRITE_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
+            calPending = true
+            try { requestPermissions(arrayOf(Manifest.permission.WRITE_CALENDAR, Manifest.permission.READ_CALENDAR), Export12Android.REQ_CAL) }
+            catch (t: Throwable) { calPending = false; Log.w(NjApp.TAG, "cal perm", t) }
+            return
+        }
+        Thread { try { Export12Android.calInsert(this) } catch (t: Throwable) { Log.w(NjApp.TAG, "cal", t); Export12.calResult = "افزودن به تقویم انجام نشد." }; runOnUiThread { app?.rebuild() } }.start()
+    }
     override fun rescheduleAlerts() { refreshNotification(); checkFullScreenIntent() }
 
     /** review H5: the full-screen adhan needs «USE_FULL_SCREEN_INTENT» on Android 14+. Opens the system page for it only when it
@@ -434,7 +446,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         name == "shareImage" -> Export12Android.shareImage(this)
         name == "sharePdf" -> { if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) Export12Android.sharePdf(this) else { runOnUiThread { try { Export12Android.sharePdf(this) } catch (t: Throwable) { Log.w(NjApp.TAG, "pdf", t) } }; true } }
         name == "pickPhoto" -> Export12Android.pickPhoto(this)
-        name == "calInsert" -> { Thread { try { Export12Android.calInsert(this) } catch (t: Throwable) { Log.w(NjApp.TAG, "cal", t); Export12.calResult = "افزودن به تقویم انجام نشد." }; runOnUiThread { app?.rebuild() } }.start(); true }
+        name == "calInsert" -> { runOnUiThread { calInsertWithPermission() }; true }
         name == "share" -> { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, arg), "اشتراک / ذخیره")); true }
         name == "adhanPreview" -> { startActivity(Intent(this, AdhanActivity::class.java).putExtra("title", "وقت اذان ظهر").putExtra("text", "پیش‌نمایش نمایش تمام‌صفحه").putExtra("prayer", arg.toIntOrNull() ?: 1)); true }
         name == "testAlarm" -> { val secs = arg.toIntOrNull() ?: 60; Thread { try { Alerts.scheduleTest(applicationContext, secs) } catch (t: Throwable) { Log.w(NjApp.TAG, "test alarm", t) } }.start(); true }
@@ -480,6 +492,12 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == Export12Android.REQ_CAL) {
+            val ok = permissions.indexOf(Manifest.permission.WRITE_CALENDAR).let { it >= 0 && grantResults.getOrNull(it) == PackageManager.PERMISSION_GRANTED }
+            val wanted = calPending; calPending = false
+            if (ok && wanted) calInsertWithPermission()
+            else if (!ok) { Export12.calResult = "بدون اجازه‌ی تقویم، رویدادها به تقویم گوشی افزوده نمی‌شوند."; app?.rebuild() }
+        }
         val ni = permissions.indexOf(Manifest.permission.POST_NOTIFICATIONS)
         if (ni >= 0) {
             if (grantResults.getOrNull(ni) == PackageManager.PERMISSION_GRANTED) refreshNotification()
