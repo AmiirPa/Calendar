@@ -431,20 +431,21 @@ object Notifier {
         val tz = d.getString("place.tz", "") ?: ""
         val z = DayMath.zone(tz); val off = z.rules.getOffset(java.time.Instant.now()).totalSeconds / 60
         val jdn = CalMath.jdnOfMillis(System.currentTimeMillis(), off); val j = ir.nojum.calendar.cal.Jalali.fromJdn(jdn)
-        Fa.persian = d.getBoolean("ui.faDigits", true)
-        val style = d.getInt("notif.iconStyle", 1); val fa = when (d.getInt("notif.iconDigits", 0)) { 1 -> true; 2 -> false; else -> Fa.persian }
-        val pre = when (style) { 1 -> "ic_statb_"; 2 -> "ic_statm_"; 3 -> "ic_statr_"; 4 -> "ic_statc_"; 5 -> "ic_stats_"; else -> "ic_statb_" }
-        val id = ctx.resources.getIdentifier(pre + (if (fa) "fa_" else "en_") + j.day, "drawable", ctx.packageName)
-        val title = "${Fa.weekdays[CalMath.weekdaySat0(jdn)]} ${Fa.d(j.day)} ${Fa.months[j.month - 1]} ${Fa.d(j.year)}"
-        val b = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, CH_TODAY) else @Suppress("DEPRECATION") Notification.Builder(ctx))
-            .setSmallIcon(StatusBmp.icon(ctx, j.day, fa, if (style == 6) 1 else style)).setContentTitle(title)
-            .setContentText("پس از باز کردن قفل گوشی، جزئیات کامل نمایش داده می‌شود").setOngoing(true).setShowWhen(false).setOnlyAlertOnce(true)
-            .setCategory(Notification.CATEGORY_STATUS).setVisibility(Notification.VISIBILITY_PUBLIC)
-        // #103: credential storage is locked in direct boot → app font = bundled Vazirmatn, digits from the device-protected copy
-        try { val p = Fa.persian; b.setContentTitle(NFont.dig(p, title)); val sm = RemoteViews(ctx.packageName, R.layout.n14_img_r)
-            sm.setImageViewBitmap(R.id.n14_img, NFont.textBitmap(ctx, 0, p, title, listOf("پس از باز کردن قفل گوشی، جزئیات کامل نمایش داده می‌شود"), 1f, 0, 1, false, true))
-            b.setStyle(Notification.DecoratedCustomViewStyle()).setCustomContentView(sm) } catch (t: Throwable) { android.util.Log.w(NjApp.TAG, "db nfont", t) }
-        ctx.getSystemService(NotificationManager::class.java).notify(ID_TODAY, b.build())
+        Fa.withDigits(d.getBoolean("ui.faDigits", true)) {   // app #10: direct-boot digits on this thread only
+            val style = d.getInt("notif.iconStyle", 1); val fa = when (d.getInt("notif.iconDigits", 0)) { 1 -> true; 2 -> false; else -> Fa.persian }
+            val pre = when (style) { 1 -> "ic_statb_"; 2 -> "ic_statm_"; 3 -> "ic_statr_"; 4 -> "ic_statc_"; 5 -> "ic_stats_"; else -> "ic_statb_" }
+            val id = ctx.resources.getIdentifier(pre + (if (fa) "fa_" else "en_") + j.day, "drawable", ctx.packageName)
+            val title = "${Fa.weekdays[CalMath.weekdaySat0(jdn)]} ${Fa.d(j.day)} ${Fa.months[j.month - 1]} ${Fa.d(j.year)}"
+            val b = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, CH_TODAY) else @Suppress("DEPRECATION") Notification.Builder(ctx))
+                .setSmallIcon(StatusBmp.icon(ctx, j.day, fa, if (style == 6) 1 else style)).setContentTitle(title)
+                .setContentText("پس از باز کردن قفل گوشی، جزئیات کامل نمایش داده می‌شود").setOngoing(true).setShowWhen(false).setOnlyAlertOnce(true)
+                .setCategory(Notification.CATEGORY_STATUS).setVisibility(Notification.VISIBILITY_PUBLIC)
+            // #103: credential storage is locked in direct boot → app font = bundled Vazirmatn, digits from the device-protected copy
+            try { val p = Fa.persian; b.setContentTitle(NFont.dig(p, title)); val sm = RemoteViews(ctx.packageName, R.layout.n14_img_r)
+                sm.setImageViewBitmap(R.id.n14_img, NFont.textBitmap(ctx, 0, p, title, listOf("پس از باز کردن قفل گوشی، جزئیات کامل نمایش داده می‌شود"), 1f, 0, 1, false, true))
+                b.setStyle(Notification.DecoratedCustomViewStyle()).setCustomContentView(sm) } catch (t: Throwable) { android.util.Log.w(NjApp.TAG, "db nfont", t) }
+            ctx.getSystemService(NotificationManager::class.java).notify(ID_TODAY, b.build())
+        }
     }
 
     fun refreshAll(ctx: Context) = refreshAll(ctx, "")

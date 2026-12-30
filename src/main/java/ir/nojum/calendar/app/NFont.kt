@@ -48,13 +48,9 @@ object NFont {
         val s = try { Notifier.settings(ctx) } catch (_: Throwable) { null }
         FontManager.assets = ctx.applicationContext.assets; FontManager.appCtx = ctx.applicationContext
         if (s != null) try { FontManager.load(ctx, s); DateFmt.load(s.kv) } catch (_: Throwable) { }
-        // review M10: Fa.persian is app-wide (the on-screen UI reads it too) — it is changed only when the notification digit
-        // setting really differs, and the UI is asked to redraw right after it is restored, so a frame drawn meanwhile is corrected
-        val old = Fa.persian
-        val want = if (s != null) persian(s.kv) else old
-        if (want == old) return@synchronized block()
-        Fa.persian = want
-        try { block() } finally { Fa.persian = old; try { ir.nojum.calendar.gfx.ui.Ui.poke?.invoke() } catch (_: Throwable) {} }
+        // app #10: the notification digit setting applies to this render thread only (Fa.withDigits) — the on-screen UI keeps its own
+        val want = if (s != null) persian(s.kv) else Fa.persian
+        Fa.withDigits(want) { block() }
     }
 
     /** Typefaces (regular, bold) of notification font [font]: 0 app font (live), 1 Scheherazade New, 2 phone font. */
