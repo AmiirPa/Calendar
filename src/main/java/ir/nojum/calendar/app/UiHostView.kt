@@ -157,7 +157,7 @@ object SettingsSync {
     private var last = 0L
     private val PREFIX = listOf("widget.", "wcfg.", "notif.", "n12.", "n13.", "n14.", "n6.", "n8.", "nt.", "fmt.", "sec.", "ui.", "theme", "digits", "place.", "prayer", "adhan.", "hijri", "font", "icon", "status", "astral", "dyn", "w9.", "cal.", "tz.", "sal.", "ayat", "todo.", "personal", "rem", "fx.", "sec.", "astro", "qamar", "hour", "saad", "occ", "lang", "num", "week")
     private val run = Runnable { val c = ctx ?: return@Runnable; last = System.currentTimeMillis()
-        Thread { try { NjApp.warmUpBlocking(c); Notifier.refreshAll(c, "settings") } catch (t: Throwable) { android.util.Log.w(NjApp.TAG, "settings sync", t) } }.start() }
+        Notifier.refreshAsync(c, "settings") }   // review M10: merged with other pending refreshes
     /** v13.1 instant apply: keys that change what the app itself shows → the open screens restyle on the next frame (debounced
      *  120 ms, coalesced); the notification + widgets follow 250 ms later (was 1.2–3 s). */
     private val UI_PREFIX = listOf("ui.", "theme", "font", "cal.", "fmt.", "digits", "num", "week", "fx.", "home", "src.", "astral", "prayer", "hijri", "place.",

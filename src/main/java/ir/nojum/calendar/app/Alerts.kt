@@ -227,7 +227,7 @@ object Alerts {
             if (nx != null) set(ctx, RC_ASTRO, "astro", nx.first, nx.second.ms) else cancel(ctx, RC_ASTRO) } catch (e: Throwable) { Log.w(NjApp.TAG, "astro plan", e) }
         commit(ctx)
     }
-    private const val RC_ASTRO = 59; private const val ID_ASTRO = 109
+    private const val RC_ASTRO = 59; private const val ID_ASTRO = 110   // review M6: was 109 = ID_PREADHAN (a moon/eclipse alert erased a pre-adhan reminder)
     private var ayatKey = ""; private var ayatList: List<ir.nojum.calendar.gfx.data.Shari.Ecl> = emptyList()
     private fun nextAyat(s: Settings, now: Long): ir.nojum.calendar.gfx.data.Shari.Ecl? {
         val key = "${s.lat}|${s.lon}|${now / 86_400_000L}"

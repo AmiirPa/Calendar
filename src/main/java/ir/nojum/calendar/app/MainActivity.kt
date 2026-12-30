@@ -58,13 +58,14 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         app = a
         val v = UiHostView(this, a)
         view = v
+        try { ir.nojum.calendar.gfx.ui.UiState.restore(savedInstanceState) } catch (t: Throwable) { Log.w(NjApp.TAG, "ui state restore", t) }   // after the UI host (NojumApp + its view) exists
         // v10: backdrop + particles on a render thread (TextureView) behind the transparent UI view
         val root = android.widget.FrameLayout(this)
         // v12.4 lite (default): no backdrop TextureView / render thread at all — the UI view paints a flat static background itself,
         // which removes one full-screen layer of overdraw and a second rendering thread. Full graphics keep the backdrop.
-        if (!Ui.lite) try { val bd = BackdropView(this, a); backdrop = bd; root.addView(bd, android.widget.FrameLayout.LayoutParams(-1, -1)); SeasonFx.external = true; v.onFrame = { bd.wake(); Perf.screenNow(a.currentFeature ?: SEC[a.current.coerceIn(0, 3)], Ui.lastTouch) } }
+        if (!Ui.lite) try { val bd = BackdropView(this, a); backdrop = bd; root.addView(bd, android.widget.FrameLayout.LayoutParams(-1, -1)); SeasonFx.external = true; v.onFrame = { bd.wake(); Perf.screenNow(a.currentFeature ?: SEC[a.current.coerceIn(0, 3)], Ui.lastTouch); updateBackCallback() } }
         catch (t: Throwable) { Log.w(NjApp.TAG, "backdrop", t); SeasonFx.external = false }
-        else { SeasonFx.external = false; v.onFrame = { Perf.screenNow(a.currentFeature ?: SEC[a.current.coerceIn(0, 3)], Ui.lastTouch) } }
+        else { SeasonFx.external = false; v.onFrame = { Perf.screenNow(a.currentFeature ?: SEC[a.current.coerceIn(0, 3)], Ui.lastTouch); updateBackCallback() } }
         root.addView(v, android.widget.FrameLayout.LayoutParams(-1, -1))
         try { Perf.install(this) } catch (t: Throwable) { Log.w(NjApp.TAG, "perf", t) }   // #105 recorder
         setContentView(root)
@@ -77,7 +78,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         NjApp.warmUp(this) {
             // real ephemeris/calendar data arrived → rebuild screens, refresh notification & widgets
             app?.rebuild(); view?.invalidate()
-            Thread { try { Notifier.refreshAll(applicationContext) } catch (t: Throwable) { Log.e(NjApp.TAG, "refresh", t) } }.start()
+            Notifier.refreshAsync(applicationContext)
         }
         // review 1-H1 (ui.startPage): a cold start without a deep link opens the chosen start page
         val deep = intent?.hasExtra("open") == true || intent?.hasExtra("fullText") == true
@@ -152,7 +153,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
 
     override fun onResume() {
         super.onResume()
-        try { if (DynamicColor.install(this) && Theme.useDynamic) { app?.restyle(); Thread { Notifier.refreshAll(applicationContext) }.start() } } catch (_: Throwable) {}
+        try { if (DynamicColor.install(this) && Theme.useDynamic) { app?.restyle(); Notifier.refreshAsync(applicationContext) } } catch (_: Throwable) {}
         // the day may have changed while we were in the background
         val key = (System.currentTimeMillis() / 3_600_000).toString()
         val dayNow = try { ir.nojum.calendar.gfx.ui.DayCache.todayJdn(settings, System.currentTimeMillis()) } catch (_: Throwable) { 0 }
@@ -162,8 +163,11 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         backdrop?.onResume(); try { Perf.onResume(this) } catch (_: Throwable) {}
         SettingsSync.ctx = applicationContext
         SettingsSync.onUi = { app?.liveApply() }
-        app?.onPageChange = { ticker.removeCallbacks(tick); ticker.post(tick) }
+        Ui.host = this   // review L13 / UI: another screen (widget settings) may have replaced it; place changes reschedule adhans through it
+        updateBackCallback()
+        app?.onPageChange = { ticker.removeCallbacks(tick); ticker.post(tick); updateBackCallback() }
         try { Ui.systemPowerSave = (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode; Theme.load(settings) } catch (_: Throwable) {}   // v13.1: every setting applies the same moment (no restart / «apply» button)
+        maybeAskNotificationsOnce()
         ir.nojum.calendar.gfx.ui.occasion.OccasionFx.visible = true   // #83: scenes animate only while the app is on screen
         // (battery saver → OccasionFx.powerSave is set by Theme.load from Ui.saver)
         view?.invalidate()
@@ -177,7 +181,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         if (dark != Theme.systemDark) {
             Theme.systemDark = dark; ir.nojum.calendar.gfx.ui.WStyle.sysNight = dark
             try { Theme.load(settings); AndroidG2.clearCaches(); app?.restyle() } catch (t: Throwable) { Log.w(NjApp.TAG, "theme switch", t) }
-            Thread { try { Notifier.refreshAll(applicationContext, "settings") } catch (_: Throwable) {} }.start()
+            Notifier.refreshAsync(applicationContext, "settings")
         }
     }
 
@@ -243,14 +247,6 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
     }
     override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) { if (sensor?.type == android.hardware.Sensor.TYPE_MAGNETIC_FIELD) magAcc = accuracy }
 
-    private fun lastLocation(): Location? {
-        val ok = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-                 checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (!ok) return null
-        return try { val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-            lm.getProviders(true).mapNotNull { p -> try { @Suppress("MissingPermission") lm.getLastKnownLocation(p) } catch (_: SecurityException) { null } }.maxByOrNull { it.time } } catch (_: Throwable) { null }
-    }
-
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (!backInApp()) @Suppress("DEPRECATION") super.onBackPressed()
@@ -259,15 +255,38 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
     private fun backInApp(): Boolean {
         imeBar?.let { if (it.visible) { it.hide(); return true } }
         val handled = try { app?.back() ?: false } catch (t: Throwable) { false }
-        view?.invalidate(); return handled
+        view?.invalidate(); updateBackCallback(); return handled
     }
-    /** v13.1.7 predictive back (Android 13+; the manifest opts this activity in with android:enableOnBackInvokedCallback):
-     *  in-app pages close first; at the root the task goes to the background like the system default for a launcher activity. */
+    /** v13.1.7 predictive back (Android 13+; the manifest opts this activity in with android:enableOnBackInvokedCallback).
+     *  review L14: the callback is registered ONLY while there is something to go back to inside the app (keyboard bar, dialog,
+     *  feature page, a tab other than Today). At the root it is unregistered, so the system plays its back-to-home animation
+     *  and does its own default. Re-evaluated on every frame/touch (cheap) and on page changes. */
     private var backCb: Any? = null
-    private fun registerPredictiveBack() {
-        if (Build.VERSION.SDK_INT < 33 || backCb != null) return
-        val cb = android.window.OnBackInvokedCallback { if (!backInApp()) { if (isTaskRoot) moveTaskToBack(true) else finish() } }
-        onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb); backCb = cb
+    private var backRegistered = false
+    private fun registerPredictiveBack() { updateBackCallback() }
+    private val canGoBackM: java.lang.reflect.Method? by lazy { try { NojumApp::class.java.methods.firstOrNull { it.name == "canGoBack" && it.parameterTypes.isEmpty() } } catch (_: Throwable) { null } }
+    private val dialogsF: java.lang.reflect.Field? by lazy { try { NojumApp::class.java.getDeclaredField("dialogs").apply { isAccessible = true } } catch (_: Throwable) { null } }
+    private fun hasInAppBack(): Boolean {
+        if (imeBar?.visible == true) return true
+        val a = app ?: return false
+        canGoBackM?.let { m -> return try { m.invoke(a) as? Boolean ?: true } catch (_: Throwable) { true } }
+        if (a.currentFeature != null || a.current != 0) return true
+        val f = dialogsF ?: return true   // unknown app state → keep handling back in-app (the previous behaviour)
+        return try { (f.get(a) as? Collection<*>)?.isNotEmpty() ?: true } catch (_: Throwable) { true }
+    }
+    private fun updateBackCallback() {
+        if (Build.VERSION.SDK_INT < 33 || isDestroyed) return
+        val want = hasInAppBack()
+        if (want == backRegistered) return
+        try {
+            val cb = (backCb as? android.window.OnBackInvokedCallback) ?: android.window.OnBackInvokedCallback {
+                if (!backInApp()) { if (isTaskRoot) moveTaskToBack(true) else finish() }
+                updateBackCallback()
+            }.also { backCb = it }
+            if (want) onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb)
+            else onBackInvokedDispatcher.unregisterOnBackInvokedCallback(cb)
+            backRegistered = want
+        } catch (t: Throwable) { Log.w(NjApp.TAG, "back callback", t) }
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean = super.onKeyUp(keyCode, event)
@@ -295,7 +314,46 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         FontManager.delete(this, file)
         if (settings.customFont == file) resetFont() else { app?.restyle(); app?.toast("قلم حذف شد") }
     }
-    override fun rescheduleAlerts() { refreshNotification() }
+    /** review M11: «add to phone calendar» — the permission is checked and requested on the UI thread; after a grant the insert
+     *  continues by itself (onRequestPermissionsResult, REQ_CAL), so the user does not have to tap again. */
+    private var calPending = false
+    private fun calInsertWithPermission() {
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.WRITE_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
+            calPending = true
+            try { requestPermissions(arrayOf(Manifest.permission.WRITE_CALENDAR, Manifest.permission.READ_CALENDAR), Export12Android.REQ_CAL) }
+            catch (t: Throwable) { calPending = false; Log.w(NjApp.TAG, "cal perm", t) }
+            return
+        }
+        Thread { try { Export12Android.calInsert(this) } catch (t: Throwable) { Log.w(NjApp.TAG, "cal", t); Export12.calResult = "افزودن به تقویم انجام نشد." }; runOnUiThread { app?.rebuild() } }.start()
+    }
+    /** review L16: nothing to do when already exempt; the direct exemption request (sideload / Bazaar / Myket builds) falls back to
+     *  the system list of battery-optimised apps, which is what a Play build must use (REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+     *  needs a policy exception there). */
+    private fun openBatterySettings() {
+        val pmr = getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+        if (pmr?.isIgnoringBatteryOptimizations(packageName) == true) { app?.toast("بهینه‌سازی باتری برای این برنامه خاموش است"); return }
+        try { @Suppress("BatteryLife") startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).setData(Uri.parse("package:$packageName"))) }
+        catch (t: Throwable) { try { startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (_: Throwable) { app?.toast("از تنظیمات باتری گوشی، این برنامه را «بدون محدودیت» کنید") } }
+    }
+    override fun rescheduleAlerts() { refreshNotification(); checkFullScreenIntent() }
+
+    /** review H5: the full-screen adhan needs «USE_FULL_SCREEN_INTENT» on Android 14+. Opens the system page for it only when it
+     *  is really missing; when allowed just says so. */
+    private fun openFullScreenSettings() {
+        if (AdhanActivity.canFullScreen(this)) { app?.toast("نمایش تمام‌صفحه‌ی اذان مجاز است"); return }
+        fsiPrompted = true
+        app?.toast("برای نمایش تمام‌صفحه‌ی اذان، اجازه‌ی «اعلان تمام‌صفحه» را روشن کنید؛ تا آن زمان اذان به‌صورت اعلان بازشو می‌آید")
+        try { if (Build.VERSION.SDK_INT >= 34) startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).setData(Uri.parse("package:$packageName"))) }
+        catch (t: Throwable) { try { startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)) } catch (_: Throwable) {} }
+    }
+    /** Called after alert settings change: when the full-screen adhan is chosen but not allowed, guide the user once per choice. */
+    private var fsiPrompted = false
+    private fun checkFullScreenIntent() {
+        val want = try { settings.kv.int("adhan.display", 0) == 1 } catch (_: Throwable) { false }
+        if (!want) { fsiPrompted = false; return }
+        if (fsiPrompted || AdhanActivity.canFullScreen(this)) return
+        fsiPrompted = true; openFullScreenSettings()
+    }
 
     override fun resetFont() {
         settings.customFont = ""; settings.customFontName = ""
@@ -346,7 +404,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
                 settings.customFont = stored; settings.customFontName = name.substringBeforeLast('.')
                 try { FontManager.load(this, settings) } catch (t: Throwable) { settings.customFont = ""; FontManager.load(this, settings) }
                 AndroidG2.clearCaches(); app?.restyle(); app?.toast("قلم «${settings.customFontName}» فعال شد")
-                Thread { try { Notifier.refreshAll(applicationContext) } catch (_: Throwable) {} }.start()
+                Notifier.refreshAsync(applicationContext)
             }
         }.start()
     }
@@ -361,8 +419,27 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
     }
 
     override fun requestNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF)
+        if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        // review C1: after a second denial Android no longer shows the dialog (rationale false although we asked before) →
+        // the app's notification settings page is the only way left
+        if (kv.bool("perm.notif.asked", false) && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+            app?.toast("اعلان‌ها برای این برنامه خاموش است؛ از تنظیمات گوشی «اجازه‌ی اعلان» را روشن کنید")
+            try { startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)) }
+            catch (_: Throwable) { try { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(Uri.parse("package:$packageName"))) } catch (_: Throwable) {} }
+            return
+        }
+        kv.put("perm.notif.asked", true)
+        try { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF) } catch (t: Throwable) { Log.w(NjApp.TAG, "notif perm", t) }
+    }
+
+    /** review C1: on Android 13+ the status-bar date (on by default) needs POST_NOTIFICATIONS. It is asked ONCE, on the first
+     *  resume after install/upgrade (never from onCreate — LaunchPolicy keeps the start path dialog-free), and only while a
+     *  notification feature is on. A denial is respected: the app works without it and the toggles ask again (or open settings). */
+    private fun maybeAskNotificationsOnce() {
+        if (Build.VERSION.SDK_INT < 33 || kv.bool("perm.notif.asked", false)) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        if (!(settings.ongoingNotification || settings.prayerAlerts)) return
+        view?.postDelayed({ if (!isFinishing && hasWindowFocus() && !kv.bool("perm.notif.asked", false)) requestNotificationPermission() }, 600L)
     }
 
     override fun requestExactAlarm() {
@@ -374,7 +451,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
 
     override fun exactAlarmAllowed(): Boolean = try { Notifier.canExact(this) } catch (_: Throwable) { false }
 
-    override fun refreshNotification() { Thread { try { Notifier.refreshAll(applicationContext, "settings") } catch (t: Throwable) { Log.e(NjApp.TAG, "notif", t) } }.start() }
+    override fun refreshNotification() { Notifier.refreshAsync(applicationContext, "settings") }   // review M10: one queue, merged
 
     override fun toast(s: String) { app?.toast(s) }
     override fun action(name: String, arg: String): Boolean = try { when {
@@ -397,14 +474,14 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         name == "stopAdhan" -> { AdhanService.stop(this); true }
         name == "notifSettings" -> { startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)); true }
         name == "channel" -> { startActivity(Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName).putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, arg)); true }
-        name == "battery" -> { @Suppress("BatteryLife") startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).setData(android.net.Uri.parse("package:" + packageName))); true }
+        name == "battery" -> { openBatterySettings(); true }
         name == "iconMode" -> { Thread { IconSwitcher.apply(applicationContext) }.start(); true }
-        name == "widgets" -> { Thread { Notifier.refreshAll(applicationContext) }.start(); true }
+        name == "widgets" -> { Notifier.refreshAsync(applicationContext); true }
         name == "url" -> { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(arg))); true }
         name == "shareImage" -> Export12Android.shareImage(this)
         name == "sharePdf" -> { if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) Export12Android.sharePdf(this) else { runOnUiThread { try { Export12Android.sharePdf(this) } catch (t: Throwable) { Log.w(NjApp.TAG, "pdf", t) } }; true } }
         name == "pickPhoto" -> Export12Android.pickPhoto(this)
-        name == "calInsert" -> { Thread { try { Export12Android.calInsert(this) } catch (t: Throwable) { Log.w(NjApp.TAG, "cal", t); Export12.calResult = "افزودن به تقویم انجام نشد." }; runOnUiThread { app?.rebuild() } }.start(); true }
+        name == "calInsert" -> { runOnUiThread { calInsertWithPermission() }; true }
         name == "share" -> { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, arg), "اشتراک / ذخیره")); true }
         name == "adhanPreview" -> { startActivity(Intent(this, AdhanActivity::class.java).putExtra("title", "وقت اذان ظهر").putExtra("text", "پیش‌نمایش نمایش تمام‌صفحه").putExtra("prayer", arg.toIntOrNull() ?: 1)); true }
         name == "testAlarm" -> { val secs = arg.toIntOrNull() ?: 60; Thread { try { Alerts.scheduleTest(applicationContext, secs) } catch (t: Throwable) { Log.w(NjApp.TAG, "test alarm", t) } }.start(); true }
@@ -413,9 +490,9 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         name == "ttsInit" -> { initTts(); true }
         name == "speak" -> { val t = tts; if (t != null && ir.nojum.calendar.gfx.ui.Simple.ttsOk) t.speak(arg, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "nj") else initTts(); true }
         // review 1-H1: the actions of Settings › تنظیمات نجوم علمی (were missing → «else -> false»)
-        name == "astroAlerts" || name == "settingsChanged" -> { val c = applicationContext; Thread { try { Alerts.scheduleAll(c); Notifier.refreshAll(c) } catch (t: Throwable) { Log.w(NjApp.TAG, "replan", t) } }.start(); app?.restyle(); true }
+        name == "astroAlerts" || name == "settingsChanged" -> { Notifier.refreshAsync(applicationContext, "settings"); app?.restyle(); true }
         name == "nightFilter" -> { applyNightFilter(); app?.restyle(); view?.invalidate(); true }
-        name == "fullScreenPerm" -> { if (Build.VERSION.SDK_INT >= 34) startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).setData(android.net.Uri.parse("package:" + packageName))); true }
+        name == "fullScreenPerm" -> { openFullScreenSettings(); true }
         else -> false } } catch (t: Throwable) { Log.w(NjApp.TAG, "action $name", t); app?.toast("این گزینه روی این گوشی در دسترس نیست"); false }
     /** review 1-H1 (ui.nightRed): observing mode — the whole window through a red-only colour matrix (luminance → red channel). */
     private fun applyNightFilter() { try {
@@ -443,29 +520,97 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
                 if (r >= android.speech.tts.TextToSpeech.LANG_AVAILABLE) { tts?.language = loc; true } else false } catch (_: Throwable) { false }
             ir.nojum.calendar.gfx.ui.Simple.ttsOk = ok
             runOnUiThread { if (ok && ir.nojum.calendar.gfx.ui.Simple.on) app?.rebuild() } } } catch (t: Throwable) { Log.w(NjApp.TAG, "tts", t) } }
-    override fun onDestroy() { try { tts?.shutdown() } catch (_: Throwable) {}; tts = null; super.onDestroy() }
+    override fun onDestroy() {
+        try { tts?.shutdown() } catch (_: Throwable) {}; tts = null
+        // review L13: no static reference keeps the destroyed activity alive — cleared only when it still points at THIS one
+        // (a new MainActivity may already have taken over)
+        if (Ui.host === this) Ui.host = null
+        SettingsSync.onUi = null
+        if (compassOn) compass(false)
+        V6Hooks.heading = null
+        locSeq++; locHandler.removeCallbacksAndMessages(null)
+        ticker.removeCallbacksAndMessages(null)
+        if (Build.VERSION.SDK_INT >= 33) (backCb as? android.window.OnBackInvokedCallback)?.let { if (backRegistered) try { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) } catch (_: Throwable) {} }
+        backRegistered = false
+        super.onDestroy()
+    }
+
+    // integration hooks with gfx/ui (fix-ui): memory trimming and UI state across process death / recreation
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        try { ir.nojum.calendar.gfx.ui.MemTrim.trim(level) } catch (t: Throwable) { Log.w(NjApp.TAG, "trim", t) }
+    }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        try { ir.nojum.calendar.gfx.ui.UiState.save(outState) } catch (t: Throwable) { Log.w(NjApp.TAG, "ui state save", t) }
+    }
     private fun hasLocation() = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
     /** Asked only when a feature needs the position (place picker «مکان من», automatic place). */
     private fun askLocation() { try { requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION), REQ_PERMS) } catch (_: Throwable) {} }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (permissions.any { it == Manifest.permission.POST_NOTIFICATIONS }) refreshNotification()
+        if (requestCode == Export12Android.REQ_CAL) {
+            val ok = permissions.indexOf(Manifest.permission.WRITE_CALENDAR).let { it >= 0 && grantResults.getOrNull(it) == PackageManager.PERMISSION_GRANTED }
+            val wanted = calPending; calPending = false
+            if (ok && wanted) calInsertWithPermission()
+            else if (!ok) { Export12.calResult = "بدون اجازه‌ی تقویم، رویدادها به تقویم گوشی افزوده نمی‌شوند."; app?.rebuild() }
+        }
+        val ni = permissions.indexOf(Manifest.permission.POST_NOTIFICATIONS)
+        if (ni >= 0) {
+            if (grantResults.getOrNull(ni) == PackageManager.PERMISSION_GRANTED) refreshNotification()
+            else if (settings.ongoingNotification || settings.prayerAlerts) app?.toast("بدون اجازه‌ی اعلان، تاریخ در نوار وضعیت و یادآورها نمایش داده نمی‌شوند. هر وقت خواستید از تنظیمات اعلان دوباره روشنش کنید.")
+        }
         if (locWanted && permissions.any { it == Manifest.permission.ACCESS_COARSE_LOCATION || it == Manifest.permission.ACCESS_FINE_LOCATION }) updateLocationIfAuto()
     }
 
-    /** Only on the user's explicit request («مکان من»): the nearest city to a FRESH fix (≤ 30 min old) becomes the chosen place. */
+    /** Only on the user's explicit request («مکان من»). review M7: a last-known fix is used only when it is a few minutes old;
+     *  otherwise a FRESH fix is requested from every enabled provider (getCurrentLocation on API 30+, requestSingleUpdate before),
+     *  the first answer wins, and after [LOC_TIMEOUT] a last-known fix ≤ 30 min old is the fallback. */
     private fun updateLocationIfAuto() {
         if (!locWanted) return
         locWanted = false
-        val ok = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-                 checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (!ok) return
-        val loc: Location? = try {
-            val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-            lm.getProviders(true).mapNotNull { p -> try { @Suppress("MissingPermission") lm.getLastKnownLocation(p) } catch (_: SecurityException) { null } }.maxByOrNull { it.time }
-        } catch (t: Throwable) { null }
-        if (loc == null || System.currentTimeMillis() - loc.time > 30 * 60_000L) { toast("موقعیت تازه‌ای در دسترس نیست؛ مکان را از فهرست انتخاب کنید"); return }
+        if (!hasLocation()) return
+        val lm = getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return
+        val last: Location? = try { lm.getProviders(true).mapNotNull { p -> try { @Suppress("MissingPermission") lm.getLastKnownLocation(p) } catch (_: SecurityException) { null } }.maxByOrNull { it.time } } catch (_: Throwable) { null }
+        val now = System.currentTimeMillis()
+        if (last != null && now - last.time <= 2 * 60_000L) { applyLocation(last); return }
+        val providers = try { lm.getProviders(true).filter { it != LocationManager.PASSIVE_PROVIDER } } catch (_: Throwable) { emptyList<String>() }
+        if (providers.isEmpty()) { locFallback(last, "مکان‌یابی گوشی خاموش است؛ آن را روشن کنید یا مکان را از فهرست انتخاب کنید"); return }
+        locSeq++; val seq = locSeq
+        app?.toast("در حال یافتن موقعیت شما…")
+        val cancels = ArrayList<() -> Unit>()
+        var done = false
+        val timeout = Runnable { if (!done && seq == locSeq) { done = true; cancels.forEach { try { it() } catch (_: Throwable) {} }; locFallback(last, "موقعیت تازه‌ای پیدا نشد؛ مکان را از فهرست انتخاب کنید") } }
+        val onFix: (Location?) -> Unit = { l -> runOnUiThread {
+            if (!done && seq == locSeq && l != null) { done = true; locHandler.removeCallbacks(timeout); cancels.forEach { try { it() } catch (_: Throwable) {} }; applyLocation(l) } } }
+        for (p in providers) try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                val cs = android.os.CancellationSignal(); cancels += { cs.cancel() }
+                @Suppress("MissingPermission") lm.getCurrentLocation(p, cs, mainExecutor) { l -> onFix(l) }
+            } else {
+                val ll = object : android.location.LocationListener {
+                    override fun onLocationChanged(l: Location) { onFix(l) }
+                    @Deprecated("Deprecated in Java") override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+                    override fun onProviderEnabled(provider: String) {}
+                    override fun onProviderDisabled(provider: String) {}
+                }
+                cancels += { lm.removeUpdates(ll) }
+                @Suppress("DEPRECATION", "MissingPermission") lm.requestSingleUpdate(p, ll, android.os.Looper.getMainLooper())
+            }
+        } catch (t: Throwable) { Log.w(NjApp.TAG, "location $p", t) }
+        locHandler.postDelayed(timeout, LOC_TIMEOUT)
+    }
+    private val LOC_TIMEOUT = 20_000L
+    /** own handler: onResume clears [ticker], and the permission dialog that precedes a fix pauses/resumes the activity */
+    private val locHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var locSeq = 0
+    private fun locFallback(last: Location?, msg: String) {
+        if (last != null && System.currentTimeMillis() - last.time <= 30 * 60_000L) applyLocation(last) else toast(msg)
+    }
+
+    /** The nearest city to [loc] becomes the chosen place. */
+    private fun applyLocation(loc: Location) {
         val lat = loc.latitude; val lon = loc.longitude
         Thread {
             val near = try { ir.nojum.calendar.places.PlaceDb.displayPlaceFor(lat, lon)?.place } catch (t: Throwable) { Log.w(NjApp.TAG, "nearest", t); null }

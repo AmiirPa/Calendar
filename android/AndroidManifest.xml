@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
+    <!-- review L16 (only if published on Google Play): USE_EXACT_ALARM (calendar/alarm core use), FOREGROUND_SERVICE_SPECIAL_USE and
+         REQUEST_IGNORE_BATTERY_OPTIMIZATIONS each need a Play Console declaration / qualifying use; a Play build should drop
+         REQUEST_IGNORE_BATTERY_OPTIMIZATIONS (MainActivity.openBatterySettings then opens the settings list). Bazaar/Myket don't enforce this. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
@@ -25,6 +28,7 @@
         android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@style/Theme.Nojum" android:supportsRtl="true" android:hardwareAccelerated="true"
         android:largeHeap="true" android:allowBackup="true" android:usesCleartextTraffic="false"
+        android:dataExtractionRules="@xml/data_extraction_rules" android:fullBackupContent="@xml/full_backup_content"
         android:resizeableActivity="true">
         <activity android:name=".app.MainActivity" android:exported="true" android:launchMode="singleTask" android:enableOnBackInvokedCallback="true"
             android:screenOrientation="unspecified" android:windowSoftInputMode="adjustResize"
@@ -553,8 +557,9 @@
             </intent-filter>
         </receiver>
         <receiver android:name=".app.AlertReceiver" android:exported="false" android:directBootAware="true"/>
-        <!-- v9: restart / clock receiver. Exported because OEM boot broadcasts (QUICKBOOT) are not always sent from the system uid;
-             it only re-posts our own notification and alarms (idempotent), so external triggering is harmless. -->
+        <!-- v9: restart / clock receiver. Exported because OEM boot broadcasts (QUICKBOOT) are not always sent from the system uid.
+             review L15: the code accepts the protected system actions (only the system can send them) and a QUICKBOOT action once
+             per boot within 10 min of it; any other action, or a repeated QUICKBOOT from another app, is ignored. -->
         <receiver android:name=".app.RestartReceiver" android:exported="true" android:directBootAware="true">
             <intent-filter>
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED"/>
@@ -651,7 +656,7 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_clock_info"/>
         </receiver>
-        <activity android:name=".app.AdhanActivity" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true"
+        <activity android:name=".app.AdhanActivity" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" android:enableOnBackInvokedCallback="true"
             android:theme="@style/Theme.Nojum.Scene" android:launchMode="singleInstance" android:excludeFromRecents="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode"/>
         <activity android:name=".app.WidgetConfigActivity" android:exported="true" android:theme="@style/Theme.Nojum">

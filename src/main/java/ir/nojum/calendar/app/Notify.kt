@@ -166,11 +166,12 @@ object Notifier {
     fun notifAllowed(ctx: Context) = Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
     fun showToday(ctx: Context) = showToday(ctx, false)
-    fun showToday(ctx: Context, force: Boolean) {
+    fun showToday(ctx: Context, force: Boolean) = synchronized(renderLock) { showTodayLocked(ctx, force) }
+    private fun showTodayLocked(ctx: Context, force: Boolean) {
         val s = prefs(ctx); val kv = s.kv
         val nm = ctx.getSystemService(NotificationManager::class.java)
         V6Android.bindNight(ctx)
-        if (!s.ongoingNotification) { if (DateService.running) try { ctx.stopService(Intent(ctx, DateService::class.java)) } catch (_: Throwable) {}; nm.cancel(ID_TODAY); return }
+        if (!s.ongoingNotification) { if (DateService.running) try { DateService.keepOnStop = false; ctx.stopService(Intent(ctx, DateService::class.java)) } catch (_: Throwable) {}; nm.cancel(ID_TODAY); return }
         if (!notifAllowed(ctx)) return
         // v12.0.11: one engine (Notif13) for the date notification; the older paths below run only if it throws
         // v13.1.2 (owner, top priority): the date notification is drawn with SYSTEM text (TextAppearance.Material.Notification.*, no
@@ -278,7 +279,7 @@ object Notifier {
             b.setStyle(Notification.DecoratedCustomViewStyle()).setCustomContentView(small).setCustomBigContentView(big)
             val sig = listOf(dayKey, titleS, subS, det.joinToString("\n"), pts.joinToString { it.first + it.second }, nextI, tgt?.second ?: 0L, kv.bool("sec.notif", false),
                 NText.font(kv), NText.k(kv), kv.int("n12.align", 0), t.isHolidayToday, StatusItems.mainSig(kv, t)).joinToString("|")
-            notifyStable(ctx, ID_TODAY, b.build(), sig); StatusItems.post(ctx, s, t, now)
+            postToday(ctx, kv, b.build(), sig); StatusItems.post(ctx, s, t, now)
             return
         } catch (t3: Throwable) { android.util.Log.w(NjApp.TAG, "standard notif", t3) }
         // ---- v8: one merged rich card (default). Items, order, layout and style are user-chosen; ≤64 dp collapsed, ≤256 dp expanded.
@@ -324,7 +325,7 @@ object Notifier {
             // system-ticked countdown to the next adhan in the header: no wakeups needed (Chronometer)
             if (nextP != null && kv.bool("n8.chrono", false) && Build.VERSION.SDK_INT >= 24) { b.setShowWhen(true).setWhen(nextP.ms).setUsesChronometer(true).setChronometerCountDown(true) }
             val sig = listOf(dayKey, title8, sub8, line1, lines.toSortedMap().toString(), data.occasions.toString(), nextP?.ms ?: 0L, NotifV8.layout, kv.int("notif.size", 1), wDp, StatusItems.mainSig(kv, t)).joinToString("|")
-            notifyStable(ctx, ID_TODAY, b.build(), sig); StatusItems.post(ctx, s, t, now)
+            postToday(ctx, kv, b.build(), sig); StatusItems.post(ctx, s, t, now)
             return
         } catch (t2: Throwable) { android.util.Log.w(NjApp.TAG, "v8 notif", t2) }
         when (mode) {
@@ -380,8 +381,32 @@ object Notifier {
                 b.setStyle(Notification.DecoratedCustomViewStyle()).setCustomContentView(rv).setCustomBigContentView(rb)
             } catch (t2: Throwable) { android.util.Log.w(NjApp.TAG, "custom notif", t2) }
         }
-        notifyStable(ctx, ID_TODAY, b.build(), listOf(dayKey, title, line2, detail.joinToString("\n"), prayers.toString(), mode, StatusItems.mainSig(kv, t)).joinToString("|"))
+        postToday(ctx, kv, b.build(), listOf(dayKey, title, line2, detail.joinToString("\n"), prayers.toString(), mode, StatusItems.mainSig(kv, t)).joinToString("|"))
         StatusItems.post(ctx, s, t, now)
+    }
+
+    /** review H3: «اعلان ثابت» (nt.fgs) is honoured in EVERY rendering mode, not only the picture card (Notif13A, which does the
+     *  same itself): on → [DateService] owns the date notification (started at once), off → the service stops and the notification
+     *  stays as a plain ongoing one (detached, re-posted). A change of the switch always re-posts. */
+    fun syncDateService(ctx: Context, kv: KV, n: Notification): Boolean {
+        val want = kv.bool("nt.fgs", false)
+        if (want) {
+            DateService.latest = n
+            if (!DateService.running) {
+                try { val i = Intent(ctx, DateService::class.java)
+                    if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
+                } catch (t: Throwable) { android.util.Log.w(NjApp.TAG, "date fgs not allowed now → plain ongoing", t) }
+                return true
+            }
+        } else if (DateService.running) {
+            try { DateService.keepOnStop = true; ctx.stopService(Intent(ctx, DateService::class.java)) } catch (_: Throwable) {}
+            return true
+        }
+        return false
+    }
+    private fun postToday(ctx: Context, kv: KV, n: Notification, sig: String, force: Boolean = false): Boolean {
+        val changed = try { syncDateService(ctx, kv, n) } catch (t: Throwable) { android.util.Log.w(NjApp.TAG, "date fgs", t); false }
+        return notifyStable(ctx, ID_TODAY, n, sig + "|fgs=" + kv.bool("nt.fgs", false), force || changed)
     }
     private fun minFa(m: Int) = if (m < 0) "—" else Fa.time((m / 60) % 24, m % 60)
 
@@ -423,10 +448,29 @@ object Notifier {
     }
 
     fun refreshAll(ctx: Context) = refreshAll(ctx, "")
+    /** Runs [block] under the background render lock (widgets drawn outside refreshAll). */
+    fun <T> rendering(block: () -> T): T = synchronized(renderLock) { block() }
     /** Reasons after which the date notification is re-posted even when its content looks unchanged (a placeholder from direct boot,
      *  a killed process, or a settings change must never be kept because of the «same content» shortcut). */
     val FORCE_WHY = setOf("settings", "boot_completed", "locked_boot_completed", "quickboot_poweron", "my_package_replaced", "process", "user_unlocked")
-    fun refreshAll(ctx: Context, why: String, widgets: Boolean = true) {
+    /** review M10: every background render (date notification, widgets, alerts) runs under ONE lock — two refreshes never overlap,
+     *  redo the same bitmaps, or interleave their temporary global settings (theme, digits, prayer configuration). */
+    private val renderLock = Any()
+    private val refreshExec = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "nojum-refresh").apply { priority = Thread.NORM_PRIORITY - 1; isDaemon = true } }
+    private val refreshPending = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    /** review M10: UI-side refresh requests go through one worker thread; a request equal to one still waiting in the queue is merged
+     *  into it (a burst of setting changes renders once, not once per tap on its own raw thread). */
+    fun refreshAsync(ctx: Context, why: String = "", before: (() -> Unit)? = null) {
+        val c = ctx.applicationContext ?: ctx
+        val key = why + (if (before != null) "+pre" else "")
+        if (!refreshPending.add(key)) return
+        try { refreshExec.execute {
+            refreshPending.remove(key)
+            try { NjApp.warmUpBlocking(c); before?.invoke(); refreshAll(c, why) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "refresh", t) }
+        } } catch (t: Throwable) { refreshPending.remove(key); android.util.Log.w(NjApp.TAG, "refresh queue", t) }
+    }
+    fun refreshAll(ctx: Context, why: String, widgets: Boolean = true) = synchronized(renderLock) { refreshAllLocked(ctx, why, widgets) }
+    private fun refreshAllLocked(ctx: Context, why: String, widgets: Boolean) {
         try { if (why.isNotEmpty()) DayChange.mark(ctx, why) } catch (_: Throwable) {}
         // v12.0.11: the notification first (it is what the user sees), alarms after
         try { showToday(ctx, why in FORCE_WHY) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "notification", t) }
@@ -446,18 +490,18 @@ object Notifier {
      *  job re-check stay with the day-change / boot / settings refreshes. */
     /** v12.2 battery (review M4): a planetary-hour boundary only changes the notification's hour line and the two widgets that
      *  show the hour (AstroWidget, W9Saad); everything else stays as drawn. */
-    fun refreshHourOnly(ctx: Context) {
+    fun refreshHourOnly(ctx: Context) { synchronized(renderLock) {
         try { showToday(ctx, false) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "notification", t) }
         try { ArtWidget.updateClasses(ctx, listOf(AstroWidget::class.java, W9Saad::class.java)) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "widgets", t) }
         try { Alerts.scheduleAll(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "alerts", t) }
-    }
-    fun refreshAfterAlert(ctx: Context) {
+    } }
+    fun refreshAfterAlert(ctx: Context) { synchronized(renderLock) {
         try { showToday(ctx, false) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "notification", t) }
         try { DateWidget.updateAll(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "widget", t) }
         try { ArtWidget.updateAll(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "widgets", t) }
         try { Alerts.scheduleAll(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "alerts", t) }
         try { Notif6.showAll(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "notif6", t) }
-    }
+    } }
 
     /** Runs [work] for a receiver on a worker thread (goAsync) after the real data is loaded. */
     fun async(r: BroadcastReceiver, ctx: Context, work: () -> Unit) {
@@ -473,10 +517,7 @@ class DailyReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) { Notifier.async(this, ctx) { Notifier.refreshAll(ctx, if (intent.action == DayChange.ACTION_MIDNIGHT) "midnight" else "refresh") } }
 }
 
-/** BOOT_COMPLETED / package replaced / exact-alarm permission granted → reschedule. */
-class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(ctx: Context, intent: Intent) { Notifier.async(this, ctx) { Notifier.channels(ctx); Notifier.refreshAll(ctx) } }
-}
+// review L18: the old BootReceiver (never in the manifest) was removed — RestartReceiver (DayChange.kt) handles boot.
 
 /** Home-screen date widget; artwork drawn by the same toolkit as the app (WidgetArt). */
 class DateWidget : AppWidgetProvider() {
@@ -486,12 +527,15 @@ class DateWidget : AppWidgetProvider() {
         fun updateAll(ctx: Context) {
             val mgr = AppWidgetManager.getInstance(ctx); for (id in mgr.getAppWidgetIds(ComponentName(ctx, DateWidget::class.java))) update(ctx, mgr, id)
         }
-        fun update(ctx: Context, mgr: AppWidgetManager, id: Int) {
+        fun update(ctx: Context, mgr: AppWidgetManager, id: Int) = Notifier.rendering { updateLocked(ctx, mgr, id) }
+        private fun updateLocked(ctx: Context, mgr: AppWidgetManager, id: Int) {
             val s = Notifier.prefs(ctx)
             val o = mgr.getAppWidgetOptions(id)
             val (wDp, hDp) = WSize.of(ctx, o, 300, 140)
-            val d = ctx.resources.displayMetrics.density
-            val bmp = Bitmap.createBitmap((wDp * d).toInt(), (hDp * d).toInt(), Bitmap.Config.ARGB_8888)
+            // review M9: same 1.5 MP pixel budget as ArtWidget.draw — a large date widget at xxxhdpi was ~26 MB and could exceed the
+            // RemoteViews bitmap-memory limit (blank/stale widget)
+            val d0 = ctx.resources.displayMetrics.density; val d = minOf(d0, kotlin.math.sqrt(1_500_000f / (wDp.toFloat() * hDp.toFloat()).coerceAtLeast(1f)))
+            val bmp = Bitmap.createBitmap((wDp * d).toInt().coerceAtLeast(1), (hDp * d).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp); c.scale(d, d)
             val g = AndroidG2(ctx, c, d, wDp.toFloat(), hDp.toFloat())
             val ws = Settings(WidgetKV(s.kv, id))

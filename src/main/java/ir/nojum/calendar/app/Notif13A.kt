@@ -121,18 +121,11 @@ object Notif13A {
         val cfgNow = Notif13.sig(kv); val cfgChanged = sp.getString("n14.cfg", null) != cfgNow
         // v12.2 battery: when the posted notification still shows the same content, skip the bitmap render and the re-post entirely
         val active = try { ctx.getSystemService(android.app.NotificationManager::class.java).activeNotifications.any { it.id == Notifier.ID_TODAY } } catch (_: Throwable) { false }
-        val skip = if (!force && !cfgChanged && active && (!Notif13.cfg(kv).fgs || DateService.running)) sp.getString("nsig.${Notifier.ID_TODAY}", null) else null
+        val skip = if (!force && !cfgChanged && active && Notif13.cfg(kv).fgs == DateService.running) sp.getString("nsig.${Notifier.ID_TODAY}", null) else null
         val (n, sig) = NFont.scope(ctx) { build(ctx, s, now, skip) } ?: return false   // #103: app font + notification digits
         if (n === SAME) return true
-        if (Notif13.cfg(kv).fgs) {
-            DateService.latest = n
-            if (!DateService.running) {
-                try { val i = Intent(ctx, DateService::class.java)
-                    if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
-                } catch (t: Throwable) { android.util.Log.w(NjApp.TAG, "date fgs not allowed now → plain ongoing", t) }
-            }
-        } else if (DateService.running) try { ctx.stopService(Intent(ctx, DateService::class.java)) } catch (_: Throwable) {}
-        Notifier.notifyStable(ctx, Notifier.ID_TODAY, n, sig, force || cfgChanged)
+        val svcChanged = try { Notifier.syncDateService(ctx, kv, n) } catch (_: Throwable) { false }   // review H3: one start/stop rule for every mode
+        Notifier.notifyStable(ctx, Notifier.ID_TODAY, n, sig, force || cfgChanged || svcChanged)
         sp.edit().putString("n14.cfg", cfgNow).apply()
         return true
     }
@@ -151,10 +144,19 @@ object MeasureG2 {
  * turned on; no work runs in it, no wake locks, no timers). START_STICKY so OEM task killers that stop the process restart it.
  */
 class DateService : Service() {
-    companion object { @Volatile var running = false; @Volatile var latest: Notification? = null }
+    companion object { @Volatile var running = false; @Volatile var latest: Notification? = null
+        /** review H3: set before stopService when only «اعلان ثابت» was turned off — the date notification stays (detached) instead
+         *  of disappearing with the service; false when the date notification itself was turned off. */
+        @Volatile var keepOnStop = false }
     override fun onBind(i: Intent?): IBinder? = null
     override fun onCreate() { super.onCreate(); running = true }
-    override fun onDestroy() { running = false; super.onDestroy() }
+    override fun onDestroy() {
+        running = false
+        try { if (keepOnStop && Build.VERSION.SDK_INT >= 24) stopForeground(Service.STOP_FOREGROUND_DETACH)
+              else if (Build.VERSION.SDK_INT >= 24) stopForeground(Service.STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true) } catch (_: Throwable) {}
+        keepOnStop = false
+        super.onDestroy()
+    }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val n = latest ?: quick()
         try {
