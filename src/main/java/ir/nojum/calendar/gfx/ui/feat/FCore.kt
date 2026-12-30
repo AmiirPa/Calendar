@@ -101,7 +101,7 @@ class PageRoot(val app: NojumApp, val builder: () -> List<Node>) : Node() {
 
 /** Base for page objects: keeps the root so state changes can refresh the page. */
 abstract class FPage {
-    var root: PageRoot? = null
+    var root: PageRoot? by Weak()   // review M6: the page root (and through it NojumApp → Activity) is not pinned by the page object
     fun page(app: NojumApp): MutableList<Node> { val r = PageRoot(app) { content(app) }; root = r; onOpen(app); return mutableListOf(r) }
     open fun onOpen(app: NojumApp) {}
     abstract fun content(app: NojumApp): List<Node>

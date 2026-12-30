@@ -65,7 +65,7 @@ object TasbihPage : FPage() {
         Z("تسبیحات حضرت زهرا (س)", 100, "۳۴ الله اکبر · ۳۳ الحمدلله · ۳۳ سبحان‌الله"), Z("سُبْحَانَ اللَّه", 33, "منزه است خدا"), Z("الْحَمْدُ لِلَّه", 33, "ستایش از آن خداست"),
         Z("اللَّهُ أَكْبَر", 34, "خدا بزرگ‌تر است"), Z("اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَآلِ مُحَمَّد", 100, "صلوات"), Z("أَسْتَغْفِرُ اللَّهَ رَبِّي وَأَتُوبُ إِلَيْه", 70, "استغفار"),
         Z("لَا إِلَٰهَ إِلَّا اللَّه", 100, "ذکر تهلیل"), Z("سُبْحَانَ اللَّهِ وَبِحَمْدِه", 100), Z("لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّه", 100), Z("یا الله", 0, "شمارش آزاد"))
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
     private val kv get() = app?.s?.kv
     private var sel: Int get() = kv?.int("tasbih.sel", 0) ?: 0; set(v) { kv?.put("tasbih.sel", v) }
     private var count: Int get() = kv?.int("tasbih.count", 0) ?: 0; set(v) { kv?.put("tasbih.count", v) }

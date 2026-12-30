@@ -42,7 +42,7 @@ object Wheel {
 
 // ---------------------------------------------------------------------------------------------- قمر در عقرب (v6)
 object Qamar6Page : FPage() {
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
     var mode = 0  // 0 tropical sign, 1 sidereal (Lahiri) sign, 2 IAU constellation
     val MODES = listOf("برجی · استوایی (حرکتی)", "برجی · نجومی (ثابت، لاهیری)", "صورت فلکی عقرب (IAU)")
     private val list = Async<List<Triple<TimeInterval?, TimeInterval?, TimeInterval?>>>()
@@ -122,7 +122,7 @@ object Qamar6Page : FPage() {
 
 // ---------------------------------------------------------------------------------------------- ۲۴ ساعت کواکب برای هر زمان
 object HourWheelPage : FPage() {
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
     var jdn = 0; var hh = -1; var mm = 0
     override fun onOpen(app: NojumApp) { this.app = app; if (jdn == 0) jdn = FT.todayJdn() }
     private fun ms(): Long { val z = FT.zone(); val t = if (hh < 0) FT.zdt(Feat.now, z).let { it.hour to it.minute } else hh to mm
@@ -279,7 +279,7 @@ object Natal6Page : FPage() {
     var tab = 0; var hs = 0; var zod = 0
     val TABS = listOf("زایچه", "طالع همین لحظه", "دو زایچه کنار هم", "زایچه‌ی ترکیبی")
     val ZOD = listOf("استوایی", "نجومی لاهیری", "فاگان–بردلی")
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
     override fun onOpen(app: NojumApp) { this.app = app; if (a.jdn == 0) { a.jdn = FT.todayJdn() - 365 * 30; b.jdn = FT.todayJdn() - 365 * 28 } }
     private fun ay() = when (zod) { 1 -> Ayanamsa.LAHIRI; 2 -> Ayanamsa.FAGAN_BRADLEY; else -> Ayanamsa.NONE }
     fun msOf(p: P): Long { val pl = p.place ?: PlaceStore.current; val z = try { ZoneId.of(pl.tz) } catch (_: Exception) { FT.TEHRAN }; return FT.localDate(p.jdn).atTime(p.h, p.m).atZone(z).toInstant().toEpochMilli() }

@@ -73,7 +73,7 @@ class ArabicFrame(val child: Node, val pad: Float = 20f) : Node() {
 }
 
 object QuranPage : FPage() {
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
     private var sura = 0            // 0 = index
     private var page = 0
     private var tab = 0             // 0 suras, 1 juz, 2 search, 3 settings

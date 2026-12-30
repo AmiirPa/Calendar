@@ -11,7 +11,7 @@ object PlacesPage : FPage() {
     private var results: List<Place> = emptyList(); private var resKey = ""
     private var gn: List<ir.nojum.calendar.places.Places12.P> = emptyList(); private var gnKey = ""
     private val near = Async<List<NearPlace>>()
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
 
     /** Feed a GPS fix (shell / location layer): selects the nearest known place. Call from any thread. */
     @JvmStatic fun gpsFix(lat: Double, lon: Double) {

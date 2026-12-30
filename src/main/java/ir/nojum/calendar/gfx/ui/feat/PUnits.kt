@@ -13,7 +13,7 @@ object UnitsPage : FPage() {
     private val s = HashMap<String, Int>()             // chip selections per screen
     private val market = Async<Fetched<IranMarket.Snapshot>>()
     private val rates = Async<Fetched<CurrencyService.Rates>>()
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
     private val GROUP_COL = mapOf("units" to 0xFF6FB6FF.toInt(), "money" to 0xFFFFC24A.toInt(), "numbers" to 0xFFB18CFF.toInt(), "daily" to 0xFF5CF29A.toInt(), "life" to 0xFFFF8A9C.toInt())
 
     fun fv(k: String, def: String = "") = v[k] ?: def

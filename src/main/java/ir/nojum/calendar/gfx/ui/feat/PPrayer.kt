@@ -6,7 +6,7 @@ import ir.nojum.calendar.gfx.ui.*
 /** prayer: prayer times for the chosen place with method selection, month table, qibla link. */
 object PrayerPage : FPage() {
     var dayOff = 0
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
     private val SHORT = mapOf(PrayerMethod.TEHRAN to "ژئوفیزیک تهران", PrayerMethod.JAFARI to "لوا، قم", PrayerMethod.MWL to "رابطة العالم", PrayerMethod.ISNA to "ISNA",
         PrayerMethod.EGYPT to "مصر", PrayerMethod.MAKKAH to "ام‌القری", PrayerMethod.KARACHI to "کراچی")
 

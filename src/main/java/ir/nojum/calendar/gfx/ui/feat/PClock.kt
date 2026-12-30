@@ -96,7 +96,7 @@ object ClockArt {
 }
 
 object WorldClockPage : FPage() {
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
     private var tab = 0; private var a = 0; private var b = 22; private var pick = -1; private var q = ""
     private val kv get() = app?.s?.kv
     private var list: List<Int>
@@ -192,7 +192,7 @@ object Geo {
 
 /** Clock studio: analog/digital faces, full-screen-like preview, AOD-friendly dark mode. */
 object ClockStudioPage : FPage() {
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
     private val kv get() = app?.s?.kv
     private var analog: Boolean get() = kv?.bool("clock.analog", true) ?: true; set(v) { kv?.put("clock.analog", v) }
     private var aStyle: Int get() = kv?.int("clock.aStyle", 0) ?: 0; set(v) { kv?.put("clock.aStyle", v) }

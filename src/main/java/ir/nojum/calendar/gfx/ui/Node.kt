@@ -32,7 +32,23 @@ object Ui {
     @JvmStatic var holdScroll = false
     /** review 2-M1: true while a finger is down (set by the touch router); a card under the finger never serves its cached layer. */
     @JvmStatic var pointerDown = false
-    var host: UiHost? = null
+    /** review M6: held weakly — a recreated or destroyed MainActivity is no longer kept alive (with its view and bitmap graph) by this
+     *  static. The live host is strongly referenced by the framework and by its NojumApp, so the reference never vanishes early. */
+    private var hostRef: java.lang.ref.WeakReference<UiHost>? = null
+    var host: UiHost? get() = hostRef?.get(); set(v) { hostRef = if (v == null) null else java.lang.ref.WeakReference(v) }
+    /** The main app surface (weak, M6): set by [NojumApp] when it is created; read by [UiState], [canGoBack] and accessibility. */
+    private var appRef: java.lang.ref.WeakReference<NojumApp>? = null
+    @JvmStatic var app: NojumApp? get() = appRef?.get(); set(v) { appRef = if (v == null) null else java.lang.ref.WeakReference(v) }
+    /** review H3: horizontal safe-area insets in dp (system bars + display cutout, e.g. the side navigation bar in landscape and a
+     *  side punch-hole). Set by the host / [HostBridge] before it calls [UiSurface.layout]; the app lays content out between them. */
+    @JvmStatic @Volatile var insetL = 0f
+    @JvmStatic @Volatile var insetR = 0f
+    /** review M1: true while a back gesture has something to do inside the app (a dialog / sheet, a page, or a tab other than the
+     *  first). The host registers its predictive-back callback only while this is true, so at the root the system plays its own
+     *  back-to-home animation. */
+    @JvmStatic fun canGoBack(): Boolean = app?.canGoBack() ?: false
+    /** Called (UI thread) whenever [canGoBack] changes; the host toggles its OnBackInvokedCallback from it. */
+    @JvmStatic var onBackStateChanged: ((Boolean) -> Unit)? = null
     /** Counts redraw requests; a node whose draw adds none is static and may be served from a cached layer. */
     @JvmStatic var reqCount = 0L
     /** Bumped on every touch release and content rebuild: cached card layers are re-rendered. */
@@ -82,6 +98,14 @@ object Ui {
     /** Wakes the render loop from a worker thread (set by the Android host view). */
     @JvmStatic var poke: (() -> Unit)? = null
     fun haptic() { host?.haptic() }
+}
+
+/** review M6: a weakly held property (`private var app: NojumApp? by Weak()`) for long-lived objects that must not pin a page,
+ *  the app or its Activity after the activity is recreated. */
+class Weak<T : Any>(init: T? = null) {
+    private var r: java.lang.ref.WeakReference<T>? = init?.let { java.lang.ref.WeakReference(it) }
+    operator fun getValue(thisRef: Any?, p: kotlin.reflect.KProperty<*>): T? = r?.get()
+    operator fun setValue(thisRef: Any?, p: kotlin.reflect.KProperty<*>, v: T?) { r = if (v == null) null else java.lang.ref.WeakReference(v) }
 }
 
 /** Services the platform provides to the pure UI (Android Activity or JVM harness). */

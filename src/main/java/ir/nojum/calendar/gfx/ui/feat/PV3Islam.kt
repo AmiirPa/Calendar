@@ -128,7 +128,7 @@ object TasbihPro : FPage() {
         Z("hawqala", "لَا حَوْلَ وَ لَا قُوَّةَ إِلَّا بِاللَّهِ", 100), Z("yunusiyeh", "لَا إِلَٰهَ إِلَّا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ", 40, "ذکر یونسیه"),
         Z("baqiyat", "سُبْحَانَ اللَّهِ وَ الْحَمْدُ لِلَّهِ وَ لَا إِلَٰهَ إِلَّا اللَّهُ وَ اللَّهُ أَكْبَرُ", 100, "باقیات صالحات"),
         Z("ya-ali", "یا علی", 110), Z("ya-hussain", "یا حسین", 0, "شمارش آزاد"), Z("free", "شمارش آزاد", 0, "هر ذکری که دوست دارید"))
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
     private val kv get() = app?.s?.kv
     private fun all(): List<Z> = base + (kv?.str("tasbih.custom", "") ?: "").split('\n').filter { it.contains('|') }.mapIndexed { i, l -> val p = l.split('|'); Z("c$i", p[0], p.getOrNull(1)?.toIntOrNull() ?: 0, "ذکر شما") }
     private var sel: Int get() = kv?.int("tasbih2.sel", 0) ?: 0; set(v) { kv?.put("tasbih2.sel", v) }

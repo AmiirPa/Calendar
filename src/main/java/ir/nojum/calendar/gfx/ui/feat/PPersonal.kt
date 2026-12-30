@@ -4,7 +4,7 @@ import ir.nojum.calendar.cal.Jalali
 import ir.nojum.calendar.gfx.ui.*
 
 object CountdownPage : FPage() {
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
     private val COLS = intArrayOf(0xFF7C9CFF.toInt(), 0xFFFF5C6E.toInt(), 0xFF5CF29A.toInt(), 0xFFFFB84A.toInt(), 0xFFBA68C8.toInt(), 0xFF4FC3F7.toInt())
     private val KIND = listOf("روزشمار", "تولد و سالگرد", "دوره (مثل سربازی)")
     // editor state
@@ -73,7 +73,7 @@ object CountdownPage : FPage() {
 }
 
 object NotesPage : FPage() {
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
     private var editId = 0L; private var eTitle = ""; private var eBody = ""; private var eCol = 0; private var q = ""
     private val COLS = intArrayOf(0xFF7C9CFF.toInt(), 0xFFFFD54F.toInt(), 0xFF5CF29A.toInt(), 0xFFFF8A65.toInt(), 0xFFBA68C8.toInt(), 0xFFE0E0E0.toInt())
     override fun onOpen(app: NojumApp) { this.app = app }
