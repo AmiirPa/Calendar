@@ -69,10 +69,12 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
     fun setHijriAdjust(days: Int, starts: String) {
         val d = days.coerceIn(-2, 2); val key = "$d|$starts"
         if (key == hijriAdjKey) return; hijriAdjKey = key
-        Hijri.userAdjustDays = -d; Hijri.clearOverrides()   // [days] shifts the DATE (+1 = one day later); Hijri's value shifts the month START
+        Hijri.userAdjustDays = -d   // [days] shifts the DATE (+1 = one day later); Hijri's value shifts the month START
+        val ov = HashMap<Int, Int>()
         for (e in starts.split(',')) { val p = e.split('='); val ym = p.getOrNull(0)?.split('-'); val j = p.getOrNull(1)?.trim()?.toIntOrNull()
-            if (ym != null && ym.size == 2 && j != null) try { Hijri.setMonthStart(ym[0].trim().toInt(), ym[1].trim().toInt(), j) } catch (_: Throwable) {} }
-        Hijri.clearCaches(); synchronized(todayCache) { todayCache.clear() }; synchronized(monthCache) { monthCache.clear() }
+            if (ym != null && ym.size == 2 && j != null) try { ov[Hijri.monthIndex(ym[0].trim().toInt(), ym[1].trim().toInt())] = j } catch (_: Throwable) {} }
+        // M4: predictions are computed without the ± correction, so they are only recomputed when the announced starts change
+        Hijri.setOverrides(ov); synchronized(todayCache) { todayCache.clear() }; synchronized(monthCache) { monthCache.clear() }
     }
     @Volatile private var hijriAdjKey = "0|"
     /** v6: full prayer preferences (Asr school, Isha/Fajr angles, high latitude) on top of [configure]. */
