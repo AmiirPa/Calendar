@@ -22,7 +22,9 @@ object Pages12b {
         Index9.reg(Index9.F("shrines", "حرم‌ها و زیارتگاه‌ها", "جهت و فاصله‌ی حرم‌ها و امامزاده‌ها (بیش از ۲ هزار)، با انحراف مغناطیسی", "compass") { ShrinePage.page(it) })
         // merges the v3 «فاصله تا دریا» page (same id) with the Natural Earth layers: coast, 8 seas, lakes, rivers, land borders
         Index9.reg(Index9.F("sea", "فاصله تا دریا، رود و مرز", "نزدیک‌ترین ساحل، دریا، دریاچه، رود و مرز", "globe") { GeoNearPage.page(it) })
-        Index9.reg(Index9.F("histmap", "نقشه‌ی تاریخی", "مرز حکومت‌ها از ۳۴۰۰ پ.م تا ۲۰۲۴ م", "globe") { HistMapPage.page(it) })
+        // H2: v12/cliopatria.njhm is not shipped (never committed, no generator) → no «نقشه‌ی تاریخی» entry at all (Merged/menus skip
+        // unregistered ids); if the file is added back, the page registers again
+        if (Data12.histShipped) Index9.reg(Index9.F("histmap", "نقشه‌ی تاریخی", "مرز حکومت‌ها از ۳۴۰۰ پ.م تا ۲۰۲۴ م", "globe") { HistMapPage.page(it) })
         Index9.reg(Index9.F("mafatih", "مفاتیح الجنان", "باب اول: تعقیبات، ادعیه‌ی ایام هفته و دعاهای مشهور", "book") { MafatihPage.page(it) })
         Index9.reg(Index9.F("occwiki", "دانشنامه‌ی مناسبت‌ها", "خلاصه‌ی ویکی‌پدیای فارسی برای ۲۰۵ مناسبت و شخصیت", "book") { OccWikiPage.page(it) })
         Index9.reg(Index9.F("occdesc", "توضیحات مناسبت", "متن ویکی‌پدیا / ویکی‌شیعه با ذکر منبع", "book") { OccDescPage.page(it) })

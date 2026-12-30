@@ -30,6 +30,8 @@ object Data12 {
      *  repository. [hist] is then null; UI must check [hasHist] and hide the historical-map entry (or show [HIST_MISSING_FA]). */
     val hist: HistMap? by lazy { try { readHistMap(bytes("cliopatria.njhm")) } catch (_: Throwable) { null } }
     val hasHist: Boolean get() = hist != null
+    /** Cheap check (opens the asset, decodes nothing) for menus/registration: is the historical-map file in this build at all? */
+    val histShipped: Boolean by lazy { try { Res.open("v12/cliopatria.njhm").close(); true } catch (_: Throwable) { false } }
     const val HIST_MISSING_FA = "داده‌ی نقشه‌ی تاریخی در این نسخه همراه برنامه نیست"
     val tz: TzDb? by lazy { try { TzDb(bytes("tzdb.bin")) } catch (_: Throwable) { null } }
     val wmm: Wmm? by lazy { try { Wmm(bytes("wmm2025.bin")) } catch (_: Throwable) { null } }
