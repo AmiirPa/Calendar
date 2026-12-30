@@ -385,7 +385,7 @@ object Home13 {
     fun refreshWeather(app: NojumApp) {
         val f = HomeHooks.weatherRefresh ?: run { openOr(app, "weather", "آب‌وهوا"); return }
         if (wxBusy) return; wxBusy = true; Ui.frame()
-        Thread({ val ok = try { f(app.s) } catch (_: Throwable) { false }; wxBusy = false; Ui.cacheGen++; Ui.frame(); Ui.poke?.invoke()
+        Thread({ val ok = try { f(app.s) } catch (_: Throwable) { false }; wxBusy = false; Ui.dataChanged()
             if (!ok) app.toast("دریافت آب‌وهوا ممکن نشد") }, "nj-wx").apply { isDaemon = true }.start()
     }
     private fun weatherTile(app: NojumApp): Node = cachedTile("hwx", 164f, null, null, key = { if (wxBusy) null else app.s.kv.str("n8.wx", "") + app.s.kv.str("n8.wxat", "") }) { g, w, h ->   // v13.1 perf: live only while refreshing

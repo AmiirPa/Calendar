@@ -261,7 +261,7 @@ object Theme {
         if (s.kv.str(Home13.KEY_LAYOUT, "").isEmpty()) s.kv.put(Home13.KEY_LAYOUT, if (s.kv.int("mig.v", 0) > 0) "classic" else "synthesis")
         migrate1203(s.kv); Notif13.migrate1317(s.kv)
         if (!s.kv.bool("mig.v9", false)) { s.kv.put("mig.v9", true); if (s.kv.int("ui.style", 0) == 0) { s.accent = 0; s.accent2 = 0; s.nebulaCsv = ""; s.bgColor = 0 } }
-        clean = s.kv.int("ui.style", 0) == 0
+        clean = true   // 13.2.1: one design (Material 3 Expressive); the ornamental classic style is gone (its decoration flickered)
         ornate = s.kv.bool("astral.ornate", true)
         oldClassic = s.kv.int("astral.palette", 0) == 1
         val md = s.kv.int("ui.mode", 0)
@@ -273,7 +273,7 @@ object Theme {
         Fa.persian = s.persianDigits
         try { ir.nojum.calendar.gfx.gl.glZone = WLegacy.zone(s) } catch (_: Throwable) {}
         ir.nojum.calendar.gfx.gl.glPersianDigits = s.persianDigits   // v12.0.12 (bug 21): 3D scene HUD/labels follow the digit setting
-        Ui.lite = s.kv.bool("ui.lite", true)
+        Ui.lite = true   // 13.2.1: no glow / blur / backdrop render thread / weather particles in the app UI
         Ui.saver = when (s.kv.int("ui.saver", 0)) { 1 -> true; 2 -> false; else -> Ui.systemPowerSave }
         try { ir.nojum.calendar.gfx.ui.occasion.OccasionFx.powerSave = Ui.saver } catch (_: Throwable) {}
         val motion = if (!s.kv.bool("motion.master", true)) 2 else s.kv.int("ui.motion", 0)   // review 1-H1 (#124): 0 full · 1 low (15 fps ambient) · 2 off; v13.1.2 «پویانمایی» master off = off
@@ -284,8 +284,8 @@ object Theme {
         ir.nojum.calendar.gfx.data.Terms.on = s.kv.bool("ui.plainTerms", true)
         val kv = s.kv
         radiusK = kv.float("gfx.radius", 1f); gapK = kv.float("gfx.gap", 1f) * floatArrayOf(.78f, 1f, 1.28f)[kv.int("ui.density", 1).coerceIn(0, 2)]   /* review 1-H1: ui.density */; hiContrast = kv.bool("ui.hiContrast", false); Ui.paraAlign = kv.int("ui.align", 0); cardFill = kv.float("gfx.cardFill", 0f); meteorRate = kv.float("gfx.meteors", 1f)
-        Ui.renderCache = kv.bool("perf.cache", true)
-        Ui.scrollFx = kv.int("ui.scrollFx", 0).coerceIn(0, 5)   // v12.0.11 item 40b
+        Ui.renderCache = false   // 13.2.1 flicker fix: cards are drawn live every frame — no switch between a live card and a bitmap copy
+        Ui.scrollFx = 5   // 13.2.1: no overscroll stretch / bounce / per-item effects (non-astro animation removed)
         if (kv.bool("theme.seasonAuto", false)) presetIdx = 6 + SeasonFx.currentSeason()
         seasonClean = clean && kv.bool("theme.seasonAuto", false)
         // v13: the clean (M3) scheme is generated from one seed — the theme studio's accent, else the season's accent, else the

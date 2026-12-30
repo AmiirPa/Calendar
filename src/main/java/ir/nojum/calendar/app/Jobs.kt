@@ -54,7 +54,7 @@ class NjJob : JobService() {
                 try { NjApp.warmUpBlocking(this); try { DateWidget.updateAll(this) } catch (_: Throwable) {}; ArtWidget.updateAll(this) } catch (t: Throwable) { Log.w(NjApp.TAG, "wg job", t) } finally { jobFinished(p, false) }
                 return@Thread }
             try { NjApp.warmUpBlocking(this)
-                if (p.jobId == Jobs.WX) { if (ir.nojum.calendar.gfx.ui.feat.WeatherPage.refreshBlocking(Notifier.settings(this))) { ir.nojum.calendar.gfx.ui.Ui.cacheGen++; ir.nojum.calendar.gfx.ui.Ui.poke?.invoke() } }
+                if (p.jobId == Jobs.WX) { if (ir.nojum.calendar.gfx.ui.feat.WeatherPage.refreshBlocking(Notifier.settings(this))) ir.nojum.calendar.gfx.ui.Ui.dataChanged() }
                 val mgr = AppWidgetManager.getInstance(this); ArtWidget.lastCtx = applicationContext
                 val w = WeatherWidget(); for (id in mgr.getAppWidgetIds(ComponentName(this, WeatherWidget::class.java))) w.draw(this, mgr, id)
             } catch (t: Throwable) { Log.w(NjApp.TAG, "wx job", t) } finally { jobFinished(p, false) }

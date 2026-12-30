@@ -104,7 +104,12 @@ object Notifier {
     /** Settings + theme (incl. Material You palette) + data-layer configuration, for code running outside the UI. */
     fun prefs(ctx: Context): Settings {
         val s = settings(ctx)
-        DynamicColor.install(ctx); Theme.load(s)
+        // 13.2.1 flicker fix: a background refresh (widgets, date notification, alerts — every minute and after each settings change)
+        // re-ran Theme.load on its worker thread while the UI thread was drawing, rewriting the shared theme / colour / motion globals
+        // under it mid-frame. When the app UI is running in this process the theme is already loaded (by the UI thread, from the
+        // same settings), so workers only read it; a process without UI still loads it here.
+        val ui = Theme.uiThread
+        if (ui == null || !ui.isAlive || Thread.currentThread() === ui) { DynamicColor.install(ctx); Theme.load(s) }
         try { ir.nojum.calendar.gfx.data.Real.configure(s.hijriMethod, s.prayerMethod, s.showIntlDays, s.showAstroEvents); ir.nojum.calendar.gfx.data.Real.hijriAtMaghrib = s.kv.bool("cal.hijriMaghrib", false)
             ir.nojum.calendar.gfx.data.Real.setHijriAdjust(s.kv.int("cal.hijriAdj", 0), s.kv.str("cal.hijriStarts", "")) } catch (_: Throwable) {}
         // v12.1 (#133): the background process used the method defaults (no user Fajr/Isha/Asr/offsets, no elevation) while the
