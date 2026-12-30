@@ -295,7 +295,24 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         FontManager.delete(this, file)
         if (settings.customFont == file) resetFont() else { app?.restyle(); app?.toast("قلم حذف شد") }
     }
-    override fun rescheduleAlerts() { refreshNotification() }
+    override fun rescheduleAlerts() { refreshNotification(); checkFullScreenIntent() }
+
+    /** review H5: the full-screen adhan needs «USE_FULL_SCREEN_INTENT» on Android 14+. Opens the system page for it only when it
+     *  is really missing; when allowed just says so. */
+    private fun openFullScreenSettings() {
+        if (AdhanActivity.canFullScreen(this)) { app?.toast("نمایش تمام‌صفحه‌ی اذان مجاز است"); return }
+        app?.toast("برای نمایش تمام‌صفحه‌ی اذان، اجازه‌ی «اعلان تمام‌صفحه» را روشن کنید؛ تا آن زمان اذان به‌صورت اعلان بازشو می‌آید")
+        try { if (Build.VERSION.SDK_INT >= 34) startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).setData(Uri.parse("package:$packageName"))) }
+        catch (t: Throwable) { try { startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)) } catch (_: Throwable) {} }
+    }
+    /** Called after alert settings change: when the full-screen adhan is chosen but not allowed, guide the user once per choice. */
+    private var fsiPrompted = false
+    private fun checkFullScreenIntent() {
+        val want = try { settings.kv.int("adhan.display", 0) == 1 } catch (_: Throwable) { false }
+        if (!want) { fsiPrompted = false; return }
+        if (fsiPrompted || AdhanActivity.canFullScreen(this)) return
+        fsiPrompted = true; openFullScreenSettings()
+    }
 
     override fun resetFont() {
         settings.customFont = ""; settings.customFontName = ""
@@ -415,7 +432,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         // review 1-H1: the actions of Settings › تنظیمات نجوم علمی (were missing → «else -> false»)
         name == "astroAlerts" || name == "settingsChanged" -> { val c = applicationContext; Thread { try { Alerts.scheduleAll(c); Notifier.refreshAll(c) } catch (t: Throwable) { Log.w(NjApp.TAG, "replan", t) } }.start(); app?.restyle(); true }
         name == "nightFilter" -> { applyNightFilter(); app?.restyle(); view?.invalidate(); true }
-        name == "fullScreenPerm" -> { if (Build.VERSION.SDK_INT >= 34) startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).setData(android.net.Uri.parse("package:" + packageName))); true }
+        name == "fullScreenPerm" -> { openFullScreenSettings(); true }
         else -> false } } catch (t: Throwable) { Log.w(NjApp.TAG, "action $name", t); app?.toast("این گزینه روی این گوشی در دسترس نیست"); false }
     /** review 1-H1 (ui.nightRed): observing mode — the whole window through a red-only colour matrix (luminance → red channel). */
     private fun applyNightFilter() { try {

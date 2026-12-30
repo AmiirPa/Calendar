@@ -124,15 +124,24 @@ class AdhanActivity : Activity() {
     companion object {
         const val CH = "adhan_fullscreen"
         /** Posts a high-priority notification whose full-screen intent opens the adhan screen (over the lock screen). */
+        /** Android 14+: whether the full-screen intent is allowed (always true before 34). */
+        fun canFullScreen(ctx: Context): Boolean = Build.VERSION.SDK_INT < 34 ||
+            try { ctx.getSystemService(NotificationManager::class.java).canUseFullScreenIntent() } catch (_: Throwable) { true }
         fun show(ctx: Context, title: String, text: String, prayerIdx: Int) {
             val nm = ctx.getSystemService(NotificationManager::class.java)
             if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CH, "نمایش تمام‌صفحه‌ی اذان", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) })
             val i = Intent(ctx, AdhanActivity::class.java).putExtra("title", title).putExtra("text", text).putExtra("prayer", prayerIdx).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
             val pi = PendingIntent.getActivity(ctx, 77, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            val n = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, CH) else @Suppress("DEPRECATION") Notification.Builder(ctx))
+            // review H5: Android 14+ may deny USE_FULL_SCREEN_INTENT (Play policy, or the user revoked it). Then the adhan is a
+            // heads-up notification on the IMPORTANCE_HIGH channel (tap opens the screen); the denial is recorded for Settings/Diagnostics.
+            val fsi = canFullScreen(ctx)
+            if (!fsi) try { ctx.getSharedPreferences("nojum", Context.MODE_PRIVATE).edit().putLong("diag.fsiBlocked", System.currentTimeMillis()).apply() } catch (_: Throwable) {}
+            val b0 = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, CH) else @Suppress("DEPRECATION") Notification.Builder(ctx))
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setShowWhen(false).setWhen(0L).setContentTitle(title).setContentText(text).setCategory(Notification.CATEGORY_ALARM)
-                .setFullScreenIntent(pi, true).setContentIntent(pi).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PUBLIC)
-                .also { b -> NFont.plain(ctx, b, title, text, "adhan") }.build()
+                .setContentIntent(pi).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PUBLIC)
+            @Suppress("DEPRECATION") b0.setPriority(Notification.PRIORITY_MAX)
+            if (fsi) b0.setFullScreenIntent(pi, true)
+            val n = b0.also { b -> NFont.plain(ctx, b, title, text, "adhan") }.build()
             try { nm.notify(78, n) } catch (t: Throwable) { Log.w(NjApp.TAG, "adhan fs", t) }
             try { ctx.startActivity(i) } catch (_: Throwable) { /* background start blocked → the full-screen intent handles it */ }
         }
