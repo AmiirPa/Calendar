@@ -104,6 +104,8 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
         try { Ephemeris.preload() } catch (t: Throwable) { log("ephemeris preload", t) }
         try { Events.all() } catch (t: Throwable) { log("events", t) }
         ready = true
+        // M4: predicted Iranian month starts (beyond the official table) up to the end of next Hijri year, off the UI thread
+        try { Hijri.prewarm(Hijri.fromJdn(ir.nojum.calendar.cal.IranZone.todayJdn(), HijriMode.TABULAR).year + 1) } catch (t: Throwable) { log("hijri prewarm", t) }
         try { starsReal } catch (t: Throwable) { log("stars", t) }
         log("warm-up ${System.currentTimeMillis() - t0} ms", null)
     }
