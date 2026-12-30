@@ -116,7 +116,7 @@ object Real : TodayProvider, MoonEphemeris, SkyCatalog, SkyBodies {
     private val monthCache = object : LinkedHashMap<Int, MonthInfo>(32, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Int, MonthInfo>?) = size > 30 }
 
     override fun today(utcMillis: Long, lat: Double, lon: Double, zone: String): TodayInfo {
-        val key = "${utcMillis / 60000}|${"%.3f".format(lat)}|${"%.3f".format(lon)}|$zone"
+        val key = "${utcMillis / 60000}|${"%.3f".format(java.util.Locale.ROOT, lat)}|${"%.3f".format(java.util.Locale.ROOT, lon)}|$zone"
         synchronized(todayCache) { todayCache[key]?.let { return it } }
         // #133: before warm-up the cheap Placeholder answers, but prayer/sun times always come from the ONE prayer engine
         // (PrayerCalc with the user's settings) — the Placeholder's own NOAA formula differed by 1–2 minutes.

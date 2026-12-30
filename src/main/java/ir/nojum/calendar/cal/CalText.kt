@@ -84,10 +84,10 @@ object CalText {
             if (c == 'D' && pattern.startsWith("DO", i)) { out.append(ordinalFa(d)); i += 2; continue }
             val n = if (c in "yMdE") run(c) else 0
             when {
-                c == 'y' -> { out.append(if (n == 2) "%02d".format(Math.floorMod(y, 100)) else y.toString()); i += n }
+                c == 'y' -> { out.append(if (n == 2) "%02d".format(java.util.Locale.ROOT, Math.floorMod(y, 100)) else y.toString()); i += n }
                 c == 'M' && n >= 3 -> { out.append(monthName(m)); i += n }
-                c == 'M' -> { out.append(if (n == 2) "%02d".format(m) else m.toString()); i += n }
-                c == 'd' -> { out.append(if (n == 2) "%02d".format(d) else d.toString()); i += n }
+                c == 'M' -> { out.append(if (n == 2) "%02d".format(java.util.Locale.ROOT, m) else m.toString()); i += n }
+                c == 'd' -> { out.append(if (n == 2) "%02d".format(java.util.Locale.ROOT, d) else d.toString()); i += n }
                 c == 'E' && n >= 4 -> { out.append(weekday(weekdaySat0, lang)); i += n }
                 c == 'E' -> { out.append(if (lang == Lang.EN) WEEKDAYS_EN_SHORT[weekdaySat0] else WEEKDAYS_FA_SHORT[weekdaySat0]); i += n }
                 c == '\'' -> { val e = pattern.indexOf('\'', i + 1).let { if (it < 0) pattern.length else it }; out.append(pattern, i + 1, e); i = e + 1 }
@@ -136,7 +136,9 @@ object DateDiff {
             m--
             val pm = if (on.month == 1) 12 else on.month - 1
             val py = if (on.month == 1) on.year - 1 else on.year
-            d += Jalali.monthLength(py, pm)
+            // L1: the monthly anniversary of day 31/30 in a shorter borrowed month is its last day (born 1380/06/31, on 1405/01/01 → 1 d, not −1)
+            val pl = Jalali.monthLength(py, pm)
+            d = on.day + (pl - minOf(birth.day, pl))
         }
         if (m < 0) { y--; m += 12 }
         val total = on.jdn - birth.jdn
