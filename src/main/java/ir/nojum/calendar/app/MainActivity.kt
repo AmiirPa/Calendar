@@ -77,7 +77,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         NjApp.warmUp(this) {
             // real ephemeris/calendar data arrived → rebuild screens, refresh notification & widgets
             app?.rebuild(); view?.invalidate()
-            Thread { try { Notifier.refreshAll(applicationContext) } catch (t: Throwable) { Log.e(NjApp.TAG, "refresh", t) } }.start()
+            Notifier.refreshAsync(applicationContext)
         }
         // review 1-H1 (ui.startPage): a cold start without a deep link opens the chosen start page
         val deep = intent?.hasExtra("open") == true || intent?.hasExtra("fullText") == true
@@ -152,7 +152,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
 
     override fun onResume() {
         super.onResume()
-        try { if (DynamicColor.install(this) && Theme.useDynamic) { app?.restyle(); Thread { Notifier.refreshAll(applicationContext) }.start() } } catch (_: Throwable) {}
+        try { if (DynamicColor.install(this) && Theme.useDynamic) { app?.restyle(); Notifier.refreshAsync(applicationContext) } } catch (_: Throwable) {}
         // the day may have changed while we were in the background
         val key = (System.currentTimeMillis() / 3_600_000).toString()
         val dayNow = try { ir.nojum.calendar.gfx.ui.DayCache.todayJdn(settings, System.currentTimeMillis()) } catch (_: Throwable) { 0 }
@@ -178,7 +178,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         if (dark != Theme.systemDark) {
             Theme.systemDark = dark; ir.nojum.calendar.gfx.ui.WStyle.sysNight = dark
             try { Theme.load(settings); AndroidG2.clearCaches(); app?.restyle() } catch (t: Throwable) { Log.w(NjApp.TAG, "theme switch", t) }
-            Thread { try { Notifier.refreshAll(applicationContext, "settings") } catch (_: Throwable) {} }.start()
+            Notifier.refreshAsync(applicationContext, "settings")
         }
     }
 
@@ -357,7 +357,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
                 settings.customFont = stored; settings.customFontName = name.substringBeforeLast('.')
                 try { FontManager.load(this, settings) } catch (t: Throwable) { settings.customFont = ""; FontManager.load(this, settings) }
                 AndroidG2.clearCaches(); app?.restyle(); app?.toast("قلم «${settings.customFontName}» فعال شد")
-                Thread { try { Notifier.refreshAll(applicationContext) } catch (_: Throwable) {} }.start()
+                Notifier.refreshAsync(applicationContext)
             }
         }.start()
     }
@@ -404,7 +404,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
 
     override fun exactAlarmAllowed(): Boolean = try { Notifier.canExact(this) } catch (_: Throwable) { false }
 
-    override fun refreshNotification() { Thread { try { Notifier.refreshAll(applicationContext, "settings") } catch (t: Throwable) { Log.e(NjApp.TAG, "notif", t) } }.start() }
+    override fun refreshNotification() { Notifier.refreshAsync(applicationContext, "settings") }   // review M10: one queue, merged
 
     override fun toast(s: String) { app?.toast(s) }
     override fun action(name: String, arg: String): Boolean = try { when {
@@ -429,7 +429,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         name == "channel" -> { startActivity(Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName).putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, arg)); true }
         name == "battery" -> { @Suppress("BatteryLife") startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).setData(android.net.Uri.parse("package:" + packageName))); true }
         name == "iconMode" -> { Thread { IconSwitcher.apply(applicationContext) }.start(); true }
-        name == "widgets" -> { Thread { Notifier.refreshAll(applicationContext) }.start(); true }
+        name == "widgets" -> { Notifier.refreshAsync(applicationContext); true }
         name == "url" -> { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(arg))); true }
         name == "shareImage" -> Export12Android.shareImage(this)
         name == "sharePdf" -> { if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) Export12Android.sharePdf(this) else { runOnUiThread { try { Export12Android.sharePdf(this) } catch (t: Throwable) { Log.w(NjApp.TAG, "pdf", t) } }; true } }
@@ -443,7 +443,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         name == "ttsInit" -> { initTts(); true }
         name == "speak" -> { val t = tts; if (t != null && ir.nojum.calendar.gfx.ui.Simple.ttsOk) t.speak(arg, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "nj") else initTts(); true }
         // review 1-H1: the actions of Settings › تنظیمات نجوم علمی (were missing → «else -> false»)
-        name == "astroAlerts" || name == "settingsChanged" -> { val c = applicationContext; Thread { try { Alerts.scheduleAll(c); Notifier.refreshAll(c) } catch (t: Throwable) { Log.w(NjApp.TAG, "replan", t) } }.start(); app?.restyle(); true }
+        name == "astroAlerts" || name == "settingsChanged" -> { Notifier.refreshAsync(applicationContext, "settings"); app?.restyle(); true }
         name == "nightFilter" -> { applyNightFilter(); app?.restyle(); view?.invalidate(); true }
         name == "fullScreenPerm" -> { openFullScreenSettings(); true }
         else -> false } } catch (t: Throwable) { Log.w(NjApp.TAG, "action $name", t); app?.toast("این گزینه روی این گوشی در دسترس نیست"); false }

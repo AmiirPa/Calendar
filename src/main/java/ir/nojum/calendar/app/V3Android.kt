@@ -174,7 +174,7 @@ class WidgetConfigActivity : Activity() {
             onSave = { edits ->
                 for ((k, v) in edits) if (k.startsWith("widget.")) kv.put("wcfg.$id." + k.removePrefix("widget."), v)
                 kv.put("wcfg.$id.v12", "1")
-                Thread { try { Notifier.refreshAll(applicationContext) } catch (_: Throwable) {} }.start()
+                Notifier.refreshAsync(applicationContext, "settings")
                 setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)); finish() },
             onCancel = { finish() }, clockStyles = art is W12Clock)
         val v = UiHostView(this, ui)

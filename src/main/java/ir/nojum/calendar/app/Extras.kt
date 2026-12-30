@@ -224,7 +224,8 @@ abstract class ArtWidget : AppWidgetProvider() {
         return (if (g.bool("sec.widget", false)) 1 else 0) + (if (g.bool("fmt.h12", false)) 2 else 0) + 4 * s.kv.int("widget.tap", 0) }
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) { for (id in ids) forget(id); Notifier.async(this, ctx) { for (id in ids) draw(ctx, mgr, id) } }
     override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, o: android.os.Bundle?) { forget(id); Notifier.async(this, ctx) { draw(ctx, mgr, id) } }
-    fun draw(ctx: Context, mgr: AppWidgetManager, id: Int) {
+    fun draw(ctx: Context, mgr: AppWidgetManager, id: Int) { Notifier.rendering { drawLocked(ctx, mgr, id) } }   // review M10: one render at a time
+    private fun drawLocked(ctx: Context, mgr: AppWidgetManager, id: Int) {
         try {
             lastCtx = ctx.applicationContext
             val base = Notifier.prefs(ctx); val s = Settings(WidgetKV(base.kv, id)); val o = mgr.getAppWidgetOptions(id)

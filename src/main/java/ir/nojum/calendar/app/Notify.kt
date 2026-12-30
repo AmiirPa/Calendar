@@ -166,7 +166,8 @@ object Notifier {
     fun notifAllowed(ctx: Context) = Build.VERSION.SDK_INT < 33 || ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
     fun showToday(ctx: Context) = showToday(ctx, false)
-    fun showToday(ctx: Context, force: Boolean) {
+    fun showToday(ctx: Context, force: Boolean) = synchronized(renderLock) { showTodayLocked(ctx, force) }
+    private fun showTodayLocked(ctx: Context, force: Boolean) {
         val s = prefs(ctx); val kv = s.kv
         val nm = ctx.getSystemService(NotificationManager::class.java)
         V6Android.bindNight(ctx)
@@ -447,10 +448,29 @@ object Notifier {
     }
 
     fun refreshAll(ctx: Context) = refreshAll(ctx, "")
+    /** Runs [block] under the background render lock (widgets drawn outside refreshAll). */
+    fun <T> rendering(block: () -> T): T = synchronized(renderLock) { block() }
     /** Reasons after which the date notification is re-posted even when its content looks unchanged (a placeholder from direct boot,
      *  a killed process, or a settings change must never be kept because of the «same content» shortcut). */
     val FORCE_WHY = setOf("settings", "boot_completed", "locked_boot_completed", "quickboot_poweron", "my_package_replaced", "process", "user_unlocked")
-    fun refreshAll(ctx: Context, why: String, widgets: Boolean = true) {
+    /** review M10: every background render (date notification, widgets, alerts) runs under ONE lock — two refreshes never overlap,
+     *  redo the same bitmaps, or interleave their temporary global settings (theme, digits, prayer configuration). */
+    private val renderLock = Any()
+    private val refreshExec = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "nojum-refresh").apply { priority = Thread.NORM_PRIORITY - 1; isDaemon = true } }
+    private val refreshPending = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    /** review M10: UI-side refresh requests go through one worker thread; a request equal to one still waiting in the queue is merged
+     *  into it (a burst of setting changes renders once, not once per tap on its own raw thread). */
+    fun refreshAsync(ctx: Context, why: String = "", before: (() -> Unit)? = null) {
+        val c = ctx.applicationContext ?: ctx
+        val key = why + (if (before != null) "+pre" else "")
+        if (!refreshPending.add(key)) return
+        try { refreshExec.execute {
+            refreshPending.remove(key)
+            try { NjApp.warmUpBlocking(c); before?.invoke(); refreshAll(c, why) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "refresh", t) }
+        } } catch (t: Throwable) { refreshPending.remove(key); android.util.Log.w(NjApp.TAG, "refresh queue", t) }
+    }
+    fun refreshAll(ctx: Context, why: String, widgets: Boolean = true) = synchronized(renderLock) { refreshAllLocked(ctx, why, widgets) }
+    private fun refreshAllLocked(ctx: Context, why: String, widgets: Boolean) {
         try { if (why.isNotEmpty()) DayChange.mark(ctx, why) } catch (_: Throwable) {}
         // v12.0.11: the notification first (it is what the user sees), alarms after
         try { showToday(ctx, why in FORCE_WHY) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "notification", t) }
@@ -470,18 +490,18 @@ object Notifier {
      *  job re-check stay with the day-change / boot / settings refreshes. */
     /** v12.2 battery (review M4): a planetary-hour boundary only changes the notification's hour line and the two widgets that
      *  show the hour (AstroWidget, W9Saad); everything else stays as drawn. */
-    fun refreshHourOnly(ctx: Context) {
+    fun refreshHourOnly(ctx: Context) { synchronized(renderLock) {
         try { showToday(ctx, false) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "notification", t) }
         try { ArtWidget.updateClasses(ctx, listOf(AstroWidget::class.java, W9Saad::class.java)) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "widgets", t) }
         try { Alerts.scheduleAll(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "alerts", t) }
-    }
-    fun refreshAfterAlert(ctx: Context) {
+    } }
+    fun refreshAfterAlert(ctx: Context) { synchronized(renderLock) {
         try { showToday(ctx, false) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "notification", t) }
         try { DateWidget.updateAll(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "widget", t) }
         try { ArtWidget.updateAll(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "widgets", t) }
         try { Alerts.scheduleAll(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "alerts", t) }
         try { Notif6.showAll(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "notif6", t) }
-    }
+    } }
 
     /** Runs [work] for a receiver on a worker thread (goAsync) after the real data is loaded. */
     fun async(r: BroadcastReceiver, ctx: Context, work: () -> Unit) {
@@ -510,7 +530,8 @@ class DateWidget : AppWidgetProvider() {
         fun updateAll(ctx: Context) {
             val mgr = AppWidgetManager.getInstance(ctx); for (id in mgr.getAppWidgetIds(ComponentName(ctx, DateWidget::class.java))) update(ctx, mgr, id)
         }
-        fun update(ctx: Context, mgr: AppWidgetManager, id: Int) {
+        fun update(ctx: Context, mgr: AppWidgetManager, id: Int) = Notifier.rendering { updateLocked(ctx, mgr, id) }
+        private fun updateLocked(ctx: Context, mgr: AppWidgetManager, id: Int) {
             val s = Notifier.prefs(ctx)
             val o = mgr.getAppWidgetOptions(id)
             val (wDp, hDp) = WSize.of(ctx, o, 300, 140)
