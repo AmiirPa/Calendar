@@ -106,6 +106,9 @@ class RestartReceiver : BroadcastReceiver() {
         // #81: widgets must come back after a reboot without opening the app — a JobScheduler job is not bound by the receiver's time limit.
         // v12.4 (review N8): only after a boot, and then refreshAll below leaves the widgets to that job (each widget drawn once, not twice
         // concurrently); time/zone/locale changes redraw them in refreshAll as before.
+        // review M8: a process started before the first unlock skipped NjApp's unlocked start-up (live day-change receiver,
+        // channels, migrations) — run it now, in this same process
+        if (a == Intent.ACTION_BOOT_COMPLETED || a == Intent.ACTION_USER_UNLOCKED) try { NjApp.initUnlocked(ctx.applicationContext) } catch (t: Throwable) { Log.w(NjApp.TAG, "unlocked init", t) }
         val boot = a == Intent.ACTION_BOOT_COMPLETED || a.endsWith("QUICKBOOT_POWERON")
         if (boot) try { Jobs.widgetsNow(ctx) } catch (t: Throwable) { Log.w(NjApp.TAG, "boot widgets", t) }
         if (a == Intent.ACTION_BOOT_COMPLETED || a == Intent.ACTION_MY_PACKAGE_REPLACED || a.endsWith("QUICKBOOT_POWERON")) try {
