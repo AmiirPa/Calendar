@@ -326,6 +326,15 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         }
         Thread { try { Export12Android.calInsert(this) } catch (t: Throwable) { Log.w(NjApp.TAG, "cal", t); Export12.calResult = "افزودن به تقویم انجام نشد." }; runOnUiThread { app?.rebuild() } }.start()
     }
+    /** review L16: nothing to do when already exempt; the direct exemption request (sideload / Bazaar / Myket builds) falls back to
+     *  the system list of battery-optimised apps, which is what a Play build must use (REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+     *  needs a policy exception there). */
+    private fun openBatterySettings() {
+        val pmr = getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+        if (pmr?.isIgnoringBatteryOptimizations(packageName) == true) { app?.toast("بهینه‌سازی باتری برای این برنامه خاموش است"); return }
+        try { @Suppress("BatteryLife") startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).setData(Uri.parse("package:$packageName"))) }
+        catch (t: Throwable) { try { startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (_: Throwable) { app?.toast("از تنظیمات باتری گوشی، این برنامه را «بدون محدودیت» کنید") } }
+    }
     override fun rescheduleAlerts() { refreshNotification(); checkFullScreenIntent() }
 
     /** review H5: the full-screen adhan needs «USE_FULL_SCREEN_INTENT» on Android 14+. Opens the system page for it only when it
@@ -465,7 +474,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         name == "stopAdhan" -> { AdhanService.stop(this); true }
         name == "notifSettings" -> { startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)); true }
         name == "channel" -> { startActivity(Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName).putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, arg)); true }
-        name == "battery" -> { @Suppress("BatteryLife") startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).setData(android.net.Uri.parse("package:" + packageName))); true }
+        name == "battery" -> { openBatterySettings(); true }
         name == "iconMode" -> { Thread { IconSwitcher.apply(applicationContext) }.start(); true }
         name == "widgets" -> { Notifier.refreshAsync(applicationContext); true }
         name == "url" -> { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(arg))); true }

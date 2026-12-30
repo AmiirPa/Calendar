@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32"/>
+    <!-- review L16 (only if published on Google Play): USE_EXACT_ALARM (calendar/alarm core use), FOREGROUND_SERVICE_SPECIAL_USE and
+         REQUEST_IGNORE_BATTERY_OPTIMIZATIONS each need a Play Console declaration / qualifying use; a Play build should drop
+         REQUEST_IGNORE_BATTERY_OPTIMIZATIONS (MainActivity.openBatterySettings then opens the settings list). Bazaar/Myket don't enforce this. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
