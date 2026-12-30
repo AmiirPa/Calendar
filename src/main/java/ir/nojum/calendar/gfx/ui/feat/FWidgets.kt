@@ -176,6 +176,7 @@ object FW {
                 g.rrect(x, y + 1f, tw, ph - 2f, (ph - 2f) / 2, C.a(color, .14f)); g.strokeRRect(x + .5f, y + 1.5f, tw - 1, ph - 3f, (ph - 2f) / 2, 1f, C.a(color, .5f))
                 g.text(items[i].first, x + tw / 2, y + ph / 2, 12.5f, color, 0, 1) } }
         init { onTapAt = { tx, ty -> for ((i, r) in rects.withIndex()) if (tx in r[0]..(r[0] + r[2]) && ty in r[1]..(r[1] + r[3])) { items[i].second(); break } } }
+        override fun semantics(o: SemOut): Boolean { for ((i, r) in rects.withIndex()) items.getOrNull(i)?.let { o.button(it.first, r[0], r[1], r[2], r[3]) }; return true }
     }
 
     /** A tappable field showing [label] and [value] (opens a picker). */
@@ -201,7 +202,10 @@ object FW {
         Icons.draw(g, "chevron", 24f, h / 2, 20f, Theme.accent, 2f) }
         if (sub != null) { g.text(value, w / 2, h / 2 - 9f, 15.5f, Theme.TEXT, 0, 2); g.text(sub, w / 2, h / 2 + 13f, 11f, Theme.TEXT3, 0, 0) }
         else g.text(value, w / 2, h / 2, 15.5f, Theme.TEXT, 0, 2)
-    }.also { n -> n.onTapAt = { x, _ -> if (x > n.w - 70f) onPrev() else if (x < 70f) onNext() } }
+    }.also { n -> n.onTapAt = { x, _ -> if (x > n.w - 70f) onPrev() else if (x < 70f) onNext() }
+        // review H2: «previous» (right, RTL), the value, «next» (left)
+        n.semItems = { o -> o.button(PREV, n.w - 48f, 0f, 48f, n.h); o.text(listOfNotNull(value, sub).joinToString(Sem.SEP), 48f, 0f, n.w - 96f, n.h); o.button(NEXT, 0f, 0f, 48f, n.h) } }
+    private const val PREV = "قبلی"; private const val NEXT = "بعدی"
 
     /** Attribution line. */
     fun attribution(t: String) = Label(t, 10.5f, Theme.TEXT3, 0, 0, 1.5f)
@@ -230,15 +234,24 @@ object FW {
 /** Wrapping selectable chips (RTL). */
 class SelChips(var items: List<String>, var sel: Int, val color: Int = Theme.accent, val size: Float = 12.5f, val onSel: (Int) -> Unit) : Node() {
     private val boxes = ArrayList<FloatArray>()
+    /** review L2: chips are drawn 34 dp tall but take touches over 48 dp — 7 dp of padding above and below each row (rows 14 dp
+     *  apart), and a touch picks the nearest chip. */
+    private val vpad = 7f
     override fun measure(width: Float): Float {
-        w = width; boxes.clear(); val g = Measure.g; var x = width; var y = 0f; val ch = 34f
+        w = width; boxes.clear(); val g = Measure.g; var x = width; val ch = maxOf(34f, Theme.ts(size) * 1.35f + 14f); var y = vpad
         for (t in items) {
             val cw = ((g?.textWidth(t, size, 1) ?: t.length * 7f) + 26f).coerceAtMost(width)
-            if (x - cw < 0 && x < width) { x = width; y += ch + 8f }
+            if (x - cw < 0 && x < width) { x = width; y += ch + 2 * vpad }
             boxes += floatArrayOf(x - cw, y, cw, ch); x -= cw + 8f
         }
-        h = if (items.isEmpty()) 0f else y + ch; return h
+        h = if (items.isEmpty()) 0f else y + ch + vpad; return h
     }
+    override fun semantics(o: SemOut): Boolean { for ((i, b) in boxes.withIndex()) items.getOrNull(i)?.let { o.button(it, b[0], b[1] - vpad, b[2], b[3] + 2 * vpad, role = Sem.TAB, selected = i == sel) }; return true }
+    override fun semText(): String = items.getOrNull(sel) ?: ""
+    private fun pick(px: Float, py: Float): Int { var best = -1; var bd = Float.MAX_VALUE
+        for ((i, b) in boxes.withIndex()) { if (px < b[0] - 4f || px > b[0] + b[2] + 4f || py < b[1] - vpad || py > b[1] + b[3] + vpad) continue
+            val d = Math.abs(px - (b[0] + b[2] / 2)) + Math.abs(py - (b[1] + b[3] / 2)); if (d < bd) { bd = d; best = i } }
+        return best }
     override fun draw(g: G2) {
         for ((i, b) in boxes.withIndex()) {
             val on = i == sel; val r = b[3] / 2
@@ -256,7 +269,7 @@ class SelChips(var items: List<String>, var sel: Int, val color: Int = Theme.acc
         }
     }
     override fun onTouch(e: TouchEvent): Boolean {
-        if (e.type == Ev.UP) boxes.indexOfFirst { e.x >= it[0] && e.x <= it[0] + it[2] && e.y >= it[1] && e.y <= it[1] + it[3] }.let { if (it >= 0 && it != sel) { sel = it; Ui.haptic(); onSel(it) } }
+        if (e.type == Ev.UP) pick(e.x, e.y).let { if (it >= 0 && it != sel) { sel = it; Ui.haptic(); onSel(it) } }
         Ui.frame(); return true
     }
 }
@@ -295,6 +308,12 @@ class RowList(val rows: List<Row4>, val rowH: Float = 58f, val oneLine: Boolean 
     }
     private val ls = ArrayList<L>()
     private var downRow = -1
+    override fun semantics(o: SemOut): Boolean {
+        for ((i, r) in rows.withIndex()) { val l = ls.getOrNull(i) ?: continue
+            val label = listOfNotNull(r.title, r.sub, r.value).joinToString(Sem.SEP)
+            if (onTap != null) o.button(label, 0f, l.y, w, l.h) else o.text(label, 0f, l.y, w, l.h) }
+        return true }
+    override fun semText(): String = rows.joinToString(Sem.SEP) { listOfNotNull(it.title, it.sub, it.value).joinToString(" ") }
     private fun wrapW(g: G2?, t: String, size: Float, weight: Int, maxW: Float): List<String> {
         if (t.indexOf('\n') >= 0) return t.split('\n').flatMap { wrapW(g, it, size, weight, maxW) }
         if (g == null || maxW < 30f || g.textWidth(t, size, weight) <= maxW) return listOf(t)

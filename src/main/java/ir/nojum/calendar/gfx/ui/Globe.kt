@@ -23,29 +23,34 @@ class Tex(val px: IntArray, val w: Int, val h: Int) {
 object TexPix {
     @Volatile @JvmStatic var loader: ((String, Int) -> Tex?)? = null
     /** v13.1 (sky-tab stalls on the phone): decoded textures are CACHED (was: every globe render decoded a 4096×2048 WebP into a
-     *  new 32 MB bitmap + 32 MB IntArray → GC storms that slowed the whole app). A request picks the smallest pre-scaled asset that
-     *  covers [maxW] («name_1k», «name_2k», then the original), decoded once; the cache is bounded to [BUDGET] bytes (LRU). */
+     *  new 32 MB bitmap + 32 MB IntArray → GC storms that slowed the whole app). A request decodes the original asset scaled to its width
+     *  bucket, once; the cache is bounded to [BUDGET] bytes (LRU). */
     private const val BUDGET = 40L shl 20
     private val cache = object : LinkedHashMap<String, Tex>(16, .75f, true) {}
     private var bytes = 0L
+    /** review M3 (regression from a43aca5, which deleted the «_1k»/«_2k» assets): the cache is keyed by asset AND requested width
+     *  bucket (power of two). A request is served by its own bucket or by an already-decoded LARGER one (no extra memory, sharper);
+     *  a smaller decode is never handed to a bigger globe, and a small tile no longer pins a full-size decode it did not ask for. */
+    private fun bucket(maxW: Int): Int { var w = 256; while (w < maxW && w < 8192) w *= 2; return w }
     fun load(asset: String, maxW: Int): Tex? {
-        val base = asset.removeSuffix(".webp")
-        val cands = if (!asset.endsWith(".webp")) listOf(asset) else when {
-            maxW <= 1024 -> listOf("${base}_1k.webp", "${base}_2k.webp", asset)
-            maxW <= 2048 -> listOf("${base}_2k.webp", asset)
-            else -> listOf(asset) }
-        synchronized(cache) { for (c in cands) cache[c]?.let { return it } }
-        for (c in cands) {
-            val t = try { loader?.invoke(c, maxW) } catch (_: Throwable) { null } ?: continue
-            synchronized(cache) { cache[c] = t; bytes += t.px.size * 4L
-                val it = cache.entries.iterator(); while (bytes > BUDGET && it.hasNext()) { val e = it.next(); if (e.key == c) continue; bytes -= e.value.px.size * 4L; it.remove() } }
-            return t
+        val b = bucket(maxW); val key = "$asset@$b"
+        synchronized(cache) {
+            cache[key]?.let { return it }
+            var best: Tex? = null; var bestB = Int.MAX_VALUE
+            for ((k, t) in cache) { val at = k.lastIndexOf('@'); if (at <= 0 || k.substring(0, at) != asset) continue
+                val kb = k.substring(at + 1).toIntOrNull() ?: continue; if (kb >= b && kb < bestB) { best = t; bestB = kb } }
+            if (best != null) return best
         }
-        return null
+        val t = try { loader?.invoke(asset, b) } catch (_: Throwable) { null } ?: return null
+        synchronized(cache) { cache[key]?.let { bytes -= it.px.size * 4L }; cache[key] = t; bytes += t.px.size * 4L
+            val it = cache.entries.iterator(); while (bytes > BUDGET && it.hasNext()) { val e = it.next(); if (e.key == key) continue; bytes -= e.value.px.size * 4L; it.remove() } }
+        return t
     }
     /** Texture width that covers a disc of [discPx] device pixels (half the globe spans the disc → 2·px), power of two, ≤ 2048 in 2D. */
     fun widthFor(discPx: Int): Int { var w = 512; while (w < discPx * 2 && w < 2048) w *= 2; return w }
     fun trim() { synchronized(cache) { cache.clear(); bytes = 0L } }
+    /** Bytes currently held (diagnostics / MemTrim). */
+    fun heldBytes(): Long = synchronized(cache) { bytes }
 }
 
 /**

@@ -25,4 +25,7 @@
     <string name="w13_simple2">حالت ساده · کوچک (تاریخ و اذان)</string>
     <string name="w13_simple4">حالت ساده · بزرگ (تاریخ، مناسبت و اذان)</string>
     <string name="w9_week">تقویم نجومی · هفته</string>
+    <!-- review L3: accessibility labels for the widgets -->
+    <string name="refresh">به‌روزرسانی ابزارک</string>
+    <string name="widget_a11y">ابزارک تقویم نجومی؛ برای باز کردن برنامه بزنید</string>
 </resources>

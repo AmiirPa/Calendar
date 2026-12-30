@@ -24,21 +24,28 @@ class SceneView(ctx: Context, sceneId: String) : GLSurfaceView(ctx) {
     /** Called (on the GL thread) once when shaders fail or rendering throws; the host swaps in the 2D fallback. */
     var onFailure: ((String) -> Unit)? = null
     @Volatile private var dead = false
-    private fun die(m: String) { if (dead) return; dead = true; GlStatus.fail(m); onFailure?.invoke(GlStatus.reason.ifEmpty { m }) }
+    /** review M4: a transient failure blocks 3D only for a back-off window (see [GlStatus]); shader failures were already recorded. */
+    private fun die(m: String, shader: Boolean = false) { if (dead) return; dead = true; if (!shader) GlStatus.transient(m); onFailure?.invoke(GlStatus.reason.ifEmpty { m }) }
+    /** Consecutive throwing frames; one bad frame (e.g. a context lost mid-frame) is skipped, only a persistent error falls back. */
+    private var frameErrors = 0; private var goodFrames = 0
 
     private val renderer = object : Renderer {
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
             // review 5-H1: onSurfaceCreated on a NEW context — the old names are dead; forget them (no glDelete*) and rebuild
             if (contexts++ > 0) try { engine.onContextLost(); scene.onContextLost() } catch (_: Throwable) {}
-            try { engine.init(); scene.setup(); last = System.nanoTime(); if (GlStatus.failed) die("shader") } catch (t: Throwable) { die("init: $t") }
+            try { GlStatus.onContext(android.opengl.GLES30.glGetString(android.opengl.GLES30.GL_RENDERER) ?: "") } catch (_: Throwable) {}
+            val sf = GlStatus.shaderFailures
+            try { engine.init(); scene.setup(); last = System.nanoTime(); frameErrors = 0; if (GlStatus.shaderFailures != sf) die("shader", shader = true) } catch (t: Throwable) { die("init: $t") }
         }
-        override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) { try { engine.resize(w, h) } catch (t: Throwable) { die("resize: $t") } }
+        override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) { try { engine.resize(w, h) } catch (t: Throwable) {
+            try { engine.resize(w, h) } catch (t2: Throwable) { die("resize: $t2") } } }   // one retry before falling back
         override fun onDrawFrame(gl: GL10?) {
             if (dead) { android.opengl.GLES30.glClearColor(0f, 0f, 0f, 1f); android.opengl.GLES30.glClear(android.opengl.GLES30.GL_COLOR_BUFFER_BIT); return }
             try {
                 val now = System.nanoTime(); val dt = ((now - last) / 1e9f).coerceIn(0f, 0.1f); last = now
                 engine.tex.frameStart(); engine.time += dt; scene.step(dt); scene.render(dt); framesDrawn++; onFrame?.invoke()
-            } catch (t: Throwable) { die("frame: $t") }
+                frameErrors = 0; if (++goodFrames == 300) GlStatus.healthy()
+            } catch (t: Throwable) { goodFrames = 0; if (++frameErrors >= 3) die("frame: $t") else post { poke() } }
         }
     }
 

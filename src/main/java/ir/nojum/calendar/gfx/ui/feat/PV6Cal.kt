@@ -220,7 +220,7 @@ object V6Events {
 
 /** calviews: every calendar system × day/week/month/year/decade/century, unlimited range. */
 object CalViewsPage : FPage() {
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
     var sys = 0; var view = 2; var anchor = 0; var second = 2
     val VIEWS = listOf("روز", "هفته", "ماه", "سال", "دهه", "سده")
     private val cache = HashMap<String, Any>()
@@ -390,7 +390,7 @@ object CalViewsPage : FPage() {
 
 /** occasions6: category toggles + browse by category + personal calendar editor + device calendar link. */
 object Occasions6Page : FPage() {
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
     var cat = -1; var nTitle = ""; var nCal = 0; var nY = 0; var nM = 1; var nD = 1; var nYearly = true
     override fun onOpen(app: NojumApp) { this.app = app }
     override fun content(app: NojumApp): List<Node> {

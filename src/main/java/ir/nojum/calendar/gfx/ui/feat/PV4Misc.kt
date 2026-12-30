@@ -9,7 +9,7 @@ import kotlin.math.abs
 
 /** prayer2: prayer times of two places side by side, with live countdowns and the minute difference. */
 object Prayer2Page : FPage() {
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
     var dayOff = 0
     private fun load(k: String, def: PlaceStore.Cur): PlaceStore.Cur {
         val s = app?.s?.kv?.str(k, "") ?: ""; val p = s.split('|'); if (p.size < 6) return def

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Nojum Calendar</string>
+    <string name="refresh">Refresh widget</string>
+    <string name="widget_a11y">Nojum Calendar widget; tap to open the app</string>
 </resources>

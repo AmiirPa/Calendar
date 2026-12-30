@@ -6,7 +6,7 @@ import ir.nojum.calendar.gfx.ui.*
 
 /** Adhan & pre-adhan alerts: per-time switch, pre-alert minutes, manual correction, sound source. */
 object AdhanPage : FPage() {
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
     private val ALL = listOf(PrayerTime.IMSAK, PrayerTime.FAJR, PrayerTime.SUNRISE, PrayerTime.DHUHR, PrayerTime.ASR, PrayerTime.SUNSET, PrayerTime.MAGHRIB, PrayerTime.ISHA, PrayerTime.MIDNIGHT)
     private val kv get() = app!!.s.kv
     private var open = -1
@@ -65,7 +65,7 @@ object AdhanPage : FPage() {
 
 /** Notification & status-bar manager. */
 object NotifCenterPage : FPage() {
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
     private fun sw(t: String, sub: String?, icon: String, k: String, def: Boolean) = ListItem(t, sub, icon, trailing = Switch(app!!.s.kv.bool(k, def)) { app!!.s.kv.put(k, it); app!!.host.rescheduleAlerts() })
     override fun onOpen(app: NojumApp) { this.app = app }
     override fun content(app: NojumApp): List<Node> {
@@ -109,7 +109,7 @@ object NotifCenterPage : FPage() {
 
 /** Appearance extras: date badge shape, glass/blur strength, earth labels, launcher icon, widget look. */
 object AppearancePage : FPage() {
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
     private var lastPush = 0L
     val SHAPES = listOf("دایره‌ی توپر", "دایره‌ی توخالی", "مربع", "مربع گرد", "شش‌ضلعی", "ستاره‌ی هشت‌پر (شمسه)", "قطره", "بدون قاب")
     override fun onOpen(app: NojumApp) { this.app = app }

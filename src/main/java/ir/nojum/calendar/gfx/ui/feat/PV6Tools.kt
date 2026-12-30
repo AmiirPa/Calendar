@@ -28,7 +28,7 @@ private fun jPick(app: NojumApp, title: String, jdn: Int, on: (Int) -> Unit) { v
 
 // ---------------------------------------------------------------------------------------------- شیفت کاری
 object ShiftsPage : FPage() {
-    private var app: NojumApp? = null
+    private var app: NojumApp? by Weak()   // review M6: weak (no Activity leak)
     val PRESETS = listOf("صصععشش‌‌" to "۲ صبح، ۲ عصر، ۲ شب، ۲ استراحت", "صعش‌‌" to "صبح، عصر، شب، ۲ استراحت", "ک‌‌" to "۲۴ کار، ۴۸ استراحت", "صش‌‌" to "۱۲ روز، ۱۲ شب، ۲ استراحت",
         "صصصصص‌‌" to "۵ روز کار، ۲ استراحت", "صصصص‌‌‌" to "۴ کار، ۳ استراحت", "ک‌" to "یک روز در میان", "صصصصصصص‌‌‌‌‌‌‌" to "۷ روز کار، ۷ استراحت")
     val KIND = mapOf('ص' to ("صبح" to 0xFFFFC24A.toInt()), 'ع' to ("عصر" to 0xFFFF8A3D.toInt()), 'ش' to ("شب" to 0xFF7986CB.toInt()), 'ک' to ("۲۴ ساعته" to 0xFFEF5350.toInt()), '‌' to ("استراحت" to 0xFF66BB6A.toInt()))

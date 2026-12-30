@@ -266,7 +266,7 @@ object Notif6Page : FPage() {
         val ps = PRAYERS.filter { kv.bool("n8.p.${it.name}", it.name in defP) }.mapNotNull { p -> pd?.epochMillis?.get(p)?.takeIf { it != Long.MIN_VALUE }?.let { NotifV8.Prayer(p.name, NotifV8.SHORT[p.name] ?: p.titleFa, FT.hm(it, z), it) } }
         val mi = MoonNow.info(); val nx = ps.firstOrNull { it.ms > now }
         val lines = HashMap<String, String>()
-        lines["moon"] = "ماه در ${Wheel.SIGNS[(Zodiac6.moon() / 30).toInt()]} · ${mi.phaseNameFa}"
+        lines["moon"] = "ماه در ${Wheel.SIGNS[Math.floorMod((Zodiac6.moon() / 30).toInt(), 12)]} · ${mi.phaseNameFa}"
         qamarRows(kv).getOrNull(1)?.let { lines["saad"] = it.first }
         kv.str("n8.wx", "").let { if (it.isNotEmpty()) lines["weather"] = it }
         kv.str("n8.fx", "").let { if (it.isNotEmpty()) lines["currency"] = it }
