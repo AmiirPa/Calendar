@@ -137,13 +137,13 @@ object SkyData {
                 val pi = ph.map { p -> val inf = try { ir.nojum.calendar.astro.Lunar.info(p.first) } catch (_: Throwable) { null }
                     Phase(p.first, p.second, inf?.illumination ?: .5, (inf?.elongationLonDeg ?: 90.0) < 180.0) }
                 data = Data(key, pl, mrs?.rise, mrs?.set, ph, null, pi)
-                Ui.cacheGen++; Ui.frame(); Ui.poke?.invoke()
+                Ui.dataChanged()
                 val ev = try { ir.nojum.calendar.astro.Events121.generate(start, start + 75 * 86_400_000L, obs,
                     setOf(ir.nojum.calendar.astro.EvCat.SOLAR, ir.nojum.calendar.astro.EvCat.ECLIPSE, ir.nojum.calendar.astro.EvCat.METEOR, ir.nojum.calendar.astro.EvCat.LUNAR))
                     .filter { it.importance >= 2 }.sortedBy { it.peakMs }.take(8).map { it.peakMs to it.title } } catch (_: Throwable) { emptyList() }
                 data = Data(key, pl, mrs?.rise, mrs?.set, ph, ev, pi)
             } catch (_: Throwable) {} finally { busy = -1 }
-            Ui.cacheGen++; Ui.frame(); Ui.poke?.invoke()
+            Ui.dataChanged()
         }, "nj-sky").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
         return d?.takeIf { it.day == key }
     }

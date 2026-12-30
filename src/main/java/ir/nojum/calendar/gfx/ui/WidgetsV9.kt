@@ -141,10 +141,10 @@ object WidgetsV9 {
     }
     /** v13.1 responsive: 4 lines in a tall cell, «day / month» in a medium one, one line «۳۰ آذر» when short. */
     private fun triple(g: G2, w: Float, h: Float, p: Pal, t: TodayInfo) {
-        frame(g, w, h, p); val gap = 6f; val top = if (h >= REFRESH_MIN_H && w < 300f) 10f else 10f; val cw = (w - 20f - gap * 2) / 3; val ch = h - 20f
+        frame(g, w, h, p); val gap = 8f; val top = 10f; val cw = (w - 32f - gap * 2) / 3; val ch = h - 20f   // 13.2.1: M3 16 dp padding / 8 dp gap
         val data = listOf(Triple("شمسی", t.jalali, Fa.months[t.jalali.m - 1]), Triple("قمری", t.hijri, Fa.hMonths[t.hijri.m - 1]), Triple("میلادی", t.gregorian, Fa.gMonths[t.gregorian.m - 1]))
-        for ((i, d) in data.withIndex()) { val x = w - 10f - (i + 1) * cw - i * gap; val cx = x + cw / 2; val iw = cw - 8f
-            g.rrect(x, top, cw, ch, minOf(16f, ch / 2), p.card)
+        for ((i, d) in data.withIndex()) { val x = w - 16f - (i + 1) * cw - i * gap; val cx = x + cw / 2; val iw = cw - 8f
+            g.rrect(x, top, cw, ch, WStyle.innerR(ch), p.card)
             val lc = p.accent.takeIf { !p.transparent && p.bg == -1 } ?: p.text2; val nc = if (p.bg == -1) p.accent else p.text
             val big = minOf(30f, ch * .26f); val sizes = floatArrayOf(10.5f, big, 12.5f, 11f)
             if (ch >= 84f && sizes.sumOf { lh(it).toDouble() } <= ch - 6f) { var y = top + (ch - sizes.sumOf { lh(it).toDouble() }.toFloat()) / 2
@@ -157,6 +157,8 @@ object WidgetsV9 {
     /** v12 responsive «روز بزرگ»: the day tile is sized from BOTH sides of the cell (it was h − 20 → wider than a narrow cell,
      *  which pushed the tile and the text panel off the left edge — screenshot 1000005360). Wide cells: tile + text side by side;
      *  tall/narrow cells: tile on top, text below; tiny cells: the number only. */
+    /** 13.2.1: M3 Expressive date badge — the 12-lobe «cookie» (scalloped) shape; a holiday gets the soft burst. */
+    private fun badge(g: G2, cx: Float, cy: Float, r: Float, c: Int, holiday: Boolean) = g.fillPath(Shapes.path(if (holiday) "softburst" else "cookie12", cx, cy, r), c)
     private fun day(g: G2, w: Float, h: Float, p: Pal, t: TodayInfo) {
         frame(g, w, h, p)
         val numC = if (t.isHolidayToday) 0xFFE0323F.toInt() else if (p.bg == -1) p.accent else 0xFF3446B4.toInt()
@@ -165,10 +167,10 @@ object WidgetsV9 {
         val wide = w >= h * 1.9f
         if (wide) {
             val sq = min(h - 20f, w * .38f); val ty = (h - sq) / 2
-            g.rrect(w - 10f - sq, ty, sq, sq, 14f, tileC)
-            tx(g, p, Fa.d(t.jalali.d), w - 10f - sq / 2, h / 2, sq * .58f, numC, 0, 2, sq - 8f)
+            badge(g, w - 10f - sq / 2, h / 2, sq / 2, tileC, t.isHolidayToday)
+            tx(g, p, Fa.d(t.jalali.d), w - 10f - sq / 2, h / 2, sq * .52f, numC, 0, 2, sq * .7f)
             val bx = 10f + reserve(h); val bw = w - sq - 28f - reserve(h)
-            if (bw > 40f) { g.rrect(bx, ty, bw, sq, 14f, p.chip); val a1 = min(15f, sq * .22f); val a2 = min(11.5f, sq * .17f)
+            if (bw > 40f) { g.rrect(bx, ty, bw, sq, WStyle.innerR(sq), p.chip); val a1 = min(15f, sq * .22f); val a2 = min(11.5f, sq * .17f)
                 val gl = "${Fa.d(t.gregorian.d)} ${Fa.gMonths[t.gregorian.m - 1]}"; val l1 = pick(g, a1, 2, bw - 10f, line1(t), "${Fa.weekdays[t.weekday]} ${Fa.d(t.jalali.d)} ${Fa.months[t.jalali.m - 1]}", Fa.weekdays[t.weekday])
                 if (sq >= 50f && lh(a1) + lh(a2) <= sq - 6f) { val y = ty + (sq - lh(a1) - lh(a2)) / 2
                     tx(g, p, l1, bx + bw / 2, y + lh(a1) / 2, a1, p.text, 0, 2, bw - 10f)
@@ -178,9 +180,9 @@ object WidgetsV9 {
             val textH = if (h > 150f) 52f else 0f
             val sq = min(w - 20f, h - 20f - textH)
             val sx = (w - sq) / 2; val sy = 10f + (h - 20f - textH - sq) / 2
-            g.rrect(sx, sy, sq, sq, 16f, tileC)
+            badge(g, sx + sq / 2, sy + sq / 2, sq / 2, tileC, t.isHolidayToday)
             tx(g, p, Fa.d(t.jalali.d), w / 2, sy + sq * .44f, sq * .5f, numC, 0, 2, sq - 10f)
-            tx(g, p, Fa.months[t.jalali.m - 1], w / 2, sy + sq * .82f, sq * .14f, numC, 0, 1, sq - 10f)
+            tx(g, p, Fa.months[t.jalali.m - 1], w / 2, sy + sq * .78f, sq * .13f, numC, 0, 1, sq * .6f)
             if (textH > 0f) { tx(g, p, line1(t), w / 2, h - 10f - textH * .66f, 14f, p.text, 0, 2, w - 20f); tx(g, p, l2, w / 2, h - 10f - textH * .2f, 11f, p.text2, 0, 1, w - 20f) }
         }
     }
@@ -221,7 +223,9 @@ object WidgetsV9 {
         for (o in t.occasions.take(rows)) { g.circle(w - 18f, y, 3f, if (o.holiday) p.red else p.accent); tx(g, p, o.title, w - 28f, y, 12.5f, p.text, 1, 1, w - 42f); y += rowH }
     }
     private fun saad(g: G2, w: Float, h: Float, p: Pal, t: TodayInfo) {
-        frame(g, w, h, p); val r = reserve(h); val vc = if (Theme.saadColor(t.saadNahsFa) == Theme.RED) p.red else p.text; val v = t.saadNahsFa.ifEmpty { "—" }
+        frame(g, w, h, p); val r = reserve(h); val v = t.saadNahsFa.ifEmpty { "—" }
+        // 13.2.1: the sourced label (SaadRules: سعد / نحس / عادی) leads the line; نحس in the error role, سعد in a green tone
+        val vc = when { v.startsWith("نحس") -> p.red; v.startsWith("سعد") -> if (p.bg == -1 || WStyle.lum(p.bg) > .45) 0xFF1B7F3B.toInt() else 0xFF8BE0A8.toInt(); else -> p.text }
         val s1 = 12f; val s2 = minOf(17f, h * .2f); val s3 = 12f
         if (h >= 96f && lh(s1) + lh(s2) + lh(s3) <= h - 12f) { var y = (h - lh(s1) - lh(s2) - lh(s3)) / 2
             tx(g, p, "سعد و نحس امروز · تفسیر سنتی", w - 14f, y + lh(s1) / 2, s1, p.text2, 1, 1, w - 28f - r); y += lh(s1)

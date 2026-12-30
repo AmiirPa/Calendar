@@ -161,35 +161,6 @@ object AodPage : FPage() {
     }
 }
 
-// ---------------------------------------------------------------------------------------------- گرافیک یکپارچه
-object GraphicsPage : FPage() {
-    override fun content(app: NojumApp): List<Node> {
-        val kv = app.s.kv; val s = app.s; val out = ArrayList<Node>()
-        fun sl(t: String, k: String, def: Float, mn: Float, mx: Float, st: Float, fmt: (Float) -> String = { Fa.d((it * 100).roundToInt()) + "٪" }) = listOf<Node>(FW.title(t), Slider(kv.float(k, def), mn, mx, st, format = fmt) { kv.put(k, it); Theme.load(s); GlassCard.strength = kv.float("ui.glass", 1f); GlassCard.frost = kv.float("ui.blur", .2f); Ui.frame() })
-        out += FW.card(listOf<Node>(FW.title("کارت‌ها", "گردی، فاصله، شفافیت و شیشه")) + sl("گردی گوشه‌ها", "gfx.radius", 1f, 0f, 2f, .05f) + sl("فاصله‌ی کارت‌ها", "gfx.gap", 1f, .4f, 2f, .05f) +
-            sl("تیرگی پس‌زمینه‌ی کارت (کدری)", "gfx.cardFill", 0f, 0f, 1f, .05f) + sl("شدت شیشه‌ای", "ui.glass", 1f, 0f, 2f, .1f) + sl("مات‌شدگی", "ui.blur", .2f, 0f, 1f, .05f) +
-            listOf(Button("اعمال فاصله‌ها", "check", filled = false) { app.restyle() }))
-        out += FW.card(listOf<Node>(FW.title("پس‌زمینه‌ی کیهانی")) + sl("تعداد ستاره‌ها", "theme.stars", 1f, 0f, 2f, .1f) + sl("بسامد شهاب‌ها", "gfx.meteors", 1f, 0f, 4f, .1f, { if (it < .01f) "خاموش" else "×" + FT.num(it.toDouble(), 1) }) +
-            sl("شدت پویانمایی", "theme.anim", 1f, 0f, 2f, .05f) + listOf(ListItem("ستاره‌ها و شهاب‌های متحرک", null, "star", trailing = Switch(s.particles) { s.particles = it; app.applyPrefs() })))
-        out += FW.card(listOf<Node>(FW.title("آسمان زنده‌ی صفحه‌ی اول")) + sl("تعداد ابرها", "home.sky.cloudN", 6f, 0f, 6f, 1f, { Fa.d(it.toInt()) }) +
-            listOf(ListItem("خطوط صورت‌های فلکی", null, "star", trailing = Switch(kv.bool("home.sky.lines", true)) { kv.put("home.sky.lines", it) }), ListItem("شهاب‌ها", null, "star", trailing = Switch(kv.bool("home.sky.meteor", true)) { kv.put("home.sky.meteor", it) })))
-        out += FW.card(listOf<Node>(FW.title("پویانمایی طبیعی فصل‌ها", "شکوفه، برگ، باران و برف روی پس‌زمینه"),
-            SelChips(SeasonFx.NAMES, kv.int("fx.season", 1), FW.AMBER) { kv.put("fx.season", it); Theme.load(s); refresh() }) + sl("تراکم ذرات", "fx.density", 1f, 0f, 3f, .1f) + sl("سرعت", "fx.speed", 1f, .2f, 3f, .1f) +
-            listOf(ListItem("باران در پاییز و زمستان", null, "sun", trailing = Switch(kv.bool("fx.rain", true)) { kv.put("fx.rain", it); Theme.load(s); SeasonFx.mode = SeasonFx.mode }),
-                ListItem("پوسته‌ی فصلی خودکار", "رنگ‌ها با فصل عوض می‌شوند (بهار صورتی-سبز، تابستان طلایی، پاییز نارنجی، زمستان یخی)", "palette", trailing = Switch(kv.bool("theme.seasonAuto", false)) { kv.put("theme.seasonAuto", it); app.restyle() })))
-        // v12.0.11 (item 40b): scroll animation style — applies on the next frame to every scrollable page
-        val sfx = listOf("استاندارد", "کشسان (اندروید ۱۲)", "فنری (iOS)", "محوشدن موارد", "مقیاس و پارالاکس", "بدون انیمیشن")
-        val cur = kv.int("ui.scrollFx", 0).coerceIn(0, sfx.size - 1)
-        out += FW.card(FW.title("انیمیشن پیمایش", "${sfx[cur]} · «بدون انیمیشن» برای گوشی‌های ضعیف و صرفه‌جویی باتری"),
-            Chips(sfx.mapIndexed { i, t -> (if (i == cur) "✓ $t" else t) to (if (i == cur) Theme.accent else Theme.TEXT3) }) { i -> kv.put("ui.scrollFx", i); Ui.scrollFx = i; refresh() })
-        out += FW.card(FW.title("کارایی", "روی گوشی آزموده نشده؛ اگر کند بود حالت سبک را روشن کنید"),
-            ListItem("کش رندر کارت‌ها", "کارت‌های ثابت یک بار رسم و از حافظه نمایش داده می‌شوند (اسکرول روان‌تر)", "sensor", trailing = Switch(kv.bool("perf.cache", true)) { kv.put("perf.cache", it); Ui.renderCache = it }),
-            ListItem("حالت سبک (Lite)", "بدون درخشش، سایه و ذرات", "sensor", trailing = Switch(kv.bool("ui.lite", true)) { kv.put("ui.lite", it); app.restyle() }),
-            ListItem("نرخ تازه‌سازی ۱۲۰ هرتز", "روان‌تر، ولی مصرف باتری بیشتر", "eye", trailing = Switch(s.highRefresh) { s.highRefresh = it; app.host.applyFont() }),
-            ListItem("تمام‌صفحه", "نوار وضعیت و ناوبری پنهان؛ با کشیدن از لبه موقتاً دیده می‌شوند", "eye", trailing = Switch(s.fullscreen) { s.fullscreen = it; app.host.applyFont() }))
-        return out
-    }
-}
 
 // ---------------------------------------------------------------------------------------------- پشتیبان، بازنشانی و چیدمان
 object BackupPage : FPage() {
@@ -448,17 +419,6 @@ object HomeCards6 {
             for ((t, c) in rows) { g.circle(w - 8f, y, 4f, c); g.text(g.ellip(t, w - 24f, 13f), w - 20f, y, 13f, Theme.TEXT, 1, 0); y += 26f }
             val pulse = (sin(Ui.now / 500.0) * .5 + .5).toFloat(); g.radial(24f, h / 2, 22f + pulse * 6f, intArrayOf(C.a(Theme.RED, .35f), 0x00000000)); Icons.draw(g, "moon", 24f, h / 2, 22f, Theme.RED, 2f); Ui.ambient()
         }, pad = 12f, onTap = { Feat.openFeature(a, "qamar6") }) }
-        HomeHooks.extra["season"] = { a -> GlassCard(Custom(150f) { g, w, h ->
-            val se = SeasonFx.currentSeason(); val t = Ui.sec()
-            val sky = when (se) { 0 -> intArrayOf(0xFF6FB6FF.toInt(), 0xFFFFD9E8.toInt()); 1 -> intArrayOf(0xFF2E86DE.toInt(), 0xFFFFE29A.toInt()); 2 -> intArrayOf(0xFF4A3B5C.toInt(), 0xFFE8A86B.toInt()); else -> intArrayOf(0xFF27364F.toInt(), 0xFFB8C9DE.toInt()) }
-            g.save(); g.clipRRect(0f, 0f, w, h, 18f); g.gradRRect(0f, 0f, w, h, 0f, 0f, 0f, 0f, h, sky)
-            val sx = w * .2f + sin(t * .05f) * 10f; g.radial(sx, 40f, 46f, intArrayOf(0xCCFFF6DA.toInt(), 0x00FFF6DA)); g.circle(sx, 40f, 16f, 0xFFFFF3C4.toInt())
-            val hill = Path2().moveTo(0f, h).lineTo(0f, h * .7f).cubicTo(w * .3f, h * .5f, w * .6f, h * .85f, w, h * .62f).lineTo(w, h).close(); g.fillPath(hill, when (se) { 0 -> 0xFF4CAF50.toInt(); 1 -> 0xFF8BC34A.toInt(); 2 -> 0xFF8D5524.toInt(); else -> 0xFFE8EEF5.toInt() })
-            for (k in 0 until 3) { val tx = w * (.55f + k * .14f); val ty = h * .7f; g.rect(tx - 2f, ty - 6f, 4f, 22f, 0xFF4E342E.toInt())
-                g.circle(tx, ty - 14f, 15f, when (se) { 0 -> 0xFFF8BBD0.toInt(); 1 -> 0xFF2E7D32.toInt(); 2 -> 0xFFE65100.toInt(); else -> 0xFFFFFFFF.toInt() }) }
-            cardFx.draw(g, w, h, se)
-            g.text(listOf("بهار", "تابستان", "پاییز", "زمستان")[se], w - 14f, 26f, 18f, -1, 1, 2); g.text(FT.jLong(FT.todayJdn()), w - 14f, 50f, 12f, 0xDDFFFFFF.toInt(), 1, 0)
-            g.restore(); Ui.ambient()
-        }, pad = 0f, onTap = { Feat.openFeature(a, "graphics") }) }
+        // 13.2.1: the decorative season illustration card (and the «گرافیک و فصل‌ها» page it opened) were removed
     }
 }

@@ -12,6 +12,50 @@ Package `ir.nojum.calendar`, minSdk 26, targetSdk 36.
 
 ## Changelog — تغییرات
 
+### 13.2.1 (versionCode 1321)
+- **FA:** رفع چشمک‌زدن تقویم هنگام پیمایش و پرش هنگام اعمال تنظیمات: کارت‌ها هر قاب مستقیم رسم می‌شوند (بی‌جابه‌جایی میان رسم زنده و تصویر ذخیره)،
+  لایه‌های تصویری روی پیکسل‌های کامل، بازرسم یک‌باره پس از رسیدن داده، تنظیمات در همان قاب بعدی و فقط یک بار اعمال می‌شوند (بی‌تأخیر ۱۲۰ میلی‌ثانیه
+  و بی‌بازسازی دوم، با حفظ جای پیمایش)، بارگذاری دوباره‌ی پوسته در رشته‌های پس‌زمینه (ویجت/اعلان) حذف شد و حافظه‌ی متن و رسم پس‌زمینه از رابط جدا شد؛
+  حذف همه‌ی پویانمایی‌های غیرنجومی (گذار صفحه و زبانه، محوشدن، فنر، درخشش، چشمک، چرخش بارگذاری، صفحه‌ی اذان)؛ ورق زدن ماه با رها کردن فوری؛
+  صفحه‌ها کامل در نخستین قاب (بی‌اسکلت)؛ صحنه‌ها و پویانمایی‌های نجومی دست‌نخورده‌اند. حذف کامل قرآن (صفحه، جست‌وجو، متن و ترجمه‌ها، قلم امیری) و
+  شاخص توده‌ی بدنی؛ حذف تزئینات غیرنجومی (صحنه‌ی مناسبت/منظره‌ی بالای صفحه، تصویرسازی‌ها، کارت منظره‌ی فصل، صفحه‌ی «گرافیک و فصل‌ها»، سبک
+  نجومی کلاسیک). تنظیمات در شش گروه (تقویم، اعلان و اذان، اوقات شرعی، ظاهر، ویجت، پشتیبان) بی‌تکرار. رنگ تأکید پیشرفته: پویا (کاغذدیواری)،
+  ۱۶ رنگ آماده، رنگ دلخواه با فام/پرمایگی/روشنی و کد هگز، ۹ طرح رنگ متریال (تونال، پرجنب‌وجوش، اکسپرسیو، وفادار، محتوا، تک‌رنگ، خنثی،
+  رنگین‌کمان، سالاد میوه)، سه سطح کنتراست و پیش‌نمایش زنده. روی گوشی آزموده نشده است.
+- **EN:** Fixes the calendar flicker while scrolling and the jump when applying a setting: cards are drawn live every frame (no switching
+  between a live card and its bitmap copy), remaining layer blits land on whole device pixels, worker results invalidate once per frame,
+  settings are applied once at the start of the next frame (no 120 ms debounce, no second rebuild, scroll position kept), background
+  renders (widgets/notification) no longer reload the theme on their thread and use their own text-layout/shader/layer caches, and a
+  width change rebuilds once instead of twice. All non-astronomy animation removed (page/tab transitions, fades, springs, shimmer, loading
+  spin, adhan screen); the month pager switches instantly on release; pages are complete on their first frame. Astronomy scenes keep their
+  motion. Removed: Quran (pages, search, texts, translations, Amiri Quran font, checksum gate), BMI tool, non-astronomy decoration (home
+  occasion/landscape scene, vector illustrations, season card, «graphics & seasons» page, classic astral style). Settings: one screen with
+  six groups (calendar, notifications & adhan, prayer times, appearance, widgets, backup) without repeated rows. Advanced accent colour:
+  dynamic (wallpaper), 16 curated seeds, custom hue/chroma/tone + hex, 9 M3 scheme variants, 3 contrast levels, live preview; old accent /
+  preset / dynamic / high-contrast prefs migrated. New JVM gate `test/v13/flicker_gate.sh`. Not device-tested.
+- **FA (سعد و نحس):** برچسب «سعد / نحس / عادی» برای هر روز فقط از متن‌های منبع‌دار برنامه: مکارم الأخلاق ج۱ ص۴۷۴–۴۷۵ (سی روز ماه قمری) و
+  روزهای نحس سال در بحار الأنوار ج۵۹ ص۵۴، با نام منبع کنار هر قاعده؛ روی تاریخ قمری رسمی ایران (همراه تصحیح ± کاربر، قابل تغییر در خود صفحه).
+  قاعده‌ی روز هفته افزوده نشد، چون متن منبع‌داری برای آن در برنامه نیست. مرز روز: روز قمری از غروب آغاز می‌شود (برچسب‌گذاری شده) و پس از غروب، حکم
+  روز قمری بعد نشان داده می‌شود. کارت حکم امروز با دلیل و منبع، زمان شروع و پایان قمر در عقرب (برجی و صورت فلکی، از جدول همراه برنامه) به وقت محلی،
+  نمای ماه با نشانگر رنگی و راهنما و لمس هر روز برای جزئیات؛ برچسب یکسان در کارت روز، ویجت و اعلان. آزمون‌های JVM با تاریخ‌های تقویم رسمی ۱۴۰۶.
+- **FA (ویجت‌ها، متریال ۳ اکسپرسیو):** RemoteViews جدا برای هر اندازه‌ی گزارش‌شده در اندروید ۱۲+، شعاع گوشه‌ی سیستم (بیرونی و درونی) و ۲۸dp در
+  نسخه‌های قدیم‌تر، نشان تاریخ با شکل «کلوچه‌ای» و «انفجار نرم» (تعطیل)، فاصله‌گذاری ۱۶/۸dp، رنگ برچسب سعد/نحس، maxResize و previewLayout برای همه‌ی
+  ویجت‌ها؛ دکمه‌ی ۴۸dp نوسازی حفظ شد. سلول‌های تقویم: امروز با شکل پر، روز انتخاب‌شده تونال، بی‌انیمیشن.
+- **FA (ادغام صفحه‌های تکراری):** «قمر در عقرب (فهرست)» در «قمر در عقرب» (گرافیکی) و «ساعت‌ها» در «گالری ساعت‌ها» ادغام شد (شناسه‌های قدیمی همان
+  صفحه را باز می‌کنند؛ انتخاب عقربه‌ای/دیجیتال یک بار منتقل می‌شود)؛ ثبت تکراری «فاصله تا دریا» و «مدیریت اعلان‌ها» (که هرگز باز نمی‌شد) حذف شد.
+- **EN (sa'd / nahs):** Each day gets a سعد / نحس / عادی label built only from the sourced texts already in the app — Makarim al-Akhlaq
+  1/474–475 (the 30 lunar days) and the yearly nahs days of Bihar al-Anwar 59/54 — with the source named beside every rule, on the official
+  Iranian Hijri date (with the user's ± correction, adjustable on the page). No weekday rule was added: the app quotes no sourced weekday text.
+  Day boundary: the lunar day starts at sunset (labelled); after sunset the next lunar day's label is shown. Today card with reason and
+  source, Moon-in-Scorpio start/end in local time (sign and constellation, shipped table), month view with coloured markers + legend and
+  tap-for-day; the same label in the day card, widgets and notifications. JVM tests on dates from the official 1406 calendar.
+- **EN (widgets, M3 Expressive):** size-mapped RemoteViews on Android 12+, system widget radius (outer and inner) with a 28 dp fallback,
+  M3E cookie / soft-burst date badges, 16/8 dp padding, sourced sa'd/nahs colour, maxResize + previewLayout for every widget; the 48 dp
+  refresh button stays. Calendar cells: today filled shape, selected tonal, no animation.
+- **EN (duplicate pages merged):** «Moon in Scorpio (list)» → «Moon in Scorpio» (graphic) and «Clocks» → «Clock gallery» (old ids open the
+  kept page; analog/digital choice migrated once at startup); the never-reachable classic «distance to sea» and «notification manager»
+  registrations were removed. Not device-tested; v12 / cliopatria data cannot be restored.
+
 ### 13.2.0 (versionCode 1320)
 - **FA:** رفع ایرادهای بازبینی کامل (هسته، تقویم، رابط کاربری، برنامه): زمان رسمی ایران ‎+03:30 در همه‌ی محاسبه‌های «امروز» (AppTime/IranZone)،
   جدول آماده‌ی قمر در عقرب ۱۳۰۰–۱۵۰۰ (scorpio_table.bin)، درخواست اجازه‌ی اعلان فقط هنگام روشن کردن اعلان/اذان (بدون پنجره هنگام باز شدن برنامه؛
@@ -61,7 +105,7 @@ a failed compile deletes that module's jar, and `r8`/`dex`/`pkg` check every jar
 `pkg` gates: Quran checksum, prayer-time golden gate (`test/cal/prayer_gate.sh`), widget/battery/notification gates and the
 overlap/ellipsis gate (`test/v10/gate.sh`, which stamps `test/v10/gate.ok` with the md5 of the ui/feat/feat9 jars it passed on).
 `SKIP_GATE=1` skips only the overlap gate; `NJ_NO_ZOPFLI=1` skips the Zopfli pass (`pip install zopfli`).
-Version: `VC=1320 VN=13.2.0 ./build.sh` (defaults are in `build.sh`).
+Version: `VC=1321 VN=13.2.1 ./build.sh` (defaults are in `build.sh`).
 
 ## Toolchain layout — ابزارها (`$NJ_TOOLS`)
 

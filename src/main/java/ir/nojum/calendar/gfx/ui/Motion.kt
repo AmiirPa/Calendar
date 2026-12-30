@@ -39,7 +39,8 @@ object Motion {
         for ((id, _, _) in AREAS) areaOn[id] = kv.bool(areaKey(id), true)
     }
     /** Effective level after the master switch, reduce-motion and battery saver. */
-    fun effective(): Int = if (!master || Ui.reduceMotion || Ui.saver) OFF else level
+    /** 13.2.1 (user request): the app UI has no animation — every area is off (astronomy scenes do not go through [Motion]). */
+    fun effective(): Int = OFF
     /** One-shot motion (entry, transition, morph, count-up) allowed in [area]. */
     fun on(area: String): Boolean = effective() != OFF && areaOn[area] != false
     /** Ambient loop allowed now in [area]: [on] and the user touched the app in the last [IDLE_MS]. */

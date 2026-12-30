@@ -343,17 +343,17 @@ object ToolsScreen {
             Tool("remaining", "clock", "مانده‌ی زمان", "حلقه، باتری، ساعت شنی"), Tool("worldclock", "globe", "ساعت جهانی", "اختلاف ساعت"),
             Tool("clocks6", "clock", "گالری ساعت‌ها", "۲۴ مدل عقربه‌ای و دیجیتال"), Tool("aod", "eye", "همیشه‌روشن (AOD)", "ساعت و تاریخ روی قفل")),
         "سعد و نحس (تقویم سنتی، با منبع)" to listOf(Tool("hourwheel", "clock", "چرخ ۲۴ ساعت کواکب", "هر تاریخ، حتی گذشته"), Tool("qamar6", "moon", "قمر در عقرب (گرافیکی)", "استوایی، نجومی، صورت فلکی"), Tool("hours", "clock", "ساعات کواکب", "امروز"),
-            Tool("scorpio", "moon", "قمر در عقرب (فهرست)", "۱۲ ماه آینده"), Tool("mansions6", "moon", "منازل ماه", "۲۸ منزل با زمان ورود"),
+            Tool("mansions6", "moon", "منازل ماه", "۲۸ منزل با زمان ورود"),
             Tool("dignities", "star", "شرف، وبال و حدود", "جدول‌های بطلمیوس"), Tool("natal6", "planet", "زایچه (محاسبه)", "طالع، خانه‌ها، نظرها")),
         "آسمان و نجوم" to listOf(Tool("hub-121", "planet", "نجوم علمی و ابزارهای ۱۲.۱", "۲۶ صفحه‌ی تازه · روش و منبع هر عدد"), Tool("saad122", "book", "سعد و نحس (با منبع)", "مکارم، بحار، کافی، المیزان"), Tool("planetarium", "eye", "افلاک‌نما", "آسمان واقعی همین لحظه"), Tool("skyday", "sun", "گرگ‌ومیش و نور روز", "ساعت طلایی و آبی، گرفت"), Tool("sunscene", "sun", "طلوع و غروب زنده", "افق متحرک"), Tool("sunmoon-charts", "sun", "نمودارهای خورشید و ماه", "مسیر فصلی، سایه، ارتفاع ماه"), Tool("telescope-calc", "eye", "ماشین‌حساب تلسکوپ", "بزرگ‌نمایی، تفکیک، قرص ایری"), Tool("planet-compare", "planet", "مقایسه‌ی سیارات", "اندازه، سرعت، حلقه‌ی رجعی"), Tool("sun-earth-year", "sun", "خورشید و زمین در یک سال", "ورود به برج‌ها، طول روز، آنالما، حضیض زمین"), Tool("moon-planets-year", "planet", "ماه و سیارات در یک سال", "حضیض و اوج ماه، کشیدگی، قدر و قطر سیارات"), Tool("moon-occult", "moon", "اختفا و اجتماع ماه", "پوشاندن ستاره و سیاره، بیشترین ارتفاع ماه"), Tool("transits-mv", "sun", "گذر عطارد و زهره", "عبور از روی قرص خورشید"), Tool("planet-motion", "planet", "سرعت و مقابله‌ی سیارات", "رجعت، مقابله با خورشید"), Tool("night-altaz", "star", "اجرام در شب", "ارتفاع و سمت از غروب تا طلوع"), Tool("year-compare", "calendar", "مقایسه‌ی دو سال", "تحویل، طول فصل‌ها، ماه‌های قمری"),
             Tool("moonring", "moon", "ماه و منازل", "حلقه‌ی ۲۸ منزل"), Tool("sky", "eye", "آسمان شب", "سیارات و رجعت"), Tool("stars", "star", "ستارگان", "۸۸ صورت فلکی"), Tool("eclipses", "sun", "گرفتگی‌ها", "۱۹۰۰ تا ۲۱۰۰"),
             Tool("astrolabe", "compass", "اسطرلاب", "ساعت نجومی"), Tool("aurora", "star", "دنباله‌دار و شهاب", "بارش‌های سالانه"), Tool("glossary", "abjad", "واژه‌نامه", "معنی اصطلاحات")),
         "مذهبی" to listOf(Tool("prayer", "clock", "اوقات شرعی", "هر شهر و روستا"), Tool("prayer2", "clock", "اوقات دو شهر", "کنار هم"), Tool("shari-exact", "moon", "اوقات شرعی دقیق", "نیمه‌شب، زوال، روزه، نماز آیات"), Tool("prayerset", "clock", "روش اوقات", "عصر، عشاء، مختصات"),
-            Tool("adhan", "bell", "اذان‌گو", "اذان و پیش از اذان"), Tool("quran", "book", "قرآن کریم", "اعراب رنگی و ترجمه"), Tool("qibla", "qibla", "قبله‌نما", "با قطب‌نمای گوشی"), Tool("tasbih", "star", "ذکر شمار", "صلوات خاصه"),
+            Tool("adhan", "bell", "اذان‌گو", "اذان و پیش از اذان"), Tool("qibla", "qibla", "قبله‌نما", "با قطب‌نمای گوشی"), Tool("tasbih", "star", "ذکر شمار", "صلوات خاصه"),
             Tool("shia", "moon", "تقویم شیعه", "مناسبت‌های مذهبی"), Tool("muharram", "moon", "روزشمار محرم و صفر", "روز به روز"), Tool("hijri-months", "moon", "ورود ماه‌های قمری", "رمضان، قدر، عیدها"),
             Tool("islamcalc", "abjad", "محاسبات شرعی", "تکلیف، مهریه، خمس"), Tool("mafatih", "book", "مفاتیح الجنان", "باب اول، متن کامل"), Tool("shrines", "compass", "حرم‌ها و زیارتگاه‌ها", "جهت و فاصله"), Tool("occwiki", "book", "دانشنامه‌ی مناسبت‌ها", "ویکی‌پدیای فارسی")),
         "زندگی و کار" to listOf(Tool("accounting", "convert", "حسابداری", "درآمد، هزینه، گزارش"), Tool("installments", "calendar", "اقساط", "سررسید و یادآور"), Tool("shifts", "clock", "شیفت کاری", "چرخه‌ی صبح، عصر، شب"),
-            Tool("timetable", "book", "برنامه‌ی کلاسی", "جدول هفتگی"), Tool("notes", "book", "یادداشت‌ها", "نوت‌برداری"), Tool("bmi", "sensor", "شاخص توده‌ی بدن", "قد، وزن و محدوده‌ی سالم")),
+            Tool("timetable", "book", "برنامه‌ی کلاسی", "جدول هفتگی"), Tool("notes", "book", "یادداشت‌ها", "نوت‌برداری")),
         "ابزار و آنلاین" to listOf(Tool("compass6", "compass", "قطب‌نما و تراز", "پیشرفته با حباب"), Tool("weather", "sun", "آب‌وهوا", "انیمیشنی"), Tool("online", "globe", "اخبار و ارز", "RSS و ریال/تومان"),
             Tool("units", "convert", "تبدیل واحد و بازار", "طلا، سکه، ۶۳ مبدل"), Tool("distance", "pin", "فاصله‌ها", "شهرها، ماه، سیارات"), Tool("sea", "globe", "فاصله تا دریا و رود", "دریا، دریاچه، رود، مرز"), Tool("places", "pin", "مکان‌ها", "شهرها و روستاها")))
     val tools get() = groups.flatMap { it.second }
@@ -392,16 +392,15 @@ object ToolsScreen {
         "اوقات شرعی و مذهبی" to listOf(
             Entry("m-prayer", "mosque", "اوقات شرعی", "امروز، دو شهر، اوقات دقیق", listOf("prayer", "prayer2", "shari-exact")),
             Entry("m-qibla", "compass", "قبله و جهت‌ها", "قبله‌نما، قطب‌نما و تراز، حرم‌ها", listOf("qibla", "compass6", "shrines")),
-            Entry("m-quran", "book", "قرآن، دعا و ذکر", "قرآن کریم، مفاتیح، ذکر شمار، صلوات خاصه", listOf("quran", "mafatih", "tasbih", "salawat")),
+            Entry("m-quran", "book", "دعا و ذکر", "مفاتیح، ذکر شمار، صلوات خاصه", listOf("mafatih", "tasbih", "salawat")),
             Entry("m-religcal", "moon", "تقویم مذهبی", "تقویم شیعه، محرم و صفر، ماه‌های قمری، محاسبات شرعی", listOf("shia", "muharram", "hijri-months", "islamcalc"))),
         "سعد و نحس (تقویم سنتی، با منبع)" to listOf(
             Entry("m-saad", "star", "سعد و نحس و ساعات", "با منبع، ساعات کواکب، چرخ ۲۴ ساعت", listOf("saad122", "hours", "hourwheel")),
-            Entry("m-moonscorp", "moon", "ماه، عقرب و منازل", "قمر در عقرب (گرافیکی و فهرست)، منازل، حلقه‌ی ماه", listOf("qamar6", "scorpio", "mansions6", "moonring")),
+            Entry("m-moonscorp", "moon", "ماه، عقرب و منازل", "قمر در عقرب، منازل، حلقه‌ی ماه", listOf("qamar6", "mansions6", "moonring")),
             Entry("m-natal", "planet", "زایچه و احکام", "زایچه، شرف و وبال و حدود", listOf("natal6", "dignities"))),
         "زندگی و کار" to listOf(
             Entry("m-plans", "list", "کارها و برنامه‌ها", "کارها، شیفت کاری، برنامه‌ی کلاسی، یادداشت‌ها", listOf("todo", "shifts", "timetable", "notes")),
-            Entry("m-money", "chart", "حساب و اقساط", "حسابداری شخصی، اقساط", listOf("accounting", "installments")),
-            Entry("bmi", "user", "شاخص توده‌ی بدن", "قد، وزن و محدوده‌ی سالم")),
+            Entry("m-money", "chart", "حساب و اقساط", "حسابداری شخصی، اقساط", listOf("accounting", "installments"))),
         "ابزار و آنلاین" to listOf(
             Entry("weather", "cloud", "آب‌وهوا", "امروز و روزهای آینده"),
             Entry("m-online", "globe", "اخبار، ارز و واحدها", "اخبار، نرخ ارز، طلا و ۶۳ مبدل", listOf("online", "units")),
@@ -463,18 +462,19 @@ object SettingsScreen {
     /** v13.1.6 settings redesign: a short top level (search, quick personalisation, ten groups with an icon and one line each);
      *  every earlier setting moved into a group page (none removed). Groups open as pages with the usual back header. */
     class Group(val id: String, val title: String, val sub: String, val icon: String, val build: (NojumApp) -> MutableList<Node>)
+    /** 13.2.1 (user request): ONE organised settings screen with six groups; every setting appears once (the former ten groups
+     *  repeated «یادآور اذان», «ارقام فارسی», the prayer method, the colour studio and the motion switches). The group pages are built
+     *  from the same rows as before, merged; the animation / decoration switches are gone with the features they controlled. */
     val groups: List<Group> by lazy { listOf(
-        Group("look", "ظاهر و رنگ", "روشن، تیره، سیاه AMOLED · رنگ تأکید · پوسته · رنگ تعطیلات", "palette") { gLook(it) },
-        Group("text", "قلم، اندازه و اعداد", "قلم دلخواه · اندازه و ضخامت نوشته · ارقام فارسی یا لاتین · قالب تاریخ", "font") { gText(it) },
-        Group("home", "صفحه‌ی امروز", "چیدمان و نمایش کارت‌ها · صحنه‌ی مناسبت و شدت پویانمایی آن", "home") { gHome(it) },
-        Group("widgets", "ویجت، آیکون و ساعت", "سبک و شفافیت ویجت · آیکون برنامه · ساعت‌ها و همیشه‌روشن", "grid") { gWidgets(it) },
-        Group("calendar", "تقویم و مناسبت‌ها", "تقویم‌های نمایش‌داده‌شده · شروع و آخر هفته · تقویم قمری · مناسبت‌ها", "calendar") { gCal(it) },
-        Group("prayer", "اوقات شرعی و اذان", "روش محاسبه · صدای اذان و پیش‌اذان · عیب‌یابی هشدارها", "alarm") { gPrayer(it) },
-        Group("notif", "اعلان‌ها و نوار وضعیت", "اعلان تاریخ، صدا و هشدارها · نوار وضعیت · باتری و صفحه‌ی قفل", "bell") { gNotif(it) },
-        Group("motion", "پویانمایی و باتری", "سطح پویانمایی · صرفه‌جویی باتری · حالت سبک · پس‌زمینه‌ی کیهانی", "wave") { gMotion(it) },
-        Group("place", "مکان و نمایش", "شهر شما · ۱۲۰ هرتز · تمام‌صفحه · لرزش · صفحه‌کلید", "pin") { gPlace(it) },
-        Group("advanced", "پیشرفته", "منبع‌ها · قمر در عقرب · نجوم علمی · سه‌بعدی · پشتیبان · گزارش کندی · درباره", "settings") { gAdv(it) }) }
-    fun group(id: String) = groups.firstOrNull { it.id == id }
+        Group("calendar", "تقویم", "تقویم‌های نمایش‌داده‌شده · شروع و آخر هفته · قمری و تصحیح · مناسبت‌ها · قالب تاریخ · قمر در عقرب · منبع‌ها", "calendar") { (gCal(it) + gCalMore(it)).toMutableList() },
+        Group("notif", "اعلان و اذان", "یادآور و صدای اذان · اعلان تاریخ و نوار وضعیت · هشدار ساعات · عیب‌یابی و باتری", "bell") { gNotif(it) },
+        Group("prayer", "اوقات شرعی", "شهر شما · روش محاسبه · عصر و عشاء · مختصات دستی", "alarm") { gPrayer(it) },
+        Group("look", "ظاهر", "روشن، تیره، سیاه · رنگ تأکید و طرح رنگ · قلم، اندازه و اعداد · صفحه‌ی امروز · نمایش", "palette") { (gLook(it) + gText(it) + gHome(it) + gDisplay(it)).toMutableList() },
+        Group("widgets", "ویجت", "سبک و شفافیت ویجت · آیکون برنامه · ساعت‌ها و همیشه‌روشن", "grid") { gWidgets(it) },
+        Group("backup", "پشتیبان", "پشتیبان‌گیری و بازیابی · منابع و مجوزها · گزارش کندی · درباره", "convert") { gBackup(it) }) }
+    /** Old group ids (deep links, search index of older builds) → the group that now holds those settings. */
+    private val OLD_GROUP = mapOf("text" to "look", "home" to "look", "motion" to "look", "place" to "look", "advanced" to "backup")
+    fun group(id: String) = groups.firstOrNull { it.id == (OLD_GROUP[id] ?: id) }
     /** Opens a group page («تنظیمات › …»). */
     fun openGroup(app: NojumApp, id: String) { val gr = group(id) ?: return; app.openPage("settings:$id", gr.title, gr.sub) { gr.build(it) } }
 
@@ -550,7 +550,6 @@ object SettingsScreen {
         val s = app.s; val h = app.host
         val out = ArrayList<Node>()
         out += Header("تنظیمات", "شخصی‌سازی ساده · همه‌چیز با جست‌وجو پیدا می‌شود")
-        if (Theme.clean) out += Custom(76f) { g, w, h -> VecArt.draw(g, "art_settings", w / 2 - 60f, 2f, 120f, 72f) }   // v13.1.2 vector art
         out += searchBox(app)
         if (query.isNotBlank()) {
             val res = search(app, query)
@@ -563,20 +562,8 @@ object SettingsScreen {
         out += GlassCard(Column(arrayListOf(ListItem("حالت ساده (درشت و آسان)", "تاریخ، مناسبت و اوقات اذان با نوشته‌ی خیلی درشت؛ برای سالمندان و کم‌سوها", "eye", Theme.accent,
             trailing = Switch(Simple.on) { Simple.setOn(app, it) })), gap = 10f), pad = 14f)   // v13.1.7: one control (the switch); the duplicate button squeezed the text
         LaunchPolicy.placeCard(app)?.let { out += it }   // v13.1.2: quiet place confirmation (was a launch dialog)
-        // quick personalisation: the four things people change most, right here
-        out += card("شخصی‌سازی سریع", null, listOf(
-            SectionTitle("چیدمان صفحه‌ی اصلی"), layoutPicker(app),
-            SectionTitle("حالت نمایش"),
-            Seg(listOf("مطابق گوشی", "روشن", "تیره", "سیاه AMOLED"), s.kv.int("ui.mode", 0)) { s.kv.put("ui.mode", it); app.restyle(); h.refreshNotification() },
-            SectionTitle("رنگ تأکید"), AccentPicker(if (s.accent != 0) s.accent else Theme.accent) { s.accent = it; Theme.load(s); Ui.cacheGen++; Ui.frame() },
-            SectionTitle("اندازه‌ی نوشته"),
-            Slider(s.fontScale, 0.8f, 1.5f, 0.05f, format = { Fa.d((it * 100).roundToInt()) + "٪" }) { app.applyTextSize(it) },
-            sw("صحنه‌ی متحرک بالای صفحه‌ی اول", "نوروز، یلدا، اعیاد، سوگواری‌ها و منظره‌ی روزهای عادی", "star", s.kv.bool("fx.occasion", true)) { s.kv.put("fx.occasion", it); ir.nojum.calendar.gfx.ui.occasion.OccasionFx.configure(s.kv); app.rebuild() },
-            Button("اعمال در کل برنامه", "check", filled = false) { app.restyle(); h.refreshNotification() }))
         fun rows(ids: List<String>) = ids.mapNotNull { id -> group(id)?.let { gr -> ListItem(gr.title, gr.sub, gr.icon, chevron = true) { openGroup(app, gr.id) } as Node } }
-        out += ListCard(rows(listOf("look", "text", "home", "widgets")), "شخصی‌سازی")
-        out += ListCard(rows(listOf("calendar", "prayer", "notif")), "تقویم، اذان و اعلان")
-        out += ListCard(rows(listOf("motion", "place", "advanced")), "سیستم")
+        out += ListCard(rows(groups.map { it.id }), "تنظیمات")
         return out
     }
 
@@ -584,19 +571,9 @@ object SettingsScreen {
     private fun gLook(app: NojumApp): MutableList<Node> {
         val s = app.s; val h = app.host
         val out = ArrayList<Node>()
-        out += card("ظاهر برنامه", "سبک متریال ۳ اکسپرسیو (پیش‌فرض) یا سبک نجومی کلاسیک · روشن، تیره یا مطابق گوشی؛ همه‌ی بخش‌ها در هر دو سبک در دسترس‌اند", listOf(
-            Seg(listOf("متریال ۳ (پیش‌فرض)", "نجومی کلاسیک"), s.kv.int("ui.style", 0)) { s.kv.put("ui.style", it); app.restyle(); h.refreshNotification() },
-            *(if (s.kv.int("ui.style", 0) == 1) arrayOf<Node>(Seg(listOf("پارسی کلاسیک (تازه)", "کلاسیک قدیمی"), s.kv.int("astral.palette", 0)) { s.kv.put("astral.palette", it); app.restyle(); h.refreshNotification() }) else emptyArray()),
-            *(if (s.kv.int("ui.style", 0) == 1) arrayOf<Node>(ListItem("تزئینات نجومی", "کاغذ کهنه (روشن) یا بافت آسمان شب (تیره)، حلقه‌ی اسطرلاب و منطقةالبروج، قاب‌های طلایی", "sun",
-                trailing = Switch(s.kv.bool("astral.ornate", true)) { s.kv.put("astral.ornate", it); app.restyle() })) else emptyArray()),
-            Seg(listOf("مطابق گوشی", "روشن", "تیره", "سیاه AMOLED"), s.kv.int("ui.mode", 0)) { s.kv.put("ui.mode", it); app.restyle(); h.refreshNotification() }))
-        out += card("پوسته", "رنگ‌بندی فضای عمیق برای نمایشگر AMOLED", listOf(presetStrip(app),
-            sw("رنگ پویا (Material You)", if (Theme.dynamicAvailable) "رنگ‌ها از کاغذدیواری گوشی" else "نیازمند اندروید ۱۲ یا بالاتر", "eye", s.dynamicColor && Theme.dynamicAvailable) {
-                if (!Theme.dynamicAvailable) { app.toast("این گوشی رنگ پویا ندارد"); return@sw }; Theme.setDynamic(s, it); app.restyle(); h.refreshNotification() },
-            SectionTitle("رنگ تأکید", "روی دکمه‌ها، عنوان‌ها و نشانه‌ها؛ همان لحظه اعمال می‌شود"), AccentPicker(if (s.accent != 0) s.accent else Theme.accent) { s.accent = it; Theme.load(s); Ui.cacheGen++; Ui.frame() },   // v13.1.6: live in both styles (the M3 seed follows the accent)
-            Row(listOf(Button("استودیوی رنگ", "plus") { openOr(app, "theme", "استودیوی رنگ") },
-                Button("رنگ‌های پیش‌فرض", filled = false) { Theme.resetCustomColors(s); app.restyle(); h.refreshNotification() }), gap = 10f),
-            Button("اعمال رنگ در کل برنامه", "check", filled = false) { app.restyle(); h.refreshNotification() }))
+        out += card("حالت نمایش", null, listOf(
+            Seg(listOf("مطابق گوشی", "روشن", "تیره", "سیاه AMOLED"), s.kv.int("ui.mode", 0)) { s.kv.put("ui.mode", it); app.liveApply(); h.refreshNotification() }))
+        out += colorCard(app)
         // ---- v13.1 holiday / weekend / dot colours (live)
         run {
             val pal = Holi.PALETTE; fun nm(c: Int) = Holi.PALETTE_NAMES[pal.indexOf(c).coerceAtLeast(0)]
@@ -612,11 +589,53 @@ object SettingsScreen {
                 Chips(Holi.TYPES.mapIndexed { t, n -> n to Holi.dot(t) }) { t -> val cur = s.kv.int("dot.k$t", 0); val i = DOTS.indexOf(cur).coerceAtLeast(0); s.kv.put("dot.k$t", DOTS[(i + 1) % DOTS.size]); app.liveApply() },
                 Button("رنگ‌های پیش‌فرض تقویم", "refresh", filled = false) { for (k in listOf("hol.color", "hol.wkColor", "hol.tint") + (0..6).map { "dot.k$it" }) s.kv.put(k, null); app.liveApply() }), "تعطیلات و نقطه‌ها")
         }
-        out += ListCard(listOf<Node>(
-            ListItem("استودیوی رنگ و پوسته‌ها", "رنگ تم، پوسته‌های آماده", "palette", chevron = true) { openOr(app, "theme", "استودیوی رنگ") },
-            ListItem("گرافیک و پویانمایی فصل‌ها", "گردی، فاصله، کدری، ستاره، شهاب، ابر، شکوفه و برف", "palette", chevron = true) { openOr(app, "graphics", "گرافیک") },
-            ), "بیشتر")
         return out
+    }
+
+    /** 13.2.1 advanced accent colour: source (dynamic / preset / custom), 16 curated seeds, a hue–chroma–tone picker with hex entry,
+     *  the M3 scheme variant and the contrast level, with a live preview of the generated roles. Every change is one settings write →
+     *  applied at the next frame in the app and pushed to widgets and the notification (no activity recreate). */
+    private fun colorCard(app: NojumApp): Node {
+        val s = app.s; val kv = s.kv; val h = app.host
+        val src = ColorPrefs.source(kv)
+        val seed = if (s.accent != 0) s.accent else M3.SEED
+        val hc = M3.hueChroma(seed); val tone = M3.toneOf(seed)
+        fun setSeed(c: Int) { kv.put(ColorPrefs.K_SRC, ColorPrefs.CUSTOM); s.accent = c; h.refreshNotification() }
+        val rows = ArrayList<Node>()
+        rows += SectionTitle("منبع رنگ")
+        rows += Seg(listOf("پویا (کاغذدیواری)", "رنگ آماده", "دلخواه"), src) { i ->
+            if (i == ColorPrefs.DYNAMIC && !Theme.dynamicAvailable) { app.toast("رنگ پویا نیازمند اندروید ۱۲ یا بالاتر است"); return@Seg }
+            kv.put(ColorPrefs.K_SRC, i); kv.put("theme.dynamic", i == ColorPrefs.DYNAMIC)
+            if (i == ColorPrefs.PRESET && ColorPrefs.PRESETS.none { it.second == s.accent }) s.accent = ColorPrefs.PRESETS[0].second
+            h.refreshNotification() }
+        if (src == ColorPrefs.PRESET) {
+            rows += SectionTitle("رنگ‌های آماده")
+            rows += Chips(ColorPrefs.PRESETS.map { (n, c) -> (if (c == s.accent) "✓ " else "") + n to c }) { i -> kv.put(ColorPrefs.K_SRC, ColorPrefs.PRESET); s.accent = ColorPrefs.PRESETS[i].second; h.refreshNotification() }
+        }
+        if (src == ColorPrefs.CUSTOM) {
+            rows += SectionTitle("فام (Hue)"); rows += Slider(hc[0].toFloat(), 0f, 359f, 1f, format = { Fa.d(it.roundToInt()) + "°" }) { setSeed(M3.hct(it.toDouble(), hc[1], tone)) }
+            rows += SectionTitle("پرمایگی (Chroma)"); rows += Slider(hc[1].toFloat().coerceIn(0f, 120f), 0f, 120f, 1f, format = { Fa.d(it.roundToInt()) }) { setSeed(M3.hct(hc[0], it.toDouble(), tone)) }
+            rows += SectionTitle("روشنی (Tone)"); rows += Slider(tone.toFloat().coerceIn(5f, 95f), 5f, 95f, 1f, format = { Fa.d(it.roundToInt()) }) { setSeed(M3.hct(hc[0], hc[1], it.toDouble())) }
+            rows += ListItem("کد رنگ", ColorPrefs.hex(seed), "palette", chevron = true) { editText(app, "کد رنگ (مثلاً #1E9AA8)", ColorPrefs.hex(seed)) { t ->
+                val c = ColorPrefs.parseHex(t); if (c == null) app.toast("کد رنگ معتبر نیست") else setSeed(c) } }
+        }
+        rows += SectionTitle("طرح رنگ (Material You)")
+        rows += pick(M3.VARIANTS, M3.variant) { i -> kv.put(ColorPrefs.K_VARIANT, i); h.refreshNotification() }
+        rows += SectionTitle("کنتراست")
+        rows += Seg(ColorPrefs.CONTRASTS, M3.contrastLevel) { i -> kv.put(ColorPrefs.K_CONTRAST, i); kv.put("ui.hiContrast", i == 2); h.refreshNotification() }
+        rows += SectionTitle("پیش‌نمایش")
+        rows += Custom(132f) { g, w, _ -> val m = M3.c
+            g.exact { e ->
+                e.rrect(0f, 0f, w, 132f, M3.R.L, m.surfaceContainerLow)
+                val roles = listOf(m.primary to m.onPrimary, m.primaryContainer to m.onPrimaryContainer, m.secondaryContainer to m.onSecondaryContainer, m.tertiaryContainer to m.onTertiaryContainer)
+                val names = listOf("اصلی", "ظرف اصلی", "ثانویه", "سوم"); val cw = (w - 16f - 3 * 8f) / 4
+                for ((i, rc) in roles.withIndex()) { val x = w - 8f - (i + 1) * cw - i * 8f
+                    e.rrect(x, 8f, cw, 56f, M3.R.M, rc.first); e.textFit(names[i], x + cw / 2, 36f, cw - 6f, M3.T.LABEL_M, rc.second, 0, 3) }
+                e.rrect(w - 8f - 132f, 76f, 132f, 44f, 22f, m.primary); e.textFit("دکمه‌ی اصلی", w - 8f - 66f, 98f, 120f, M3.T.LABEL_L, m.onPrimary, 0, 3)
+                e.rrect(w - 8f - 132f - 8f - 110f, 76f, 110f, 44f, 22f, m.secondaryContainer); e.textFit("دکمه‌ی تونال", w - 8f - 132f - 8f - 55f, 98f, 100f, M3.T.LABEL_L, m.onSecondaryContainer, 0, 3)
+                e.rrect(8f, 84f, 64f, 28f, 8f, m.surfaceContainerHighest); e.textFit("تراشه", 40f, 98f, 56f, M3.T.LABEL_M, m.onSurfaceVariant, 0, 3)
+            } }
+        return card("رنگ", "رنگ تأکید، طرح رنگ و کنتراست — همان لحظه در برنامه، ویجت‌ها و اعلان", rows)
     }
 
     private fun gText(app: NojumApp): MutableList<Node> {
@@ -646,7 +665,6 @@ object SettingsScreen {
             ListItem("قالب تاریخ و ساعت", "۱۴۰۵/۰۸/۲۵ یا ۲۵ آبان · ۱۲/۲۴ ساعته · جولای یا ژوئیه", "font", chevron = true) { openOr(app, "calfmt", "قالب تاریخ") },
             ListItem("قالب اعلان، نوار وضعیت و ویجت", "تاریخ و ساعت در اعلان و ویجت‌ها با پیش‌نمایش", "font", chevron = true) { openOr(app, "datetpl", "قالب تاریخ") },
             ListItem("نمایش ثانیه", "برنامه، اعلان، ویجت", "clock", chevron = true) { openOr(app, "seconds", "نمایش ثانیه") },
-            ListItem("متن عربی و ترجمه", "قلم (امیری قرآن، شهرزاد، وزیرمتن)، اندازه، رنگ و «رنگی کردن اعراب» با پیش‌نمایش", "book", chevron = true) { openOr(app, "arabic-text", "متن عربی و ترجمه") },
             ), "قالب تاریخ و متن")
         return out
     }
@@ -658,17 +676,6 @@ object SettingsScreen {
         // v13.1.7: which date is the big page title of the «ترکیبی» home
         out += card("تاریخ بزرگ بالای صفحه", "کدام تاریخ عنوان بزرگ صفحه‌ی امروز باشد؛ تاریخ دیگر در کارت زیر آن می‌آید", arrayListOf(
             Seg(listOf("شمسی", "میلادی"), s.kv.int(Home13.KEY_TITLE_CAL, 0).coerceIn(0, 1)) { s.kv.put(Home13.KEY_TITLE_CAL, it); app.liveApply() }))
-        // v13.1.6: the hero scene (occasion / daily landscape) — on/off, ordinary days, and how lively it is
-        out += card("صحنه‌ی بالای صفحه", "صحنه‌ی متحرک مناسبت‌ها (نوروز، یلدا، اعیاد، سوگواری‌ها…) و منظره‌ی روزهای عادی", listOf(
-            SectionTitle("شدت پویانمایی صحنه", "ثابت: یک تصویر بی‌حرکت · آرام: حرکت کندتر و ذره‌های کمتر · کامل: همه‌ی جلوه‌ها"),
-            Seg(listOf("ثابت", "آرام", "کامل"), s.kv.int(ir.nojum.calendar.gfx.ui.occasion.OccasionFx.KEY_INTENSITY, 2).coerceIn(0, 2)) { s.kv.put(ir.nojum.calendar.gfx.ui.occasion.OccasionFx.KEY_INTENSITY, it); ir.nojum.calendar.gfx.ui.occasion.OccasionFx.configure(s.kv); Ui.cacheGen++; Ui.frame() },
-            Label("جلوه‌های فصلی (برف، باران، برگ)", 13f, Theme.TEXT2, 1, 1),
-            Seg(listOf("روشن", "کاهش‌یافته", "خاموش"), s.kv.int("fx.mode", 0)) { s.kv.put("fx.mode", it); SeasonFx.configure(s.kv); Ui.frame() },
-            // #64/#66: occasion & daily scenes (home banner)
-            ListItem("پویانمایی صفحه‌ی اول", "صحنه‌ی متحرک یلدا، نوروز و مناسبت‌های دیگر بالای صفحه‌ی اول", "star",
-                trailing = Switch(s.kv.bool("fx.occasion", true)) { s.kv.put("fx.occasion", it); ir.nojum.calendar.gfx.ui.occasion.OccasionFx.configure(s.kv); app.rebuild() }),
-            ListItem("صحنه برای روزهای عادی هم", "منظره‌ی روز با آسمان و ماه واقعی", "sun",
-                trailing = Switch(s.kv.bool("fx.occasion.daily", true)) { s.kv.put("fx.occasion.daily", it); ir.nojum.calendar.gfx.ui.occasion.OccasionFx.configure(s.kv); app.rebuild() })))
         // ---- v13.1 home order (the M3 home's sections, reorderable)
         if (Theme.clean) { val order = Home13.order(s); val hidden = Home13.hidden(s); val names = Home13.SECTIONS.toMap()
             out += ListCard(order.mapIndexed { i, id -> ListItem(names[id] ?: id, if (i == 0) "اول صفحه" else "برای بالا بردن بزنید", "list",
@@ -729,8 +736,7 @@ object SettingsScreen {
             sw("ایام‌البیض", "روزهای ۱۳، ۱۴ و ۱۵ ماه قمری در جزئیات روز (سنن ترمذی ۷۶۱)", "moon", s.kv.bool("hijri.bayz", false)) { s.kv.put("hijri.bayz", it); app.restyle() },
             sw("لیالی قدر", "شب‌های ۱۹، ۲۱ و ۲۳ رمضان در جزئیات روز", "moon", s.kv.bool("hijri.qadr", true)) { s.kv.put("hijri.qadr", it); app.restyle() },
             sw("روزهای جهانی", "مناسبت‌های بین‌المللی", "globe", s.showIntlDays) { s.showIntlDays = it; app.restyle() },
-            sw("رویدادهای نجومی", "اعتدال‌ها، انقلاب‌ها، فازهای ماه", "star", s.showAstroEvents) { s.showAstroEvents = it; app.restyle() },
-            ListItem("روش اوقات شرعی", prayerMethods.getOrElse(s.prayerMethod) { prayerMethods[0] }, "clock", chevron = true) { prayerPicker(app) }))
+            sw("رویدادهای نجومی", "اعتدال‌ها، انقلاب‌ها، فازهای ماه", "star", s.showAstroEvents) { s.showAstroEvents = it; app.restyle() }))   // 13.2.1: the prayer method lives only in «اوقات شرعی»
         out += ListCard(listOf<Node>(
             ListItem("تقویم‌های مناسبت", "۲۳ دسته، تقویم شخصی، تقویم گوشی", "star", chevron = true) { openOr(app, "occasions6", "مناسبت‌ها") },
             ListItem("مناسبت‌های تکمیلی در تقویم", "نمایش در جدول ماه و جزئیات روز · هر دسته جدا روشن/خاموش", "calendar", chevron = true) { openOr(app, "occextra-filter", "مناسبت‌های تکمیلی") },
@@ -739,18 +745,14 @@ object SettingsScreen {
     }
 
     private fun gPrayer(app: NojumApp): MutableList<Node> {
-        val s = app.s; val h = app.host
+        val s = app.s
         val out = ArrayList<Node>()
-        NotifHint.card(app)?.let { out += it }
         out += ListCard(listOf<Node>(
-            ListItem("روش محاسبه‌ی اوقات شرعی", prayerMethods.getOrElse(s.prayerMethod) { prayerMethods[0] }, "clock", chevron = true) { prayerPicker(app) },
-            sw("یادآور اذان", "اعلان در اوقات شرعی", "clock", s.prayerAlerts) { s.prayerAlerts = it; if (it) NotifHint.turnedOn(app); h.rescheduleAlerts() },
+            ListItem("مکان", s.placeName + " · " + Fa.d(String.format("%.2f", s.lat)) + "، " + Fa.d(String.format("%.2f", s.lon)), "pin", chevron = true) { openOr(app, "places", "انتخاب مکان") },
+            ), "شهر")
+        out += ListCard(listOf<Node>(
+            ListItem("روش محاسبه", prayerMethods.getOrElse(s.prayerMethod) { prayerMethods[0] } + " · عصر جعفری/حنفی، شفق عشاء، مختصات دستی", "clock", chevron = true) { openOr(app, "prayerset", "اوقات شرعی") },
             ), "اوقات شرعی")
-        out += ListCard(listOf<Node>(
-            ListItem("اوقات شرعی", "روش، عصر جعفری/حنفی، شفق عشاء، مختصات دستی", "clock", chevron = true) { openOr(app, "prayerset", "اوقات شرعی") },
-            ListItem("اذان‌گو", "صدای اذان (مؤذن)، پیش‌اذان، زمان و بلندی صدا", "alarm", chevron = true) { openOr(app, "adhan", "اذان‌گو") },
-            ListItem("عیب‌یابی هشدارها", "مجوزها و آزمایش اذان", "battery", chevron = true) { openOr(app, "diagnostics", "عیب‌یابی") },
-            ), "اذان")
         return out
     }
 
@@ -773,100 +775,58 @@ object SettingsScreen {
             ListItem("اعلان‌ها", "هر نوع اعلان جدا: نمایش، قلم، اندازه، چینش، زمان، صدا · نوار وضعیت", "bell", chevron = true) { openOr(app, "notifs", "اعلان‌ها") },
             ListItem("نوار وضعیت", "عدد روز شمسی، قمری، میلادی و روز هفته", "bell", chevron = true) { openOr(app, "statusbar", "نوار وضعیت") },
             ListItem("باتری و صفحه‌ی قفل", "اجرای مطمئن اذان و اعلان", "sensor", chevron = true) { openOr(app, "battery", "باتری") },
+            ListItem("اذان‌گو", "صدای اذان (مؤذن)، پیش‌اذان، زمان و بلندی صدا", "alarm", chevron = true) { openOr(app, "adhan", "اذان‌گو") },
+            ListItem("عیب‌یابی هشدارها", "مجوزها و آزمایش اذان", "battery", chevron = true) { openOr(app, "diagnostics", "عیب‌یابی") },
             ), "بیشتر")
         return out
     }
 
-    private fun gMotion(app: NojumApp): MutableList<Node> {
+    /** 13.2.1: display rows (from the former «مکان و نمایش» and «پویانمایی و باتری» groups; the animation, Lite, scroll-effect and
+     *  cosmic-background switches left with the features — the app UI has no animation and no decorative backdrop now). */
+    private fun gDisplay(app: NojumApp): MutableList<Node> {
         val s = app.s; val h = app.host
         val out = ArrayList<Node>()
-        // v13.1.2 «پویانمایی»: master switch + level (خاموش / ملایم / کامل) + one switch per area (see Motion)
-        run { val st = if (Ui.systemReduceMotion) "«حذف انیمیشن» گوشی روشن است: همه‌ی پویانمایی‌ها خاموش" else if (Ui.saver) "صرفه‌جویی باتری فعال است: پویانمایی‌ها متوقف" else "حرکت‌ها حداکثر ۳۰ فریم، فقط وقتی دیده می‌شوند، و ۲۰ ثانیه پس از آخرین لمس می‌ایستند"
-            val lv = Motion.level
-            out += ListCard(listOf<Node>(sw("پویانمایی", st, "wave", s.kv.bool("motion.master", true)) { s.kv.put("motion.master", it); Theme.load(s); app.restyle() },
-                Seg(listOf("خاموش", "ملایم", "کامل"), when (lv) { Motion.OFF -> 0; Motion.SOFT -> 1; else -> 2 }) { s.kv.put("ui.motion", when (it) { 0 -> Motion.OFF; 1 -> Motion.SOFT; else -> Motion.FULL }); Theme.load(s); app.liveApply() }) +
-                Motion.AREAS.map { (id, n, sub) -> sw(n, sub, "eye", s.kv.bool(Motion.areaKey(id), true)) { s.kv.put(Motion.areaKey(id), it); Theme.load(s); app.liveApply() } as Node }, "پویانمایی") }
-        // v13.1 battery: static scenes / no animations — automatic (follows the phone's battery saver), always, or never
-        out += ListCard(listOf<Node>(SectionTitle("حالت صرفه‌جویی باتری", "صحنه‌ها ثابت، بدون پویانمایی"),
-            Seg(listOf("خودکار (کم‌مصرف)", "همیشه", "هرگز"), s.kv.int("ui.saver", 0)) { s.kv.put("ui.saver", it); Theme.load(s); app.liveApply() }))
-        // ---- performance / lite + digits (v3)
-        out += card("حالت سبک", "برای سرعت بیشتر و مصرف باتری کمتر (شکل اعداد: «قلم، اندازه و اعداد»)", listOf(
-            sw("کاهش حرکت", if (Ui.systemReduceMotion) "روشن (حذف انیمیشن در تنظیمات گوشی)" else "بدون انیمیشن ورود، فنر و حرکت پس‌زمینه", "eye", s.kv.bool("ui.reduceMotion", false) || Ui.systemReduceMotion) { s.kv.put("ui.reduceMotion", it); Theme.load(s); app.restyle() },
-            sw("حالت سبک (Lite)", if (Ui.lite) "فعال: بدون درخشش، سایه و پویانمایی پس‌زمینه" else "غیرفعال: گرافیک کامل", "sensor", Ui.lite) { s.kv.put("ui.lite", it); Theme.load(s); app.restyle(); h.applyFont() }))
-        // v12.0.11 (item 40b): scroll animation style (same key as Settings › ظاهر)
-        out += card("انیمیشن پیمایش", "«بدون» برای گوشی ضعیف و باتری", listOf<Node>(Chips(listOf("استاندارد", "کشسان", "فنری", "محوشدن", "پارالاکس", "بدون").mapIndexed { i, t ->
-            (if (i == Ui.scrollFx) "✓ $t" else t) to (if (i == Ui.scrollFx) Theme.accent else Theme.TEXT3) }) { i -> s.kv.put("ui.scrollFx", i); Ui.scrollFx = i; app.restyle() }))
-        // ---- background
-        out += card("پس‌زمینه‌ی کیهانی", null, listOf(
-            sw("ستاره‌ها و شهاب‌های متحرک", null, "star", s.particles) { s.particles = it; app.applyPrefs(); Ui.frame() },
-            SectionTitle("تراکم ستاره‌ها"), Slider(s.starDensity, 0f, 2f, 0.1f, format = { Fa.d((it * 100).roundToInt()) + "٪" }) { s.starDensity = it; Theme.starDensity = it; Ui.frame() },
-            SectionTitle("شدت پویانمایی"), Slider(s.animIntensity, 0f, 1f, 0.05f) { s.animIntensity = it; app.applyPrefs(); Ui.frame() }))
-        return out
-    }
-
-    private fun gPlace(app: NojumApp): MutableList<Node> {
-        val s = app.s; val h = app.host
-        val out = ArrayList<Node>()
-        // ---- display & place
         out += ListCard(listOf(
             sw("نرخ تازه‌سازی ۱۲۰ هرتز", "روان‌تر، ولی مصرف باتری بیشتر", "eye", s.highRefresh) { s.highRefresh = it; h.applyFont() },
             sw("تمام‌صفحه", "پنهان کردن نوار وضعیت و ناوبری؛ با کشیدن از لبه موقتاً دیده می‌شوند", "eye", s.fullscreen) { s.fullscreen = it; h.applyFont() },
-            sw("ارقام فارسی", "۱۲۳ به‌جای 123", "abjad", s.persianDigits) { s.persianDigits = it; Theme.load(s); app.restyle(); h.refreshNotification() },
             sw("لرزش لمسی", null, "sensor", s.haptics) { s.haptics = it },
-            ListItem("مکان", s.placeName + " · " + Fa.d(String.format("%.2f", s.lat)) + "، " + Fa.d(String.format("%.2f", s.lon)), "pin", chevron = true) { openOr(app, "places", "انتخاب مکان") }), "نمایش و مکان")
-        out += ListCard(listOf<Node>(
             ListItem("صفحه‌کلید جست‌وجو", if (s.kv.bool("input.system", true)) "کیبورد گوشی (پیش‌فرض)" else "کیبورد داخلی برنامه", "font",
                 trailing = Switch(s.kv.bool("input.system", true)) { s.kv.put("input.system", it); app.rebuild() }),
-            ), "ورود متن")
+            SectionTitle("صرفه‌جویی باتری", "صحنه‌های نجومی ثابت، بدون پویانمایی"),
+            Seg(listOf("خودکار (کم‌مصرف)", "همیشه", "هرگز"), s.kv.int("ui.saver", 0)) { s.kv.put("ui.saver", it); app.liveApply() }), "نمایش")
+        out += card("نمای سه‌بعدی", null, seg("کیفیت نمای سه‌بعدی", listOf("کم", "متوسط", "زیاد", "فوق‌العاده"), s.quality3d) { s.quality3d = it } +
+            listOf(ListItem("نمای روشن", "نیمه‌ی تاریک سیاره‌ها کمی روشن دیده شود (عطارد و زهره کنار خورشید سیاه نشوند)؛ خاموش = نور واقعی", "eye",
+                trailing = Switch(s.kv.bool("sky3d.bright", true)) { s.kv.put("sky3d.bright", it); Sky3dPref.sync(s.kv) })))
         return out
     }
 
-    private fun gAdv(app: NojumApp): MutableList<Node> {
+    /** 13.2.1: calendar-side rows of the former «پیشرفته» group (sources, Moon in Scorpio, scientific astronomy settings). */
+    private fun gCalMore(app: NojumApp): MutableList<Node> {
         val s = app.s; val h = app.host
         val out = ArrayList<Node>()
-        // #105: on-device jank/freeze recorder (main-thread blocks > 100 ms with stack samples, per-screen frame stats); share as text
-        out += ListCard(listOf(ListItem("گزارش کندی", "۲۰ رویداد آخرِ کندی و یخ‌زدگی · ارسال به‌صورت متن (بدون اینترنت)", "clock", chevron = true) { h.action("perfReport") }))
-        // v13.1: source / attribution lines — one global switch + per area (display only; the data stays)
         out += ListCard(listOf(sw("نمایش منبع‌ها", "خط منبع و «تفسیر سنتی» زیر متن‌ها", "book", s.kv.bool("src.show", true)) { s.kv.put("src.show", it); app.liveApply(); h.refreshNotification() }) +
             Sources.AREAS.map { (k, n) -> sw(n, null, "info", s.kv.bool("src.$k", Sources.def(k))) { s.kv.put("src.$k", it); app.liveApply(); h.refreshNotification() } }, "منبع‌ها")
-        // ---- moon in scorpio
         out += card("قمر در عقرب", "زمان‌ها از موتور نجومی برنامه (ELP/MPP02) تا دقیقه", seg("مبنای محاسبه", listOf("برج عقرب (منطقة‌البروج)", "صورت فلکی عقرب"), s.scorpioMode) { s.scorpioMode = it; app.restyle(); h.rescheduleAlerts() } + listOf(
             sw("هشدار شروع", "پیش از ورود ماه به عقرب", "bell", s.qamarAlerts) { s.qamarAlerts = it; if (it) h.requestNotificationPermission(); h.rescheduleAlerts() },
             SectionTitle("زمان هشدار پیش از شروع"),
             Slider(s.scorpioLeadMin.toFloat(), 0f, 720f, 15f, format = { v -> val m = v.roundToInt(); if (m == 0) "هم‌زمان" else if (m % 60 == 0) "${Fa.d(m / 60)} ساعت" else "${Fa.d(m / 60)}:${Fa.two(m % 60)}" }) { s.scorpioLeadMin = it.roundToInt(); h.rescheduleAlerts() },
             sw("هشدار پایان", "هنگام خروج ماه از عقرب", "moon", s.scorpioEndAlert) { s.scorpioEndAlert = it; h.rescheduleAlerts() }))
-        out += card("نمای سه‌بعدی", null, seg("کیفیت نمای سه‌بعدی", listOf("کم", "متوسط", "زیاد", "فوق‌العاده"), s.quality3d) { s.quality3d = it } +
-            listOf(ListItem("نمای روشن", "نیمه‌ی تاریک سیاره‌ها کمی روشن دیده شود (عطارد و زهره کنار خورشید سیاه نشوند)؛ خاموش = نور واقعی", "sun",
-                trailing = Switch(s.kv.bool("sky3d.bright", true)) { s.kv.put("sky3d.bright", it); Sky3dPref.sync(s.kv) })))   // v13.1.7
+        out += ListCard(listOf<Node>(ListItem("تنظیمات نجوم علمی", "احکام سنتی، شب قرمز، کنتراست، شکست نور", "planet", chevron = true) { openOr(app, "v121-settings", "تنظیمات") }), "نجوم")
+        return out
+    }
+
+    private fun gBackup(app: NojumApp): MutableList<Node> {
+        val out = ArrayList<Node>()
         out += ListCard(listOf<Node>(
-            ListItem("تنظیمات نجوم علمی", "احکام سنتی، شب قرمز، کنتراست، شکست نور", "planet", chevron = true) { openOr(app, "v121-settings", "تنظیمات") },
             ListItem("پشتیبان، بازیابی، بازنشانی و چیدمان", "فایل JSON · ترتیب کارت‌های صفحه‌ی اول", "convert", chevron = true) { openOr(app, "backup", "پشتیبان") },
             ListItem("منابع داده و مجوزها", "داده‌های آفلاین و مجوزها", "info", chevron = true) { openOr(app, "credits", "منابع") },
-            ), "نجوم، داده و پشتیبان")
-        out += ListCard(listOf(ListItem("تقویم نجومی", "نسخه‌ی ۱٫۰ · کاملاً آفلاین به‌جز آب‌وهوا و نرخ ارز", "star"),
+            ListItem("گزارش کندی", "۲۰ رویداد آخرِ کندی و یخ‌زدگی · ارسال به‌صورت متن (بدون اینترنت)", "clock", chevron = true) { app.host.action("perfReport") }), "پشتیبان")
+        out += ListCard(listOf(ListItem("تقویم نجومی", "نسخه‌ی ۱۳٫۲٫۱ · کاملاً آفلاین به‌جز آب‌وهوا و نرخ ارز", "star"),
             ListItem("بافت‌های سیارات", "Solar System Scope · CC BY 4.0", "planet"), ListItem("قلم وزیرمتن", "صابر راستی‌کردار · OFL", "font"),
             ListItem("تفسیرها", "تفسیر سنتی — نه ادعای علمی", "book")), "درباره")
         return out
     }
 
     val prayerMethods = listOf("ژئوفیزیک تهران (رسمی)", "لوا، قم", "رابطة العالم الاسلامی", "ISNA آمریکای شمالی", "مصر", "ام‌القری، مکه", "کراچی")
-    private fun prayerPicker(app: NojumApp) {
-        var sel = app.s.prayerMethod.coerceIn(0, prayerMethods.size - 1)
-        app.showDialog(Dialog("روش اوقات شرعی", WheelPicker(prayerMethods, sel) { sel = it }, listOf("تأیید" to { app.s.prayerMethod = sel; app.restyle(); app.host.rescheduleAlerts() }, "انصراف" to {})))
-    }
 
-    private fun presetStrip(app: NojumApp) = Custom(98f, null) { g, w, _ ->
-        val n = Theme.presets.size; val cw = (w - (n - 1) * 8f) / n
-        for ((i, p) in Theme.presets.withIndex()) {
-            val x = w - (i + 1) * cw - i * 8f; val sel = i == Theme.presetIdx
-            g.save(); g.clipRRect(x, 0f, cw, 74f, 14f); g.rect(x, 0f, cw, 74f, 0xFF000000.toInt())
-            g.radial(x + cw * .3f, 20f, cw, intArrayOf(C.a(p.nebula[0], .9f), C.a(p.nebula[0], 0f))); g.radial(x + cw * .8f, 60f, cw * .8f, intArrayOf(C.a(p.nebula[1], .8f), C.a(p.nebula[1], 0f)))
-            g.circle(x + cw / 2, 37f, 9f, p.accent); g.circle(x + cw / 2 + 12f, 30f, 4f, p.accent2); g.restore()
-            if (sel) { g.shadowRRect(x, 0f, cw, 74f, 14f, 12f, C.a(p.accent, .6f)); g.strokeRRect(x, 0f, cw, 74f, 14f, 2f, p.accent) }
-            else g.strokeRRect(x + .5f, .5f, cw - 1, 73f, 14f, 1f, Theme.HAIRLINE)
-        }
-        // v13.1.7: one readable caption (the chosen preset) instead of ten names squeezed under ~28 dp tiles (they shrank to ~7 dp and touched)
-        Theme.presets.getOrNull(Theme.presetIdx)?.let { p -> g.textFit("پوسته: ${p.name}", w - 4f, 88f, w - 8f, 12.5f, Theme.TEXT, 1, 1, .85f) }
-    }.also { n -> n.onTapAt = { x, _ -> val cw = n.w / Theme.presets.size; val i = ((n.w - x) / cw).toInt().coerceIn(0, Theme.presets.size - 1)
-        app.s.themePreset = i; app.s.accent = 0; app.restyle() } }
 }

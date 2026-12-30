@@ -81,10 +81,10 @@ object FW {
 
     /** Animated loading card. */
     fun loading(text: String, hgt: Float = 92f) = GlassCard(Custom(hgt) { g, w, h ->
-        val t = Ui.sec(); val cx = w / 2; val cy = h / 2 - 12f
+        val t = 0f; val cx = w / 2; val cy = h / 2 - 12f   // 13.2.1: static loading dots
         for (i in 0 until 12) { val a = i * 30f + t * 240f; val al = ((i + 1) / 12f)
             val r = Math.toRadians(a.toDouble()); g.circle(cx + (cos(r) * 16).toFloat(), cy + (sin(r) * 16).toFloat(), 2.4f, C.a(Theme.accent, al)) }
-        g.text(text, cx, h - 14f, 12.5f, Theme.TEXT2, 0, 1); if (Ui.lite) Ui.second() else Ui.frame()
+        g.text(text, cx, h - 14f, 12.5f, Theme.TEXT2, 0, 1)
     }, pad = 12f)
 
     /** Hero header card used at the top of feature pages. */
@@ -98,7 +98,7 @@ object FW {
         if (Theme.clean) {   // v13 M3E page hero: icon on a tonal cookie shape, headline title, supporting text
             val m = M3.c; Paint13.badge(g, w - 32f, 34f, 28f, icon, 1, m.primaryContainer, m.onPrimaryContainer)
             // v13.1.2 vector art at the end side, only when the title and the subtitle still fit beside it (no overlap, ≤ 3 lines)
-            val art = if (extra == null) VecArt.forIcon(icon) else null
+            val art: String? = null   // 13.2.1: decorative vector illustrations removed
             val withArt = art != null && w >= 300f && g.wrap(sub, w - 80f - 92f, 12.5f).size <= g.wrap(sub, w - 80f, 12.5f).size && g.textWidth(title, M3.T.TITLE_L, 2) <= w - 80f - 92f
             if (withArt) VecArt.draw(g, art!!, 10f, (h - 56f) / 2 + 4f, 84f, 56f)
             val tw = if (withArt) w - 80f - 92f else w - 80f

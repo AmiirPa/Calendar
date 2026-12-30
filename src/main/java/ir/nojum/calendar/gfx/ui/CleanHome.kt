@@ -55,7 +55,7 @@ object DayCache {
         if (pending.add(pk)) { val lat = s.lat.toDouble(); val lon = s.lon.toDouble(); val z = zone(s).id; val ms = noonMs(s, jdn)
             exec.execute {
                 try { val r = Providers.today.today(ms, lat, lon, z); if (key == k) m[jdn] = r } catch (_: Throwable) {}
-                finally { pending.remove(pk); Ui.cacheGen++; Ui.frame(); Ui.poke?.invoke() } } }
+                finally { pending.remove(pk); Ui.dataChanged() } } }
         return null
     }
     private val exec = java.util.concurrent.Executors.newFixedThreadPool(2) { r -> Thread(r, "day").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
@@ -225,7 +225,7 @@ object CleanHome {
         val out = ArrayList<Node>()
         out += topBar(app)
         // #64/#66: occasion / daily scene banner (HANDOFF_OCCASIONS.md); scenes carry their own palettes → g.exact bypasses Light/DarkAdapt
-        if (s.kv.bool("fx.occasion", true)) {
+        if (false) {   // 13.2.1: decorative occasion scene removed
             val OM = ir.nojum.calendar.gfx.ui.occasion.OccMap
             OM.lat = s.lat.toDouble(); OM.lon = s.lon.toDouble()
             // v12.2 (#134): the scene uses the last REAL weather reading only (unknown → no weather particles)

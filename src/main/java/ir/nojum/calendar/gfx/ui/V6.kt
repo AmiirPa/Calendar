@@ -226,7 +226,7 @@ object V6Hooks {
         val c = devCache[from]; val now = System.currentTimeMillis()
         if ((c == null || now - c.first > 300_000L) && devPending.add(from)) Thread({
             try { val l = f(from, to); if (devCache.size > 400) devCache.clear(); devCache[from] = System.currentTimeMillis() to l } catch (_: Throwable) { devCache[from] = System.currentTimeMillis() to emptyList() }
-            finally { devPending.remove(from); Ui.cacheGen++; Ui.frame(); Ui.poke?.invoke() } }, "devcal").apply { isDaemon = true; start() }
+            finally { devPending.remove(from); Ui.dataChanged() } }, "devcal").apply { isDaemon = true; start() }
         return c?.second ?: emptyList()
     }
     /** true when READ_CALENDAR is granted. */

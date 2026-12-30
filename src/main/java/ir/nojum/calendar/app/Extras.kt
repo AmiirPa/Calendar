@@ -247,34 +247,60 @@ abstract class ArtWidget : AppWidgetProvider() {
             lastCtx = ctx.applicationContext
             val base = Notifier.prefs(ctx); val s = Settings(WidgetKV(base.kv, id)); val o = mgr.getAppWidgetOptions(id)
             val (wDp, hDp) = WSize.of(ctx, o, defW, defH)
-            // v12.2 (review M9): pixel budget 1.5 MP per widget bitmap (a large W9Month at xxhdpi was ~11 MB per update)
-            val d0 = ctx.resources.displayMetrics.density; val d = minOf(d0, kotlin.math.sqrt(1_500_000f / (wDp.toFloat() * hDp.toFloat()).coerceAtLeast(1f)))
-            val bmp = Bitmap.createBitmap((wDp * d).toInt().coerceAtLeast(1), (hDp * d).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888); val c = Canvas(bmp); c.scale(d, d)
+            val d0 = ctx.resources.displayMetrics.density
             WStyle.sysNight = (android.content.res.Resources.getSystem().configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-            // v13.1: M3 widget corners = the launcher's radius on Android 12+
-            if (android.os.Build.VERSION.SDK_INT >= 31) try { WStyle.sysRadius = ctx.resources.getDimension(android.R.dimen.system_app_widget_background_radius) / d0 } catch (_: Throwable) {}
-            val spoken = AndroidG2.collectingText { FontManager.withWidgetFont(ctx, WStyle.font(s)) { WStyle.themed(s, this is W9) { paint(AndroidG2(ctx, c, d, wDp.toFloat(), hDp.toFloat()), wDp.toFloat(), hDp.toFloat(), s) } } }.second
-            val rv = views2(ctx, bmp, s, wDp.toFloat(), hDp.toFloat())   // review N6: the real dp size, not the downscaled bitmap's
-            // review L3: TalkBack reads the date/time/prayer text actually drawn into the bitmap (the clock widgets' TextClock speaks itself)
-            try { rv.setContentDescription(R.id.widget_image, spoken.ifEmpty { ctx.getString(R.string.app_name) }) } catch (_: Throwable) {}
-            // v12: per-widget tap action (configuration screen)
-            when (s.kv.int("widget.tap", 0)) {
-                1, 2 -> rv.setOnClickPendingIntent(R.id.widget_image, PendingIntent.getActivity(ctx, 9000 + id, Intent(ctx, MainActivity::class.java).putExtra("open", if (s.kv.int("widget.tap", 0) == 1) "month" else "prayer")
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-                3 -> rv.setOnClickPendingIntent(R.id.widget_image, PendingIntent.getBroadcast(ctx, 9500 + id, Intent("ir.nojum.calendar.NOOP").setPackage(ctx.packageName), PendingIntent.FLAG_IMMUTABLE))
+            // v13.1 / 13.2.1: M3 widget corners = the launcher's radius on Android 12+ (outer and inner); 28 dp fallback below 12 (WStyle)
+            if (android.os.Build.VERSION.SDK_INT >= 31) try {
+                WStyle.sysRadius = ctx.resources.getDimension(android.R.dimen.system_app_widget_background_radius) / d0
+                WStyle.sysInner = ctx.resources.getDimension(android.R.dimen.system_app_widget_inner_radius) / d0 } catch (_: Throwable) {}
+            // 13.2.1: size-mapped RemoteViews on Android 12+ — one rendering per size the launcher reports (at most 3), so a resize or a
+            // rotation shows a layout drawn for that size at once. The pixel budget (1.5 MP, review M9) is shared by all renderings.
+            val sizes: List<Pair<Int, Int>> = run {
+                val l = ArrayList<Pair<Int, Int>>(); l += wDp to hDp
+                if (android.os.Build.VERSION.SDK_INT >= 31) try {
+                    @Suppress("DEPRECATION") val sz = o.getParcelableArrayList<android.util.SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+                    sz?.forEach { f -> val p = f.width.toInt().coerceIn(80, 640) to f.height.toInt().coerceIn(40, 640); if (l.none { it == p } && l.size < 3) l += p }
+                } catch (_: Throwable) {}
+                l }
+            val budget = 1_500_000f / sizes.size
+            fun render(w0: Int, h0: Int): Triple<Bitmap, String, RemoteViews> {
+                val d = minOf(d0, kotlin.math.sqrt(budget / (w0.toFloat() * h0.toFloat()).coerceAtLeast(1f)))
+                val bmp = Bitmap.createBitmap((w0 * d).toInt().coerceAtLeast(1), (h0 * d).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888); val c = Canvas(bmp); c.scale(d, d)
+                val spoken = AndroidG2.collectingText { FontManager.withWidgetFont(ctx, WStyle.font(s)) { WStyle.themed(s, this is W9) { paint(AndroidG2(ctx, c, d, w0.toFloat(), h0.toFloat()), w0.toFloat(), h0.toFloat(), s) } } }.second
+                val rv = views2(ctx, bmp, s, w0.toFloat(), h0.toFloat())   // review N6: the real dp size, not the downscaled bitmap's
+                decorate(ctx, rv, s, id, h0.toFloat(), spoken)
+                return Triple(bmp, spoken, rv)
             }
-            // #87: refresh button (every ArtWidget layout carries @id/w_refresh) → DailyReceiver REFRESH → widgets + notification now
-            // v13.1: refresh button readable on every scheme (was 55 % grey on indigo); hidden on widgets too short to keep its corner free
-            try { val light = WStyle.isLight(s, this is W9); val ic = if (!WStyle.bg(s)) -1 else if (light) 0xFF3C4058.toInt() else 0xFFE8EAF4.toInt()
-                rv.setInt(R.id.w_refresh, "setColorFilter", ic); rv.setInt(R.id.w_refresh, "setImageAlpha", 230)
-                rv.setViewVisibility(R.id.w_refresh, if (hDp >= ir.nojum.calendar.gfx.ui.WidgetsV9.REFRESH_MIN_H) android.view.View.VISIBLE else android.view.View.GONE) } catch (_: Throwable) {}
-            try { rv.setOnClickPendingIntent(R.id.w_refresh, PendingIntent.getBroadcast(ctx, 9800, Intent(Notifier.ACTION_REFRESH).setClass(ctx, DailyReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)) } catch (_: Throwable) {}
+            val main = render(wDp, hDp)
+            val extra = if (sizes.size > 1) sizes.drop(1).map { (w, h) -> (w to h) to render(w, h) } else emptyList()
+            val rv = if (android.os.Build.VERSION.SDK_INT >= 31 && extra.isNotEmpty())
+                RemoteViews(LinkedHashMap<android.util.SizeF, RemoteViews>().apply { put(android.util.SizeF(wDp.toFloat(), hDp.toFloat()), main.third); extra.forEach { (k, v) -> put(android.util.SizeF(k.first.toFloat(), k.second.toFloat()), v.third) } })
+                else main.third
             // v12.2 battery (M9): identical pixels + same tap config → no RemoteViews IPC / launcher redraw
-            val sig = run { val px = IntArray(bmp.width * bmp.height); bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
-                31 * (31 * (31 * px.contentHashCode() + rvKey(ctx, s)) + spoken.hashCode()) + (bmp.width * 13 + bmp.height) }
-            if (drawn[id] == sig) { bmp.recycle(); return }
+            var sig = 0
+            for (bmp in listOf(main.first) + extra.map { it.second.first }) { val px = IntArray(bmp.width * bmp.height); bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+                sig = 31 * (31 * sig + px.contentHashCode()) + (bmp.width * 13 + bmp.height) }
+            sig = 31 * (31 * sig + rvKey(ctx, s)) + main.second.hashCode()
+            if (drawn[id] == sig) { main.first.recycle(); extra.forEach { it.second.first.recycle() }; return }
             mgr.updateAppWidget(id, rv); drawn[id] = sig
         } catch (t: Throwable) { Log.e(NjApp.TAG, "widget ${javaClass.simpleName}", t) }
+    }
+    /** Description, tap action and the 48 dp refresh button, applied to every size's RemoteViews. */
+    private fun decorate(ctx: Context, rv: RemoteViews, s: Settings, id: Int, hDp: Float, spoken: String) {
+        // review L3: TalkBack reads the date/time/prayer text actually drawn into the bitmap (the clock widgets' TextClock speaks itself)
+        try { rv.setContentDescription(R.id.widget_image, spoken.ifEmpty { ctx.getString(R.string.app_name) }) } catch (_: Throwable) {}
+        // v12: per-widget tap action (configuration screen)
+        when (s.kv.int("widget.tap", 0)) {
+            1, 2 -> rv.setOnClickPendingIntent(R.id.widget_image, PendingIntent.getActivity(ctx, 9000 + id, Intent(ctx, MainActivity::class.java).putExtra("open", if (s.kv.int("widget.tap", 0) == 1) "month" else "prayer")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            3 -> rv.setOnClickPendingIntent(R.id.widget_image, PendingIntent.getBroadcast(ctx, 9500 + id, Intent("ir.nojum.calendar.NOOP").setPackage(ctx.packageName), PendingIntent.FLAG_IMMUTABLE))
+        }
+        // #87: refresh button (every ArtWidget layout carries @id/w_refresh) → DailyReceiver REFRESH → widgets + notification now
+        // v13.1: refresh button readable on every scheme; hidden on widgets too short to keep its corner free
+        try { val light = WStyle.isLight(s, this is W9); val ic = if (!WStyle.bg(s)) -1 else if (light) 0xFF3C4058.toInt() else 0xFFE8EAF4.toInt()
+            rv.setInt(R.id.w_refresh, "setColorFilter", ic); rv.setInt(R.id.w_refresh, "setImageAlpha", 230)
+            rv.setViewVisibility(R.id.w_refresh, if (hDp >= ir.nojum.calendar.gfx.ui.WidgetsV9.REFRESH_MIN_H) android.view.View.VISIBLE else android.view.View.GONE) } catch (_: Throwable) {}
+        try { rv.setOnClickPendingIntent(R.id.w_refresh, PendingIntent.getBroadcast(ctx, 9800, Intent(Notifier.ACTION_REFRESH).setClass(ctx, DailyReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)) } catch (_: Throwable) {}
     }
     companion object {
         /** last posted content signature per widget id (process lifetime; a new process always posts once) */

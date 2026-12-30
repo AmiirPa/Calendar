@@ -5,5 +5,6 @@
     android:minResizeWidth="180dp" android:minResizeHeight="90dp"
     android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"
     android:updatePeriodMillis="0" android:initialLayout="@layout/widget_date"
-    android:configure="ir.nojum.calendar.app.WidgetConfigActivity" android:widgetFeatures="reconfigurable|configuration_optional" android:previewImage="@drawable/wprev_date"
+    android:configure="ir.nojum.calendar.app.WidgetConfigActivity" android:widgetFeatures="reconfigurable|configuration_optional" android:maxResizeWidth="640dp" android:maxResizeHeight="640dp" android:previewLayout="@layout/wprev_l_widget_date"
+    android:previewImage="@drawable/wprev_date"
     android:description="@string/widget_desc"/>

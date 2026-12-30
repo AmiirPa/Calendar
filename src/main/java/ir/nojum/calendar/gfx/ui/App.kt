@@ -53,7 +53,7 @@ class NojumApp(val host: UiHost) : UiSurface {
     private class FeatRef(val title: String, val sub: String, val build: (NojumApp) -> MutableList<Node>)
     private val featCache = HashMap<String, FeatRef?>()
     /** v12.2: removed unsourced sa'd/nahs pages → the sourced «سعد و نحس (با منبع)» page (old shortcuts, widgets and notifications keep working). */
-    private val ALIAS = mapOf("saadnahs" to "saad122", "saadcal" to "saad122", "month-ikh" to "saad122", "activity-hours" to "saad122")
+    private val ALIAS = mapOf("saadnahs" to "saad122", "saadcal" to "saad122", "month-ikh" to "saad122", "activity-hours" to "saad122") + Merge1321.ALIAS
     private fun lookup(id0: String): FeatRef? { dynPages[id0]?.let { return it }; val id = ALIAS[id0] ?: id0; return lookup0(id) }
     /** v13: pages built by the shell itself (day details, reminders) — opened like feature pages, with the same back header. */
     private val dynPages = HashMap<String, FeatRef>()
@@ -119,14 +119,16 @@ class NojumApp(val host: UiHost) : UiSurface {
     fun openFeature(id: String) {
         val f = lookup(id)
         if (f == null) { toast("این بخش در دسترس نیست"); return }
-        val pg = Page(id, f.title, f.sub, buildPage(id, f.title, f.sub, listOf(Skeleton())))
+        // 13.2.1: the page is built at once and shown complete on its first frame (no skeleton frame, no fade / grow transition)
+        val content = try { f.build(this) } catch (t: Throwable) { onError?.invoke("feature $id", t); toast("این بخش فعلاً در دسترس نیست"); return }
+        val pg = Page(id, f.title, f.sub, buildPage(id, f.title, f.sub, content))
         // v13.1.2 (occasion tap): a page opened from a dialog / bottom sheet goes ON TOP of it — the open sheets are put aside and
         // come back when this page is closed (unless the sheet itself was dismissed by the button that opened the page)
         if (dialogs.isNotEmpty()) { pg.underDialogs = ArrayList(dialogs); dialogs.clear() }
         // v13.1.6: opened by a tap on a card (this frame or the last 400 ms) → the page grows out of that card's bounds
         val r = Ui.tapRect
-        if (Ui.now - Ui.tapAt in 0L..400L && r[2] > 8f && r[3] > 8f && (r[2] < w - 1f || r[3] < h - 1f)) pg.origin = r.copyOf()
-        pg.loading = true; pg.openedAt = Ui.now; pages += pg; Ui.frame(); onPageChange?.invoke(); backChanged()
+        if (Ui.uiMotion && Ui.now - Ui.tapAt in 0L..400L && r[2] > 8f && r[3] > 8f && (r[2] < w - 1f || r[3] < h - 1f)) pg.origin = r.copyOf()
+        pg.loading = false; pg.openedAt = Ui.now; pg.anim.snap(1f); pages += pg; Ui.frame(); onPageChange?.invoke(); backChanged()
     }
     /** Host hook: the page on top changed (sensors / location / bars follow it; replaces the old 1 Hz poll). */
     var onPageChange: (() -> Unit)? = null
@@ -177,8 +179,15 @@ class NojumApp(val host: UiHost) : UiSurface {
 
     /** Applies every persisted preference to the theme and the data layer. */
     /** v13.1 instant apply: called (debounced) after any appearance / calendar / format setting is written. */
+    /** 13.2.1 (settings jump): a settings write only MARKS the screens for restyling; the restyle runs once at the start of the next
+     *  frame, before anything is drawn — so a change shows up complete in one frame, never as «old state, then new state» (the 120 ms
+     *  debounced second rebuild), and several writes from one tap cost one rebuild. A restyle the tap handler already ran is not
+     *  repeated. */
     fun liveApply() { if (Ui.now - textSizeAt in 0L..1500L && kotlin.math.abs(s.fontScale - textSizeApplied) < 1e-4f) return   // already applied by applyTextSize
-        Ui.cacheGen++; restyle() }
+        applyPending = true; restyledSinceChange = false; Ui.frame(); Ui.poke?.invoke() }
+    private var applyPending = false; private var restyledSinceChange = false
+    /** Runs a pending [liveApply] (start of a frame; also callable by hosts and tests). */
+    fun flushApply() { if (!applyPending) return; applyPending = false; Ui.cacheGen++; if (!restyledSinceChange) restyle() }
     private var textSizeAt = Long.MIN_VALUE / 2; private var textSizeApplied = Float.NaN
     /** review M9: the in-app text-size slider re-lays out every open screen at once (text used to be drawn at the new size inside
      *  boxes measured for the old one until «اعمال» or a restart). The slider delivers its value once, on release. */
@@ -187,6 +196,7 @@ class NojumApp(val host: UiHost) : UiSurface {
     fun openStartPage(): String? { val p = s.kv.str("ui.startPage", ""); if (p.isEmpty() || !hasFeature(p)) return null; openFeature(p); return p }
     fun applyPrefs() {
         Sources.kv = s.kv
+        Merge1321.migrate(s.kv)
         Theme.load(s); bg.animate = s.particles && s.animIntensity > 0.01f
         GlassCard.strength = s.kv.float("ui.glass", 1f); GlassCard.frost = s.kv.float("ui.blur", .2f); ir.nojum.calendar.gfx.data.EarthTex.labels = s.kv.bool("earth.labels", true)
         try { ir.nojum.calendar.gfx.data.Real.configure(s.hijriMethod, s.prayerMethod, s.showIntlDays, s.showAstroEvents); ir.nojum.calendar.gfx.data.Real.hijriAtMaghrib = s.kv.bool("cal.hijriMaghrib", false)
@@ -248,8 +258,12 @@ class NojumApp(val host: UiHost) : UiSurface {
         val widthChanged = wDp != w || l != insL || r != insR
         w = wDp; h = hDp; topInset = top; bottomInset = bottom; insL = l; insR = r; rootNode.w = w; rootNode.h = h
         placeNav()   // v12.2: nav measured first → the screens' nav band uses its real height
-        if (widthChanged && laidOut) { for (i in screens.indices) if (i != current) screens[i] = null; pendingRebuildAt = Ui.now.takeIf { it != 0L } ?: 1L
-            for ((k, p) in pages.withIndex()) if (k < pages.lastIndex) p.stale = true }
+        // 13.2.1: a width change rebuilds the visible section and top page ONCE, right now (it used to re-measure first and rebuild
+        // 250 ms later: two visible passes, a jump)
+        if (widthChanged && laidOut) { for (i in screens.indices) if (i != current) screens[i] = null
+            for ((k, p) in pages.withIndex()) if (k < pages.lastIndex) p.stale = true
+            val pos = screens[current]?.pos ?: 0f; screens[current] = null; ensure(current); screens[current]?.pos = pos
+            pages.lastOrNull()?.let { if (!it.loading) { it.stale = true; refreshPage(it) } } }
         laidOut = true
         ensure(current)
         for (d in dialogs) placeDialog(d)
@@ -282,6 +296,7 @@ class NojumApp(val host: UiHost) : UiSurface {
         A11yHook.onFrame?.let { try { it(this) } catch (_: Throwable) {} }
         val g: G2 = if (Theme.isLight) LightAdapt(g0) else DarkAdapt(g0)   // v12.0.12 bug 18
         Measure.g = g
+        Ui.applyPendingGen(); flushApply()
         if (pendingRebuildAt != 0L) { if (Ui.now - pendingRebuildAt > 250L) rebuildAfterResize() else Ui.frame() }
         backChanged()
         // v13.1 perf: the tap's first frame shows the page with its skeleton (tap-to-first-frame stays short); the content is built
@@ -324,7 +339,7 @@ class NojumApp(val host: UiHost) : UiSurface {
     private fun drawSv(g: G2, sv: ScrollView) { if (sv.x == 0f && sv.y == 0f) { sv.draw(g); return }; g.save(); g.translate(sv.x, sv.y); sv.draw(g); g.restore() }
     private fun drawToast(g: G2) {
         if (toastText != null) {
-            toastT += Ui.dt; val a = when { toastT < .25f -> toastT / .25f; toastT > 2.2f -> (2.5f - toastT) / .3f; else -> 1f }.coerceIn(0f, 1f)
+            toastT += Ui.dt; val a = 1f; Ui.frame()   // 13.2.1: shown and removed in one frame (no fade)
             if (toastT > 2.5f) toastText = null else {
                 val tw = g.textWidth(toastText!!, 13f, 1) + 36f; val ty = nav.y - 56f
                 g.save(); g.alphaLayer(a)
@@ -416,7 +431,7 @@ class NojumApp(val host: UiHost) : UiSurface {
     }
 
     /** Called after the user's font, theme or size changed. */
-    fun restyle() { applyPrefs(); val pos = screens[current]?.pos ?: 0f; for (i in screens.indices) screens[i] = null; ensure(current); screens[current]?.pos = pos; if (pages.isNotEmpty()) rebuildFeature(); Ui.frame() }
+    fun restyle() { restyledSinceChange = true; applyPrefs(); val pos = screens[current]?.pos ?: 0f; for (i in screens.indices) screens[i] = null; ensure(current); screens[current]?.pos = pos; if (pages.isNotEmpty()) rebuildFeature(); Ui.frame() }
 
     val today get() = Providers.today.today(nowMs(), s.lat.toDouble(), s.lon.toDouble(), WLegacy.zone(s).id)
 }
@@ -464,5 +479,27 @@ class PageHeader(val title: String, val sub: String, val onBack: () -> Unit) : N
         if (e.x < w - 60f || (Theme.clean && e.y > 56f)) return false
         when (e.type) { Ev.DOWN -> down = true; Ev.UP -> { if (down) { Ui.haptic(); onBack() }; down = false }; Ev.CANCEL -> down = false; else -> {} }
         Ui.frame(); return true
+    }
+}
+
+/**
+ * 13.2.1: duplicate tool pages merged — one page per function. A removed page's id still opens the kept page (deep links, widgets,
+ * search, saved start page), its menu entries are gone, and its settings are carried over to the kept page once, at startup.
+ *  - «قمر در عقرب (فهرست)» scorpio → «قمر در عقرب» qamar6 (same 12-month list, plus the three methods side by side)
+ *  - «ساعت‌ها» clocks (ClockStudio) → «گالری ساعت‌ها» clocks6: analog/digital choice carried over (clock.analog → clock6.digital);
+ *    the style indexes are not carried (the two pages draw different clock sets); AOD has its own page (aod)
+ *  - classic «فاصله تا دریا» sea and «مدیریت اعلان‌ها» notifs registrations: shadowed by the v12 pages with the same ids (never reachable);
+ *    their registrations were removed, the v12 pages stay
+ */
+object Merge1321 {
+    val ALIAS = mapOf("scorpio" to "qamar6", "clocks" to "clocks6")
+    private const val FLAG = "merge1321.done"
+    fun migrate(kv: KV) {
+        if (kv.bool(FLAG, false)) return
+        try {
+            if (kv.raw("clock.analog") != null && kv.raw("clock6.digital") == null) kv.put("clock6.digital", !kv.bool("clock.analog", true))
+            ALIAS[kv.str("ui.startPage", "")]?.let { kv.put("ui.startPage", it) }
+        } catch (_: Throwable) {}
+        kv.put(FLAG, true)
     }
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 13.2.1: Android 12+ widget picker preview (previewLayout), scaled to the picker cell; previewImage stays for older launchers -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter"
+        android:src="@drawable/wprev_week" android:contentDescription="@null"/>
+</FrameLayout>

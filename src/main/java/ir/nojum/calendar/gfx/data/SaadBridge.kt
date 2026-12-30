@@ -35,10 +35,17 @@ object SaadBridge {
     /** Short day line for cards / notifications: the Makarim keyword in the book's own words, plus the yearly nahs day.
      *  v12.4 (review N-H3 / core N2/N3): lock-free table lookup on the Hijri date the card SHOWS (so it follows «روز قمری از
      *  مغرب» too); it no longer waits for a running sa'd finder search. */
-    fun dayShortFor(hm: Int, hd: Int): String {   // hm: 1-based Hijri month (the app's convention)
-        val md = SaadCalendar.makarim(hd)
-        val y = Sources.YEARLY_NAHS[hm - 1] == hd
-        return (if (y) "روز نحس سال (بحار) · " else "") + "مکارم: «" + md.keyword + "»"
+    fun dayShortFor(hm: Int, hd: Int): String = ir.nojum.calendar.saad.SaadRules.classify(hm, hd).short   // hm: 1-based Hijri month (the app's convention)
+    /** 13.2.1: the sourced سعد/نحس/عادی label of civil day [jdn] on the app's Hijri date (official Iranian table or the chosen method,
+     *  with the user's ± correction from Settings › تقویم, the same date the calendar shows). */
+    fun verdict(jdn: Int): ir.nojum.calendar.saad.DayVerdict? = try { val h = Hijri.fromJdn(jdn, mode); ir.nojum.calendar.saad.SaadRules.classify(h.month, h.day) } catch (_: Throwable) { null }
+    private val monthCache = java.util.concurrent.ConcurrentHashMap<String, List<ir.nojum.calendar.saad.DayVerdict?>>()
+    /** Verdicts for [len] civil days from [startJdn], cached per mode and user correction. */
+    fun month(startJdn: Int, len: Int): List<ir.nojum.calendar.saad.DayVerdict?> {
+        val k = "$startJdn|$len|$mode|${Hijri.userAdjustDays}"
+        monthCache[k]?.let { return it }
+        val r = (0 until len).map { verdict(startJdn + it) }
+        if (monthCache.size > 24) monthCache.clear(); monthCache[k] = r; return r
     }
     fun dayShort(jdn: Int, pl: Place, tzHours: Double): String = try { val h = Hijri.fromJdn(jdn, mode); dayShortFor(h.month, h.day) }
         catch (_: Throwable) { at(tzHours) { val h = SaadCalendar.hijri(jdn, pl); dayShortFor(h.m + 1, h.d) } }

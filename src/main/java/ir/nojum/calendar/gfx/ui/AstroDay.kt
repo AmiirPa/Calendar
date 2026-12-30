@@ -6,7 +6,6 @@ import ir.nojum.calendar.cal.CalMath
 import ir.nojum.calendar.gfx.data.TodayInfo
 import ir.nojum.calendar.saad.SaadCalendar
 import ir.nojum.calendar.saad.Sources as SaadSources
-import ir.nojum.calendar.saad.Verdict
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -25,16 +24,22 @@ object AstroDay {
 
     fun verdict(t: TodayInfo): Verd = verdict(t.hijri.m, t.hijri.d)
     fun verdict(hm: Int, hd: Int): Verd {
-        val md = SaadCalendar.makarim(hd)
-        val yearly = SaadSources.YEARLY_NAHS[hm - 1] == hd
-        val v = if (yearly) Verdict.BAD else md.verdict
-        val (l, c) = when (v) {
-            Verdict.GOOD -> "سعد" to GREEN
-            Verdict.GOOD_WITH_EXCEPTION -> "سعد، با استثنا" to AMBER
-            Verdict.MIXED -> "ممزوج" to AMBER
-            Verdict.BAD -> "نحس" to RED
-        }
-        return Verd(l, c, md.keyword, yearly)
+        // 13.2.1: the same sourced rules as the «سعد و نحس» page, widgets and notifications (astro/saad/SaadRules.kt)
+        val v = ir.nojum.calendar.saad.SaadRules.classify(hm, hd)
+        val c = when (v.cls) { ir.nojum.calendar.saad.DayClass.SAAD -> GREEN; ir.nojum.calendar.saad.DayClass.NAHS -> RED; ir.nojum.calendar.saad.DayClass.NORMAL -> AMBER }
+        return Verd(v.cls.fa, c, v.keyword, v.yearlyNahs)
+    }
+    fun colorOf(c: ir.nojum.calendar.saad.DayClass) = when (c) { ir.nojum.calendar.saad.DayClass.SAAD -> GREEN; ir.nojum.calendar.saad.DayClass.NAHS -> RED; ir.nojum.calendar.saad.DayClass.NORMAL -> AMBER }
+    /** Moon-in-Scorpio intervals overlapping civil day [jdn] for an explicit [m] (sign or constellation; shipped table, cached). */
+    fun scorpioFor(s: Settings, jdn: Int, m: ScorpioMode): List<Scorp> {
+        val z = DayCache.zone(s); val k = "$jdn|$m|${z.id}"
+        cache[k]?.let { return it }
+        val g = CalMath.jdnToGregorian(jdn)
+        val d0 = java.time.LocalDate.of(g[0], g[1], g[2]).atStartOfDay(z).toInstant().toEpochMilli()
+        val d1 = java.time.LocalDate.of(g[0], g[1], g[2]).plusDays(1).atStartOfDay(z).toInstant().toEpochMilli()
+        val r = try { MoonInScorpio.intervals(d0 - 3 * 86_400_000L, d1 + 3 * 86_400_000L, m).filter { it.endMs > d0 && it.startMs < d1 }.map { Scorp(it.startMs, it.endMs) } } catch (_: Throwable) { emptyList() }
+        if (cache.size > 64) cache.clear()
+        cache[k] = r; return r
     }
     val GREEN get() = if (Theme.isLight) 0xFF1B7F3B.toInt() else 0xFF5BD68A.toInt()
     val AMBER get() = if (Theme.isLight) 0xFFA15C00.toInt() else 0xFFFFC46B.toInt()

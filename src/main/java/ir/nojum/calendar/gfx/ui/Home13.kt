@@ -66,7 +66,7 @@ object Home13 {
         for (id in order(s)) {
             if (id in hid || id in used) continue
             try { when (id) {
-                "scene" -> if (s.kv.bool("fx.occasion", true)) out += sceneTile(app)
+                "scene" -> {}   // 13.2.1: the decorative occasion / landscape scene was removed (non-astronomical decoration)
                 "today" -> out += todayTile(app, today)
                 "astro" -> out += AstroDay.card(app, today, t) { if (s.kv.bool("trad.show", true)) openOr(app, "saad122", "سعد و نحس") else openOr(app, "scorpio", "قمر در عقرب") }
                 "month" -> out += monthTile(app, today)
@@ -154,8 +154,8 @@ object Home13 {
                         e.textFit(Tri.fmt(s, if (!greTop && o1 == 2) o2 else o1, today), w - 16f, 108f, w * .62f, M3.T.BODY_M, m.onSurfaceVariant, 1, 0, .7f)
                         if (hol) { val lb = Tri.offLabel(0, today); val pw = e.textWidth(lb, M3.T.LABEL_M, 3) + 20f; e.rrect(16f, 96f, pw, 24f, 12f, m.errorContainer); e.text(lb, 16f + pw / 2, 108f, M3.T.LABEL_M, m.onErrorContainer, 0, 3) } } }
                 used += "today"
-                if ("scene" !in hid && s.kv.bool("fx.occasion", true)) { out += sceneTile(app); used += "scene" }
-                else if (occ != null) out += tile(104f, fill = { M3.c.primaryContainer }, onTap = occTap) { g, w, h -> val m = M3.c
+                used += "scene"   // 13.2.1: decorative scene removed — the occasion tile shows instead
+                if (occ != null) out += tile(104f, fill = { M3.c.primaryContainer }, onTap = occTap) { g, w, h -> val m = M3.c
                     g.exact { e -> e.textFit("مناسبت امروز", w - 18f, 26f, w - 36f, M3.T.LABEL_L, m.onPrimaryContainer, 1, 1, .7f); e.textFit(occ.title, w - 18f, 62f, w - 36f, M3.T.TITLE_L, m.onPrimaryContainer, 1, 2, .6f) } }
                 out += prayerCard(true)
                 if ("astro" !in hid) { out += TileRow(listOf(saadTile(), scorpioTile()), gap = 12f); used += "astro" }
@@ -385,7 +385,7 @@ object Home13 {
     fun refreshWeather(app: NojumApp) {
         val f = HomeHooks.weatherRefresh ?: run { openOr(app, "weather", "آب‌وهوا"); return }
         if (wxBusy) return; wxBusy = true; Ui.frame()
-        Thread({ val ok = try { f(app.s) } catch (_: Throwable) { false }; wxBusy = false; Ui.cacheGen++; Ui.frame(); Ui.poke?.invoke()
+        Thread({ val ok = try { f(app.s) } catch (_: Throwable) { false }; wxBusy = false; Ui.dataChanged()
             if (!ok) app.toast("دریافت آب‌وهوا ممکن نشد") }, "nj-wx").apply { isDaemon = true }.start()
     }
     private fun weatherTile(app: NojumApp): Node = cachedTile("hwx", 164f, null, null, key = { if (wxBusy) null else app.s.kv.str("n8.wx", "") + app.s.kv.str("n8.wxat", "") }) { g, w, h ->   // v13.1 perf: live only while refreshing
@@ -398,7 +398,7 @@ object Home13 {
         // v13.1.2: the condition icon is drawn by the live layer (gentle drift while motion is on)
         // refresh control (start corner = left in RTL) with the reading's time; spins while fetching
         val at = s.kv.str("n8.wxat", "0").toLongOrNull() ?: 0L
-        g.exact { e -> e.save(); e.translate(28f, 28f); if (wxBusy) { e.rotate((Ui.sec() * 360f) % 360f); Ui.frame() }
+        g.exact { e -> e.save(); e.translate(28f, 28f); if (wxBusy) { /* 13.2.1: static refresh icon while busy (no spin loop) */ }
             Icons.draw(e, "refresh", 0f, 0f, 22f, m.onSurfaceVariant); e.restore()
             if (at > 0L) { val z = java.time.Instant.ofEpochMilli(at).atZone(DayCache.zone(s)); e.textFit(Fa.time(z.hour, z.minute), 28f, 52f, 60f, M3.T.LABEL_S, Theme.TEXT3, 0, 0) } }
         g.exact { e ->

@@ -114,9 +114,9 @@ object HomeHooks { @JvmStatic var liveSky: ((NojumApp) -> Node)? = null
     @JvmStatic var weatherRefresh: ((Settings) -> Boolean)? = null }
 
 object TodayCards {
-    val DEFAULT = listOf("livesky", "hero", "season", "clock6", "sun", "prayer", "hourring", "qamar6", "moonikh", "remain", "events", "planets", "sky")
+    val DEFAULT = listOf("livesky", "hero", "clock6", "sun", "prayer", "hourring", "qamar6", "moonikh", "remain", "events", "planets", "sky")
     val names = mapOf("livesky" to "آسمان زنده (افلاک‌نما)", "hero" to "تاریخ و ماه", "sun" to "مسیر خورشید", "prayer" to "اوقات شرعی", "moonikh" to "ماه و اختیارات",
-        "events" to "مناسبت‌ها", "planets" to "سیارات امشب", "sky" to "دکمه‌ی آسمان سه‌بعدی", "season" to "منظره‌ی فصل (متحرک)", "clock6" to "ساعت عقربه‌ای زنده",
+        "events" to "مناسبت‌ها", "planets" to "سیارات امشب", "sky" to "دکمه‌ی آسمان سه‌بعدی", "clock6" to "ساعت عقربه‌ای زنده",
         "hourring" to "حلقه‌ی ساعات کواکب (متحرک)", "qamar6" to "قمر در عقرب و سعد و نحس", "remain" to "مانده‌ی روز، هفته، ماه و سال")
     fun order(s: Settings): List<String> { val o = s.homeOrder.split(',').filter { it in DEFAULT }.distinct(); val head = if ("livesky" !in o) listOf("livesky") else emptyList(); return head + o + DEFAULT.filter { it !in o && it !in head } }
     fun hidden(s: Settings) = s.homeHidden.split(',').filter { it.isNotEmpty() }.toSet()
@@ -198,7 +198,7 @@ object Theme {
     val CARD: Int get() = if (clean) m.tile else if (amoled && !light) 0xFF0E0E12.toInt() else if (persian) (if (isLight) 0xFFFBF6EA.toInt() else 0xFF1B2A4A.toInt()) else if (isLight) 0xFFFFFFFF.toInt() else 0xFF1A1C2D.toInt()
     val CHIP: Int get() = if (clean) (if (isLight) m.surfaceContainerHigh else m.tileHigh) else if (persian) (if (isLight) 0xFFEFE4C9.toInt() else 0xFF243659.toInt()) else if (isLight) 0xFFF1F0FA.toInt() else 0xFF24273B.toInt()
     /** #97/#93: نحس / بدیمن → red, ممتزج → amber, سعد / خوش‌یمن → green (checked in that order: «نحس (بدیمن)» never turns green). */
-    fun saadColor(@Suppress("UNUSED_PARAMETER") s: String): Int = TEXT2   // v12.2: no sa'd/nahs colours (no sourced colour scale)
+    fun saadColor(s: String): Int = when { s.startsWith("نحس") -> RED; s.startsWith("سعد") -> GREEN; else -> TEXT2 }   // 13.2.1: colour follows the sourced label (SaadRules)
     val SHADOW: Int get() = if (persian) (if (isLight) 0x1E5A4320 else 0x80050A18.toInt()) else if (isLight) 0x14202840 else 0x66000000
     const val CLEAN_INDIGO = 0xFF3446B4.toInt()
     const val CLEAN_INDIGO_DARK = 0xFF8E9CFF.toInt()
@@ -224,7 +224,7 @@ object Theme {
     val accent2: Int get() = if (clean) M3.c.tertiary else if (persian && customAccent2 == 0 && dyn == null) (if (light) 0xFF1F4E9A.toInt() else 0xFF45C2B8.toInt()) else if (customAccent2 != 0) customAccent2 else dyn?.let { d -> if (light && d.size > 8) d[8] else d[1] } ?: if (clean) (if (light) 0xFF0F8F8A.toInt() else 0xFF4FD1C5.toInt()) else preset.accent2
     val nebula: IntArray get() = customNebula ?: dyn?.let { intArrayOf(it[2], it[3], it[4]) } ?: if (persian) intArrayOf(0xFF1F3A78.toInt(), 0xFF0E5A66.toInt(), 0xFF3A2A5A.toInt()) else preset.nebula
     /** Key that changes whenever the palette changes (cache keys for pre-rendered layers). */
-    val paletteKey get() = "$presetIdx-${accent}-${nebula.contentHashCode()}-$bg-$useDynamic-$clean$light$amoled$ornate$persian$hiContrast-${M3.userSeed}-${M3.userTertiary}-${M3.wallpaper?.contentHashCode()}"
+    val paletteKey get() = "$presetIdx-${accent}-${nebula.contentHashCode()}-$bg-$useDynamic-$clean$light$amoled$ornate$persian$hiContrast-${M3.userSeed}-${M3.userTertiary}-${M3.wallpaper?.contentHashCode()}-${M3.variant}-${M3.contrastLevel}"
 
     /** Typography scale (dp before user font scale). */
     var fontScale = 1f
@@ -255,13 +255,23 @@ object Theme {
         val st = kv.int("notif.iconStyle", 1); if (st !in 0..2) kv.put("notif.iconStyle", 1)
         kv.put("mig.v", 1203)
     }
+    /** 13.2.1 one-time migration: the merged colour settings get their keys (theme.src / theme.contrast from the old accent, preset,
+     *  dynamic and high-contrast switches), and the preferences of the removed Quran and BMI tools are deleted. */
+    fun migrate1321(kv: KV) {
+        if (kv.int("mig.v1321", 0) >= 1) return
+        if (kv.int(ColorPrefs.K_SRC, -1) !in 0..2) kv.put(ColorPrefs.K_SRC, ColorPrefs.source(kv))
+        if (kv.int(ColorPrefs.K_CONTRAST, -1) !in 0..2) kv.put(ColorPrefs.K_CONTRAST, if (kv.bool("ui.hiContrast", false)) 2 else 0)
+        for (k in kv.keys()) if (k.startsWith("quran.") || k.startsWith("bmi.")) kv.put(k, null)
+        kv.put("mig.v1321", 1)
+    }
     fun load(s: Settings) {
         presetIdx = s.themePreset; customAccent = s.accent; fontScale = s.fontScale; weightShift = s.fontWeightShift
         // v13.1.6: home layout — new installs start on «ترکیبی», an existing install keeps the home it had («کلاسیک»)
         if (s.kv.str(Home13.KEY_LAYOUT, "").isEmpty()) s.kv.put(Home13.KEY_LAYOUT, if (s.kv.int("mig.v", 0) > 0) "classic" else "synthesis")
         migrate1203(s.kv); Notif13.migrate1317(s.kv)
+        migrate1321(s.kv)
         if (!s.kv.bool("mig.v9", false)) { s.kv.put("mig.v9", true); if (s.kv.int("ui.style", 0) == 0) { s.accent = 0; s.accent2 = 0; s.nebulaCsv = ""; s.bgColor = 0 } }
-        clean = s.kv.int("ui.style", 0) == 0
+        clean = true   // 13.2.1: one design (Material 3 Expressive); the ornamental classic style is gone (its decoration flickered)
         ornate = s.kv.bool("astral.ornate", true)
         oldClassic = s.kv.int("astral.palette", 0) == 1
         val md = s.kv.int("ui.mode", 0)
@@ -273,7 +283,7 @@ object Theme {
         Fa.persian = s.persianDigits
         try { ir.nojum.calendar.gfx.gl.glZone = WLegacy.zone(s) } catch (_: Throwable) {}
         ir.nojum.calendar.gfx.gl.glPersianDigits = s.persianDigits   // v12.0.12 (bug 21): 3D scene HUD/labels follow the digit setting
-        Ui.lite = s.kv.bool("ui.lite", true)
+        Ui.lite = true   // 13.2.1: no glow / blur / backdrop render thread / weather particles in the app UI
         Ui.saver = when (s.kv.int("ui.saver", 0)) { 1 -> true; 2 -> false; else -> Ui.systemPowerSave }
         try { ir.nojum.calendar.gfx.ui.occasion.OccasionFx.powerSave = Ui.saver } catch (_: Throwable) {}
         val motion = if (!s.kv.bool("motion.master", true)) 2 else s.kv.int("ui.motion", 0)   // review 1-H1 (#124): 0 full · 1 low (15 fps ambient) · 2 off; v13.1.2 «پویانمایی» master off = off
@@ -284,13 +294,18 @@ object Theme {
         ir.nojum.calendar.gfx.data.Terms.on = s.kv.bool("ui.plainTerms", true)
         val kv = s.kv
         radiusK = kv.float("gfx.radius", 1f); gapK = kv.float("gfx.gap", 1f) * floatArrayOf(.78f, 1f, 1.28f)[kv.int("ui.density", 1).coerceIn(0, 2)]   /* review 1-H1: ui.density */; hiContrast = kv.bool("ui.hiContrast", false); Ui.paraAlign = kv.int("ui.align", 0); cardFill = kv.float("gfx.cardFill", 0f); meteorRate = kv.float("gfx.meteors", 1f)
-        Ui.renderCache = kv.bool("perf.cache", true)
-        Ui.scrollFx = kv.int("ui.scrollFx", 0).coerceIn(0, 5)   // v12.0.11 item 40b
+        Ui.renderCache = false   // 13.2.1 flicker fix: cards are drawn live every frame — no switch between a live card and a bitmap copy
+        Ui.scrollFx = 5   // 13.2.1: no overscroll stretch / bounce / per-item effects (non-astro animation removed)
         if (kv.bool("theme.seasonAuto", false)) presetIdx = 6 + SeasonFx.currentSeason()
         seasonClean = clean && kv.bool("theme.seasonAuto", false)
         // v13: the clean (M3) scheme is generated from one seed — the theme studio's accent, else the season's accent, else the
         // wallpaper (dynamic colour) or the fallback seed
-        M3.userSeed = if (!clean) 0 else if (customAccent != 0) customAccent else if (seasonClean || presetIdx != 0) preset.accent else 0   // v13.1.6 settings gate: «پوسته» (preset) now seeds the M3 scheme too (it did nothing in the default style)
+        // 13.2.1 colour source (Settings › ظاهر › رنگ): 0 dynamic (wallpaper, Android 12+), 1 preset swatch, 2 custom seed. Older
+        // installs had no «theme.src»: a custom accent → custom, a preset → preset, otherwise dynamic (migrated once, here).
+        val src = ColorPrefs.source(kv)
+        useDynamic = src == ColorPrefs.DYNAMIC
+        M3.variant = kv.int(ColorPrefs.K_VARIANT, 0).coerceIn(0, 8); M3.contrastLevel = kv.int(ColorPrefs.K_CONTRAST, if (hiContrast) 2 else 0).coerceIn(0, 2)
+        M3.userSeed = if (src == ColorPrefs.DYNAMIC) 0 else if (customAccent != 0) customAccent else if (seasonClean || presetIdx != 0) preset.accent else 0   // v13.1.6 settings gate: «پوسته» (preset) now seeds the M3 scheme too (it did nothing in the default style)
         M3.userTertiary = if (clean) customAccent2 else 0   // v13.1.6 settings gate: «رنگ دوم» seeds the M3 tertiary (it did nothing in the default style)
         SeasonFx.configure(kv)
         try { ir.nojum.calendar.gfx.ui.occasion.OccasionFx.configure(kv) } catch (_: Throwable) {}
@@ -328,4 +343,27 @@ object DS {
     fun gap(v: Float) = v * Theme.gapK
     fun radius(v: Float) = v * Theme.radiusK
     fun type(v: Float) = Theme.ts(v)
+}
+
+/**
+ * 13.2.1 advanced accent colour (رنگ تأکید), tied to the M3 Expressive scheme generator ([M3]): the colour source (dynamic wallpaper
+ * colour on Android 12+, one of [PRESETS], or a custom seed picked by hue / chroma / tone or typed as hex), the scheme variant and the
+ * contrast level. The seed of «رنگ آماده» and «دلخواه» is stored in the existing «theme.accent» key, so older choices carry over.
+ */
+object ColorPrefs {
+    const val DYNAMIC = 0; const val PRESET = 1; const val CUSTOM = 2
+    const val K_SRC = "theme.src"; const val K_VARIANT = "theme.variant"; const val K_CONTRAST = "theme.contrast"
+    /** Curated seeds, several from Persian art and architecture. */
+    val PRESETS: List<Pair<String, Int>> = listOf(
+        "فیروزه‌ای" to 0xFF1E9AA8.toInt(), "لاجوردی" to 0xFF2647A8.toInt(), "آبی آسمانی" to 0xFF2B5BE0.toInt(), "زعفرانی" to 0xFFE39B1B.toInt(),
+        "اناری" to 0xFFB3243C.toInt(), "پسته‌ای" to 0xFF7FA650.toInt(), "سبز کاشی" to 0xFF1F7A5A.toInt(), "شنگرفی" to 0xFFD2452B.toInt(),
+        "بنفش سلطنتی" to 0xFF6A3FB0.toInt(), "گلبهی" to 0xFFE0708A.toInt(), "قهوه‌ای کاهگلی" to 0xFF9A6B3F.toInt(), "طلایی" to 0xFFC8A031.toInt(),
+        "نیلی" to 0xFF3A3F9E.toInt(), "سرخابی" to 0xFFB0306E.toInt(), "خاکستری سنگی" to 0xFF5F6B73.toInt(), "زیتونی" to 0xFF6E7A2E.toInt())
+    val CONTRASTS = listOf("استاندارد", "متوسط", "زیاد")
+    fun source(kv: KV): Int { val v = kv.int(K_SRC, -1); if (v in 0..2) return v
+        return if (kv.int("theme.accent", 0) != 0) CUSTOM else if (kv.int("theme.preset", 0) != 0) PRESET else if (kv.bool("theme.dynamic", true)) DYNAMIC else PRESET }
+    /** «#RRGGBB» / «RRGGBB» → opaque ARGB, or null. */
+    fun parseHex(t: String): Int? { val h = t.trim().removePrefix("#").filter { !it.isWhitespace() }; if (h.length != 6) return null
+        return h.toLongOrNull(16)?.let { (0xFF000000L or it).toInt() } }
+    fun hex(c: Int) = "#" + String.format("%06X", c and 0xFFFFFF)
 }

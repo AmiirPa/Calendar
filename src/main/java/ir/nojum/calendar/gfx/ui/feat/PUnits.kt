@@ -221,12 +221,6 @@ object UnitsPage : FPage() {
                 out += FW.card(FW.kv(listOf("بازپرداخت کل" to money(l.totalPayment), "سود کل" to money(l.totalInterest)), FW.AMBER))
                 out += resultRows("جدول اقساط (۱۲ قسط نخست)", l.schedule.take(12).map { r -> RowList.Row4("قسط ${Fa.d(r.month)}", "سود ${money(r.interest)} · اصل ${money(r.principal)}", "مانده ${money(r.balance)}", FW.AMBER) })
             }
-            Converters.Kind.BMI -> {
-                out += FW.card(field("وزن (کیلوگرم)", "$k:w", "70"), field("قد (سانتی‌متر)", "$k:h", "175"))
-                val b = Calculators.bmi(num("$k:w", 70.0), num("$k:h", 175.0))
-                out += bigResult(fmt(b.bmi, 1), b.classFa)
-                out += FW.card(FW.kv(listOf("وزن سالم برای این قد" to "${fmt(b.healthyMinKg, 1)} تا ${fmt(b.healthyMaxKg, 1)} کیلوگرم", "BMI Prime" to fmt(b.bmiPrime, 2)), Theme.GREEN))
-            }
         }
     }
 

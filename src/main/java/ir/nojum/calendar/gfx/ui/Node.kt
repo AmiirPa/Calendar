@@ -32,6 +32,19 @@ object Ui {
     @JvmStatic var holdScroll = false
     /** review 2-M1: true while a finger is down (set by the touch router); a card under the finger never serves its cached layer. */
     @JvmStatic var pointerDown = false
+    /** 13.2.1: when the finger went down ([Ui.now]) and whether a scroll container took the gesture over (a card under the finger
+     *  then keeps serving what it showed — no live/cached switch at the start of every scroll). */
+    @JvmStatic var downAt = 0L
+    @JvmStatic var gestureStolen = false
+    /** 13.2.1 (user request): no animation in the app UI outside the astronomy scenes — springs, fades, glides and transitions jump to
+     *  their end state in the same frame. Astronomy pages and GL scenes keep their own motion (they do not use these helpers). */
+    const val uiMotion = false
+    /** 13.2.1: worker results (day data, Moon phases, renders) mark cached layers stale through ONE coalesced bump at the start of
+     *  the next frame, instead of one global invalidation per finished job (several re-raster cycles in a row while scrolling). */
+    @Volatile @JvmStatic var genPending = false
+    @JvmStatic fun dataChanged() { genPending = true; needFrame = true; poke?.invoke() }
+    /** Called by the surface at the start of a frame (UI thread). */
+    @JvmStatic fun applyPendingGen() { if (genPending) { genPending = false; cacheGen++ } }
     /** review M6: held weakly — a recreated or destroyed MainActivity is no longer kept alive (with its view and bitmap graph) by this
      *  static. The live host is strongly referenced by the framework and by its NojumApp, so the reference never vanishes early. */
     private var hostRef: java.lang.ref.WeakReference<UiHost>? = null
@@ -154,7 +167,7 @@ class Spring(var value: Float, var stiffness: Float = 220f, var damping: Float =
     var target = value
     var vel = 0f
     fun step(): Float {
-        if (Ui.reduceMotion) { value = target; vel = 0f; return value }
+        if (Ui.reduceMotion || !Ui.uiMotion) { value = target; vel = 0f; return value }
         val dt = Ui.dt.coerceAtMost(0.05f)
         if (abs(target - value) < 0.0005f && abs(vel) < 0.0005f) { value = target; vel = 0f; return value }
         // semi-implicit Euler, sub-stepped for stability
@@ -166,7 +179,7 @@ class Spring(var value: Float, var stiffness: Float = 220f, var damping: Float =
 
 /** Exponential approach (for simple fades). */
 fun approach(cur: Float, target: Float, rate: Float = 14f): Float {
-    if (Ui.reduceMotion || abs(cur - target) < 0.002f) return target
+    if (Ui.reduceMotion || !Ui.uiMotion || abs(cur - target) < 0.002f) return target
     Ui.frame(); return target + (cur - target) * exp(-rate * Ui.dt)
 }
 
@@ -251,7 +264,7 @@ class TouchRouter(val root: () -> Node) {
         when (e.type) {
             Ev.DOWN -> {
                 // a gesture that ended without UP/CANCEL (page closed mid-drag) must not leave scrolling locked app-wide
-                Ui.holdScroll = false; Ui.pointerDown = true
+                Ui.holdScroll = false; Ui.pointerDown = true; Ui.downAt = Ui.now; Ui.gestureStolen = false
                 chain.clear(); target = null
                 collect(root(), e.x, e.y, 0f, 0f)
                 for (en in chain) en.node.preDown(TouchEvent(Ev.DOWN, e.x - en.ox, e.y - en.oy, e.time))
@@ -269,7 +282,7 @@ class TouchRouter(val root: () -> Node) {
                         val en = chain[i]
                         if (en.node.intercept(TouchEvent(Ev.MOVE, e.x - en.ox, e.y - en.oy, e.time))) {
                             t.node.onTouch(TouchEvent(Ev.CANCEL, e.x - t.ox, e.y - t.oy, e.time))
-                            target = en
+                            target = en; Ui.gestureStolen = true
                             en.node.onTouch(TouchEvent(Ev.MOVE, e.x - en.ox, e.y - en.oy, e.time))
                             return true
                         }

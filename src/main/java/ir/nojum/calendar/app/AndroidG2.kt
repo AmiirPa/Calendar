@@ -55,12 +55,12 @@ object FontManager {
             2 -> scheFaces ?: try { val b = naskh(ctx); arrayOf(b, Typeface.create(b, Typeface.BOLD), Typeface.create(b, Typeface.BOLD)).also { scheFaces = it } } catch (_: Throwable) { null }
             3 -> arrayOf(Typeface.DEFAULT, Typeface.DEFAULT_BOLD, Typeface.create(Typeface.DEFAULT, Typeface.BOLD)); else -> null }
         val was = override.get(); override.set(f); try { return block() } finally { override.set(was) } }
-    /** Extra faces addressed by weight codes ≥ 10: 10 Amiri Quran, 11 Scheherazade New, 12 Vazirmatn regular (ignores the user font). */
+    /** Extra faces addressed by weight codes ≥ 10: 10 and 11 Scheherazade New (13.2.1: the Amiri Quran face left with the Quran feature), 12 Vazirmatn regular (ignores the user font). */
     @Volatile var assets: android.content.res.AssetManager? = null
     private val specials = HashMap<Int, Typeface>()
     fun special(w: Int): Typeface = synchronized(specials) { specials.getOrPut(w) {
         val a = assets ?: return@getOrPut face(0)
-        try { when (w) { 10 -> Typeface.createFromAsset(a, "fonts/AmiriQuran.ttf"); 11 -> appCtx?.let { naskh(it) } ?: face(0); 13 -> Typeface.createFromAsset(a, "fonts/Vazirmatn-Bold.ttf"); 14 -> Typeface.create(appCtx?.let { naskh(it) } ?: face(0), Typeface.BOLD); 15 -> Typeface.DEFAULT; 16 -> Typeface.DEFAULT_BOLD; else -> Typeface.createFromAsset(a, "fonts/Vazirmatn-Regular.ttf") } } catch (_: Exception) { face(0) }
+        try { when (w) { 10, 11 -> appCtx?.let { naskh(it) } ?: face(0); 13 -> Typeface.createFromAsset(a, "fonts/Vazirmatn-Bold.ttf"); 14 -> Typeface.create(appCtx?.let { naskh(it) } ?: face(0), Typeface.BOLD); 15 -> Typeface.DEFAULT; 16 -> Typeface.DEFAULT_BOLD; else -> Typeface.createFromAsset(a, "fonts/Vazirmatn-Regular.ttf") } } catch (_: Exception) { face(0) }
     } }
 
     /** Copies a picked document into filesDir/fonts and validates that it parses as a font. Returns stored file name or null. */
@@ -85,7 +85,10 @@ object FontManager {
 }
 
 /** android.graphics.Canvas backend of [G2] (dp units; the host applies density scaling). */
-class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, override val width: Float, override val height: Float, val isolated: Boolean = false) : G2 {
+class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, override val width: Float, override val height: Float,
+                /** 13.2.1: a G2 created off the main thread (widget / notification renders) is isolated by default — it never shares the UI
+                 *  thread's shader / shadow / layer caches (LRU maps that are not thread-safe; layer bitmaps get recycled). */
+                val isolated: Boolean = android.os.Looper.myLooper() !== android.os.Looper.getMainLooper()) : G2 {
     /** v10: an [isolated] G2 (render-thread backdrop) owns private shader/shadow/layer caches, so the UI thread's shared LRU maps are never
      *  touched (or their bitmaps recycled) from two threads. */
     init { installTexLoader(ctx); if (!isolated) ir.nojum.calendar.gfx.ui.Ui.pxPerDp = density }
@@ -139,7 +142,7 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
         private val main = android.os.Handler(android.os.Looper.getMainLooper())
         @Volatile private var bumpPending = false; @Volatile private var lastBump = 0L
         private fun bump() { if (bumpPending) return; val now = android.os.SystemClock.uptimeMillis(); val wait = (150L - (now - lastBump)).coerceAtLeast(0L)
-            bumpPending = true; main.postDelayed({ bumpPending = false; lastBump = android.os.SystemClock.uptimeMillis(); Ui.cacheGen++; Ui.frame(); Ui.poke?.invoke() }, wait) }
+            bumpPending = true; main.postDelayed({ bumpPending = false; lastBump = android.os.SystemClock.uptimeMillis(); Ui.dataChanged() }, wait) }
         /** Disk copies of the last render per slot (prefix) → shown at once on a cold start while the fresh one renders. */
         @Volatile var diskDir: java.io.File? = null
         private val diskTried = HashSet<String>()
@@ -166,6 +169,12 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
         private val net = object : LinkedHashMap<String, Bitmap>(32, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Bitmap>?) = size > 60 }
         private val loadingNet = HashSet<String>()
         private val tlayouts = object : LinkedHashMap<String, android.text.StaticLayout>(64, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, android.text.StaticLayout>?) = size > 300 }
+        /** 13.2.1 flicker fix: background renders (widgets, notification) keep their OWN text-layout cache. They shared the UI's map
+         *  (an access-ordered LinkedHashMap, not thread-safe) and its StaticLayout objects, whose paint colour each draw rewrites —
+         *  a widget render on a worker could recolour / corrupt text the UI thread was drawing in the same moment. */
+        private val tlayoutsBg = ThreadLocal.withInitial { object : LinkedHashMap<String, android.text.StaticLayout>(32, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, android.text.StaticLayout>?) = size > 120 } }
+        private val mainLooper = android.os.Looper.getMainLooper()
+        private fun layoutMap(): LinkedHashMap<String, android.text.StaticLayout> = if (android.os.Looper.myLooper() === mainLooper) tlayouts else tlayoutsBg.get()
         fun clearCaches() { layers.clear(); layerPx = 0; planets.clear(); shaders.clear(); shadows.clear() }
         /** Gradient shaders are immutable and positioned in local coords, so the same card re-uses its shader every frame (no per-frame allocation → no GC hitches while scrolling). */
         private val shaders = object : LinkedHashMap<Long, Shader>(256, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, Shader>?) = size > 600 }
@@ -305,8 +314,8 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
     override fun tashkeel(s: String, x: Float, y: Float, size: Float, color: Int, harakat: Int, align: Int, weight: Int) {
         if (s.isEmpty()) return
         spoke(s)
-        val key = "$s|$size|$color|$harakat|$weight|${Theme.fontScale}|${aKey(color, harakat, true)}"   /* #105: key had the live alpha → new StaticLayout every fade frame */
-        val lay = tlayouts.getOrPut(key) {
+        val key = "$s|${Theme.ts(size)}|$color|$harakat|$weight|${aKey(color, harakat, true)}"   /* 13.2.1: effective size (phone font scale applies on the UI thread only) */   /* #105: key had the live alpha → new StaticLayout every fade frame */
+        val lay = layoutMap().getOrPut(key) {
             val sp = android.text.SpannableString(s)
             var i = 0
             while (i < s.length) { val c = s[i]
@@ -324,8 +333,8 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
     override fun textBlock(s: String, x: Float, y: Float, width: Float, size: Float, color: Int, harakat: Int, weight: Int, lineMult: Float, align: Int, draw: Boolean): Float {
         if (s.isEmpty() || width < 8f) return 0f
         if (draw) spoke(s)
-        val key = "B|$s|$size|$color|$harakat|$weight|${Theme.fontScale}|${aKey(color, harakat)}|${width.toInt()}|$lineMult|$align"   /* #105 */
-        val lay = tlayouts.getOrPut(key) {
+        val key = "B|$s|${Theme.ts(size)}|$color|$harakat|$weight|${aKey(color, harakat)}|${width.toInt()}|$lineMult|$align"   /* #105 */
+        val lay = layoutMap().getOrPut(key) {
             val sp = android.text.SpannableString(s)
             if (harakat != color) { var i = 0
                 while (i < s.length) { val c = s[i]
@@ -448,8 +457,17 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
             val c = Canvas(bm); c.scale(density, density)
             draw(AndroidG2(ctx, c, density, w, h, isolated)); lyM[key] = bm; if (!isolated) layerPx += bw.toLong() * bh else isoPx += bw.toLong() * bh; b = bm
         }
-        bmpP.alpha = (alpha * 255).toInt(); rf.set(x, y, x + w, y + h); canvas.drawBitmap(b, null, rf, bmpP); bmpP.alpha = 255
+        // 13.2.1 flicker fix: the layer is blitted 1:1 onto whole device pixels. It used to be stretched into (x, y, w, h) at whatever
+        // fractional pixel offset the scroll position gave, so the bitmap was re-sampled differently on every frame of a scroll
+        // (text and edges shimmered sharp / soft = «blinking»).
+        var dx = x; var dy = y; var dw = w; var dh = h
+        try { canvas.getMatrix(snapM); snapM.getValues(snapV)
+            if (snapV[1] == 0f && snapV[3] == 0f && snapV[0] > 0f && snapV[4] > 0f) { val sx = snapV[0]; val sy = snapV[4]
+                dx = (Math.round(sx * x + snapV[2]) - snapV[2]) / sx; dy = (Math.round(sy * y + snapV[5]) - snapV[5]) / sy
+                dw = b.width / sx; dh = b.height / sy } } catch (_: Throwable) {}
+        bmpP.alpha = (alpha * 255).toInt(); rf.set(dx, dy, dx + dw, dy + dh); canvas.drawBitmap(b, null, rf, bmpP); bmpP.alpha = 255
     }
+    private val snapM = android.graphics.Matrix(); private val snapV = FloatArray(9)
     override fun save() { canvas.save(); alphaStack += alpha; fitStack += fitL; fitStack += fitR }
     override fun restore() { canvas.restore(); alpha = alphaStack.removeAt(alphaStack.size - 1); if (fitStack.size >= 2) { fitR = fitStack.removeAt(fitStack.size - 1); fitL = fitStack.removeAt(fitStack.size - 1) } }
     override fun translate(dx: Float, dy: Float) { canvas.translate(dx, dy); fitL -= dx; fitR -= dx }

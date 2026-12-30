@@ -3,7 +3,7 @@ package ir.nojum.calendar.conv
 /** Index of every converter/calculator screen for the UI (Module F builds its menu from this). */
 object Converters {
     enum class Kind { UNIT, TRADITIONAL, COOKING, SIZES, NUMBER_BASE, ROMAN, ABJAD, DIGITS, WORDS, TIMEZONE, CURRENCY, IRAN_MARKET,
-        GOLD, PERCENT, DISCOUNT, BMI, LOAN, TIP, VAT }
+        GOLD, PERCENT, DISCOUNT, LOAN, TIP, VAT }
     data class Entry(val id: String, val fa: String, val en: String, val icon: String, val kind: Kind, val group: String)
 
     val groups = linkedMapOf("units" to "یکاها", "money" to "پول و بازار", "numbers" to "اعداد", "daily" to "محاسبات روزمره", "life" to "زندگی")
@@ -27,7 +27,6 @@ object Converters {
             Entry("vat", "ارزش افزوده", "VAT", "receipt", Kind.VAT, "money"),
             Entry("tip", "انعام و تقسیم صورت‌حساب", "Tip & split", "tip", Kind.TIP, "daily"),
             Entry("loan", "وام و اقساط", "Loan installments", "bank", Kind.LOAN, "money"),
-            Entry("bmi", "شاخص توده بدنی (BMI)", "BMI", "heart", Kind.BMI, "life"),
         )
     }
 }

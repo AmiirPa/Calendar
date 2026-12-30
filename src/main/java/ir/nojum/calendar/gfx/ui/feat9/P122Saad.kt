@@ -43,6 +43,9 @@ object Saad122 : P121() {
             quoteNode(Sources.MIZAN.ar, Sources.MIZAN.fa), V121.tag(V121.Kind.TRADITIONAL, "یادداشت علامه طباطبایی", Sources.MIZAN.book + "، " + Sources.MIZAN.ref),
             Button("صفحه‌ی المیزان (lib.eshia.ir)", "book", false) { app.host.action("url", Sources.MIZAN.url) })
         val jdn = FT.todayJdn() + dayOff
+        if (V121.showTrad) out += verdictCards(app, jdn)
+        out += scorpioCard(app, jdn)
+        if (V121.showTrad) out += monthCard(app, jdn)
         out += FW.stepper(FT.jLong(jdn), if (dayOff == 0) "امروز · ${PlaceStore.current.name}" else PlaceStore.current.name, { dayOff--; refresh() }, { dayOff++; refresh() })
         val pl = place(); val tz = tzHours(jdn)
         data.load("$jdn|${pl.lat}|${pl.lon}|${SaadBridge.mode}|$tz", root = { root }) {
@@ -111,6 +114,91 @@ object Saad122 : P121() {
                     if (r.kind == Fact.Kind.ASTRONOMY) V121.tag(V121.Kind.COMPUTED, "حساب نجومی") else V121.tag(V121.Kind.TRADITIONAL, SaadBridge.LABEL, r.sourceRef ?: "")), gap = 3f) }), gap = 8f))
         }
         return out
+    }
+
+
+    // ---------------- 13.2.1: verdict card, Moon in Scorpio, month view (astro/saad/SaadRules.kt) ----------------
+    private fun ruleNode(r: ir.nojum.calendar.saad.SaadRule): Node = Column(arrayListOf(
+        Label("• " + r.effect.fa + ": " + r.textFa, 12.5f, Theme.TEXT, 0, 1, 1.7f),
+        V121.tag(V121.Kind.TRADITIONAL, SaadBridge.LABEL, r.source)), gap = 3f)
+
+    private fun verdictCards(app: NojumApp, jdn: Int): List<Node> {
+        val v = SaadBridge.verdict(jdn) ?: return listOf(FW.card(FW.note("تاریخ قمری این روز در دسترس نیست.", 1)))
+        val col = AstroDay.colorOf(v.cls); val isToday = jdn == FT.todayJdn()
+        val adj = app.s.kv.int("cal.hijriAdj", 0).coerceIn(-2, 2)
+        val big = Custom(64f) { g, w, _ ->
+            g.rrect(w - 120f, 8f, 120f, 48f, 24f, C.a(col, .18f))
+            g.text(v.cls.fa, w - 60f, 32f, 22f, col, 0, 2)
+            g.textFit(if (isToday) "حکم امروز" else "حکم این روز", w - 140f, 22f, w - 150f, 13f, Theme.TEXT2, 1, 1)
+            g.textFit(Fa.d(v.hijriDay) + " " + ir.nojum.calendar.saad.Cal.HIJRI_MONTHS[v.hijriMonth - 1] + (if (adj != 0) " (تصحیح ${Fa.d(kotlin.math.abs(adj))}${if (adj > 0) "+" else "-"} روز)" else ""), w - 140f, 46f, w - 150f, 12f, Theme.TEXT3, 1, 0)
+        }
+        val out = ArrayList<Node>()
+        val items = ArrayList<Node>(); items += big
+        items += Label("دلیل: " + v.reasonFa, 12.5f, Theme.TEXT, 0, 1, 1.7f)
+        items += Label("منبع: " + v.sourceFa, 11.5f, Theme.TEXT2, 0, 1, 1.6f)
+        if (v.rules.size > 1) { items += Label("همه‌ی قاعده‌های این روز:", 11.5f, Theme.TEXT3, 1, 1); v.rules.forEach { items += ruleNode(it) } }
+        items += FW.note(ir.nojum.calendar.saad.SaadRules.BOUNDARY_FA, 1)
+        items += FW.note(ir.nojum.calendar.saad.SaadRules.NO_WEEKDAY_FA, 1)
+        // the lunar day changes at sunset: after this evening's sunset the next lunar day is in force
+        if (isToday) try {
+            val pl = place(); val tz = tzHours(jdn)
+            val ss = SaadBridge.at(tz) { ir.nojum.calendar.saad.SaadCalendar.riseSet(jdn, pl)[1] }
+            val ssMs = msOf(ss)
+            val n = SaadBridge.verdict(jdn + 1)
+            if (n != null) items += Label((if (ir.nojum.calendar.saad.SaadRules.lunarShiftAt(Feat.now, ssMs) == 1) "اکنون (پس از غروب ${FT.hm(ssMs)}) روز قمری بعد است: " else "از غروب امروز (${FT.hm(ssMs)}) روز قمری بعد: ") +
+                Fa.d(n.hijriDay) + " " + ir.nojum.calendar.saad.Cal.HIJRI_MONTHS[n.hijriMonth - 1] + " · " + n.cls.fa + " (" + n.sourceFa.substringBefore("،") + ")", 12f, AstroDay.colorOf(n.cls), 1, 1, 1.6f)
+        } catch (_: Throwable) {}
+        items += SelChips(listOf("۲-", "۱-", "بدون تصحیح", "۱+", "۲+"), adj + 2, Theme.accent2, 11f) {
+            val d = it - 2; app.s.kv.put("cal.hijriAdj", d); ir.nojum.calendar.gfx.data.Real.setHijriAdjust(d, app.s.kv.str("cal.hijriStarts", "")); Ui.cacheGen++; app.restyle(); app.host.rescheduleAlerts(); refresh() }
+        items += FW.note("تصحیح تاریخ قمری (همان تنظیم «تقویم › تصحیح تاریخ قمری»؛ برای هماهنگی با اعلام رسمی ماه)", 1)
+        out += FW.card(items)
+        return out
+    }
+
+    private fun scorpioCard(app: NojumApp, jdn: Int): Node {
+        val items = ArrayList<Node>()
+        items += FW.title("قمر در عقرب", "زمان‌ها به وقت ${PlaceStore.current.name} · جدول همراه برنامه (assets/astro/scorpio_table.bin)")
+        val cur = AstroDay.mode(app.s)
+        for (m in listOf(ir.nojum.calendar.astro.ScorpioMode.SIGN, ir.nojum.calendar.astro.ScorpioMode.CONSTELLATION)) {
+            val iv = AstroDay.scorpioFor(app.s, jdn, m)
+            val head = (if (m == ir.nojum.calendar.astro.ScorpioMode.SIGN) "برجی (۲۱۰° تا ۲۴۰°)" else "صورت فلکی (مرزهای IAU)") + if (m == cur) " · حالت تنظیمات" else ""
+            items += Label(head, 12.5f, Theme.TEXT, 1, 1)
+            items += if (iv.isEmpty()) Label("در این روز نیست", 12f, Theme.TEXT2, 0, 1)
+                else Column(ArrayList<Node>(iv.map { Label("شروع ${AstroDay.hm(app.s, it.start, jdn)} · پایان ${AstroDay.hm(app.s, it.end, jdn)}", 12.5f, AstroDay.RED, 0, 1) }), gap = 2f)
+        }
+        if (V121.showTrad) items += V121.tag(V121.Kind.TRADITIONAL, SaadBridge.LABEL, Sources.KAFI.book + "، " + Sources.KAFI.ref + " — فقط برای سفر و ازدواج")
+        items += V121.tag(V121.Kind.COMPUTED, "طول دایرةالبروجی ماه (زمین‌مرکزی)", "MoonInScorpio / ScorpioTable")
+        return FW.card(items)
+    }
+
+    private fun monthCard(app: NojumApp, sel: Int): List<Node> {
+        val j = ir.nojum.calendar.cal.Jalali.fromJdn(sel)
+        val start = ir.nojum.calendar.cal.Jalali.toJdn(j.year, j.month, 1); val len = ir.nojum.calendar.cal.Jalali.monthLength(j.year, j.month)
+        val vs = SaadBridge.month(start, len); val today = FT.todayJdn()
+        val first = ir.nojum.calendar.cal.CalMath.weekdaySat0(start)
+        val rows = (first + len + 6) / 7; val cellH = 46f; val headH = 54f
+        val node = Custom(headH + rows * cellH + 6f) { g, w, _ ->
+            g.text(ir.nojum.calendar.saad.Cal.JALALI_MONTHS[j.month - 1] + " " + Fa.d(j.year), w - 8f, 16f, 15f, Theme.TEXT, 1, 2)
+            val cw = (w - 8f) / 7f
+            for (i in 0 until 7) g.text(Fa.weekdays[i], w - 4f - (i + .5f) * cw, 42f, 10.5f, Theme.TEXT3, 0, 1)
+            for (d in 1..len) {
+                val idx = first + d - 1; val col = idx % 7; val row = idx / 7; val jd = start + d - 1
+                val cx = w - 4f - (col + .5f) * cw; val cy = headH + row * cellH + 16f
+                // M3E calendar cells: today = filled primary cookie, selected = tonal (secondaryContainer) cookie, drawn at once
+                val m = M3.c
+                if (jd == today) g.fillPath(Shapes.path("cookie12", cx, cy, 17f), m.primary) else if (jd == sel) g.fillPath(Shapes.path("cookie9", cx, cy, 17f), m.secondaryContainer)
+                g.text(Fa.d(d), cx, cy, 14f, if (jd == today) m.onPrimary else if (jd == sel) m.onSecondaryContainer else Theme.TEXT, 0, if (jd == today) 2 else 1)
+                val v = vs.getOrNull(d - 1); if (v != null) g.circle(cx, cy + 20f, 3.4f, AstroDay.colorOf(v.cls))
+            }
+        }
+        node.onTapAt = { x, y -> val cw = (node.w - 8f) / 7f
+            if (y > headH) { val col = ((node.w - 4f - x) / cw).toInt().coerceIn(0, 6); val row = ((y - headH) / cellH).toInt(); val d = row * 7 + col - first + 1
+                if (d in 1..len) { dayOff = start + d - 1 - FT.todayJdn(); refresh() } } }
+        node.semItems = { o -> for (d in 1..len) { val v = vs.getOrNull(d - 1); o.text(Fa.d(d) + " " + ir.nojum.calendar.saad.Cal.JALALI_MONTHS[j.month - 1] + ": " + (v?.cls?.fa ?: "—")) } }
+        val legend = Custom(24f) { g, w, _ -> var x = w - 8f
+            for (c in ir.nojum.calendar.saad.DayClass.values()) { g.circle(x - 5f, 12f, 4f, AstroDay.colorOf(c)); g.text(c.fa, x - 14f, 12f, 11.5f, Theme.TEXT2, 1, 1); x -= 26f + g.textWidth(c.fa, 11.5f, 1) } }
+        return listOf(FW.card(FW.title("ماه در یک نگاه", "روی هر روز بزنید تا جزئیاتش را ببینید"), node, legend,
+            FW.note("هر نقطه برچسب منبع‌دار همان روز است (مکارم ج۱ ص۴۷۴–۴۷۵ و روزهای نحس سال بحار ج۵۹ ص۵۴).", 1)))
     }
 
     /** Arabic text (exact) above its Persian translation. */

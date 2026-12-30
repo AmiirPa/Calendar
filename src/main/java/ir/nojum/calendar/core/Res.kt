@@ -17,10 +17,9 @@ object Res {
 
     /** v13.1.7 size: assets stored LZMA-compressed as `<path>.lzma` (tools/size/lzma_assets.py). The two big ones ([LZ_DISK]:
      *  ir.bin ≈ 0.3 s and ne_geo.bin ≈ 0.16 s to decode on a desktop JVM) are decoded once on first use into [lzDir] (the app's
-     *  files dir, per versionCode) and read from there afterwards; the rest (Quran texts, extra occasions, ephemeris tables, …: ≤ ~0.2 s) are
+     *  files dir, per versionCode) and read from there afterwards; the rest (extra occasions, ephemeris tables, …: ≤ ~0.2 s) are
      *  decoded in memory on each first read, so they cost no disk space. Without a dir (JVM tests) everything decodes in memory. */
     @JvmField val LZ: Set<String> = hashSetOf("places/ir.bin", "places/world.bin", "v12/ne_geo.bin", "geo/world50.bin", "feat/coast.bin",
-        "quran/ar.txt", "quran/quran-uthmani.txt", "quran/fa_ansarian.txt", "quran/fa_fooladvand.txt", "quran/fa_ghomshei.txt", "quran/fa_makarem.txt",
         "v121/occ_extra.tsv", "v12/tzdb.bin", "astro/elpmpp02.bin", "astro/vsop87d.bin", "v121/hip_ext.tsv", "feat/world_holidays.txt",
         "feat/world_holidays_fa.tsv", "astro/stars.bin", "v12/shrines.bin")
     /** M5: v121/occ_extra.tsv (10.7 MB decoded, read from the Home screen on every launch) is decoded once per app version too. */
