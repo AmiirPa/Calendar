@@ -104,6 +104,15 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
     private val alphaStack = ArrayList<Float>()
 
     companion object {
+        /** review L3: while a widget renders, every text drawn on this thread is collected here so the widget's ImageView gets the
+         *  real rendered text as its runtime contentDescription (TalkBack otherwise reads nothing / a static label). */
+        private val spokenTL = ThreadLocal<StringBuilder?>()
+        fun <T> collectingText(block: () -> T): Pair<T, String> {
+            val sb = StringBuilder(); val prev = spokenTL.get(); spokenTL.set(sb)
+            try { return block() to sb.toString() } finally { spokenTL.set(prev) }
+        }
+        private fun spoke(s: String) { val sb = spokenTL.get() ?: return; val t = s.replace('\n', ' ').trim(); if (t.isEmpty() || sb.length > 600) return
+            if (sb.isNotEmpty()) sb.append("، "); sb.append(t) }
         private val layers = LinkedHashMap<String, Bitmap>(64, .75f, true)
         private var layerPx = 0L
         /** Pixel budget for cached layers (cards, nebula): ~20 M px ≈ 80 MB of native bitmap memory. */
@@ -279,11 +288,13 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
     }
     override fun text(s: String, x: Float, y: Float, size: Float, color: Int, align: Int, weight: Int) {
         if (s.isEmpty()) return
+        spoke(s)
         val p = tp(size, weight, color, align); val t = fit(Fa.norm(s, weight), x, align, p, size); val fm = fmR; p.getFontMetrics(fm)
         canvas.drawText(t, x, y - (fm.ascent + fm.descent) / 2f, p)
     }
     override fun textWidth(s: String, size: Float, weight: Int): Float = tp(size, weight, -1, -1).measureText(Fa.norm(s, weight))
     override fun glowText(s: String, x: Float, y: Float, size: Float, color: Int, glow: Int, radius: Float, align: Int, weight: Int) {
+        spoke(s)
         val p = tp(size, weight, color, align); val t = fit(Fa.norm(s, weight), x, align, p, size); val fm = fmR; p.getFontMetrics(fm); val by = y - (fm.ascent + fm.descent) / 2f
         if (Ui.lite) { canvas.drawText(t, x, by, p); return }
         p.setShadowLayer(radius, 0f, 0f, ca(glow)); canvas.drawText(t, x, by, p); p.clearShadowLayer(); canvas.drawText(t, x, by, p)
@@ -291,6 +302,7 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
 
     override fun tashkeel(s: String, x: Float, y: Float, size: Float, color: Int, harakat: Int, align: Int, weight: Int) {
         if (s.isEmpty()) return
+        spoke(s)
         val key = "$s|$size|$color|$harakat|$weight|${Theme.fontScale}|${aKey(color, harakat, true)}"   /* #105: key had the live alpha → new StaticLayout every fade frame */
         val lay = tlayouts.getOrPut(key) {
             val sp = android.text.SpannableString(s)
@@ -309,6 +321,7 @@ class AndroidG2(val ctx: Context, var canvas: Canvas, val density: Float, overri
 
     override fun textBlock(s: String, x: Float, y: Float, width: Float, size: Float, color: Int, harakat: Int, weight: Int, lineMult: Float, align: Int, draw: Boolean): Float {
         if (s.isEmpty() || width < 8f) return 0f
+        if (draw) spoke(s)
         val key = "B|$s|$size|$color|$harakat|$weight|${Theme.fontScale}|${aKey(color, harakat)}|${width.toInt()}|$lineMult|$align"   /* #105 */
         val lay = tlayouts.getOrPut(key) {
             val sp = android.text.SpannableString(s)

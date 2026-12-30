@@ -539,10 +539,13 @@ class DateWidget : AppWidgetProvider() {
             val c = Canvas(bmp); c.scale(d, d)
             val g = AndroidG2(ctx, c, d, wDp.toFloat(), hDp.toFloat())
             val ws = Settings(WidgetKV(s.kv, id))
-            if (s.widgetStyle == 0 || s.widgetStyle == 2) WArt5.date(g, wDp.toFloat(), hDp.toFloat(), ws, s.widgetStyle == 2)
-            else { val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id); WidgetArt.dateWidget(g, wDp.toFloat(), hDp.toFloat(), t, s.widgetStyle) }
+            val spoken = AndroidG2.collectingText {
+                if (s.widgetStyle == 0 || s.widgetStyle == 2) WArt5.date(g, wDp.toFloat(), hDp.toFloat(), ws, s.widgetStyle == 2)
+                else { val t = Providers.today.today(System.currentTimeMillis(), s.lat.toDouble(), s.lon.toDouble(), ir.nojum.calendar.gfx.ui.WLegacy.zone(s).id); WidgetArt.dateWidget(g, wDp.toFloat(), hDp.toFloat(), t, s.widgetStyle) }
+            }.second
             val rv = RemoteViews(ctx.packageName, R.layout.widget_date)
             rv.setImageViewBitmap(R.id.widget_image, bmp)
+            rv.setContentDescription(R.id.widget_image, spoken.ifEmpty { ctx.getString(R.string.app_name) })   // review L3: the drawn date text
             rv.setOnClickPendingIntent(R.id.widget_image, PendingIntent.getActivity(ctx, 1, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
             mgr.updateAppWidget(id, rv)
         }

@@ -253,8 +253,10 @@ abstract class ArtWidget : AppWidgetProvider() {
             WStyle.sysNight = (android.content.res.Resources.getSystem().configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
             // v13.1: M3 widget corners = the launcher's radius on Android 12+
             if (android.os.Build.VERSION.SDK_INT >= 31) try { WStyle.sysRadius = ctx.resources.getDimension(android.R.dimen.system_app_widget_background_radius) / d0 } catch (_: Throwable) {}
-            FontManager.withWidgetFont(ctx, WStyle.font(s)) { WStyle.themed(s, this is W9) { paint(AndroidG2(ctx, c, d, wDp.toFloat(), hDp.toFloat()), wDp.toFloat(), hDp.toFloat(), s) } }
+            val spoken = AndroidG2.collectingText { FontManager.withWidgetFont(ctx, WStyle.font(s)) { WStyle.themed(s, this is W9) { paint(AndroidG2(ctx, c, d, wDp.toFloat(), hDp.toFloat()), wDp.toFloat(), hDp.toFloat(), s) } } }.second
             val rv = views2(ctx, bmp, s, wDp.toFloat(), hDp.toFloat())   // review N6: the real dp size, not the downscaled bitmap's
+            // review L3: TalkBack reads the date/time/prayer text actually drawn into the bitmap (the clock widgets' TextClock speaks itself)
+            try { rv.setContentDescription(R.id.widget_image, spoken.ifEmpty { ctx.getString(R.string.app_name) }) } catch (_: Throwable) {}
             // v12: per-widget tap action (configuration screen)
             when (s.kv.int("widget.tap", 0)) {
                 1, 2 -> rv.setOnClickPendingIntent(R.id.widget_image, PendingIntent.getActivity(ctx, 9000 + id, Intent(ctx, MainActivity::class.java).putExtra("open", if (s.kv.int("widget.tap", 0) == 1) "month" else "prayer")
@@ -269,7 +271,7 @@ abstract class ArtWidget : AppWidgetProvider() {
             try { rv.setOnClickPendingIntent(R.id.w_refresh, PendingIntent.getBroadcast(ctx, 9800, Intent(Notifier.ACTION_REFRESH).setClass(ctx, DailyReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)) } catch (_: Throwable) {}
             // v12.2 battery (M9): identical pixels + same tap config → no RemoteViews IPC / launcher redraw
             val sig = run { val px = IntArray(bmp.width * bmp.height); bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
-                31 * (31 * px.contentHashCode() + rvKey(ctx, s)) + (bmp.width * 13 + bmp.height) }
+                31 * (31 * (31 * px.contentHashCode() + rvKey(ctx, s)) + spoken.hashCode()) + (bmp.width * 13 + bmp.height) }
             if (drawn[id] == sig) { bmp.recycle(); return }
             mgr.updateAppWidget(id, rv); drawn[id] = sig
         } catch (t: Throwable) { Log.e(NjApp.TAG, "widget ${javaClass.simpleName}", t) }
