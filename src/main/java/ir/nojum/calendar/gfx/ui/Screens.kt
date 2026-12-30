@@ -333,41 +333,6 @@ object CalendarScreen {
     }
 }
 
-object AstroScreen {
-    fun build(app: NojumApp): MutableList<Node> {
-        val out = ArrayList<Node>()
-        out += Header("نجوم", "رصدخانه‌ی جیبی · سه‌بعدی و بلادرنگ")
-        out += scene(app, "solar", "منظومه شمسی", "موقعیت واقعی سیارات · جابه‌جایی در زمان", "tex/saturn.webp", 0xFFE8C27A.toInt(), true)
-        out += Row(listOf(small(app, "moon", "ماه", "فاز دقیق و رقص ماه", "tex/moon.webp", 0xFFCFD6E6.toInt()), small(app, "earth", "زمین", "شب و روز زنده", "tex/earth_day.webp", 0xFF5CB8FF.toInt())), gap = 12f)
-        out += scene(app, "sky", "افلاک‌نما", "گوشی را به آسمان بگیرید · صورت‌های فلکی", "tex/milkyway.webp", 0xFF9C8CFF.toInt(), false)
-        out += ListCard(listOf(ListItem("فاصله‌ها", "فاصله‌ی لحظه‌ای خورشید، ماه و سیارات از شهر شما", "sun", 0xFFFFB84A.toInt(), chevron = true) { openOr(app, "distance", "") },
-            ListItem("رویدادهای نجومی", "کسوف، خسوف، مقارنه‌ها و بارش شهابی", "star", chevron = true) { openOr(app, "events", "رویدادهای نجومی") },
-            ListItem("ستارگان و صورت‌های فلکی", "نام فارسی ستاره‌ها و ۸۸ صورت فلکی", "moon", chevron = true) { openOr(app, "stars", "") }, ListItem("اسطرلاب و ساعت نجومی", "اسطرلاب زنده برای عرض جغرافیایی شما", "compass", chevron = true) { openOr(app, "astrolabe", "") }, ListItem("تاریخچه‌ی گرفتگی‌ها", "خورشید و ماه‌گرفتگی‌ها از ۱۹۰۰ تا ۲۱۰۰", "sun", chevron = true) { openOr(app, "eclipses", "") }, ListItem("واژه‌نامه‌ی نجوم", "معنی فارسی اصطلاحات نجومی", "abjad", chevron = true) { openOr(app, "glossary", "") }), "ابزارهای رصدی")
-        return out
-    }
-    private fun scene(app: NojumApp, id: String, t: String, sub: String, tex: String, glow: Int, planet: Boolean) = GlassCard(Custom(170f) { g, w, h ->
-        if (planet) {
-            val cx = 92f; val cy = h / 2
-            g.radial(cx, cy, 110f, intArrayOf(C.a(glow, .35f), C.a(glow, 0f)))
-            for (k in 0..3) g.strokeCircle(cx, cy, 30f + k * 18f, .8f, C.a(glow, .18f))
-            fun ring(a0: Float) { g.save(); g.translate(cx, cy); g.rotate(-20f); g.scale(1f, .26f); g.strokeArc(0f, 0f, 68f, a0, 180f, 9f, 0x99D8C9A0.toInt(), false); g.strokeArc(0f, 0f, 56f, a0, 180f, 5f, 0x66C9B48A, false); g.restore() }
-            ring(180f); g.planet(tex, cx, cy, 40f, 210f, .95f); ring(0f)
-        } else {
-            g.save(); g.clipRRect(-14f, -14f, w + 28f, h + 28f, 24f); g.image(tex, -14f, -14f, w + 28f, h + 28f, .85f); g.restore()
-            g.gradRRect(-14f, -14f, w + 28f, h + 28f, 24f, 0f, 0f, w, 0f, intArrayOf(0x00000000, 0xCC000000.toInt()))
-            Icons.draw(g, "sensor", 70f, h / 2, 58f, C.a(glow, .9f), 2.4f)
-        }
-        g.text(t, w - 4f, 52f, 24f, Theme.TEXT, 1, 2); g.text(sub, w - 4f, 86f, 12.5f, Theme.TEXT2, 1, 0)
-        g.rrect(w - 112f, 112f, 108f, 34f, 17f, C.a(glow, .2f)); g.strokeRRect(w - 112f, 112f, 108f, 34f, 17f, 1f, C.a(glow, .7f))
-        g.text("ورود ←", w - 58f, 129f, 13f, glow, 0, 2)
-    }, pad = 14f, glow = glow, onTap = { app.host.openScene(id) })
-    private fun small(app: NojumApp, id: String, t: String, sub: String, tex: String, glow: Int) = GlassCard(Custom(168f) { g, w, h ->
-        g.radial(w / 2, 62f, 70f, intArrayOf(C.a(glow, .3f), C.a(glow, 0f)))
-        g.planet(tex, w / 2, 62f, 44f, 200f, .8f, 0f)
-        g.text(t, w / 2, 126f, 17f, Theme.TEXT, 0, 2); g.text(sub, w / 2, 150f, 11.5f, Theme.TEXT2, 0, 0)
-    }, pad = 12f, glow = glow, onTap = { app.host.openScene(id) })
-}
-
 object ToolsScreen {
     class Tool(val id: String, val icon: String, val title: String, val sub: String)
     val groups = listOf(
