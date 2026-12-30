@@ -141,8 +141,15 @@ class Textures(private val assets: AssetManager) {
     companion object {
         private val pool = java.util.concurrent.Executors.newFixedThreadPool(2) { r -> Thread(r, "nj-tex").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
         /** Decoded texture bitmaps survive the activity (process cache, bounded), so reopening a scene does not decode again. */
-        private val decoded = object : LinkedHashMap<String, Bitmap>(16, .75f, true) {
-            override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Bitmap>?): Boolean { var tot = 0L; for (b in values) tot += b.byteCount; return tot > (64L shl 20) } }
+        private const val DECODED_BUDGET = 64L shl 20
+        private val decoded = LinkedHashMap<String, Bitmap>(16, .75f, true)
+        /** review M7: evicts least-recently-used maps in a LOOP until under budget (removeEldestEntry dropped one per insert).
+         *  Bitmaps are only dereferenced, never recycled: one may still be waiting for upload in a live scene. */
+        private fun putDecoded(k: String, b: Bitmap) = synchronized(decoded) {
+            decoded[k] = b; var tot = 0L; for (v in decoded.values) tot += v.byteCount
+            val it = decoded.entries.iterator(); while (tot > DECODED_BUDGET && it.hasNext()) { val e = it.next(); if (e.key == k) continue; tot -= e.value.byteCount; it.remove() } }
+        /** Drops the process-wide decoded-bitmap cache (MemTrim / onTrimMemory). */
+        @JvmStatic fun trimDecoded() { synchronized(decoded) { decoded.clear() } }
     }
     /** Call once at the start of each frame (GL thread). */
     fun frameStart() { uploadsThisFrame = 0 }
@@ -155,7 +162,7 @@ class Textures(private val assets: AssetManager) {
         if (bmp == null && loading.add(path)) { val cap = maxSize
             val hit = synchronized(decoded) { decoded["$path@$cap"] }
             if (hit != null && !hit.isRecycled) { pending[path] = hit; loading.remove(path); onReady?.invoke() }
-            else pool.execute { try { decode(path, cap)?.let { b -> synchronized(decoded) { decoded["$path@$cap"] = b }; pending[path] = b } } catch (t: Throwable) { Log.w(TAG, "tex $path", t) }
+            else pool.execute { try { decode(path, cap)?.let { b -> putDecoded("$path@$cap", b); pending[path] = b } } catch (t: Throwable) { Log.w(TAG, "tex $path", t) }
                 loading.remove(path); onReady?.invoke() } }
         return placeholder()
     }
