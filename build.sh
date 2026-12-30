@@ -8,7 +8,7 @@ T=${NJ_TOOLS:-/workspace/work/tools}; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/
 N=${NJ_ROOT:-$(cd "$(dirname "$0")" && pwd)}; B=${NJ_BUILD:-$N/build}; S=$N/src/main/java/ir/nojum/calendar
 AJ=$T/platform/android-36/android.jar; BT=${NJ_BT:-$T/bt/android-16}; ST=$T/sdk-tools/build-tools; STD=$T/kotlinc/kotlinc/lib/kotlin-stdlib.jar   # bt/android-16 = build-tools 36.0.0 (d8.jar, apksigner.jar)
 OUT=$N/out; mkdir -p $B $OUT
-VC=${VC:-1317}; VN=${VN:-13.1.7}   # v13.1.7 (13.1.6 was 1316) (v13.0.0 was 1300, v12.4.0 1240)
+VC=${VC:-1320}; VN=${VN:-13.2.0}   # v13.2.0 (13.1.7 was 1317, 13.1.6 1316) (v13.0.0 was 1300, v12.4.0 1240)
 stages=${@:-mods data gl ui feat feat9 res app r8 pkg}
 MODS="core astro cal places ikh conv data gl ui feat feat9 r app"   # every jar that goes into the dex, in dependency order
 # kc <module> [extra env]: compile one Kotlin module with its fixed deps/sources (single source of truth for build + checks)

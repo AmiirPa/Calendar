@@ -10,6 +10,19 @@ Jalali / Hijri / Gregorian calendar with official and extra occasions, prayer ti
 Moon, eclipses, constellations), home-screen widgets, notifications and tools (date/unit converters, Hafez, Quran, …).
 Package `ir.nojum.calendar`, minSdk 26, targetSdk 36.
 
+## Changelog — تغییرات
+
+### 13.2.0 (versionCode 1320)
+- **FA:** رفع ایرادهای بازبینی کامل (هسته، تقویم، رابط کاربری، برنامه): زمان رسمی ایران ‎+03:30 در همه‌ی محاسبه‌های «امروز» (AppTime/IranZone)،
+  جدول آماده‌ی قمر در عقرب ۱۳۰۰–۱۵۰۰ (scorpio_table.bin)، درخواست اجازه‌ی اعلان فقط هنگام روشن کردن اعلان/اذان (بدون پنجره هنگام باز شدن برنامه؛
+  کارت راهنما به‌جای پنجره)، احترام به اندازه‌ی قلم گوشی در جاگیری متن، توضیح صوتی واقعی برای ویجت‌ها (TalkBack)، انتخاب زبان برنامه در اندروید ۱۳+،
+  ارقام فارسی/لاتین جدا برای اعلان و ویجت بدون تغییر رابط، پنهان شدن نقشه‌ی تاریخی (داده همراه برنامه نیست).
+- **EN:** Full review fix pass (core, cal, UI, app): Iran Standard Time +03:30 for every "today" computation (AppTime/IranZone); shipped
+  Moon-in-Scorpio table 1921–2123; POST_NOTIFICATIONS asked only when the user turns a notification/adhan feature on (no popup on
+  launch; a non-modal hint card instead); text fit respects the phone font scale; widgets expose their rendered text to TalkBack;
+  per-app language (localeConfig fa/en); per-thread digit style for notifications/widgets; historical map hidden (data not shipped);
+  kc.sh cache key includes compiler version/flags and is checkout-path independent.
+
 ## Repository layout
 
 | path | what |
@@ -48,7 +61,7 @@ a failed compile deletes that module's jar, and `r8`/`dex`/`pkg` check every jar
 `pkg` gates: Quran checksum, prayer-time golden gate (`test/cal/prayer_gate.sh`), widget/battery/notification gates and the
 overlap/ellipsis gate (`test/v10/gate.sh`, which stamps `test/v10/gate.ok` with the md5 of the ui/feat/feat9 jars it passed on).
 `SKIP_GATE=1` skips only the overlap gate; `NJ_NO_ZOPFLI=1` skips the Zopfli pass (`pip install zopfli`).
-Version: `VC=1317 VN=13.1.7 ./build.sh` (defaults are in `build.sh`).
+Version: `VC=1320 VN=13.2.0 ./build.sh` (defaults are in `build.sh`).
 
 ## Toolchain layout — ابزارها (`$NJ_TOOLS`)
 
