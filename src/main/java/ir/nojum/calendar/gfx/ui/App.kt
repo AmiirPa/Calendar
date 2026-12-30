@@ -247,6 +247,7 @@ class NojumApp(val host: UiHost) : UiSurface {
         placeNav()   // v12.2: nav measured first → the screens' nav band uses its real height
         if (widthChanged && laidOut) { for (i in screens.indices) if (i != current) screens[i] = null; pendingRebuildAt = Ui.now.takeIf { it != 0L } ?: 1L
             for ((k, p) in pages.withIndex()) if (k < pages.lastIndex) p.stale = true }
+        if (!laidOut && Sem.onAndroid) try { HostBridge.autoAttach(host) } catch (_: Throwable) {}   // review H2/H3/M2: accessibility, side insets, font scale
         laidOut = true
         ensure(current)
         for (d in dialogs) placeDialog(d)
@@ -264,8 +265,19 @@ class NojumApp(val host: UiHost) : UiSurface {
 
     fun relayoutCurrent() { screens[current]?.let { it.measure(contentW) } }
 
+    // ---- review H2: accessibility helpers (HostBridge's provider reads them)
+    /** Title of what is on top (dialog, page or section) — announced as the pane title when it changes. */
+    fun pageTitleForA11y(): String = dialogs.lastOrNull { !it.closing }?.title ?: pages.lastOrNull()?.title ?: (if (Simple.on) simpleSections else sections).getOrNull(current)?.second ?: ""
+    private fun topScroll(): ScrollView? = if (dialogs.isNotEmpty()) null else pages.lastOrNull()?.sv ?: screens[current]
+    /** Coarse scroll position of the top surface (accessibility content-change signature). */
+    fun scrollSig(): Int = ((topScroll()?.pos ?: 0f) / 48f).toInt()
+    /** Accessibility page scroll of the top surface by 80 % of the viewport. */
+    fun a11yScroll(dir: Int, dryRun: Boolean): Boolean { val sv = topScroll() ?: return false
+        if (dryRun) return sv.canScroll(dir); return sv.scrollBy(dir * (h - topInset - bottomInset) * .8f) }
+
     override fun draw(g0: G2) {
         Theme.uiThread = Thread.currentThread()
+        A11yHook.onFrame?.let { try { it(this) } catch (_: Throwable) {} }
         val g: G2 = if (Theme.isLight) LightAdapt(g0) else DarkAdapt(g0)   // v12.0.12 bug 18
         Measure.g = g
         if (pendingRebuildAt != 0L) { if (Ui.now - pendingRebuildAt > 250L) rebuildAfterResize() else Ui.frame() }
@@ -409,6 +421,13 @@ class NojumApp(val host: UiHost) : UiSurface {
 
 /** Back header of a feature page: round back button (right, RTL) + title and subtitle. */
 class PageHeader(val title: String, val sub: String, val onBack: () -> Unit) : Node() {
+    /** review H2: the back button, then the page title as a heading. */
+    override fun semantics(o: SemOut): Boolean {
+        if (Theme.clean) o.button(Sem.BACK, w - 52f, 0f, 52f, 56f, tapX = w - 24f, tapY = 28f) else o.button(Sem.BACK, w - 52f, 4f, 52f, 52f, tapX = w - 22f, tapY = 30f)
+        o.text(title, 0f, if (Theme.clean) 56f else 0f, if (Theme.clean) w else w - 58f, h - (if (Theme.clean) 56f else 0f), heading = true)
+        if (sub.isNotEmpty()) o.text(sub, 0f, h - 24f, w, 24f)
+        return true }
+    override fun semText(): String = title
     private var down = false
     private val ps = M3.Motion.fastSpatial(0f)
     /** v10: a subtitle that does not fit on one line wraps (measured) instead of running off-screen or being truncated. */

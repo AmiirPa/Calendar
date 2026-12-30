@@ -189,6 +189,23 @@ abstract class Node {
     open fun preDown(e: TouchEvent) {}
     fun hit(px: Float, py: Float) = px >= 0 && py >= 0 && px <= w && py <= h
 
+    // ---- review H2: accessibility semantics (see Semantics.kt)
+    /** Spoken label that replaces whatever the node would describe itself as (set by page code for icon-only controls). */
+    var a11yLabel: String? = null
+    /** Text this node contributes when an ancestor merges its subtree into one label (a tappable card); null = describe generically. */
+    open fun semText(): String? = null
+    /** Describes this node to [o] in local coordinates. Return true when the subtree is covered (children are not walked).
+     *  Default: an explicit [a11yLabel] or [semText]; a container lets its children speak; any other leaf is described by the
+     *  text it draws — a button when its class handles touches, else text. */
+    open fun semantics(o: SemOut): Boolean {
+        a11yLabel?.let { if (Sem.handlesTouch(this)) o.button(it) else o.text(it); return true }
+        semText()?.let { o.text(it); return true }
+        if (kids.isNotEmpty()) return false
+        val t = TextRecorder.record(this)
+        if (Sem.handlesTouch(this) && this !is ScrollView) o.button(t) else o.text(t)
+        return true
+    }
+
     fun drawKids(g: G2) {
         val sy = scrollY
         for (k in kids) {

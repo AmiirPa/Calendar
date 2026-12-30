@@ -146,6 +146,27 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
         }
     }
 
+    // ---- review H2: accessibility — month title, «امروز», previous / next month and one element per day cell with the full date
+    override fun semantics(o: SemOut): Boolean {
+        val ym = months(0); o.text("${Tri.monthName(c, ym[1])} ${Fa.d(ym[0])}", 190f, 4f, w - 190f, 44f, heading = true)
+        val tw = (Measure.g?.textWidth(Sem.TODAY, M3.T.LABEL_L, 3) ?: 60f) + 52f
+        o.button(Sem.TODAY, 0f, 4f, tw, 48f, tapX = tw / 2, tapY = 28f)
+        o.button(Sem.PREV_MONTH, tw + 4f, 4f, 44f, 48f, tapX = tw + 26f, tapY = 28f)
+        o.button(Sem.NEXT_MONTH, tw + 48f, 4f, 44f, 48f, tapX = tw + 70f, tapY = 28f)
+        if (off != 0f || settling) return true
+        val y = ym[0]; val mo = ym[1]; val start = Tri.monthStart(s, c, y, mo); val len = Tri.monthLen(s, c, y, mo); val ws = s.weekStart.coerceIn(0, 2)
+        val lead = Math.floorMod(CalMath.weekdaySat0(start) - ws, 7); val cw = w / 7f; val sec = if (c == 0) 2 else 0
+        for (i in 0 until len) { val jdn = start + i; val p = lead + i; val cx = w - (p % 7 + 1) * cw; val cy = top + (p / 7) * rowH
+            val sd = Tri.ymd(s, sec, jdn); val ev = Tri.eventsFor(c, jdn)
+            val parts = ArrayList<String>()
+            parts += "${Fa.weekdays[CalMath.weekdaySat0(jdn)]} ${Fa.d(i + 1)} ${Tri.monthName(c, mo)} ${Fa.d(y)}"
+            parts += "${Fa.d(sd[2])} ${Tri.monthName(sec, sd[1])} ${Fa.d(sd[0])}"
+            if (jdn == today) parts += Sem.TODAY
+            if (ev.any { it.holiday } || Tri.weekend(c, jdn)) parts += Sem.HOLIDAY
+            ev.take(3).forEach { parts += it.title }
+            o.button(parts.joinToString(Sem.SEP), cx, cy, cw, rowH, role = Sem.CELL, selected = jdn == CleanHome.selJdn) }
+        return true }
+
     // ---- gestures: tap (cells / header) and the direction-locked horizontal pager
     private var dx0 = 0f; private var dy0 = 0f; private var paging = false; private var decided = false; private var lastX = 0f; private var lastT = 0L; private var vx = 0f
     private var off0 = 0f; private var moved = false; private var wasMoving = false
