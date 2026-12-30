@@ -6,16 +6,17 @@
 # Domain modules (core, astro, cal, places, ikh, conv) are taken from the shell's build/jars (copied to $B/jars),
 # falling back to compiling them once.
 set -e
-T=/workspace/work/tools; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
-N=/workspace/work/nj; S=$N/src/main/java/ir/nojum/calendar; B=/tmp/featbuild; KC=$T/kotlinc/kotlinc/bin/kotlinc
+NJ_ROOT=${NJ_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}; export NJ_ROOT   # repo root
+T=${NJ_TOOLS:-/workspace/work/tools}; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
+N=$NJ_ROOT; S=$N/src/main/java/ir/nojum/calendar; B=/tmp/featbuild; KC=$T/kotlinc/kotlinc/bin/kotlinc
 STD=$T/kotlinc/kotlinc/lib/kotlin-stdlib.jar
 mkdir -p $B/jars
-if [ ! -f $B/jars/ikh.jar ]; then cp $N/build/jars/*.jar $B/jars/ 2>/dev/null || true; fi
+if [ ! -f $B/jars/ikh.jar ]; then cp ${NJ_BUILD:-$N/build}/jars/*.jar $B/jars/ 2>/dev/null || true; fi
 if [ ! -f $B/jars/ikh.jar ]; then mkdir -p $B/dom; $KC -jvm-target 17 -nowarn -d $B/dom $S/core $S/astro $S/cal $S/places $S/ikh $S/conv; (cd $B/dom && jar cf $B/jars/dom.jar .); fi
 DCP=$(ls $B/jars/*.jar | tr '\n' ':')
 export JAVA_OPTS="-Xmx2g"
 # gfx/ui + gfx/data + gl come from the shell agent's build (build/jars/{ui,data,gl}.jar); only AwtG2 is compiled here.
-if [ -n "$UI" ] || [ ! -d $B/awt/com ]; then mkdir -p $B/shell; cp $N/build/jars/ui.jar $N/build/jars/data.jar $N/build/jars/gl.jar $B/shell/
+if [ -n "$UI" ] || [ ! -d $B/awt/com ]; then mkdir -p $B/shell; cp ${NJ_BUILD:-$N/build}/jars/ui.jar ${NJ_BUILD:-$N/build}/jars/data.jar ${NJ_BUILD:-$N/build}/jars/gl.jar $B/shell/
   rm -rf $B/awt; mkdir -p $B/awt; $KC -jvm-target 17 -nowarn -cp $DCP:$B/shell/ui.jar:$B/shell/data.jar:$B/shell/gl.jar -d $B/awt $N/test/F/AwtG2.kt > $B/ui.log 2>&1 || { grep -E "error" -A2 $B/ui.log | head -30; exit 1; }; fi
 UICP=$B/awt:$B/shell/ui.jar:$B/shell/data.jar:$B/shell/gl.jar
 if [ -z "$NOCOMPILE" ]; then rm -rf $B/feat; mkdir -p $B/feat

@@ -1,7 +1,7 @@
 #!/bin/bash
 # v9 JVM preview: test/v9/run.sh <outdir> "<script>"
 set -e
-T=/workspace/work/tools; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
+T=${NJ_TOOLS:-/workspace/work/tools}; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/jdk-17.0.21+9/bin:$PATH
 N=${NJ_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}; B=${NJ_PREV:-/tmp/v9prev}; mkdir -p $B; J=${NJ_JARS:-${NJ_BUILD:-$N/build}/jars};   # v12.4: repo-relative (review N13)
 export NJ_ROOT=$N; STD=$T/kotlinc/kotlinc/lib/kotlin-stdlib.jar
 CP=$J/core.jar:$J/astro.jar:$J/cal.jar:$J/places.jar:$J/ikh.jar:$J/conv.jar:$J/data.jar:$J/gl.jar:$J/ui.jar:$J/feat.jar:$J/feat9.jar

@@ -32,7 +32,7 @@ object OccShots {
         Triple("mawlid", Occ.MAWLID, 0), Triple("bahman22", Occ.BAHMAN22, 0), Triple("oil", Occ.OIL, 0))
 
     @JvmStatic fun main(a: Array<String>) {
-        val out = File(a.getOrElse(0) { "/workspace/work/nj/v12shots/occasion" }); out.mkdirs()
+        val out = File(a.getOrElse(0) { "${System.getenv("NJ_ROOT") ?: "."}/v12shots/occasion" }); out.mkdirs()
         val what = a.drop(1).ifEmpty { listOf("all") }
         OccasionFx.deviceTier = 2
         val t = (System.getenv("OCC_T") ?: "3.7").toFloat()
@@ -60,7 +60,7 @@ object OccShots {
         val cols = 5; val rows = 6; val w = 360; val h = 240; val dp = 1f
         val sheet = BufferedImage(cols * w * 2 / 2 * 1, rows * (h + 26), BufferedImage.TYPE_INT_ARGB)
         val sg = sheet.createGraphics(); sg.color = java.awt.Color(20, 20, 26); sg.fillRect(0, 0, sheet.width, sheet.height)
-        val font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, File("/workspace/work/nj/assets/fonts/Vazirmatn-Regular.ttf")).deriveFont(15f)
+        val font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, File("${System.getenv("NJ_ROOT") ?: "."}/assets/fonts/Vazirmatn-Regular.ttf")).deriveFont(15f)
         sg.font = font; sg.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
         val log = StringBuilder()
         for (i in 0 until 30) { val jdn = start + i
@@ -91,7 +91,7 @@ object OccShots {
         // 12 months, one day each (the 7th), at morning / dusk / night
         val w2 = 360; val h2 = 240; val sheet = BufferedImage(3 * w2, 12 * (h2 + 26), BufferedImage.TYPE_INT_ARGB); val sg = sheet.createGraphics()
         sg.color = java.awt.Color(20, 20, 26); sg.fillRect(0, 0, sheet.width, sheet.height); sg.color = java.awt.Color(230, 230, 236)
-        sg.font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, File("/workspace/work/nj/assets/fonts/Vazirmatn-Regular.ttf")).deriveFont(15f)
+        sg.font = java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, File("${System.getenv("NJ_ROOT") ?: "."}/assets/fonts/Vazirmatn-Regular.ttf")).deriveFont(15f)
         val off = 210
         for (m in 1..12) { val jdn = Jalali.toJdn(1405, m, 7)
             for ((k, hm) in listOf(9 * 60, 0, 22 * 60).withIndex()) {
