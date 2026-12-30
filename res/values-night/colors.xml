@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">تقویم نجومی</string>
+    <color name="nj_window_bg">#FF000000</color>
 </resources>

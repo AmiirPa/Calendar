@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- review L4: launch / window background follows the phone's light or dark mode (was always black → a black splash and a
+         flash to cream for light-theme users). values-night overrides it. -->
+    <color name="nj_window_bg">#FFF4F3FB</color>
+</resources>
