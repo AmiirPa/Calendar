@@ -154,10 +154,9 @@ object Paint13 {
     private val LI = listOf("softburst", "cookie9", "pentagon", "pill", "sunny", "cookie4", "oval")
     /** M3E loading indicator: a shape that morphs through the expressive set while rotating (≈ 650 ms per shape). */
     fun loading(g: G2, cx: Float, cy: Float, r: Float, color: Int, container: Int = 0) {
-        val t = abs(Ui.sec()) / .65f; val i = Math.floorMod(t.toInt(), LI.size); val f = (t - t.toInt()).coerceIn(0f, 1f); val e0 = f * f * (3f - 2f * f)
+        val t = 0f; val i = Math.floorMod(t.toInt(), LI.size); val f = (t - t.toInt()).coerceIn(0f, 1f); val e0 = f * f * (3f - 2f * f)   // 13.2.1: static loading shape (no morph / spin loop)
         g.exact { e -> if (container != 0) e.circle(cx, cy, r * 1.25f, container)
-            e.fillPath(Shapes.morph(LI[i % LI.size], LI[(i + 1) % LI.size], e0, cx, cy, r * .78f, (Ui.sec() * 140f) % 360f), color) }
-        Ui.frame()
+            e.fillPath(Shapes.morph(LI[i % LI.size], LI[(i + 1) % LI.size], e0, cx, cy, r * .78f, 0f), color) }
     }
     /** M3E wavy linear progress (RTL: fills from the right): wavy active part, flat inactive track with a 4 dp gap and stop dot. */
     fun wavy(g: G2, x: Float, y: Float, w: Float, f: Float, active: Int, track: Int, amp: Float = 3f, wl: Float = 20f, phase: Float = 0f) {
@@ -171,13 +170,12 @@ object Paint13 {
     }
     /** M3E skeleton block with a travelling shimmer (requests frames only while drawn). */
     fun shimmer(g: G2, x: Float, y: Float, w: Float, h: Float, r: Float) {
-        val m = M3.c; val ph = (Ui.sec() % 1.3f) / 1.3f
+        val m = M3.c; val ph = .5f   // 13.2.1: static (no shimmer)
         g.exact { e -> e.rrect(x, y, w, h, r, m.surfaceContainerHigh)
             val sx = x + w * (1.3f * (1f - ph) - .15f)
             e.save(); e.clipRRect(x, y, w, h, r); e.gradRRect(sx - 40f, y, 80f, h, 0f, sx - 40f, 0f, sx + 40f, 0f, intArrayOf(C.a(m.onSurface, 0f), C.a(m.onSurface, .07f), C.a(m.onSurface, 0f))); e.restore() }
         // v13.1.2: the shimmer is ambient motion (≤ 30 fps, stops when idle / reduce-motion) — was Ui.frame() = display rate for as long
         // as the data took (seconds on the sky tab), competing with the background job that produces the data
-        if (!Ui.reduceMotion) Ui.ambient()
     }
     /** Small leading badge: icon on a tonal shape (cookie / clover / circle) — used as tile headers. */
     fun badge(g: G2, cx: Float, cy: Float, r: Float, icon: String, shape: Int, bg: Int, fg: Int) {

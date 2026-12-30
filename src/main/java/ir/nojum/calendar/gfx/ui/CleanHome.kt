@@ -225,7 +225,7 @@ object CleanHome {
         val out = ArrayList<Node>()
         out += topBar(app)
         // #64/#66: occasion / daily scene banner (HANDOFF_OCCASIONS.md); scenes carry their own palettes → g.exact bypasses Light/DarkAdapt
-        if (s.kv.bool("fx.occasion", true)) {
+        if (false) {   // 13.2.1: decorative occasion scene removed
             val OM = ir.nojum.calendar.gfx.ui.occasion.OccMap
             OM.lat = s.lat.toDouble(); OM.lon = s.lon.toDouble()
             // v12.2 (#134): the scene uses the last REAL weather reading only (unknown → no weather particles)

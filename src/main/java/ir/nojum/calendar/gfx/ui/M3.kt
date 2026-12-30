@@ -110,7 +110,7 @@ object M3 {
     }
 
     /** Every M3 colour role of one scheme. White is written as [Theme.ON_WHITE] so the light colour adapter never re-inks it. */
-    class Scheme(val dark: Boolean, val p: Tonal, val s: Tonal, val t: Tonal, val n: Tonal, val nv: Tonal, val e: Tonal, val hc: Boolean = false, val black: Boolean = false) {
+    class Scheme(val dark: Boolean, val p: Tonal, val s: Tonal, val t: Tonal, val n: Tonal, val nv: Tonal, val e: Tonal, val hc: Boolean = false, val black: Boolean = false, val medium: Boolean = false) {
         private fun w(c: Int) = if (c == -1) Theme.ON_WHITE else c
         private fun tone(pl: Tonal, light: Int, dk: Int) = w(pl.t(if (dark) dk else light))
         val primary = tone(p, 40, 80); val onPrimary = tone(p, 100, 20); val primaryContainer = tone(p, 90, 30); val onPrimaryContainer = tone(p, 10, 90)
@@ -123,8 +123,8 @@ object M3 {
         val surfaceContainerLowest = tone(n, 100, if (b) 0 else 4); val surfaceContainerLow = tone(n, 96, if (b) 5 else 10); val surfaceContainer = tone(n, 94, if (b) 8 else 12)
         val surfaceContainerHigh = tone(n, 92, if (b) 12 else 17); val surfaceContainerHighest = tone(n, 90, if (b) 17 else 22)
         // v13.1.2 «کنتراست بالا» (ui.hiContrast): secondary text = primary text (≥ 7:1), outlines and hairlines one step stronger
-        val onSurface = tone(n, if (hc) 0 else 10, if (hc) 100 else 90); val onSurfaceVariant = if (hc) onSurface else tone(nv, 30, 80)
-        val outline = if (hc) tone(nv, 30, 80) else tone(nv, 50, 60); val outlineVariant = if (hc) tone(nv, 50, 60) else tone(nv, 80, 30)
+        val onSurface = tone(n, if (hc) 0 else 10, if (hc) 100 else 90); val onSurfaceVariant = if (hc) onSurface else if (medium) tone(nv, 22, 88) else tone(nv, 30, 80)
+        val outline = if (hc) tone(nv, 30, 80) else if (medium) tone(nv, 40, 70) else tone(nv, 50, 60); val outlineVariant = if (hc) tone(nv, 50, 60) else if (medium) tone(nv, 70, 40) else tone(nv, 80, 30)
         val inverseSurface = tone(n, 20, 90); val inverseOnSurface = tone(n, 95, 20); val inversePrimary = tone(p, 80, 40)
         val scrim = 0xFF000000.toInt(); val shadow = 0xFF000000.toInt()
         val surfaceVariant = surfaceContainerHighest; val surfaceTint = primary
@@ -158,21 +158,40 @@ object M3 {
     @Volatile @JvmStatic var userTertiary = 0
     private var cacheKey = ""; private var cacheLight: Scheme? = null; private var cacheDark: Scheme? = null
 
+    /** 13.2.1 scheme variant (Settings › ظاهر › رنگ), as in material-color-utilities: 0 Tonal Spot, 1 Vibrant, 2 Expressive, 3 Fidelity,
+     *  4 Content, 5 Monochrome, 6 Neutral, 7 Rainbow, 8 Fruit Salad. */
+    @Volatile @JvmStatic var variant = 0
+    /** 13.2.1 contrast level: 0 standard, 1 medium, 2 high. */
+    @Volatile @JvmStatic var contrastLevel = 0
+    val VARIANTS = listOf("تونال (پیش‌فرض)", "پرجنب‌وجوش", "اکسپرسیو", "وفادار به رنگ", "محتوا", "تک‌رنگ", "خنثی", "رنگین‌کمان", "سالاد میوه")
+    private fun rot(h: Double, d: Double) = ((h + d) % 360.0 + 360.0) % 360.0
+
     private fun build(dark: Boolean): Scheme {
         val wp = if (Theme.useDynamic) wallpaper else null
         val seed = if (userSeed != 0) userSeed else wp?.getOrNull(0) ?: SEED
         val (h, c) = hueChroma(seed).let { it[0] to it[1] }
-        val pc = max(c, 48.0).coerceAtMost(72.0)   // expressive: livelier primary than tonal-spot's 36
-        val p = Tonal(h, pc)
-        val s = if (wp != null && userSeed == 0) hueChroma(wp[1]).let { Tonal(it[0], it[1].coerceIn(12.0, 24.0)) } else Tonal(h, 20.0)
-        val t = if (userTertiary != 0) hueChroma(userTertiary).let { Tonal(it[0], max(it[1], 26.0).coerceAtMost(56.0)) } else if (wp != null && userSeed == 0) hueChroma(wp[2]).let { Tonal(it[0], max(it[1], 26.0).coerceAtMost(48.0)) } else hueChroma(SEED_TERTIARY).let { Tonal(it[0], 44.0) }
-        val n = Tonal(h, if (wp != null) 6.0 else 4.0); val nv = Tonal(h, if (wp != null) 10.0 else 8.0)
+        val fromWallpaper = wp != null && userSeed == 0
+        var p: Tonal; var s: Tonal; var t: Tonal; var n: Tonal; var nv: Tonal
+        when (variant) {
+            1 -> { p = Tonal(h, 200.0); s = Tonal(rot(h, 18.0), 24.0); t = Tonal(rot(h, 50.0), 32.0); n = Tonal(h, 10.0); nv = Tonal(h, 12.0) }          // Vibrant
+            2 -> { p = Tonal(rot(h, 240.0), 40.0); s = Tonal(rot(h, 30.0), 24.0); t = Tonal(rot(h, 120.0), 32.0); n = Tonal(rot(h, 15.0), 8.0); nv = Tonal(rot(h, 15.0), 12.0) }   // Expressive
+            3, 4 -> { p = Tonal(h, max(c, 24.0)); s = Tonal(h, max(c - 32.0, c * .5)); t = Tonal(rot(h, if (variant == 3) 60.0 else 30.0), max(c * .7, 16.0)); n = Tonal(h, c / 8.0); nv = Tonal(h, c / 8.0 + 4.0) }   // Fidelity / Content
+            5 -> { p = Tonal(h, 0.0); s = Tonal(h, 0.0); t = Tonal(h, 0.0); n = Tonal(h, 0.0); nv = Tonal(h, 0.0) }                                      // Monochrome
+            6 -> { p = Tonal(h, 12.0); s = Tonal(h, 8.0); t = Tonal(h, 16.0); n = Tonal(h, 2.0); nv = Tonal(h, 2.0) }                                     // Neutral
+            7 -> { p = Tonal(h, 48.0); s = Tonal(h, 16.0); t = Tonal(rot(h, 60.0), 24.0); n = Tonal(h, 0.0); nv = Tonal(h, 0.0) }                        // Rainbow
+            8 -> { p = Tonal(rot(h, -50.0), 48.0); s = Tonal(rot(h, -50.0), 36.0); t = Tonal(h, 36.0); n = Tonal(h, 10.0); nv = Tonal(h, 16.0) }        // Fruit Salad
+            else -> {   // Tonal Spot (expressive-lively primary as before)
+                p = Tonal(h, max(c, 48.0).coerceAtMost(72.0))
+                s = if (fromWallpaper) hueChroma(wp!![1]).let { Tonal(it[0], it[1].coerceIn(12.0, 24.0)) } else Tonal(h, 20.0)
+                t = if (userTertiary != 0) hueChroma(userTertiary).let { Tonal(it[0], max(it[1], 26.0).coerceAtMost(56.0)) } else if (fromWallpaper) hueChroma(wp!![2]).let { Tonal(it[0], max(it[1], 26.0).coerceAtMost(48.0)) } else hueChroma(SEED_TERTIARY).let { Tonal(it[0], 44.0) }
+                n = Tonal(h, if (wp != null) 6.0 else 4.0); nv = Tonal(h, if (wp != null) 10.0 else 8.0) }
+        }
         val e = Tonal(25.0, 84.0)
-        return Scheme(dark, p, s, t, n, nv, e, Theme.hiContrast, Theme.amoled)
+        return Scheme(dark, p, s, t, n, nv, e, Theme.hiContrast || contrastLevel == 2, Theme.amoled, contrastLevel == 1)
     }
     /** The active scheme (follows Theme.light and the dynamic-colour switch). */
     val c: Scheme get() {
-        val key = "${Theme.useDynamic}|${wallpaper?.contentHashCode()}|$userSeed|$userTertiary|${Theme.hiContrast}|${Theme.amoled}"
+        val key = "${Theme.useDynamic}|${wallpaper?.contentHashCode()}|$userSeed|$userTertiary|${Theme.hiContrast}|${Theme.amoled}|$variant|$contrastLevel"
         if (key != cacheKey) { synchronized(this) { cacheLight = build(false); cacheDark = build(true); cacheKey = key } }
         return if (Theme.light) cacheLight!! else cacheDark!!
     }

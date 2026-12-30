@@ -8,7 +8,7 @@ T=${NJ_TOOLS:-/workspace/work/tools}; export JAVA_HOME=$T/jdk-17.0.21+9 PATH=$T/
 N=${NJ_ROOT:-$(cd "$(dirname "$0")" && pwd)}; B=${NJ_BUILD:-$N/build}; S=$N/src/main/java/ir/nojum/calendar
 AJ=$T/platform/android-36/android.jar; BT=${NJ_BT:-$T/bt/android-16}; ST=$T/sdk-tools/build-tools; STD=$T/kotlinc/kotlinc/lib/kotlin-stdlib.jar   # bt/android-16 = build-tools 36.0.0 (d8.jar, apksigner.jar)
 OUT=$N/out; mkdir -p $B $OUT
-VC=${VC:-1320}; VN=${VN:-13.2.0}   # v13.2.0 (13.1.7 was 1317, 13.1.6 1316) (v13.0.0 was 1300, v12.4.0 1240)
+VC=${VC:-1321}; VN=${VN:-13.2.1}   # v13.2.1 (13.2.0 was 1320, 13.1.7 was 1317, 13.1.6 1316) (v13.0.0 was 1300, v12.4.0 1240)
 stages=${@:-mods data gl ui feat feat9 res app r8 pkg}
 MODS="core astro cal places ikh conv data gl ui feat feat9 r app"   # every jar that goes into the dex, in dependency order
 # kc <module> [extra env]: compile one Kotlin module with its fixed deps/sources (single source of truth for build + checks)
@@ -69,8 +69,7 @@ res)  rm -rf $B/res $B/gen; mkdir -p $B/res $B/gen   # v12.2: gen cleared too (a
       javac -nowarn -source 8 -target 8 -bootclasspath $AJ -d $B/cls_r $(find $B/gen -name "*.java") > $B/log_r.txt 2>&1 || { grep -v warning $B/log_r.txt; echo "!! R.java failed to compile"; exit 1; }
       (cd $B/cls_r && jar cf $B/jars/r.jar .)
       echo "[res] ok" ;;
-pkg)  # v10 gates: Quran integrity + overlap/ellipsis/fit checker must have passed on the CURRENT ui/feat jars
-      python3 $N/test/quran/checksum.py > /dev/null || { echo "!! Quran checksum test FAILED"; exit 1; }
+pkg)  # v10 gates: overlap/ellipsis/fit checker must have passed on the CURRENT ui/feat jars (13.2.1: the Quran checksum gate left with the Quran feature)
       # v12.0.13: prayer-time golden gate (#63) must have passed on the current cal/ sources; widget (#81) + battery (#83) static gates
       if [ ! -f $N/test/cal/prayer_gate.ok ] || [ -n "$(find $S/cal -name '*.kt' -newer $N/test/cal/prayer_gate.ok)" ]; then echo "!! prayer gate not passed for current cal/ — run test/cal/prayer_gate.sh"; exit 1; fi
       python3 $N/test/v12/widget_gate.py || { echo "!! widget gate FAILED"; exit 1; }

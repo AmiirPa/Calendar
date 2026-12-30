@@ -163,7 +163,7 @@ object SettingsSync {
         Notifier.refreshAsync(c, "settings") }   // review M10: merged with other pending refreshes
     /** v13.1 instant apply: keys that change what the app itself shows → the open screens restyle on the next frame (coalesced); the notification + widgets follow 250 ms later (was 1.2–3 s). */
     private val UI_PREFIX = listOf("ui.", "theme", "font", "cal.", "fmt.", "digits", "num", "week", "fx.", "home", "src.", "astral", "prayer", "hijri", "place.",
-        "lang", "terms", "quran", "hol.", "dot.", "tz.", "occ", "saad", "astro", "earth.", "graphics", "input.", "wk")
+        "lang", "terms", "hol.", "dot.", "tz.", "occ", "saad", "astro", "earth.", "graphics", "input.", "wk")
     @Volatile var onUi: (() -> Unit)? = null
     @Volatile var applying = false
     private val runUi = Runnable { val f = onUi ?: return@Runnable; applying = true; try { f() } catch (t: Throwable) { android.util.Log.w(NjApp.TAG, "live apply", t) } finally { applying = false } }

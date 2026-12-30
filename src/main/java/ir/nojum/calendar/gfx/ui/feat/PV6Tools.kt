@@ -12,7 +12,7 @@ import kotlin.math.*
 import ir.nojum.calendar.astro.Body as AB
 
 // =====================================================================================================================
-//  v6 life tools: shifts, installments, accounting, class timetable, compass + level, BMI, age calculators,
+//  v6 life tools: shifts, installments, accounting, class timetable, compass + level, age calculators,
 //  three-date difference, remaining time as shapes.
 // =====================================================================================================================
 
@@ -208,40 +208,6 @@ object Compass6Page : FPage() {
     }
 }
 
-// ---------------------------------------------------------------------------------------------- BMI
-object BmiPage : FPage() {
-    override fun content(app: NojumApp): List<Node> {
-        val kv = app.s.kv
-        val hcm = kv.float("bmi.h", 172f); val wkg = kv.float("bmi.w", 70f); val age = kv.int("bmi.age", 30); val male = kv.bool("bmi.male", true)
-        val bmi = wkg / ((hcm / 100f) * (hcm / 100f))
-        val zones = listOf(Triple(0f, 16f, "لاغری شدید") to 0xFF42A5F5.toInt(), Triple(16f, 18.5f, "کم‌وزن") to 0xFF4FC3F7.toInt(), Triple(18.5f, 25f, "طبیعی") to 0xFF66BB6A.toInt(),
-            Triple(25f, 30f, "اضافه‌وزن") to 0xFFFFCA28.toInt(), Triple(30f, 35f, "چاقی درجه ۱") to 0xFFFF8A65.toInt(), Triple(35f, 40f, "چاقی درجه ۲") to 0xFFEF5350.toInt(), Triple(40f, 50f, "چاقی درجه ۳") to 0xFFB71C1C.toInt())
-        val z = zones.firstOrNull { bmi >= it.first.first && bmi < it.first.second } ?: zones.last()
-        val out = ArrayList<Node>()
-        out += GlassCard(Custom(250f) { g, w, h ->
-            val cx = w / 2; val cy = 170f; val R = min(w / 2 - 14f, 150f)
-            for ((zz, col) in zones) { val a0 = 180f + (zz.first - 10f) / 40f * 180f; val a1 = 180f + (zz.second - 10f) / 40f * 180f
-                g.strokeArc(cx, cy, R, a0.coerceIn(180f, 360f), (a1 - a0).coerceAtLeast(0f).coerceAtMost(360f - a0.coerceIn(180f, 360f)), 22f, col, false) }
-            val a = Math.toRadians((180.0 + ((bmi - 10f) / 40f).coerceIn(0f, 1f) * 180.0)); val nx = cx + (R - 30f) * cos(a).toFloat(); val ny = cy + (R - 30f) * sin(a).toFloat()
-            g.line(cx, cy, nx, ny, 4f, Theme.TEXT); g.circle(cx, cy, 9f, Theme.TEXT)
-            for (v in listOf(15, 18.5, 25, 30, 35, 40)) { val aa = Math.toRadians(180.0 + (v.toDouble() - 10) / 40 * 180); g.text(FT.num(v.toDouble(), if (v == 18.5) 1 else 0), cx + (R + 20f) * cos(aa).toFloat(), cy + (R + 20f) * sin(aa).toFloat(), 10f, Theme.TEXT3, 0, 0) }
-            g.glowText(FT.num(bmi.toDouble(), 1), cx, cy + 42f, 34f, z.second, C.a(z.second, .5f), 12f, 0, 2); g.text(z.first.third, cx, cy + 70f, 15f, z.second, 0, 2)
-            // silhouette
-            val sx = 40f; val sy = 60f; val k = (bmi / 22f).coerceIn(.7f, 1.8f)
-            g.circle(sx, sy, 11f, C.a(z.second, .8f)); g.rrect(sx - 12f * k, sy + 14f, 24f * k, 48f, 10f * k, C.a(z.second, .8f)); g.rrect(sx - 10f, sy + 60f, 8f, 40f, 4f, C.a(z.second, .8f)); g.rrect(sx + 2f, sy + 60f, 8f, 40f, 4f, C.a(z.second, .8f))
-        }, pad = 10f, glow = z.second)
-        out += FW.card(SelChips(listOf("مرد", "زن"), if (male) 0 else 1) { kv.put("bmi.male", it == 0); refresh() },
-            FW.title("قد"), Slider(hcm, 100f, 220f, 1f, format = { Fa.d(it.toInt()) + " سانتی‌متر" }) { kv.put("bmi.h", it); refresh() },
-            FW.title("وزن"), Slider(wkg, 25f, 200f, .5f, format = { FT.num(it.toDouble(), 1) + " کیلوگرم" }) { kv.put("bmi.w", it); refresh() },
-            FW.title("سن"), Slider(age.toFloat(), 2f, 100f, 1f, format = { Fa.d(it.toInt()) + " سال" }) { kv.put("bmi.age", it.toInt()); refresh() })
-        val h2 = (hcm / 100f) * (hcm / 100f); val bmr = 10 * wkg + 6.25f * hcm - 5 * age + if (male) 5 else -161
-        val bsa = sqrt(hcm * wkg / 3600f); val bf = 1.2f * bmi + .23f * age - (if (male) 16.2f else 5.4f)
-        out += FW.tiles(listOf(Triple("وزن ایده‌آل", "${FT.num(18.5 * h2, 0)}–${FT.num(24.9 * h2, 0)} کیلو", Theme.GREEN), Triple("تا وزن طبیعی", when { bmi > 25 -> "−${FT.num(wkg - 24.9 * h2, 1)}"; bmi < 18.5 -> "+${FT.num(18.5 * h2 - wkg, 1)}"; else -> "✓" }, FW.AMBER),
-            Triple("سوخت پایه (BMR)", "${FT.num(bmr.toDouble(), 0)} کالری", FW.BLUE), Triple("نیاز روزانه (کم‌تحرک)", "${FT.num(bmr * 1.2, 0)} کالری", FW.BLUE), Triple("سطح بدن", "${FT.num(bsa.toDouble(), 2)} م²", FW.VIOLET), Triple("چربی بدن (برآورد)", "${FT.num(bf.toDouble(), 0)}٪", FW.VIOLET)), 3, 66f, 13f)
-        out += FW.note("BMI = وزن ÷ مجذور قد (رده‌بندی سازمان جهانی بهداشت برای بزرگسالان). BMR از فرمول میفلین–سنت‌ژئور و چربی بدن از فرمول دورنبرگ برآورد شده؛ برای کودکان و ورزشکاران دقیق نیست.", 1)
-        return out
-    }
-}
 
 // ---------------------------------------------------------------------------------------------- سن‌ها و تاریخ‌های قانونی
 object AgeCalcPage : FPage() {

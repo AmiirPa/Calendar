@@ -28,7 +28,7 @@ class AdhanArt(val title: String, val sub: String, val prayer: Int, var style: I
     private val day get() = prayer == 1 || prayer == 2
 
     override fun draw(g: G2) {
-        val t = (Ui.now - t0) / 1000f
+        val t = 0f   // 13.2.1: the adhan screen is static (no twinkling / pulsing animation)
         val ink = if (day) 0xFF0E1E3A.toInt() else 0xFFFFF4DA.toInt(); val ink2 = if (day) 0xCC0E1E3A.toInt() else 0xCCFFFFFF.toInt()
         val gold = if (day) 0xFF6A3A00.toInt() else 0xFFFFD27A.toInt()
         g.gradRRect(0f, 0f, w, h, 0f, 0f, 0f, 0f, h, sky(), floatArrayOf(0f, .35f, .7f, 1f))
@@ -61,10 +61,10 @@ class AdhanArt(val title: String, val sub: String, val prayer: Int, var style: I
         val hint = "برای قطع اذان بکشید"
         g.save(); g.alphaLayer((1f - knob * 1.6f).coerceIn(0f, 1f)); g.textFit(hint, tx + (tw - trackH) / 2, trackY + trackH / 2, tw - trackH - 20f, 15f, ink2, 0, 1); g.restore()
         g.circle(kx, trackY + trackH / 2, kr, gold); g.text("‹", kx, trackY + trackH / 2 - 1f, 26f, if (day) -1 else 0xFF1A1206.toInt(), 0, 2)
-        Ui.frame()
+        // 13.2.1: no continuous frame loop — touches request their own frames
     }
 
-    private fun approach(v: Float, target: Float, k: Float) = v + (target - v) * min(1f, Ui.dt * k)
+    private fun approach(v: Float, target: Float, k: Float) = target   // 13.2.1: no spring-back animation
 
     private fun crescent(g: G2, cx: Float, cy: Float, r: Float, col: Int) {
         // a true crescent outline (two arcs), not a disc covered by a sky-coloured disc

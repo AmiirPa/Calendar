@@ -152,6 +152,15 @@ object ScrollFlicker {
         check(gp.ops.count { it.kind == "text" } > 5 && gp.ops.none { it.kind == "text" && it.a < .999f }, "page open: content complete and opaque on the first frame")
         app.back(); frame()
 
+        // ---- 5. 13.2.1 structure: six settings groups that build, colour card variants, removed tools stay removed
+        println("settings groups / removed tools")
+        check(SettingsScreen.groups.map { it.id } == listOf("calendar", "notif", "prayer", "look", "widgets", "backup"), "settings: six groups (${SettingsScreen.groups.map { it.id }})")
+        for (gr in SettingsScreen.groups) { val n = try { gr.build(app).size } catch (t: Throwable) { println("     ${gr.id}: $t"); -1 }; check(n > 0, "settings group ${gr.id} builds ($n nodes)") }
+        for (src in 0..2) { host.settings.kv.put("theme.src", src); frame(); val n = try { SettingsScreen.groups.first { it.id == "look" }.build(app).size } catch (t: Throwable) { -1 }; check(n > 0, "colour card builds for source $src") }
+        for (v in 0..8) { host.settings.kv.put("theme.variant", v); frame(); check(M3.variant == v && M3.c.primary != 0, "scheme variant $v applied") }
+        host.settings.kv.put("theme.variant", 0); frame()
+        check(!app.hasFeature("quran") && !app.hasFeature("bmi") && !app.hasFeature("graphics"), "Quran, BMI and the graphics page are gone")
+
         println(if (fail == 0) "scroll/flicker gate: PASS" else "scroll/flicker gate: FAIL ($fail)")
         System.exit(if (fail == 0) 0 else 1)
     }

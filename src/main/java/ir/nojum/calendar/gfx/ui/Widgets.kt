@@ -44,7 +44,7 @@ class Skeleton(val blocks: FloatArray = floatArrayOf(150f, 96f, 220f, 96f)) : No
     override fun semantics(o: SemOut): Boolean { o.text(Sem.LOADING); return true }
     override fun measure(width: Float): Float { w = width; h = blocks.sum() + 14f * (blocks.size - 1); return h }
     override fun draw(g: G2) {
-        val m = M3.c; val ph = (Ui.sec() % 1.4f) / 1.4f; var y = 0f
+        val m = M3.c; val ph = .5f; var y = 0f   // 13.2.1: static placeholder (no shimmer animation)
         g.exact { e -> for ((i, bh) in blocks.withIndex()) {
             e.rrect(0f, y, w, bh, M3.R.XL, m.surfaceContainerLow)
             e.rrect(w - 20f - w * .45f, y + 22f, w * .45f, 16f, 8f, m.surfaceContainerHigh)
@@ -54,7 +54,6 @@ class Skeleton(val blocks: FloatArray = floatArrayOf(150f, 96f, 220f, 96f)) : No
             e.save(); e.clipRRect(0f, y, w, bh, M3.R.XL)
             e.gradRRect(sx - 80f, y, 160f, bh, 0f, sx - 80f, 0f, sx + 80f, 0f, intArrayOf(C.a(m.onSurface, 0f), C.a(m.onSurface, .05f), C.a(m.onSurface, 0f)))
             e.restore(); y += bh + 14f } }
-        Ui.frame()
     }
 }
 

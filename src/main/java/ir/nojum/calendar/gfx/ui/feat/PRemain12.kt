@@ -45,7 +45,7 @@ object RemainingPage : FPage() {
 
     /** Draws [style] inside the box (x, y, s × s). [f] = fraction elapsed. [span] gives the unit grid for style 8. */
     fun draw(g: G2, style: Int, x: Float, y: Float, s: Float, f: Float, col: Int, span: Span? = null, all: List<Pair<Float, Int>>? = null) {
-        val cx = x + s / 2; val cy = y + s / 2; val r = s / 2 * .9f; val tt = Ui.sec()
+        val cx = x + s / 2; val cy = y + s / 2; val r = s / 2 * .9f; val tt = 0f   // 13.2.1: no decorative motion (it moved on every redraw)
         when (style) {
             0 -> { val sw = r * .16f; g.strokeCircle(cx, cy, r - sw / 2, sw, track())
                 if (f > .002f) { g.strokeArc(cx, cy, r - sw / 2, -90f, 360f * f, sw, C.a(col, .55f)); g.strokeArc(cx, cy, r - sw / 2, -90f + 360f * f * .35f, 360f * f * .65f, sw, col) }

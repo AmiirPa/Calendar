@@ -55,12 +55,12 @@ object FontManager {
             2 -> scheFaces ?: try { val b = naskh(ctx); arrayOf(b, Typeface.create(b, Typeface.BOLD), Typeface.create(b, Typeface.BOLD)).also { scheFaces = it } } catch (_: Throwable) { null }
             3 -> arrayOf(Typeface.DEFAULT, Typeface.DEFAULT_BOLD, Typeface.create(Typeface.DEFAULT, Typeface.BOLD)); else -> null }
         val was = override.get(); override.set(f); try { return block() } finally { override.set(was) } }
-    /** Extra faces addressed by weight codes ≥ 10: 10 Amiri Quran, 11 Scheherazade New, 12 Vazirmatn regular (ignores the user font). */
+    /** Extra faces addressed by weight codes ≥ 10: 10 and 11 Scheherazade New (13.2.1: the Amiri Quran face left with the Quran feature), 12 Vazirmatn regular (ignores the user font). */
     @Volatile var assets: android.content.res.AssetManager? = null
     private val specials = HashMap<Int, Typeface>()
     fun special(w: Int): Typeface = synchronized(specials) { specials.getOrPut(w) {
         val a = assets ?: return@getOrPut face(0)
-        try { when (w) { 10 -> Typeface.createFromAsset(a, "fonts/AmiriQuran.ttf"); 11 -> appCtx?.let { naskh(it) } ?: face(0); 13 -> Typeface.createFromAsset(a, "fonts/Vazirmatn-Bold.ttf"); 14 -> Typeface.create(appCtx?.let { naskh(it) } ?: face(0), Typeface.BOLD); 15 -> Typeface.DEFAULT; 16 -> Typeface.DEFAULT_BOLD; else -> Typeface.createFromAsset(a, "fonts/Vazirmatn-Regular.ttf") } } catch (_: Exception) { face(0) }
+        try { when (w) { 10, 11 -> appCtx?.let { naskh(it) } ?: face(0); 13 -> Typeface.createFromAsset(a, "fonts/Vazirmatn-Bold.ttf"); 14 -> Typeface.create(appCtx?.let { naskh(it) } ?: face(0), Typeface.BOLD); 15 -> Typeface.DEFAULT; 16 -> Typeface.DEFAULT_BOLD; else -> Typeface.createFromAsset(a, "fonts/Vazirmatn-Regular.ttf") } } catch (_: Exception) { face(0) }
     } }
 
     /** Copies a picked document into filesDir/fonts and validates that it parses as a font. Returns stored file name or null. */

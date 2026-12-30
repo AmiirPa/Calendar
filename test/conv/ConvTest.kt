@@ -214,8 +214,6 @@ fun main() {
     near("change", Calculators.percentChange(80.0, 100.0), 25.0)
     val d = Calculators.discount(1000.0, 20.0, 10.0)
     near("succ discount", d.effectivePercent, 28.0); near("final", d.finalPrice, 720.0)
-    val b = Calculators.bmi(70.0, 175.0); near("bmi", b.bmi, 22.857142857142858); eq("bmi class", b.classFa, "طبیعی")
-    near("bmr", Calculators.bmr(70.0, 175.0, 30, true), 1648.75)
     // loan: 100,000 at 6%/yr over 360 months = 599.55 (standard textbook example)
     val loan = Calculators.loan(100000.0, 6.0, 360)
     near("loan payment", loan.monthlyPayment, 599.5505251527569, 1e-9)

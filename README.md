@@ -12,6 +12,28 @@ Package `ir.nojum.calendar`, minSdk 26, targetSdk 36.
 
 ## Changelog — تغییرات
 
+### 13.2.1 (versionCode 1321)
+- **FA:** رفع چشمک‌زدن تقویم هنگام پیمایش و پرش هنگام اعمال تنظیمات: کارت‌ها هر قاب مستقیم رسم می‌شوند (بی‌جابه‌جایی میان رسم زنده و تصویر ذخیره)،
+  لایه‌های تصویری روی پیکسل‌های کامل، بازرسم یک‌باره پس از رسیدن داده، تنظیمات در همان قاب بعدی و فقط یک بار اعمال می‌شوند (بی‌تأخیر ۱۲۰ میلی‌ثانیه
+  و بی‌بازسازی دوم، با حفظ جای پیمایش)، بارگذاری دوباره‌ی پوسته در رشته‌های پس‌زمینه (ویجت/اعلان) حذف شد و حافظه‌ی متن و رسم پس‌زمینه از رابط جدا شد؛
+  حذف همه‌ی پویانمایی‌های غیرنجومی (گذار صفحه و زبانه، محوشدن، فنر، درخشش، چشمک، چرخش بارگذاری، صفحه‌ی اذان)؛ ورق زدن ماه با رها کردن فوری؛
+  صفحه‌ها کامل در نخستین قاب (بی‌اسکلت)؛ صحنه‌ها و پویانمایی‌های نجومی دست‌نخورده‌اند. حذف کامل قرآن (صفحه، جست‌وجو، متن و ترجمه‌ها، قلم امیری) و
+  شاخص توده‌ی بدنی؛ حذف تزئینات غیرنجومی (صحنه‌ی مناسبت/منظره‌ی بالای صفحه، تصویرسازی‌ها، کارت منظره‌ی فصل، صفحه‌ی «گرافیک و فصل‌ها»، سبک
+  نجومی کلاسیک). تنظیمات در شش گروه (تقویم، اعلان و اذان، اوقات شرعی، ظاهر، ویجت، پشتیبان) بی‌تکرار. رنگ تأکید پیشرفته: پویا (کاغذدیواری)،
+  ۱۶ رنگ آماده، رنگ دلخواه با فام/پرمایگی/روشنی و کد هگز، ۹ طرح رنگ متریال (تونال، پرجنب‌وجوش، اکسپرسیو، وفادار، محتوا، تک‌رنگ، خنثی،
+  رنگین‌کمان، سالاد میوه)، سه سطح کنتراست و پیش‌نمایش زنده. روی گوشی آزموده نشده است.
+- **EN:** Fixes the calendar flicker while scrolling and the jump when applying a setting: cards are drawn live every frame (no switching
+  between a live card and its bitmap copy), remaining layer blits land on whole device pixels, worker results invalidate once per frame,
+  settings are applied once at the start of the next frame (no 120 ms debounce, no second rebuild, scroll position kept), background
+  renders (widgets/notification) no longer reload the theme on their thread and use their own text-layout/shader/layer caches, and a
+  width change rebuilds once instead of twice. All non-astronomy animation removed (page/tab transitions, fades, springs, shimmer, loading
+  spin, adhan screen); the month pager switches instantly on release; pages are complete on their first frame. Astronomy scenes keep their
+  motion. Removed: Quran (pages, search, texts, translations, Amiri Quran font, checksum gate), BMI tool, non-astronomy decoration (home
+  occasion/landscape scene, vector illustrations, season card, «graphics & seasons» page, classic astral style). Settings: one screen with
+  six groups (calendar, notifications & adhan, prayer times, appearance, widgets, backup) without repeated rows. Advanced accent colour:
+  dynamic (wallpaper), 16 curated seeds, custom hue/chroma/tone + hex, 9 M3 scheme variants, 3 contrast levels, live preview; old accent /
+  preset / dynamic / high-contrast prefs migrated. New JVM gate `test/v13/flicker_gate.sh`. Not device-tested.
+
 ### 13.2.0 (versionCode 1320)
 - **FA:** رفع ایرادهای بازبینی کامل (هسته، تقویم، رابط کاربری، برنامه): زمان رسمی ایران ‎+03:30 در همه‌ی محاسبه‌های «امروز» (AppTime/IranZone)،
   جدول آماده‌ی قمر در عقرب ۱۳۰۰–۱۵۰۰ (scorpio_table.bin)، درخواست اجازه‌ی اعلان فقط هنگام روشن کردن اعلان/اذان (بدون پنجره هنگام باز شدن برنامه؛
@@ -61,7 +83,7 @@ a failed compile deletes that module's jar, and `r8`/`dex`/`pkg` check every jar
 `pkg` gates: Quran checksum, prayer-time golden gate (`test/cal/prayer_gate.sh`), widget/battery/notification gates and the
 overlap/ellipsis gate (`test/v10/gate.sh`, which stamps `test/v10/gate.ok` with the md5 of the ui/feat/feat9 jars it passed on).
 `SKIP_GATE=1` skips only the overlap gate; `NJ_NO_ZOPFLI=1` skips the Zopfli pass (`pip install zopfli`).
-Version: `VC=1320 VN=13.2.0 ./build.sh` (defaults are in `build.sh`).
+Version: `VC=1321 VN=13.2.1 ./build.sh` (defaults are in `build.sh`).
 
 ## Toolchain layout — ابزارها (`$NJ_TOOLS`)
 

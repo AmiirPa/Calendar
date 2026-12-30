@@ -8,7 +8,7 @@ package ir.nojum.calendar.gfx.ui
  *  - ≥ RUNNING_LOW (10) or ≥ UI_HIDDEN (20): decoded globe / Moon textures (TexPix, up to 40 MB) and the GL scenes'
  *    decoded-bitmap cache (up to 64 MB) are dropped — both are rebuilt on demand off the UI thread.
  *  - every level ≥ RUNNING_MODERATE (5): registered trimmers run with the level and decide for themselves (feature pages
- *    register theirs, e.g. the decoded Quran translations; the host may register its own bitmap caches).
+ *    register theirs, the host may register its own bitmap caches).
  */
 object MemTrim {
     const val RUNNING_MODERATE = 5; const val RUNNING_LOW = 10; const val RUNNING_CRITICAL = 15

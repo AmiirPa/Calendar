@@ -2,7 +2,7 @@ package ir.nojum.calendar.conv
 
 import kotlin.math.pow
 
-/** Everyday calculators: percentage, discount, BMI, loan (اقساط), tip, VAT (ارزش افزوده), gold (طلا). */
+/** Everyday calculators: percentage, discount, loan (اقساط), tip, VAT (ارزش افزوده), gold (طلا). */
 object Calculators {
     // ---------------- percentage
     fun percentOf(percent: Double, of: Double) = of * percent / 100.0
@@ -21,25 +21,6 @@ object Calculators {
         return Discount(price, p, price - p, (price - p) / price * 100)
     }
 
-    // ---------------- BMI (WHO adult classes)
-    data class Bmi(val bmi: Double, val classFa: String, val classEn: String, val healthyMinKg: Double, val healthyMaxKg: Double, val bmiPrime: Double)
-    fun bmi(weightKg: Double, heightCm: Double): Bmi {
-        val h = heightCm / 100.0
-        val b = weightKg / (h * h)
-        val (fa, en) = when {
-            b < 16 -> "لاغری شدید" to "Severe thinness"
-            b < 17 -> "لاغری متوسط" to "Moderate thinness"
-            b < 18.5 -> "کم‌وزنی" to "Underweight"
-            b < 25 -> "طبیعی" to "Normal"
-            b < 30 -> "اضافه‌وزن" to "Overweight"
-            b < 35 -> "چاقی درجه ۱" to "Obese class I"
-            b < 40 -> "چاقی درجه ۲" to "Obese class II"
-            else -> "چاقی درجه ۳" to "Obese class III"
-        }
-        return Bmi(b, fa, en, 18.5 * h * h, 24.9 * h * h, b / 25.0)
-    }
-    /** Basal metabolic rate, Mifflin–St Jeor (kcal/day). */
-    fun bmr(weightKg: Double, heightCm: Double, ageYears: Int, male: Boolean) = 10 * weightKg + 6.25 * heightCm - 5 * ageYears + if (male) 5 else -161
 
     // ---------------- loan (annuity, as Iranian banks compute monthly installments)
     data class LoanRow(val month: Int, val payment: Double, val interest: Double, val principal: Double, val balance: Double)

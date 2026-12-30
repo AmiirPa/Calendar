@@ -278,7 +278,6 @@ object Simple {
         val out = ArrayList<Node>()
         out += Spacer(4f)
         out += softDate(jdn, t)          // v13.1.2: the date comes first (what an older reader opens the app for), the scene after it
-        out += heroScene(app, t, jdn)
         out += dayOccasion(jdn)
         out += prayerCard(app, jdn, t, live = true)
         if (ttsOk) out += button("بلند بخوان", "play", filled = true) { app.host.action("speak", speech(app, jdn, t)) }
