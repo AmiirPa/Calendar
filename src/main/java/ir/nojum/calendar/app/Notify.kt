@@ -514,8 +514,10 @@ class DateWidget : AppWidgetProvider() {
             val s = Notifier.prefs(ctx)
             val o = mgr.getAppWidgetOptions(id)
             val (wDp, hDp) = WSize.of(ctx, o, 300, 140)
-            val d = ctx.resources.displayMetrics.density
-            val bmp = Bitmap.createBitmap((wDp * d).toInt(), (hDp * d).toInt(), Bitmap.Config.ARGB_8888)
+            // review M9: same 1.5 MP pixel budget as ArtWidget.draw — a large date widget at xxxhdpi was ~26 MB and could exceed the
+            // RemoteViews bitmap-memory limit (blank/stale widget)
+            val d0 = ctx.resources.displayMetrics.density; val d = minOf(d0, kotlin.math.sqrt(1_500_000f / (wDp.toFloat() * hDp.toFloat()).coerceAtLeast(1f)))
+            val bmp = Bitmap.createBitmap((wDp * d).toInt().coerceAtLeast(1), (hDp * d).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp); c.scale(d, d)
             val g = AndroidG2(ctx, c, d, wDp.toFloat(), hDp.toFloat())
             val ws = Settings(WidgetKV(s.kv, id))
