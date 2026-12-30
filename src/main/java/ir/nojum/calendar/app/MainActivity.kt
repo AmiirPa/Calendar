@@ -164,6 +164,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         SettingsSync.onUi = { app?.liveApply() }
         app?.onPageChange = { ticker.removeCallbacks(tick); ticker.post(tick) }
         try { Ui.systemPowerSave = (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode; Theme.load(settings) } catch (_: Throwable) {}   // v13.1: every setting applies the same moment (no restart / «apply» button)
+        maybeAskNotificationsOnce()
         ir.nojum.calendar.gfx.ui.occasion.OccasionFx.visible = true   // #83: scenes animate only while the app is on screen
         // (battery saver → OccasionFx.powerSave is set by Theme.load from Ui.saver)
         view?.invalidate()
@@ -379,8 +380,27 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
     }
 
     override fun requestNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF)
+        if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        // review C1: after a second denial Android no longer shows the dialog (rationale false although we asked before) →
+        // the app's notification settings page is the only way left
+        if (kv.bool("perm.notif.asked", false) && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+            app?.toast("اعلان‌ها برای این برنامه خاموش است؛ از تنظیمات گوشی «اجازه‌ی اعلان» را روشن کنید")
+            try { startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)) }
+            catch (_: Throwable) { try { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(Uri.parse("package:$packageName"))) } catch (_: Throwable) {} }
+            return
+        }
+        kv.put("perm.notif.asked", true)
+        try { requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF) } catch (t: Throwable) { Log.w(NjApp.TAG, "notif perm", t) }
+    }
+
+    /** review C1: on Android 13+ the status-bar date (on by default) needs POST_NOTIFICATIONS. It is asked ONCE, on the first
+     *  resume after install/upgrade (never from onCreate — LaunchPolicy keeps the start path dialog-free), and only while a
+     *  notification feature is on. A denial is respected: the app works without it and the toggles ask again (or open settings). */
+    private fun maybeAskNotificationsOnce() {
+        if (Build.VERSION.SDK_INT < 33 || kv.bool("perm.notif.asked", false)) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        if (!(settings.ongoingNotification || settings.prayerAlerts)) return
+        view?.postDelayed({ if (!isFinishing && hasWindowFocus() && !kv.bool("perm.notif.asked", false)) requestNotificationPermission() }, 600L)
     }
 
     override fun requestExactAlarm() {
@@ -468,7 +488,11 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (permissions.any { it == Manifest.permission.POST_NOTIFICATIONS }) refreshNotification()
+        val ni = permissions.indexOf(Manifest.permission.POST_NOTIFICATIONS)
+        if (ni >= 0) {
+            if (grantResults.getOrNull(ni) == PackageManager.PERMISSION_GRANTED) refreshNotification()
+            else if (settings.ongoingNotification || settings.prayerAlerts) app?.toast("بدون اجازه‌ی اعلان، تاریخ در نوار وضعیت و یادآورها نمایش داده نمی‌شوند. هر وقت خواستید از تنظیمات اعلان دوباره روشنش کنید.")
+        }
         if (locWanted && permissions.any { it == Manifest.permission.ACCESS_COARSE_LOCATION || it == Manifest.permission.ACCESS_FINE_LOCATION }) updateLocationIfAuto()
     }
 
