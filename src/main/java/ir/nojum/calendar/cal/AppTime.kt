@@ -61,6 +61,23 @@ object AppTime {
         java.time.LocalDateTime.ofEpochSecond(Math.floorDiv(utcMillis, 1000L), (Math.floorMod(utcMillis, 1000L) * 1_000_000L).toInt(),
             java.time.ZoneOffset.ofTotalSeconds(offsetSec(zone, utcMillis)))
 
+    /**
+     * Drop-in for UI code that uses `instant.atZone(zone)` / `zone.rules`: the zone to use for wall-clock fields at [atMillis].
+     * Returns [zone] itself unless the device rules disagree with [offsetSec] at that instant (Iran on pre-2022b tzdata), in which
+     * case a fixed [java.time.ZoneOffset] with the correct offset is returned. Pass the instant you are about to format.
+     */
+    @JvmStatic fun effectiveZone(zone: ZoneId, atMillis: Long = System.currentTimeMillis()): ZoneId {
+        if (!isIran(zone.id)) return zone
+        val at = Instant.ofEpochMilli(atMillis); val want = offsetSec(zone, at)
+        return if (zone.rules.getOffset(at).totalSeconds == want) zone else java.time.ZoneOffset.ofTotalSeconds(want)
+    }
+    /** `Instant.ofEpochMilli(ms).atZone(zone)` with the pinned offset (fields are correct even on stale tzdata). */
+    @JvmStatic fun zoned(utcMillis: Long, zone: ZoneId): java.time.ZonedDateTime = Instant.ofEpochMilli(utcMillis).atZone(effectiveZone(zone, utcMillis))
+    /** True when this device's tz database still applies Iranian DST after 2022 (diagnostics). */
+    @JvmStatic val deviceIranTzdataStale: Boolean by lazy {
+        try { ZoneId.of("Asia/Tehran").rules.getOffset(Instant.ofEpochSecond(1688169600L)).totalSeconds != IRAN_OFFSET_SEC } catch (_: Throwable) { false }   // 2023-07-01
+    }
+
     /** UTC millis of local wall time [secOfDay] seconds after midnight of civil day [jdn] in [zone] (pinned offsets). */
     @JvmStatic fun localToUtcMillis(jdn: Int, secOfDay: Long, zone: ZoneId): Long {
         val wall = (jdn - 2440588L) * 86_400_000L + secOfDay * 1000L
