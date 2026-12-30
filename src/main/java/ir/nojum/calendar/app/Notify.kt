@@ -170,7 +170,7 @@ object Notifier {
         val s = prefs(ctx); val kv = s.kv
         val nm = ctx.getSystemService(NotificationManager::class.java)
         V6Android.bindNight(ctx)
-        if (!s.ongoingNotification) { if (DateService.running) try { ctx.stopService(Intent(ctx, DateService::class.java)) } catch (_: Throwable) {}; nm.cancel(ID_TODAY); return }
+        if (!s.ongoingNotification) { if (DateService.running) try { DateService.keepOnStop = false; ctx.stopService(Intent(ctx, DateService::class.java)) } catch (_: Throwable) {}; nm.cancel(ID_TODAY); return }
         if (!notifAllowed(ctx)) return
         // v12.0.11: one engine (Notif13) for the date notification; the older paths below run only if it throws
         // v13.1.2 (owner, top priority): the date notification is drawn with SYSTEM text (TextAppearance.Material.Notification.*, no
@@ -278,7 +278,7 @@ object Notifier {
             b.setStyle(Notification.DecoratedCustomViewStyle()).setCustomContentView(small).setCustomBigContentView(big)
             val sig = listOf(dayKey, titleS, subS, det.joinToString("\n"), pts.joinToString { it.first + it.second }, nextI, tgt?.second ?: 0L, kv.bool("sec.notif", false),
                 NText.font(kv), NText.k(kv), kv.int("n12.align", 0), t.isHolidayToday, StatusItems.mainSig(kv, t)).joinToString("|")
-            notifyStable(ctx, ID_TODAY, b.build(), sig); StatusItems.post(ctx, s, t, now)
+            postToday(ctx, kv, b.build(), sig); StatusItems.post(ctx, s, t, now)
             return
         } catch (t3: Throwable) { android.util.Log.w(NjApp.TAG, "standard notif", t3) }
         // ---- v8: one merged rich card (default). Items, order, layout and style are user-chosen; ≤64 dp collapsed, ≤256 dp expanded.
@@ -324,7 +324,7 @@ object Notifier {
             // system-ticked countdown to the next adhan in the header: no wakeups needed (Chronometer)
             if (nextP != null && kv.bool("n8.chrono", false) && Build.VERSION.SDK_INT >= 24) { b.setShowWhen(true).setWhen(nextP.ms).setUsesChronometer(true).setChronometerCountDown(true) }
             val sig = listOf(dayKey, title8, sub8, line1, lines.toSortedMap().toString(), data.occasions.toString(), nextP?.ms ?: 0L, NotifV8.layout, kv.int("notif.size", 1), wDp, StatusItems.mainSig(kv, t)).joinToString("|")
-            notifyStable(ctx, ID_TODAY, b.build(), sig); StatusItems.post(ctx, s, t, now)
+            postToday(ctx, kv, b.build(), sig); StatusItems.post(ctx, s, t, now)
             return
         } catch (t2: Throwable) { android.util.Log.w(NjApp.TAG, "v8 notif", t2) }
         when (mode) {
@@ -380,8 +380,32 @@ object Notifier {
                 b.setStyle(Notification.DecoratedCustomViewStyle()).setCustomContentView(rv).setCustomBigContentView(rb)
             } catch (t2: Throwable) { android.util.Log.w(NjApp.TAG, "custom notif", t2) }
         }
-        notifyStable(ctx, ID_TODAY, b.build(), listOf(dayKey, title, line2, detail.joinToString("\n"), prayers.toString(), mode, StatusItems.mainSig(kv, t)).joinToString("|"))
+        postToday(ctx, kv, b.build(), listOf(dayKey, title, line2, detail.joinToString("\n"), prayers.toString(), mode, StatusItems.mainSig(kv, t)).joinToString("|"))
         StatusItems.post(ctx, s, t, now)
+    }
+
+    /** review H3: «اعلان ثابت» (nt.fgs) is honoured in EVERY rendering mode, not only the picture card (Notif13A, which does the
+     *  same itself): on → [DateService] owns the date notification (started at once), off → the service stops and the notification
+     *  stays as a plain ongoing one (detached, re-posted). A change of the switch always re-posts. */
+    fun syncDateService(ctx: Context, kv: KV, n: Notification): Boolean {
+        val want = kv.bool("nt.fgs", false)
+        if (want) {
+            DateService.latest = n
+            if (!DateService.running) {
+                try { val i = Intent(ctx, DateService::class.java)
+                    if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
+                } catch (t: Throwable) { android.util.Log.w(NjApp.TAG, "date fgs not allowed now → plain ongoing", t) }
+                return true
+            }
+        } else if (DateService.running) {
+            try { DateService.keepOnStop = true; ctx.stopService(Intent(ctx, DateService::class.java)) } catch (_: Throwable) {}
+            return true
+        }
+        return false
+    }
+    private fun postToday(ctx: Context, kv: KV, n: Notification, sig: String, force: Boolean = false): Boolean {
+        val changed = try { syncDateService(ctx, kv, n) } catch (t: Throwable) { android.util.Log.w(NjApp.TAG, "date fgs", t); false }
+        return notifyStable(ctx, ID_TODAY, n, sig + "|fgs=" + kv.bool("nt.fgs", false), force || changed)
     }
     private fun minFa(m: Int) = if (m < 0) "—" else Fa.time((m / 60) % 24, m % 60)
 
