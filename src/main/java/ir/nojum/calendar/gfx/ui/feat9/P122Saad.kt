@@ -184,8 +184,10 @@ object Saad122 : P121() {
             for (d in 1..len) {
                 val idx = first + d - 1; val col = idx % 7; val row = idx / 7; val jd = start + d - 1
                 val cx = w - 4f - (col + .5f) * cw; val cy = headH + row * cellH + 16f
-                if (jd == sel) g.circle(cx, cy, 16f, C.a(Theme.accent, .22f)); if (jd == today) g.strokeCircle(cx, cy, 15f, 1.6f, Theme.accent)
-                g.text(Fa.d(d), cx, cy, 14f, Theme.TEXT, 0, 1)
+                // M3E calendar cells: today = filled primary cookie, selected = tonal (secondaryContainer) cookie, drawn at once
+                val m = M3.c
+                if (jd == today) g.fillPath(Shapes.path("cookie12", cx, cy, 17f), m.primary) else if (jd == sel) g.fillPath(Shapes.path("cookie9", cx, cy, 17f), m.secondaryContainer)
+                g.text(Fa.d(d), cx, cy, 14f, if (jd == today) m.onPrimary else if (jd == sel) m.onSecondaryContainer else Theme.TEXT, 0, if (jd == today) 2 else 1)
                 val v = vs.getOrNull(d - 1); if (v != null) g.circle(cx, cy + 20f, 3.4f, AstroDay.colorOf(v.cls))
             }
         }

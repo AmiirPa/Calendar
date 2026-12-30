@@ -126,9 +126,9 @@ class MonthGrid(val app: NojumApp, val today: Int, val top: Float, val rowH: Flo
         for (r in 1 until rows) e.rect(4f, top + r * rowH, w - 8f, 1f, C.a(m.outlineVariant, .5f))
         fun pos(j: Int): FloatArray { val p = lead + (j - start); return floatArrayOf(w - (p % 7 + .5f) * cw, top + (p / 7) * rowH + 22f) }
         val tint = Holi.tint(); val hc = Holi.holiday(); val shR = minOf(cw * .42f, 19f)
-        // selection: glides from the previously selected cell and morphs circle → cookie9 while its colour fades in
+        // selection: M3E tonal cookie9 (secondaryContainer) on the selected day; today is the filled primary cookie12
         if (main && CleanHome.selJdn in start until start + len && CleanHome.selJdn != today) {
-            if (CleanHome.selJdn != selTo) { selFrom = if (selTo in start until start + len) selTo else CleanHome.selJdn; selTo = CleanHome.selJdn; selK.snap(0f); selK.target = 1f }
+            if (CleanHome.selJdn != selTo) { selFrom = CleanHome.selJdn; selTo = CleanHome.selJdn; selK.snap(1f); selK.target = 1f }   // 13.2.1: no glide/morph (non-astro motion removed): the tonal cookie appears at once
             val k = selK.step().coerceIn(-.1f, 1.1f); val a = pos(selFrom); val b = pos(selTo)
             val sx = a[0] + (b[0] - a[0]) * k; val sy = a[1] + (b[1] - a[1]) * k
             e.fillPath(Shapes.morph("circle", "cookie9", k, sx, sy, shR), C.a(m.secondaryContainer, (.35f + .65f * k).coerceIn(0f, 1f)))
