@@ -244,14 +244,6 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
     }
     override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) { if (sensor?.type == android.hardware.Sensor.TYPE_MAGNETIC_FIELD) magAcc = accuracy }
 
-    private fun lastLocation(): Location? {
-        val ok = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-                 checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (!ok) return null
-        return try { val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-            lm.getProviders(true).mapNotNull { p -> try { @Suppress("MissingPermission") lm.getLastKnownLocation(p) } catch (_: SecurityException) { null } }.maxByOrNull { it.time } } catch (_: Throwable) { null }
-    }
-
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (!backInApp()) @Suppress("DEPRECATION") super.onBackPressed()
@@ -496,18 +488,53 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         if (locWanted && permissions.any { it == Manifest.permission.ACCESS_COARSE_LOCATION || it == Manifest.permission.ACCESS_FINE_LOCATION }) updateLocationIfAuto()
     }
 
-    /** Only on the user's explicit request («مکان من»): the nearest city to a FRESH fix (≤ 30 min old) becomes the chosen place. */
+    /** Only on the user's explicit request («مکان من»). review M7: a last-known fix is used only when it is a few minutes old;
+     *  otherwise a FRESH fix is requested from every enabled provider (getCurrentLocation on API 30+, requestSingleUpdate before),
+     *  the first answer wins, and after [LOC_TIMEOUT] a last-known fix ≤ 30 min old is the fallback. */
     private fun updateLocationIfAuto() {
         if (!locWanted) return
         locWanted = false
-        val ok = checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-                 checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (!ok) return
-        val loc: Location? = try {
-            val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-            lm.getProviders(true).mapNotNull { p -> try { @Suppress("MissingPermission") lm.getLastKnownLocation(p) } catch (_: SecurityException) { null } }.maxByOrNull { it.time }
-        } catch (t: Throwable) { null }
-        if (loc == null || System.currentTimeMillis() - loc.time > 30 * 60_000L) { toast("موقعیت تازه‌ای در دسترس نیست؛ مکان را از فهرست انتخاب کنید"); return }
+        if (!hasLocation()) return
+        val lm = getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return
+        val last: Location? = try { lm.getProviders(true).mapNotNull { p -> try { @Suppress("MissingPermission") lm.getLastKnownLocation(p) } catch (_: SecurityException) { null } }.maxByOrNull { it.time } } catch (_: Throwable) { null }
+        val now = System.currentTimeMillis()
+        if (last != null && now - last.time <= 2 * 60_000L) { applyLocation(last); return }
+        val providers = try { lm.getProviders(true).filter { it != LocationManager.PASSIVE_PROVIDER } } catch (_: Throwable) { emptyList<String>() }
+        if (providers.isEmpty()) { locFallback(last, "مکان‌یابی گوشی خاموش است؛ آن را روشن کنید یا مکان را از فهرست انتخاب کنید"); return }
+        locSeq++; val seq = locSeq
+        app?.toast("در حال یافتن موقعیت شما…")
+        val cancels = ArrayList<() -> Unit>()
+        var done = false
+        val timeout = Runnable { if (!done && seq == locSeq) { done = true; cancels.forEach { try { it() } catch (_: Throwable) {} }; locFallback(last, "موقعیت تازه‌ای پیدا نشد؛ مکان را از فهرست انتخاب کنید") } }
+        val onFix: (Location?) -> Unit = { l -> runOnUiThread {
+            if (!done && seq == locSeq && l != null) { done = true; locHandler.removeCallbacks(timeout); cancels.forEach { try { it() } catch (_: Throwable) {} }; applyLocation(l) } } }
+        for (p in providers) try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                val cs = android.os.CancellationSignal(); cancels += { cs.cancel() }
+                @Suppress("MissingPermission") lm.getCurrentLocation(p, cs, mainExecutor) { l -> onFix(l) }
+            } else {
+                val ll = object : android.location.LocationListener {
+                    override fun onLocationChanged(l: Location) { onFix(l) }
+                    @Deprecated("Deprecated in Java") override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+                    override fun onProviderEnabled(provider: String) {}
+                    override fun onProviderDisabled(provider: String) {}
+                }
+                cancels += { lm.removeUpdates(ll) }
+                @Suppress("DEPRECATION", "MissingPermission") lm.requestSingleUpdate(p, ll, android.os.Looper.getMainLooper())
+            }
+        } catch (t: Throwable) { Log.w(NjApp.TAG, "location $p", t) }
+        locHandler.postDelayed(timeout, LOC_TIMEOUT)
+    }
+    private val LOC_TIMEOUT = 20_000L
+    /** own handler: onResume clears [ticker], and the permission dialog that precedes a fix pauses/resumes the activity */
+    private val locHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var locSeq = 0
+    private fun locFallback(last: Location?, msg: String) {
+        if (last != null && System.currentTimeMillis() - last.time <= 30 * 60_000L) applyLocation(last) else toast(msg)
+    }
+
+    /** The nearest city to [loc] becomes the chosen place. */
+    private fun applyLocation(loc: Location) {
         val lat = loc.latitude; val lon = loc.longitude
         Thread {
             val near = try { ir.nojum.calendar.places.PlaceDb.displayPlaceFor(lat, lon)?.place } catch (t: Throwable) { Log.w(NjApp.TAG, "nearest", t); null }
