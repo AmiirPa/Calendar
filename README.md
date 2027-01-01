@@ -12,6 +12,33 @@ Package `ir.nojum.calendar`, minSdk 26, targetSdk 36.
 
 ## Changelog — تغییرات
 
+### 13.2.2 (versionCode 1322)
+- **FA (رنگ اعلان‌ها در حالت روز و شب):** ریشه‌ی خرابی رنگ اعلان‌ها هنگام عوض شدن حالت روز/شب گوشی برطرف شد. علت: متن اعلان‌های تصویری
+  (اعلان تاریخ، ساعت سیاره‌ای، اذان، یادآورها، نمادهای نوار وضعیت) هنگام ارسال با رنگ همان لحظه در تصویر «پخته» می‌شد و تنها وقتی برنامه باز بود
+  دوباره ارسال می‌شد؛ رنگ تأکید هم از حالت روز/شبِ خودِ برنامه گرفته می‌شد. اکنون: در اندروید ۱۲ به بالا هر تصویر برای هر دو حالت ساخته و به
+  سیستم داده می‌شود تا خودش حالت درست را انتخاب کند (بی‌نیاز به ارسال دوباره)؛ رنگ‌های چیدمان از منابع روز/شب (values / values-night) خوانده
+  می‌شوند؛ با هر تغییر حالت شب سیستم (حتی وقتی برنامه در پس‌زمینه است)، هنگام روشن شدن گوشی و آغاز برنامه و در هر تازه‌سازی زمان‌بندی‌شده، همه‌ی
+  اعلان‌های زنده و ویجت‌ها دوباره رسم می‌شوند. یک طرح رنگ هماهنگ متریال ۳ برای همه‌ی اعلان‌ها از رنگ تأکید برنامه (یا رنگ پویای کاغذدیواری):
+  متن اصلی و فرعی با کنتراست دست‌کم ۴٫۵ به ۱ روی همه‌ی پس‌زمینه‌های مرجع روشن و تیره، یک رنگ تأکید برای عدد روز، نوار و نماد، کپسول وقت شرعی
+  جاری با رنگ «ظرف اصلی» (روشن: تُن ۹۰، تیره: تُن ۳۰) و قرمز فقط برای تاریخ تعطیل. حذف تکرارها: سطر بالای «ساعت | تاریخ | … » به‌طور پیش‌فرض
+  حذف شد؛ متن اذان فقط «به افق …»؛ اعلان ساعت سیاره‌ای یک سطر «از … تا … (روز/شب)» بدون توضیح ثابت روش محاسبه؛ سطر طلوع/ظهر/غروب فقط
+  وقت‌هایی را نشان می‌دهد که در ردیف اوقات نیست؛ «بعدی: …» وقتی کپسول همان وقت را نشان می‌دهد حذف می‌شود؛ زمان ارسال به عنوان افزوده نمی‌شود اگر
+  در متن آمده باشد. آزمون JVM تازه `test/notif/daynight_gate.sh` (کنتراست همه‌ی متن‌ها در هر دو حالت، استقلال از حالت برنامه، بی‌تکراری). روی گوشی آزموده نشده است.
+- **EN (notification colours in light and dark mode):** root-cause fix for broken notification colours after a system light/dark switch.
+  Cause: the picture bodies (date card, planetary hour, adhan, reminders, status items) baked their ink at post time and were re-posted
+  only while the app was on screen; the accent came from the app's own light/dark setting. Now: on Android 12+ every picture is rendered
+  for both modes and attached with `RemoteViews.setIcon(…, light, dark)` / `setColorInt(…, light, dark)`, so SystemUI picks the right one at
+  every inflation; layout colours are `values` / `values-night` resources; a system night-mode change (also with the app in the background:
+  `Application.onConfigurationChanged` + a runtime `ACTION_CONFIGURATION_CHANGED` receiver), boot / process start and every scheduled refresh
+  re-post all live notifications and re-render the widgets when the stored render token differs. One harmonious Material 3 tonal scheme
+  (`NotifInk`) from the app accent or wallpaper dynamic colour: on-surface / on-surface-variant text ≥ 4.5:1 on every reference light/dark
+  shade, one primary accent for the day number, bars and icons, the current-prayer pill in primaryContainer (tone 90 light / 30 dark) with
+  onPrimaryContainer text, error red only for the holiday date. Repetition removed: the «time | date | …» header row is off by default
+  (old choices cleared once), the adhan body is only the horizon, the planetary-hour alert is one line «from … to … (day/night)» without the
+  constant method text, the sunrise/noon/sunset line keeps only times not already in the prayer row, «next: …» is dropped when the pill
+  shows it, and the post time is not appended to a title/body that already says it. New JVM gate `test/notif/daynight_gate.sh`
+  (contrast of every text in both modes, independence from the app theme, no repeated phrase). Not device-tested.
+
 ### 13.2.1 (versionCode 1321)
 - **FA:** رفع چشمک‌زدن تقویم هنگام پیمایش و پرش هنگام اعمال تنظیمات: کارت‌ها هر قاب مستقیم رسم می‌شوند (بی‌جابه‌جایی میان رسم زنده و تصویر ذخیره)،
   لایه‌های تصویری روی پیکسل‌های کامل، بازرسم یک‌باره پس از رسیدن داده، تنظیمات در همان قاب بعدی و فقط یک بار اعمال می‌شوند (بی‌تأخیر ۱۲۰ میلی‌ثانیه
@@ -105,7 +132,7 @@ a failed compile deletes that module's jar, and `r8`/`dex`/`pkg` check every jar
 `pkg` gates: Quran checksum, prayer-time golden gate (`test/cal/prayer_gate.sh`), widget/battery/notification gates and the
 overlap/ellipsis gate (`test/v10/gate.sh`, which stamps `test/v10/gate.ok` with the md5 of the ui/feat/feat9 jars it passed on).
 `SKIP_GATE=1` skips only the overlap gate; `NJ_NO_ZOPFLI=1` skips the Zopfli pass (`pip install zopfli`).
-Version: `VC=1321 VN=13.2.1 ./build.sh` (defaults are in `build.sh`).
+Version: `VC=1322 VN=13.2.2 ./build.sh` (defaults are in `build.sh`).
 
 ## Toolchain layout — ابزارها (`$NJ_TOOLS`)
 
