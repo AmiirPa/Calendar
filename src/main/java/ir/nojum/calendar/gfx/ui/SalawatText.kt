@@ -14,4 +14,6 @@ object SalawatText {
     const val PERSIAN = "خدایا درود فرست بر علی بن موسی الرّضا، امام پسندیده با تقوا بی عیب و حجّتت بر هر که روی زمین و هر که زیر زمین است، آن راستگوی شهید، درودی بسیار و کامل و پاک و به هم پیوسته و پیاپی و در پی هم مانند برترین درودی که بر یکی از اولیایت فرستادی."
     const val SOURCE = "مفاتیح الجنان (شیخ عباس قمی)، باب زیارات، زیارت امام رضا (ع) · متن از گوهرین (gowharin.ir/gowhar/100011281)"
     const val SOURCE_SHORT = "مفاتیح الجنان · زیارت امام رضا (ع)"
+    /** 13.2.2: notification tag — the title already names the Imam, so the tag is only the book. */
+    const val SOURCE_TAG = "مفاتیح الجنان (شیخ عباس قمی)"
 }
