@@ -36,6 +36,8 @@ object NText {
 
     /** v13.1.2: dates / times / number+unit stay on one line in every notification TextView. */
     private fun nb(s: String) = ir.nojum.calendar.gfx.ui.NoBreak.protect(s)
+    /** 13.2.2: occasion rows — dates / number units kept together (NoBreak), lines break only at spaces (never inside a ZWNJ word). */
+    fun nbWords(s: String): String = s.split('\n').joinToString("\n") { ir.nojum.calendar.gfx.ui.NoBreak.protect(it) }
     private fun id(ctx: Context, n: String) = ctx.resources.getIdentifier(n, "id", ctx.packageName)
 
     /** Applies a title + lines (+ source) body to [b]: collapsed = title + first line, expanded = everything. */

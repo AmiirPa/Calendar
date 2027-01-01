@@ -219,7 +219,9 @@ object WArt3 {
         val x = w - 96f; val lines = listOf("${Fa.d(t.jalali.d)} ${Fa.months[t.jalali.m - 1]} ${Fa.d(t.jalali.y)}" to Theme.TEXT, "${Fa.d(t.hijri.d)} ${Fa.hMonths[t.hijri.m - 1]} ${Fa.d(t.hijri.y)}" to 0xFF5CF29A.toInt(),
             "${Fa.d(t.gregorian.d)} ${Fa.gMonths[t.gregorian.m - 1]} ${Fa.d(t.gregorian.y)}" to 0xFF5CB8FF.toInt())
         for ((i, l) in lines.withIndex()) g.text(l.first, x, 22f + i * 22f, if (i == 0) 15f else 13f, l.second, 1, if (i == 0) 2 else 1)
-        if (detail(s) >= 1) { val occ = t.occasions.firstOrNull()?.title; if (occ != null && h > 110) g.text(if (occ.length > 44) occ.take(42) + "…" else occ, w - 14f, h - 16f, 11.5f, if (t.isHolidayToday) Theme.RED else Theme.TEXT3, 1, 0) }
+        // 13.2.2: every occasion, complete (was the first one cut at 42 characters)
+        if (detail(s) >= 1 && h > 110) { val top = 22f + 2 * 22f + 12f; val bottom = if (detail(s) >= 2 && h > 150) h - 64f else h - 4f
+            ir.nojum.calendar.gfx.ui.OccLines.block(g, ir.nojum.calendar.gfx.ui.OccLines.items(t.occasions, withAstro = true), w - 14f, top, w - 110f, bottom - top, 11.5f, Theme.TEXT3, Theme.RED) }
         if (detail(s) >= 2 && h > 150) { // week strip
             val cw = (w - 28f) / 7f; val yy = h - 46f
             for (i in 0 until 7) { val d = i - t.weekday; val xx = w - 14f - (i + .5f) * cw

@@ -41,6 +41,11 @@ object WArt5 {
         if (g.textWidth(str2, sz, wgt) > maxW) { while (str2.length > 4 && g.textWidth("$str2…", sz, wgt) > maxW) str2 = str2.dropLast(1); str2 += "…" }
         if (shadow(s)) g.glowText(str2, x, y, sz, color, 0xB0000000.toInt(), 5f, a, wgt) else g.text(str2, x, y, sz, color, a, wgt)
     }
+    /** 13.2.2: the day's occasions in the box (complete, whole-word lines; holiday red, others secondary ink). [x] is the aligned anchor. */
+    private fun occ(g: G2, s: Settings, t: TodayInfo, x: Float, top: Float, maxW: Float, maxH: Float, size: Float, a: Int) {
+        val k = ts(s)
+        OccLines.block(g, OccLines.items(t.occasions, withAstro = true), x, top, maxW, maxH, size * k, Theme.TEXT3, Theme.RED, 0, 0f, (8f / (size * k)).coerceAtMost(1f)) { s0, _, yy, z, c -> t(g, s, s0, x, yy, z / k, c, a, 0, maxW) }
+    }
     /** v13.1: the refresh button's corner (top-left 30 dp) stays free on widgets tall enough to show it. */
     private fun rsv(h: Float) = if (h >= WidgetsV9.REFRESH_MIN_H) 34f else 0f
     private fun cal3w(t: TodayInfo) = Triple("${Fa.d(t.jalali.d)} ${Fa.months[t.jalali.m - 1]} ${Fa.d(t.jalali.y)}", "${Fa.d(t.hijri.d)} ${Fa.hMonths[t.hijri.m - 1]} ${Fa.d(t.hijri.y)}",
@@ -71,8 +76,7 @@ object WArt5 {
         var y = h * .25f + bigSz * .62f + 20f * ts(s)
         val sec = (0..2).filter { it != prim && on[it] }.map { listOf(j, hj, gg)[it] to listOf(Theme.TEXT2, 0xFF7CF2B4.toInt(), 0xFF8CC8FF.toInt())[it] }
         for ((l, c) in sec) { if (y > h - 10f) break; t(g, s, l, x, y, 12.5f, c, a, 1, mw); y += 18f * ts(s) }
-        val occ = t.occasions.firstOrNull()?.title
-        if (occ != null && y < h - 12f && WLegacy.detail(s) >= 1) t(g, s, occ, x, min(y + 2f, h - 12f), 11f, if (t.isHolidayToday) Theme.RED else Theme.TEXT3, a, 0, mw)
+        if (WLegacy.detail(s) >= 1) occ(g, s, t, x, y - 6f, mw, h - 4f - (y - 6f), 11f, a)   // 13.2.2: every occasion, complete, own lines
     }
 
     fun prayer(g: G2, w: Float, h: Float, s: Settings) {
@@ -133,7 +137,9 @@ object WArt5 {
         t(g, s, DateTpl.widget(s.kv, t) ?: "${Fa.weekdays[t.weekday]} ${if (on[0]) j else if (on[1]) hj else gg}", al.tx(), h * (if (det >= 1) .22f else .32f), 16f, if (t.isHolidayToday) Theme.RED else Theme.TEXT, al.a, 2, w - 32f)
         val l2 = listOfNotNull(if (on[0] && on[1]) hj else null, if ((on[0] || on[1]) && on[2]) gg else null).joinToString(" · ")
         if (l2.isNotEmpty()) t(g, s, l2, al.tx(), h * (if (det >= 1) .5f else .72f), 12.5f, Theme.TEXT2, al.a, 1, w - 32f)
-        if (det >= 1) t(g, s, "طلوع ${mf(t.sunrise)} · غروب ${mf(t.sunset)}" + (t.occasions.firstOrNull()?.let { " · " + it.title } ?: ""), al.tx(), h * .78f, 11f, Theme.TEXT3, al.a, 0, w - 32f)
+        // 13.2.2: the sun line alone; the occasions below it on their own lines (were glued to it with «·» and cut)
+        if (det >= 1) { t(g, s, "طلوع ${mf(t.sunrise)} · غروب ${mf(t.sunset)}", al.tx(), h * .7f, 11f, Theme.TEXT3, al.a, 0, w - 32f)
+            occ(g, s, t, al.tx(), h * .7f + 8f * ts(s), w - 32f, h - 2f - (h * .7f + 8f * ts(s)), 10.5f, al.a) }
     }
 
     fun astro(g: G2, w: Float, h: Float, s: Settings) {
@@ -164,7 +170,7 @@ object WArt5 {
         val lines = listOf(Triple(j, Theme.TEXT, on[0]), Triple(hj, 0xFF7CF2B4.toInt(), on[1]), Triple(gg, 0xFF8CC8FF.toInt(), on[2])).filter { it.third }
         val x = al.tx(); val mw = al.textR - al.textL; val step = (if (h < 72f) 18f else 23f) * ts(s); var y = if (h < 72f) maxOf(14f, (h - step * min(lines.size, 2)) / 2 + step / 2) else 24f
         for ((i, l) in lines.withIndex()) { if (y + step * .45f > h - 2f) break; t(g, s, l.first, x, y, if (i == 0) min(15.5f, step * .7f) else min(13.5f, step * .62f), l.second, al.a, if (i == 0) 2 else 1, mw); y += step }
-        if (WLegacy.detail(s) >= 1) { val occ = t.occasions.firstOrNull()?.title; if (occ != null && y < h - 8f) t(g, s, occ, x, min(y + 2f, h - 14f), 11.5f, if (t.isHolidayToday) Theme.RED else Theme.TEXT3, al.a, 0, mw) }
+        if (WLegacy.detail(s) >= 1) occ(g, s, t, x, y - step / 2 + 2f, mw, h - 2f - (y - step / 2 + 2f), 11.5f, al.a)
     }
 }
 

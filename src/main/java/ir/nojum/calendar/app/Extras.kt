@@ -221,7 +221,10 @@ object WArt {
         val det = s.kv.int("widget.detail", 1)
         g.text("${Fa.weekdays[t.weekday]} ${Fa.d(t.jalali.d)} ${Fa.months[t.jalali.m - 1]} ${Fa.d(t.jalali.y)}", w / 2, h * (if (det >= 1) .22f else .32f), 16f, if (t.isHolidayToday) Theme.RED else Theme.TEXT, 0, 2)
         g.text("${Fa.d(t.hijri.d)} ${Fa.hMonths[t.hijri.m - 1]} · ${Fa.d(t.gregorian.d)} ${Fa.gMonths[t.gregorian.m - 1]}", w / 2, h * (if (det >= 1) .5f else .72f), 12f, Theme.TEXT2, 0, 0)
-        if (det >= 1) g.text("ماه در ${t.moonSignFa}${if (t.qamarDarAqrab) " (عقرب)" else ""} · روز ${t.saadNahsFa}" + (t.occasions.firstOrNull()?.let { " · " + it.title.take(28) } ?: ""), w / 2, h * .78f, 10.5f, if (t.qamarDarAqrab) Theme.RED else Theme.TEXT3, 0, 0)
+        // 13.2.2: the Moon/day line alone; occasions on their own complete line(s) below (were glued to it and cut at 28 characters)
+        if (det >= 1) { g.text("ماه در ${t.moonSignFa}${if (t.qamarDarAqrab) " (عقرب)" else ""} · روز ${t.saadNahsFa}", w / 2, h * .68f, 10.5f, if (t.qamarDarAqrab) Theme.RED else Theme.TEXT3, 0, 0)
+            val items = ir.nojum.calendar.gfx.ui.OccLines.items(t.occasions, withAstro = true); val top = h * .68f + 9f
+            ir.nojum.calendar.gfx.ui.OccLines.block(g, items, w - 12f, top, w - 24f, h - 2f - top, 10.5f, Theme.TEXT3, Theme.RED) { s0, _, yy, z, c -> g.text(s0, w / 2, yy, z, c, 0, 0) } }
     }
 }
 

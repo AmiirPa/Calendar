@@ -216,11 +216,16 @@ object WidgetsV9 {
     }
     private fun events(g: G2, w: Float, h: Float, p: Pal, t: TodayInfo) {
         frame(g, w, h, p); val r = reserve(h)
-        if (h < 60f) { val o = t.occasions.firstOrNull(); tx(g, p, o?.title ?: line1(t), w - 14f, h / 2, minOf(13f, h * .4f), if (o?.holiday == true || (o == null && t.isHolidayToday)) p.red else p.text, 1, 2, w - 28f); return }
+        // 13.2.2: every occasion, complete, on its own whole-word-wrapped lines (smaller type before anything is left out; the rest is
+        // then named «… و n مناسبت دیگر»); holidays in the holiday red, others in the secondary (on-surface-variant) ink
+        val occ = OccLines.items(t.occasions, withAstro = true)
+        if (h < 60f) { val z = maxOf(MIN_SP, minOf(13f, h * .4f) * tk()); val o = occ.firstOrNull()
+            tx(g, p, if (o == null) line1(t) else OccLines.oneLine(g, occ, w - 28f, z, 2), w - 14f, h / 2, minOf(13f, h * .4f), if (o?.second == true || (o == null && t.isHolidayToday)) p.red else p.text, 1, 2, w - 28f); return }
         tx(g, p, line1(t), w - 14f, 22f, minOf(15f, h * .2f), if (t.isHolidayToday) p.red else p.text, 1, 2, w - 28f - r)
-        val rowH = 24f; var y = 48f; val rows = ((h - 40f) / rowH).toInt().coerceAtLeast(1)
-        if (t.occasions.isEmpty()) tx(g, p, "مناسبتی ثبت نشده است", w - 14f, y, 12f, p.text2, 1, 0, w - 28f)
-        for (o in t.occasions.take(rows)) { g.circle(w - 18f, y, 3f, if (o.holiday) p.red else p.accent); tx(g, p, o.title, w - 28f, y, 12.5f, p.text, 1, 1, w - 42f); y += rowH }
+        val y = 38f
+        if (occ.isEmpty()) { tx(g, p, "مناسبتی ثبت نشده است", w - 14f, y + 10f, 12f, p.text2, 1, 0, w - 28f); return }
+        OccLines.block(g, occ, w - 14f, y, w - 28f, h - y - 8f, maxOf(MIN_SP, 12.5f * tk()), p.text2, p.red, 1, 3f, MIN_SP / maxOf(MIN_SP, 12.5f * tk())) { s0, x, yy, z, c ->
+            if (p.transparent) g.glowText(s0, x, yy, z, c, 0xB0000000.toInt(), 5f, 1, 1) else g.text(s0, x, yy, z, c, 1, 1) }
     }
     private fun saad(g: G2, w: Float, h: Float, p: Pal, t: TodayInfo) {
         frame(g, w, h, p); val r = reserve(h); val v = t.saadNahsFa.ifEmpty { "—" }

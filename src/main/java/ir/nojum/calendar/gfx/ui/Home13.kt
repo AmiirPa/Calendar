@@ -454,16 +454,15 @@ object Home13 {
         val j = CleanHome.selJdn
         val ev = try { (Tri.eventsFor(0, j) + Tri.extraFor(0, j)).distinctBy { it.title.trim() } } catch (_: Throwable) { emptyList() }
         if (ev.isEmpty()) return grid
-        val o = ev[0]; val title = ir.nojum.calendar.gfx.data.Terms.plain(o.title)
-        val more = if (ev.size > 1) "و ${Fa.d(ev.size - 1)} مناسبت دیگر" else null
+        // 13.2.2 (owner: «مناسبت‌ها ناقص»): every occasion of the day, each wrapped in full by whole words (was the first one + «و n مناسبت دیگر»)
+        val o = ev[0]; val titles = ev.map { ir.nojum.calendar.gfx.data.Terms.plain(it.title) to it.holiday }
         val lab = if (j == today) "مناسبت امروز" else "مناسبت ${Fa.weekdays[CalMath.weekdaySat0(j)]} ${Tri.fmt(s, CleanHome.cal, j)}"
+        fun blocks(g: G2, width: Float, draw: Boolean, m: M3.Scheme?): Float =
+            OccLines.card(g, titles, width, 30f, draw, m?.onSurface ?: 0, m?.onSurfaceVariant ?: 0, m?.holiday ?: 0)
         val row = object : Custom(64f, { ExtraOccList.open(app, o) }, { g, w, h -> val m = M3.c
-            g.exact { e -> e.textFit(lab, w - 16f, 18f, w - 32f, M3.T.LABEL_M, m.onSurfaceVariant, 1, 1, .8f)
-                val bh = e.textBlock(title, w - 16f, 30f, w - 32f, M3.T.TITLE_S, if (o.holiday) m.holiday else m.onSurface, 1, 2, 2)
-                if (more != null) e.textFit(more, w - 16f, 30f + bh + 12f, w - 32f, M3.T.LABEL_M, Theme.TEXT3, 1, 0, .8f) } }) {
+            g.exact { e -> e.textFit(lab, w - 16f, 18f, w - 32f, M3.T.LABEL_M, m.onSurfaceVariant, 1, 1, .8f); blocks(e, w, true, m) } }) {
             override fun measure(width: Float): Float { w = width; val g = Measure.g
-                val bh = g?.textBlock(title, width - 16f, 0f, width - 32f, M3.T.TITLE_S, 0, 1, 2, 2, draw = false) ?: 24f
-                h = 30f + bh + (if (more != null) 26f else 10f); return h } }
+                h = (if (g == null) 30f + 26f * titles.size else blocks(g, width, false, null)) + 10f; return h } }
         return Column(arrayListOf(grid, cleanCard(row, 6f)), gap = 8f)
     }
 
