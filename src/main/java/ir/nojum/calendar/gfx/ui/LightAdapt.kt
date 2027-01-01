@@ -68,14 +68,14 @@ class LightAdapt(val b: G2) : G2 {
     override fun line(x1: Float, y1: Float, x2: Float, y2: Float, sw: Float, color: Int, round: Boolean) = b.line(x1, y1, x2, y2, sw, s(color), round)
     override fun fillPath(p: Path2, color: Int) = b.fillPath(p, f(color))
     override fun strokePath(p: Path2, sw: Float, color: Int) = b.strokePath(p, sw, s(color))
-    override fun text(s: String, x: Float, y: Float, size: Float, color: Int, align: Int, weight: Int) = b.text(s, x, y, size, t(color), align, weight)
-    override fun textWidth(s: String, size: Float, weight: Int) = b.textWidth(s, size, weight)
+    override fun text(s: String, x: Float, y: Float, size: Float, color: Int, align: Int, weight: Int) = b.text(UiText.display(s), x, y, size, t(color), align, weight)
+    override fun textWidth(s: String, size: Float, weight: Int) = b.textWidth(UiText.display(s), size, weight)
     override fun glowText(s: String, x: Float, y: Float, size: Float, color: Int, glow: Int, radius: Float, align: Int, weight: Int) {
         if (pass) b.glowText(s, x, y, size, color, glow, radius, align, weight) else b.text(s, x, y, size, t(color), align, weight)
     }
     override fun tashkeel(s: String, x: Float, y: Float, size: Float, color: Int, harakat: Int, align: Int, weight: Int) = b.tashkeel(s, x, y, size, t(color), if (pass) harakat else text(harakat), align, weight)
     override fun textBlock(s: String, x: Float, y: Float, width: Float, size: Float, color: Int, harakat: Int, weight: Int, lineMult: Float, align: Int, draw: Boolean) =
-        b.textBlock(s, x, y, width, size, t(color), if (pass) harakat else text(harakat), weight, lineMult, align, draw)
+        b.textBlock(UiText.display(s), x, y, width, size, t(color), if (pass) harakat else text(harakat), weight, lineMult, align, draw)
     override fun image(asset: String, x: Float, y: Float, w: Float, h: Float, alpha: Float, circle: Boolean) { if (w * h > 30000f && !asset.contains("icon")) pass = true; b.image(asset, x, y, w, h, alpha, circle) }
     override fun netImage(url: String, x: Float, y: Float, w: Float, h: Float, radius: Float) = b.netImage(url, x, y, w, h, radius)
     override fun planet(asset: String, cx: Float, cy: Float, r: Float, lightDeg: Float, phase: Float, rotDeg: Float) = b.planet(asset, cx, cy, r, lightDeg, phase, rotDeg)

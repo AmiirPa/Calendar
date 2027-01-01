@@ -64,7 +64,7 @@ object OccLines {
     }
     /** One line for a collapsed view: every occasion «•»-joined when it fits, otherwise the first ones by whole words + «…». */
     fun oneLine(g: G2, items: List<Pair<String, Boolean>>, maxW: Float, size: Float, weight: Int = 0): String {
-        val all = items.joinToString(" • ") { it.first }
+        val all = items.joinToString(UiText.SEP) { it.first }
         return if (g.textWidth(all, size, weight) <= maxW) all else trimWords(g, all, maxW, size, weight)
     }
     fun lineH(size: Float) = Theme.ts(size) * 1.42f
@@ -72,7 +72,10 @@ object OccLines {
      *  holiday colour, the others on-surface / on-surface-variant. Returns the bottom y. */
     fun card(g: G2, titles: List<Pair<String, Boolean>>, width: Float, top: Float, draw: Boolean, first: Int, other: Int, holiday: Int): Float { var y = top
         for ((i, tt) in titles.withIndex()) { val sz = if (i == 0) M3.T.TITLE_S else M3.T.BODY_M
-            y += g.textBlock(tt.first, width - 16f, y, width - 32f, sz, if (tt.second) holiday else if (i == 0) first else other, 1, if (i == 0) 2 else 0, 1.5f, draw = draw) + 4f }
+            // 13.2.3 fix (owner: text drawn off-screen to the right): textBlock's x is the LEFT edge of the box (align 1 draws at x + width),
+            // it was given the right edge (width − 16) → every line started beyond the card; the harakat colour was the int 1 (transparent)
+            val col = if (tt.second) holiday else first
+            y += g.textBlock(UiText.clean(tt.first), 16f, y, width - 32f, sz, col, col, if (i == 0) 2 else 0, 1.5f, 1, draw = draw) + 4f }
         return y }
     /** Widgets: lays out and draws the occasions in the box right edge [x] (RTL), [top], [maxW] × [maxH]; [bullet] > 0 draws a dot before
      *  the first line of each occasion (text indented by it). [put] draws one line (a widget may add a glow). Returns the height used. */

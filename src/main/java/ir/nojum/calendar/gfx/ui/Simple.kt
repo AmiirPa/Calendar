@@ -430,7 +430,7 @@ object Simple {
             e.textFit(weekday(jdn), w - 18f, h * .17f, w - 80f, 22f, if (hol) red else tx, 1, 2)
             e.textFit(jalaliText(jdn), w - 18f, h * .40f, w - 36f, minOf(h * .2f, 34f), if (hol) red else tx, 1, 2)
             val occ = occasions(jdn).firstOrNull()?.let { plain(it.title) } ?: ""
-            val line = listOfNotNull(if (hol) "تعطیل" else null, occ.ifEmpty { null }).joinToString(" · ").ifEmpty { "مناسبتی ندارد" }
+            val line = listOfNotNull(if (hol) "تعطیل" else null, occ.ifEmpty { null }).joinToString(UiText.SEP).ifEmpty { "مناسبتی ندارد" }
             e.textFit(line, w - 18f, h * .62f, w - 36f, 18f, if (hol) red else tx2, 1, 1)
             adhanPill(h * .84f, 12f, w - 12f, 18f)
         }
@@ -451,7 +451,7 @@ object Simple {
         e.circle(cx, h / 2, r, hiFill); e.textFit(fa(j.day), cx, h / 2, r * 1.6f, 22f, onHi, 0, 2)
         val tw = w - 2 * r - 14f
         e.textFit("${weekday(jdn)} ${jalaliText(jdn)}", tw, h * .30f, tw - 30f, 22f, if (hol) red else fg, 1, 2)
-        val ad = listOfNotNull(if (hol) "تعطیل" else null, if (nx >= 0) "اذان ${rows[nx].first.removePrefix("اذان ")} ${time(rows[nx].second)}" else "اذان صبح فردا").joinToString(" · ")
+        val ad = listOfNotNull(if (nx >= 0) "اذان ${rows[nx].first.removePrefix("اذان ")} ${time(rows[nx].second)}" else "اذان صبح فردا").joinToString(UiText.SEP)
         Icons.draw(e, "mosque", tw - 10f, h * .74f, 20f, if (hol) red else fg, fill = true)
         e.textFit(ad, tw - 26f, h * .74f, tw - 60f, 18f, if (hol) red else fg, 1, 1)
         phaseDisc(e, 14f, h * .30f, 10f, t.moonIllum, t.moonWaxing, if (!dark) 0xFF3A3F55.toInt() else 0xFF2A2E3E.toInt(), 0xFFF3EBC8.toInt())

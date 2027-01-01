@@ -22,7 +22,7 @@ def cell(i, fb, fr):
     return (f'<LinearLayout android:id="@+id/s_c{i}" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" '
             f'android:orientation="vertical" android:gravity="center_horizontal" android:paddingTop="3dp" android:paddingBottom="3dp">'
             f'<TextView android:id="@+id/s_l{i}" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" '
-            f'android:singleLine="true" android:textAppearance="{I}"{ffr}/>'
+            f'android:maxLines="2" android:textAppearance="{I}"{ffr}/>'   # 13.2.3: «نیمه‌شب شرعی» may take two lines (whole words), never «…»
             f'<TextView android:id="@+id/s_t{i}" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" '
             f'android:singleLine="true" android:textAppearance="{T}"{ffb}/></LinearLayout>')
 
@@ -39,7 +39,13 @@ for f, (fb, fr) in FONTS.items():
     rowB = ''.join(cell(i, fb, fr) for i in range(6, 9))
     ffr = f' android:fontFamily="{fr}"' if fr else ''
     with open(os.path.join(OUT, f'n12_date_f{f}.xml'), 'w') as o:
-        o.write(HEAD + tv('s_title', T, fb) + '\n' + tv('s_sub', B, fr) + '\n'
+        # 13.2.3: header = the big day number (error colour on holidays and Fridays, primary otherwise) beside the date and the other calendars
+        ffb = f' android:fontFamily="{fb}"' if fb else ''
+        head = (f'<LinearLayout android:id="@+id/s_head" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layoutDirection="rtl" android:gravity="center_vertical">'
+                f'<TextView android:id="@+id/s_day" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minWidth="44dp" android:gravity="center" android:layout_marginEnd="10dp" android:textSize="34sp" android:includeFontPadding="false" android:textColor="@color/nj_n_primary"{ffb}/>'
+                f'<LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">'
+                + tv('s_title', T, fb) + tv('s_sub', B, fr) + '</LinearLayout></LinearLayout>\n')
+        o.write(HEAD + head +
                 f'<LinearLayout android:id="@+id/s_prow" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layoutDirection="rtl" android:layout_marginTop="6dp">{rowA}</LinearLayout>\n'
                 f'<LinearLayout android:id="@+id/s_prow2" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layoutDirection="rtl">{rowB}</LinearLayout>\n'
                 f'<LinearLayout android:id="@+id/s_crow" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layoutDirection="rtl" android:layout_marginTop="2dp">'
@@ -48,7 +54,7 @@ for f, (fb, fr) in FONTS.items():
                 # 13.2.2: occasions on their own rows, complete (no maxLines; the expanded view wraps by whole words): holidays in the
                 # error role, others in onSurfaceVariant — colour RESOURCES (values / values-night) resolved by SystemUI per system mode
                 + tv('s_occh', B, fr, 'android:layout_marginTop="4dp" android:lineSpacingMultiplier="1.2" android:textColor="@color/nj_n_error"') + '\n'
-                + tv('s_occ', B, fr, 'android:layout_marginTop="2dp" android:lineSpacingMultiplier="1.2" android:textColor="@color/nj_n_on_surface_variant"') + '\n'
+                + tv('s_occ', B, fr, 'android:layout_marginTop="2dp" android:lineSpacingMultiplier="1.2" android:textColor="@color/nj_n_on_surface"') + '\n'
                 + tv('s_detail', B, fr, 'android:layout_marginTop="4dp" android:lineSpacingMultiplier="1.2"') + '\n</LinearLayout>\n')
     # generic text notification (sa'd/nahs, qamar, prayer…): title + up to 6 lines + a small source line
     lines = '\n'.join(tv(f's_l{i}x', B, fr, 'android:layout_marginTop="3dp" android:lineSpacingMultiplier="1.2"') for i in range(6))

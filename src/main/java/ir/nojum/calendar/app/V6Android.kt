@@ -111,14 +111,14 @@ object Notif6 {
         // events
         if (kv.bool("n6.events", false)) try {
             val ev = V6Hooks.events?.invoke(kv, jdn) ?: emptyList()
-            if (ev.isNotEmpty()) post(ID_EVENTS, CH_EVENTS, "مناسبت‌های امروز", ev.joinToString(" · ") { it.first }, NotifArt6.listHeight(st.size, 1), NotifArt6.listHeight(st.size, ev.size.coerceAtMost(6)), false, "n6.events") { g, w, h ->
+            if (ev.isNotEmpty()) post(ID_EVENTS, CH_EVENTS, "مناسبت‌های امروز", ev.joinToString(ir.nojum.calendar.gfx.ui.UiText.SEP) { it.first }, NotifArt6.listHeight(st.size, 1), NotifArt6.listHeight(st.size, ev.size.coerceAtMost(6)), false, "n6.events") { g, w, h ->
                 NotifArt6.list(g, w, h, st, "مناسبت‌های امروز", ev.take(((h - 32f * st.size) / (21f * st.size)).toInt().coerceAtLeast(1)).map { DateFmt.digits(it.first) to it.second }, "bell") }
             else nm.cancel(ID_EVENTS)
         } catch (t: Throwable) { Log.w(NjApp.TAG, "n6 events", t) } else nm.cancel(ID_EVENTS)
         // qamar + sa'd/nahs
         if (kv.bool("n6.qamar", false)) try {
             val rows = V6Hooks.qamar?.invoke(kv) ?: emptyList()
-            if (rows.isNotEmpty()) post(ID_QAMAR, CH_QAMAR, rows.first().first, rows.drop(1).joinToString(" · ") { it.first }, NotifArt6.listHeight(st.size, 1), NotifArt6.listHeight(st.size, rows.size), false, "n6.qamar") { g, w, h ->
+            if (rows.isNotEmpty()) post(ID_QAMAR, CH_QAMAR, rows.first().first, rows.drop(1).joinToString(ir.nojum.calendar.gfx.ui.UiText.SEP) { it.first }, NotifArt6.listHeight(st.size, 1), NotifArt6.listHeight(st.size, rows.size), false, "n6.qamar") { g, w, h ->
                 NotifArt6.list(g, w, h, st, "قمر در عقرب و سعد و نحس", rows.take(((h - 32f * st.size) / (21f * st.size)).toInt().coerceAtLeast(1)).map { DateFmt.digits(it.first) to it.second }, "moon") }
         } catch (t: Throwable) { Log.w(NjApp.TAG, "n6 qamar", t) } else nm.cancel(ID_QAMAR)
         scheduleNext(ctx, kv)

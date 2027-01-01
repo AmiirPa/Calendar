@@ -363,15 +363,19 @@ class NojumApp(val host: UiHost) : UiSurface {
     private fun pinnedBar(g: G2, sv: ScrollView) {
         if (!Theme.clean) return
         val p = pages.lastOrNull() ?: return; if (p.sv !== sv) return
-        val k = ((sv.pos - 40f) / 40f).coerceIn(0f, 1f); pinnedK = k; if (k <= 0f) return
+        val k = collapseOf(sv); pinnedK = k; if (k <= 0f) return
         val m = M3.c; val y = topInset; val bh = 56f
-        g.exact { e -> e.save(); e.alphaLayer(k)
-            e.rect(0f, y, w, bh, m.surfaceContainer)
+        g.exact { e ->
+            e.save(); e.alphaLayer((k * 3f).coerceAtMost(1f)); e.rect(0f, y, w, bh, m.surfaceContainer); e.rect(0f, y + bh - 1f, w, 1f, C.a(m.outlineVariant, .6f)); e.restore()
+            e.save(); e.alphaLayer(k)
             Icons.draw(e, "back", w - insR - 28f, y + bh / 2, 24f, m.onSurface)
             e.textFit(p.title, w - insR - 60f, y + bh / 2, contentW - 80f, M3.T.TITLE_L, m.onSurface, 1, 3)
             e.restore() }
     }
     @Volatile private var pinnedK = 0f
+    /** 0 = large title (page top), 1 = collapsed into the bar: the large title's last line passes under the 56 dp bar. */
+    private fun collapseOf(sv: ScrollView): Float { val hdr = ((sv.content as? Column)?.items?.firstOrNull() as? PageHeader) ?: return ((sv.pos - 40f) / 40f).coerceIn(0f, 1f)
+        val start = hdr.titleBottom() - 56f - 24f; return ((sv.pos - start) / 32f).coerceIn(0f, 1f) }
     private fun drawPage(g: G2, sv: ScrollView, t: Float, covered: Boolean = true, under: Page? = null, origin: FloatArray? = null) {
         g.save()
         // v13.1.6 container transform (card → page): the page's container grows from the tapped card's bounds to the screen (corner
@@ -392,7 +396,10 @@ class NojumApp(val host: UiHost) : UiSurface {
         else if (covered || t < .999f) { bg.draw(g, w, h, sv.pos, fx = false) }   // particles stay on the render thread only (no shared state across threads) else backdropScroll = sv.pos
         under?.skel?.let { sk -> val k = 1f - ((Ui.now - under.skelGone) / 200f).coerceIn(0f, 1f)
             if (k <= 0f) under.skel = null else { sk.pos = sv.pos; ((sk.content as? Column)?.items?.firstOrNull())?.visible = false; g.save(); g.alphaLayer(k); drawSv(g, sk); g.restore(); Ui.frame() } }
-        drawSv(g, sv); pinnedBar(g, sv); g.restore()
+        // 13.2.3 (owner: two titles drawn over each other mid-scroll): ONE title at any scroll offset — the large title fades out exactly as
+        // the compact bar's title fades in (alpha sum = 1) and the bar's surface is opaque while its title shows, so nothing ghosts through
+        PageHeader.collapseK = if (Theme.clean && pages.lastOrNull()?.sv === sv) collapseOf(sv) else 0f
+        drawSv(g, sv); pinnedBar(g, sv); g.restore(); PageHeader.collapseK = 0f
         g.save(); g.alphaLayer(t); statusScrim(g); g.restore()
     }
 
@@ -438,6 +445,9 @@ class NojumApp(val host: UiHost) : UiSurface {
 
 /** Back header of a feature page: round back button (right, RTL) + title and subtitle. */
 class PageHeader(val title: String, val sub: String, val onBack: () -> Unit) : Node() {
+    companion object { /** 13.2.3: how far the top page's large title has collapsed into the pinned bar (set by NojumApp while drawing). */ @JvmStatic var collapseK = 0f }
+    /** Bottom (dp, from the header top) of the large title lines. */
+    fun titleBottom(): Float = 56f + titleLines.size * Theme.ts(M3.T.HEADLINE_M) * M3.T.LH_HEADLINE
     /** review H2: the back button, then the page title as a heading. */
     override fun semantics(o: SemOut): Boolean {
         if (Theme.clean) o.button(Sem.BACK, w - 52f, 0f, 52f, 56f, tapX = w - 24f, tapY = 28f) else o.button(Sem.BACK, w - 52f, 4f, 52f, 52f, tapX = w - 22f, tapY = 30f)
@@ -465,7 +475,7 @@ class PageHeader(val title: String, val sub: String, val onBack: () -> Unit) : N
                 if (k > .01f) e.circle(w - 24f, 28f, 24f, C.a(m.onSurface, M3.State.PRESSED * k.coerceIn(0f, 1f)))
                 Icons.draw(e, "back", w - 24f, 28f, 24f, m.onSurface)
                 val tlh = Theme.ts(M3.T.HEADLINE_M) * M3.T.LH_HEADLINE; var y = 56f + tlh / 2
-                for (l in titleLines) { e.textFit(l, w - 4f, y, w - 8f, M3.T.HEADLINE_M, m.onSurface, 1, 3); y += tlh }
+                val ta = 1f - collapseK; if (ta > 0f) { e.save(); if (ta < 1f) e.alphaLayer(ta); for (l in titleLines) { e.textFit(l, w - 4f, y, w - 8f, M3.T.HEADLINE_M, m.onSurface, 1, 3); y += tlh }; e.restore() } else y += tlh * titleLines.size
                 val slh = Theme.ts(M3.T.BODY_M) * 1.5f; y += slh / 2 - tlh / 2 + 2f
                 for (l in subLines) { e.text(l, w - 4f, y, M3.T.BODY_M, m.onSurfaceVariant, 1, 0); y += slh } }
             return

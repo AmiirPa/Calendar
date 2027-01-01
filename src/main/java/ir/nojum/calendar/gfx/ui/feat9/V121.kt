@@ -31,12 +31,14 @@ object V121 {
     /** Category badge + method line. */
     fun tag(kind: Kind, method: String, source: String = "", accuracy: String = "", extra: String = ""): Node {
         val t = buildString {
-            append("روش: ").append(method)
-            if (source.isNotEmpty()) append(" · منبع: ").append(source)
-            if (accuracy.isNotEmpty()) append(" · دقت: ").append(accuracy)
-            if (extra.isNotEmpty()) append(" · ").append(extra)
+            // 13.2.3: no file / class / library names and no addresses in the text; each part on its own line; readable contrast
+            val m0 = UiText.clean(method); val s0 = UiText.clean(source); val a0 = UiText.clean(accuracy); val e0 = UiText.clean(extra)
+            if (m0.isNotEmpty()) append("روش: ").append(m0)
+            if (s0.isNotEmpty()) { if (isNotEmpty()) append('\n'); append("منبع: ").append(s0) }
+            if (a0.isNotEmpty()) { if (isNotEmpty()) append('\n'); append("دقت: ").append(a0) }
+            if (e0.isNotEmpty()) { if (isNotEmpty()) append('\n'); append(e0) }
         }
-        return Column(arrayListOf(Badge(kind), Label(t, 10.5f, Theme.TEXT3, 0, 1, 1.55f)), gap = 4f)
+        return Column(arrayListOf(Badge(kind), Label(t, 11.5f, M3.c.onSurfaceVariant, 0, 1, 1.55f)), gap = 4f)
     }
     class Badge(val kind: Kind) : Node() {
         override fun measure(width: Float): Float { w = width; h = 20f; return h }
@@ -94,7 +96,7 @@ object V121 {
         reg("v121-occextra", "مناسبت‌های تکمیلی", "۲۲ هزار مناسبت با منبع، روزی در تاریخ، اعمال", "calendar", ExtraOcc121)
         reg("v121-conception", "از اقدام تا تولد", "تاریخ احتمالی زایمان و عکس آن", "calendar", Conception121)
         reg("v121-settings", "تنظیمات ۱۲.۱", "احکام سنتی، شب قرمز، کنتراست، شکست نور، صفحه‌ی شروع", "sensor", Settings121)
-        Index9.reg(Index9.F("saad122", "سعد و نحس (با منبع)", "مکارم، بحار، کافی، المیزان · ۲۴ ساعت · بهترین زمان", "book") { Saad122.page(it) })   // v12.2
+        Index9.reg(Index9.F("saad122", "سعد و نحس", "", "book") { Saad122.page(it) })   // v12.2
         Index9.reg(Index9.F("hub-121", "نجوم علمی و ابزارهای ۱۲.۱", "${Fa.d(PAGES.size)} صفحه‌ی تازه", "planet") { Hub121.page(it) })
     }
     object Hub121 : P121() {

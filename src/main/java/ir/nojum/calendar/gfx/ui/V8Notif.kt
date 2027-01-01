@@ -10,7 +10,7 @@ import kotlin.math.*
 object NotifV8 {
     /** Short prayer labels so nothing is ever ellipsized. */
     val SHORT = mapOf("IMSAK" to "امساک", "FAJR" to "صبح", "SUNRISE" to "طلوع", "DHUHR" to "ظهر", "ASR" to "عصر", "SUNSET" to "غروب",
-        "MAGHRIB" to "مغرب", "ISHA" to "عشا", "MIDNIGHT" to "نیمه‌شب")
+        "MAGHRIB" to "مغرب", "ISHA" to "عشا", "MIDNIGHT" to "نیمه‌شب شرعی")
     /** Items of the merged card, in default order. */
     val ITEMS = listOf("prayer" to "اوقات شرعی", "occasions" to "مناسبت‌ها", "moon" to "ماه و قمر در عقرب", "saad" to "سعد و نحس و ساعت کواکب",
         "weather" to "آب‌وهوا", "currency" to "ارز و طلا", "countdown" to "روزشمار شخصی", "sun" to "طلوع و غروب", "year" to "پیشرفت سال")

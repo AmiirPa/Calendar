@@ -69,7 +69,7 @@ object WidgetsV9 {
     private fun reserve(h: Float) = if (h >= REFRESH_MIN_H) 34f else 0f
 
     private fun nowMin(zone: String): Int { val z = WLegacy.zoneOf(zone); val n = ir.nojum.calendar.core.AppTime.zoned(System.currentTimeMillis(), z); return n.hour * 60 + n.minute }
-    private val SHORT = listOf("صبح", "طلوع", "ظهر", "غروب", "مغرب", "نیمه‌شب")
+    private val SHORT = listOf("صبح", "طلوع", "ظهر", "غروب", "مغرب", "نیمه‌شب شرعی")
     private fun numeric() = curS.get()?.kv?.int("widget.numeric", 0) == 1
     private fun line1(t: TodayInfo) = if (numeric()) "${Fa.weekdays[t.weekday]} ${WNum.j(t)}" else "${Fa.weekdays[t.weekday]} ${Fa.d(t.jalali.d)} ${Fa.months[t.jalali.m - 1]} ${Fa.d(t.jalali.y)}"
     private fun line2(t: TodayInfo) = if (numeric()) "${WNum.h(t)}   ${WNum.g(t)}" else "${Fa.d(t.hijri.d)} ${Fa.hMonths[t.hijri.m - 1]} ${Fa.d(t.hijri.y)}   ${Fa.d(t.gregorian.d)} ${Fa.gMonths[t.gregorian.m - 1]} ${Fa.d(t.gregorian.y)}"

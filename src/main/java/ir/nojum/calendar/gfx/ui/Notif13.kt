@@ -107,7 +107,7 @@ object Notif13 {
         val wd = if (c.weekday) Fa.weekdays[t.weekday.coerceIn(0, 6)] + " " else ""
         // v13.1.2: each calendar's date is one unbreakable unit (never «۱۲ دسامبر» on one line and «۲۰۲۶» on the next)
         val title = DateFmt.digits(wd + NoBreak.protect(cals[prim]).replace(' ', NoBreak.NBSP))
-        val sub = DateFmt.digits((0..2).filter { it != prim && on[it] }.joinToString(" • ") { cals[it].trim().replace(' ', NoBreak.NBSP) })
+        val sub = DateFmt.digits((0..2).filter { it != prim && on[it] }.joinToString(UiText.SEP) { cals[it].trim().replace(' ', NoBreak.NBSP) })   // 13.2.3: «،» — «•» beside digits read as «۰»
         val day = DateFmt.digits(Fa.d(when (prim) { 1 -> t.hijri.d; 2 -> t.gregorian.d; else -> t.jalali.d }))
         val vs = ArrayList<Verdict>()
         if (c.verdict) {
@@ -122,18 +122,18 @@ object Notif13 {
         val next = if (tgt == null) -1 else ps.indexOfFirst { it.ms == tgt.third }
         val nextLine = if (tgt == null) "" else DateFmt.digits("بعدی: ${tgt.second} ساعت ${fmtTime(tgt.third)}")
         val lines = ArrayList<Pair<String, Boolean>>()
-        val moon = if (c.moon) DateFmt.digits(Terms.plain("ماه در ${t.moonSignFa}" + (if (t.qamarDarAqrab && !Terms.on) " (قمر در عقرب)" else "") + " • ${t.moonPhaseName}") +
-            " • " + Fa.d((t.moonIllum * 100).toInt().coerceIn(0, 100)) + "٪ روشن") else ""
+        // 13.2.3: «ماه در کژدم · هلال کاهنده، ۳۱٪ روشن» — no nested gloss, the Persian comma before the number
+        val moon = if (c.moon) DateFmt.digits(DailyLines.moon(t, StdNotif.dayStart(t), zone) + UiText.SEP + Fa.d((t.moonIllum * 100).toInt().coerceIn(0, 100)) + "٪ روشن") else ""
         // 13.2.2: ALL occasions of the day, each its own item (no take(3), not glued to the sun line)
-        val occ = if (c.occasion) OccLines.items(t.occasions).map { (txt, hol) -> (if (hol) "تعطیل: $txt" else txt) to (hol && c.holidayRed) } else emptyList()
+        val occ = if (c.occasion) OccLines.items(t.occasions).map { (txt, hol) -> DailyLines.occ(txt) to (hol && c.holidayRed) } else emptyList()
         if (c.personal && personal.isNotEmpty()) lines += DateFmt.digits(personal) to false
         if (c.sun) sunLine(t, ps.map { it.label }).takeIf { it.isNotEmpty() }?.let { lines += DateFmt.digits(it) to false }
-        return Model(day, title, sub, t.isHolidayToday && c.holidayRed, vs, ps, next, nextLine, tgt?.third ?: 0L, lines, moon, occ)
+        return Model(day, title, sub, DailyLines.red(t) && c.holidayRed, vs, ps, next, nextLine, tgt?.third ?: 0L, lines, moon, occ)
     }
     /** 13.2.2 (owner: «تکرار»): the sunrise / noon / sunset line keeps only the times the prayer row does not already show. */
     fun sunLine(t: TodayInfo, shown: List<String>): String {
         val all = listOf("طلوع" to t.sunrise, "ظهر" to t.noon, "غروب" to t.sunset).filter { it.second >= 0 && it.first !in shown }
-        return all.joinToString(" • ") { "${it.first} ${hm(it.second)}" }
+        return all.joinToString(UiText.SEP) { "${it.first} ${hm(it.second)}" }
     }
     /** Clock time of [ms] in the app zone. */
     @JvmStatic var zone: java.time.ZoneId = java.time.ZoneId.systemDefault()
@@ -194,6 +194,7 @@ object Notif13 {
         fun wd(x: String, zz: Float) = g.textWidth(x, sz(zz), w)
         while (z > size * .82f && wd(s, z) > maxW) z -= .25f
         while (wd(s, z) > maxW && s.contains(" • ")) s = s.substring(0, s.lastIndexOf(" • "))
+        while (wd(s, z) > maxW && s.contains(UiText.SEP)) s = s.substring(0, s.lastIndexOf(UiText.SEP))
         if (wd(s, z) > maxW) { var t = s; while (t.length > 2 && wd("$t…", z) > maxW) { val i = t.lastIndexOf(' '); t = if (i > 2) t.substring(0, i) else t.substring(0, t.length - 1) }; s = "$t…" }
         return s to z
     }
@@ -213,7 +214,7 @@ object Notif13 {
         if (c.align == 1 && c.layout == 1) right = w - 2f * (numW + 6f)
         fun ax() = when (c.align) { 1 -> w / 2; 2 -> 0f; else -> right }
         if (c.layout == 2) {
-            val txt = m.title + (m.verdicts.firstOrNull()?.let { " • ${it.label}: ${it.value}" } ?: "")
+            val txt = m.title + (m.verdicts.firstOrNull()?.let { UiText.SEP + "${it.label}: ${it.value}" } ?: "")
             line(g, txt, ax(), H / 2, right, 14.5f * k, if (m.holiday) p.holiday else p.fg, al, wB(c.font)); return H
         }
         val tS = 14.5f * k; val bS = 12.5f * k
@@ -304,7 +305,7 @@ object Notif13 {
             if (!o.complete) o = OccLines.layout(g, m.occ, w, sz(bS), wR(c.font), Int.MAX_VALUE, minK, room, ::pitch)
             if (!o.complete) { gapO = 0f; room = MAX - y; o = OccLines.layout(g, m.occ, w, sz(bS), wR(c.font), Int.MAX_VALUE, minK, room, ::pitch) }
             if (draw) { var yy = y + pitch(o.size) / 2
-                for ((li, l) in o.lines.withIndex()) { if (li > 0 && l.first) yy += gapO; g.text(l.text, ax, yy, o.size, if (l.holiday && !l.more) p.holiday else p.fg2, al, wR(c.font)); yy += pitch(o.size) } }
+                for ((li, l) in o.lines.withIndex()) { if (li > 0 && l.first) yy += gapO; g.text(l.text, ax, yy, o.size, if (l.holiday && !l.more) p.holiday else p.fg, al, wR(c.font)); yy += pitch(o.size) } }
             y += o.lines.size * pitch(o.size) + gapO * (o.lines.count { it.first } - 1).coerceAtLeast(0) + 2f
         }
         // personal countdown and the sun line (times not already in the prayer row): one line each
@@ -312,9 +313,9 @@ object Notif13 {
         if (c.nextLine && !c.chrono && m.nextLine.isNotEmpty() && (m.next < 0 || !c.prayers) && y + lh(bS) <= MAX) { if (draw) line(g, m.nextLine, ax, y + lh(bS) / 2, w, bS, p.acc, al, wR(c.font)); y += lh(bS) }   // 13.2.2: never repeats the highlighted cell
         // optional secondary lines
         if (c.verdict && m.verdicts.isNotEmpty() && y + lh(sS) + 8f < MAX) {
-            val txt = m.verdicts.joinToString(" • ") { "${it.label}: ${it.value}" }
+            val txt = m.verdicts.joinToString(UiText.SEP) { "${it.label}: ${it.value}" }
             if (draw) line(g, txt, ax, y + lh(sS) / 2, w, sS, p.fg2, al, wR(c.font)); y += lh(sS)
-            if (c.src && y + lh(10f * k) < MAX) { if (draw) line(g, "مکارم الأخلاق ج۱ ص۴۷۴ · تفسیر سنتی — نه پیش‌بینی علمی", ax, y + lh(10f * k) / 2, w, 10f * k, p.fg2, al, wR(c.font)); y += lh(10f * k) }
+            if (c.src && y + lh(10f * k) < MAX) { if (draw) line(g, "مکارم الأخلاق، ج۱ ص۴۷۴ — باور سنتی", ax, y + lh(10f * k) / 2, w, 10f * k, p.fg2, al, wR(c.font)); y += lh(10f * k) }
         }
         if (c.moon && m.moon.isNotEmpty() && y + lh(sS) <= MAX) { if (draw) line(g, m.moon, ax, y + lh(sS) / 2, w, sS, p.fg2, al, wR(c.font)); y += lh(sS) }
         return (y + 4f).coerceAtMost(MAX + 2f)

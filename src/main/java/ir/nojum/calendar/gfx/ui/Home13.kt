@@ -455,7 +455,7 @@ object Home13 {
         val ev = try { (Tri.eventsFor(0, j) + Tri.extraFor(0, j)).distinctBy { it.title.trim() } } catch (_: Throwable) { emptyList() }
         if (ev.isEmpty()) return grid
         // 13.2.2 (owner: «مناسبت‌ها ناقص»): every occasion of the day, each wrapped in full by whole words (was the first one + «و n مناسبت دیگر»)
-        val o = ev[0]; val titles = ev.map { ir.nojum.calendar.gfx.data.Terms.plain(it.title) to it.holiday }
+        val o = ev[0]; val titles = OccUi.merge(ev).map { it.title to it.holiday }   // 13.2.3: merged (main + supplementary of one event = one line), short titles
         val lab = if (j == today) "مناسبت امروز" else "مناسبت ${Fa.weekdays[CalMath.weekdaySat0(j)]} ${Tri.fmt(s, CleanHome.cal, j)}"
         fun blocks(g: G2, width: Float, draw: Boolean, m: M3.Scheme?): Float =
             OccLines.card(g, titles, width, 30f, draw, m?.onSurface ?: 0, m?.onSurfaceVariant ?: 0, m?.holiday ?: 0)

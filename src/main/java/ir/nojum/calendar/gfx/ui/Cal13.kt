@@ -150,7 +150,7 @@ object Cal13 {
                 Paint13.badge(g, w - 30f, 30f, 18f, "star", 3, m.tertiaryContainer, m.onTertiaryContainer)
                 g.exact { e -> e.textFit("مناسبت‌ها", w - 58f, 30f, w - 70f, M3.T.TITLE_S, m.onSurface, 1, 2)
                     if (ev.isEmpty()) e.textFit("مناسبتی ثبت نشده", w - 16f, 96f, w - 28f, M3.T.BODY_M, Theme.TEXT3, 1, 0)
-                    var y = 72f; for (o in ev.take(4)) { e.textFit(ir.nojum.calendar.gfx.data.Terms.plain(o.title).substringBefore(" ("), w - 16f, y, w - 28f, M3.T.BODY_M, if (o.holiday) m.holiday else m.onSurface, 1, 1, .6f); y += 26f } } }
+                    var y = 72f; for (o in OccUi.merge(ev).take(4)) { e.textFit(o.title, w - 16f, y, w - 28f, M3.T.BODY_M, if (o.holiday) m.holiday else m.onSurface, 1, 1, .6f); y += 26f } } }
             out += TileRow(listOf(sunTile, occ))
             // prayer row
             out += Tile(118f, onTap = { openOr(app, "prayer", "اوقات شرعی") }) { g, w, h -> val m = M3.c

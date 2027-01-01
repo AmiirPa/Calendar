@@ -72,7 +72,7 @@ object WArt5 {
         val x = al.tx(); val a = al.a; val mw = al.textR - al.textL
         val bigSz = min(h * .34f, 64f)
         g.glowText(Fa.d(big), x, h * .25f, bigSz * ts(s), if (t.isHolidayToday) Theme.RED else ac, C.a(ac, .55f), 12f, a, 2)
-        t(g, s, primTxt + " · " + Fa.weekdays[t.weekday], x, h * .25f + bigSz * .62f, 15f, Theme.TEXT, a, 2, mw)
+        t(g, s, primTxt + UiText.SEP + Fa.weekdays[t.weekday], x, h * .25f + bigSz * .62f, 15f, Theme.TEXT, a, 2, mw)
         var y = h * .25f + bigSz * .62f + 20f * ts(s)
         val sec = (0..2).filter { it != prim && on[it] }.map { listOf(j, hj, gg)[it] to listOf(Theme.TEXT2, 0xFF7CF2B4.toInt(), 0xFF8CC8FF.toInt())[it] }
         for ((l, c) in sec) { if (y > h - 10f) break; t(g, s, l, x, y, 12.5f, c, a, 1, mw); y += 18f * ts(s) }
@@ -135,7 +135,7 @@ object WArt5 {
         val t = today(s); val det = WLegacy.detail(s); val al = Aln(align(s), w, 16f)
         val (j, hj, gg) = cal3(t, s); val on = calsOn(s)
         t(g, s, DateTpl.widget(s.kv, t) ?: "${Fa.weekdays[t.weekday]} ${if (on[0]) j else if (on[1]) hj else gg}", al.tx(), h * (if (det >= 1) .22f else .32f), 16f, if (t.isHolidayToday) Theme.RED else Theme.TEXT, al.a, 2, w - 32f)
-        val l2 = listOfNotNull(if (on[0] && on[1]) hj else null, if ((on[0] || on[1]) && on[2]) gg else null).joinToString(" · ")
+        val l2 = listOfNotNull(if (on[0] && on[1]) hj else null, if ((on[0] || on[1]) && on[2]) gg else null).joinToString(UiText.SEP)
         if (l2.isNotEmpty()) t(g, s, l2, al.tx(), h * (if (det >= 1) .5f else .72f), 12.5f, Theme.TEXT2, al.a, 1, w - 32f)
         // 13.2.2: the sun line alone; the occasions below it on their own lines (were glued to it with «·» and cut)
         if (det >= 1) { t(g, s, "طلوع ${mf(t.sunrise)} · غروب ${mf(t.sunset)}", al.tx(), h * .7f, 11f, Theme.TEXT3, al.a, 0, w - 32f)

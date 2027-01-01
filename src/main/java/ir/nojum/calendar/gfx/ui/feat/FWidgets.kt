@@ -385,3 +385,28 @@ class RowList(val rows: List<Row4>, val rowH: Float = 58f, val oneLine: Boolean 
         Ui.frame(); return true
     }
 }
+
+/** 13.2.3: M3 filter chips with several selected at once (each selected chip: secondaryContainer + check mark; others outlined). */
+class SelChipsMulti(val items: List<String>, sel0: List<Boolean>, val size: Float = 12.5f, val onToggle: (Int, Boolean) -> Unit) : Node() {
+    private val on = BooleanArray(items.size) { sel0.getOrElse(it) { false } }
+    private val boxes = ArrayList<FloatArray>(); private val vpad = 7f
+    override fun measure(width: Float): Float {
+        w = width; boxes.clear(); val g = Measure.g; var x = width; val ch = maxOf(34f, Theme.ts(size) * 1.35f + 14f); var y = vpad
+        for ((i, t) in items.withIndex()) { val cw = ((g?.textWidth(t, size, 1) ?: t.length * 7f) + (if (on[i]) 40f else 26f)).coerceAtMost(width)
+            if (x - cw < 0 && x < width) { x = width; y += ch + 2 * vpad }; boxes += floatArrayOf(x - cw, y, cw, ch); x -= cw + 8f }
+        h = if (items.isEmpty()) 0f else y + ch + vpad; return h
+    }
+    override fun semantics(o: SemOut): Boolean { for ((i, b) in boxes.withIndex()) o.button(items[i], b[0], b[1] - vpad, b[2], b[3] + 2 * vpad, role = Sem.SWITCH, checked = if (on[i]) 1 else 0); return true }
+    override fun draw(g: G2) { val m = M3.c
+        g.exact { e -> for ((i, b) in boxes.withIndex()) { val cy = b[1] + b[3] / 2
+            if (on[i]) { e.rrect(b[0], b[1], b[2], b[3], M3.R.S, m.secondaryContainer); val label = e.ellip(items[i], b[2] - 40f, size, 1); val tw = e.textWidth(label, size, 1)
+                val cx = b[0] + b[2] / 2 + tw / 2 + 2f
+                e.line(cx, cy, cx + 3f, cy + 3f, 1.8f, m.onSecondaryContainer); e.line(cx + 3f, cy + 3f, cx + 8.5f, cy - 3.5f, 1.8f, m.onSecondaryContainer)
+                e.text(label, b[0] + b[2] / 2 - 7f, cy, size, m.onSecondaryContainer, 0, 1) }
+            else { e.strokeRRect(b[0] + .5f, b[1] + .5f, b[2] - 1, b[3] - 1, M3.R.S, 1f, m.outline); e.text(e.ellip(items[i], b[2] - 16f, size, 1), b[0] + b[2] / 2, cy, size, m.onSurfaceVariant, 0, 1) } } }
+    }
+    override fun onTouch(e: TouchEvent): Boolean {
+        if (e.type == Ev.UP) for ((i, b) in boxes.withIndex()) if (e.x >= b[0] - 4f && e.x <= b[0] + b[2] + 4f && e.y >= b[1] - vpad && e.y <= b[1] + b[3] + vpad) { on[i] = !on[i]; Ui.haptic(); onToggle(i, on[i]); break }
+        Ui.frame(); return true
+    }
+}

@@ -28,7 +28,7 @@ object WidgetArt {
     }
 
     private fun lines(t: TodayInfo) = Triple(Fa.d(t.jalali.d) + " " + Fa.months[t.jalali.m - 1] + " " + Fa.d(t.jalali.y),
-        Fa.weekdays[t.weekday] + " · " + Fa.d(t.gregorian.d) + " " + Fa.gMonths[t.gregorian.m - 1] + " " + Fa.d(t.gregorian.y),
+        Fa.weekdays[t.weekday] + UiText.SEP + Fa.d(t.gregorian.d) + " " + Fa.gMonths[t.gregorian.m - 1] + " " + Fa.d(t.gregorian.y),
         Fa.d(t.hijri.d) + " " + Fa.hMonths[t.hijri.m - 1] + " " + Fa.d(t.hijri.y))
     private fun moonLine(t: TodayInfo) = if (t.qamarDarAqrab) "قمر در عقرب" else "ماه در " + t.moonSignFa
 
@@ -48,7 +48,7 @@ object WidgetArt {
         g.glowText(Fa.d(t.jalali.d), w - 12f, h * .3f, h * .34f, -1, 0xCC000000.toInt(), 10f, 1, 2)
         g.glowText(a.substringAfter(' '), w - 12f, h * .58f, h * .11f, -1, 0xCC000000.toInt(), 8f, 1, 2)
         g.glowText(b, w - 12f, h * .74f, h * .075f, -1, 0xCC000000.toInt(), 6f, 1, 1)
-        g.glowText(c + " · " + moonLine(t), w - 12f, h * .88f, h * .07f, if (t.qamarDarAqrab) Theme.RED else -1, 0xCC000000.toInt(), 6f, 1, 1)
+        g.glowText(c + UiText.SEP + moonLine(t), w - 12f, h * .88f, h * .07f, if (t.qamarDarAqrab) Theme.RED else -1, 0xCC000000.toInt(), 6f, 1, 1)
         g.planet("tex/moon.webp", h * .42f, h / 2, h * .28f, if (t.moonWaxing) 0f else 180f, t.moonIllum.toFloat())
     }
 

@@ -812,7 +812,15 @@ class BottomNav(val items: List<Pair<String, String>>, var selected: Int = 0, va
 class ListItem(var title: String, var subtitle: String? = null, var icon: String? = null, var iconColor: Int = 0,
                var trailing: Node? = null, var value: String? = null, val chevron: Boolean = false, val onTap: (() -> Unit)? = null) : Node() {
     override val kids: List<Node> get() = trailing?.let { listOf(it) } ?: emptyList()
-    init { subtitle = subtitle?.let { ir.nojum.calendar.gfx.data.Terms.plain(it) }; value = value?.let { ir.nojum.calendar.gfx.data.Terms.plain(it) } }
+    init { subtitle = subtitle?.let { UiText.isolateLatin(UiText.fixDots(ir.nojum.calendar.gfx.data.Terms.plain(it))) }; value = value?.let { ir.nojum.calendar.gfx.data.Terms.plain(it) }; title = UiText.isolateLatin(title) }
+    /** 13.2.3: list rows may cap their title / supporting text (whole words + «…»); 0 = no cap. */
+    var maxTitleLines = 0; var maxSubLines = 0
+    private fun cap(ls: List<String>, n: Int, size: Float, weight: Int, maxW: Float): List<String> {
+        if (n <= 0 || ls.size <= n) return ls
+        val g = Measure.g ?: return ls.take(n)
+        var last = ls.subList(n - 1, ls.size).joinToString(" ")
+        while (last.contains(' ') && g.textWidth("$last…", size, weight) > maxW) last = last.substringBeforeLast(' ')
+        return ls.take(n - 1) + "$last…" }
     override fun semText(): String = listOfNotNull(title, subtitle, value).joinToString(Sem.SEP)
     /** review H2: one element per row — title, subtitle and value; a trailing switch makes the row a switch (a click toggles it). */
     override fun semantics(o: SemOut): Boolean {
@@ -843,7 +851,8 @@ class ListItem(var title: String, var subtitle: String? = null, var icon: String
         trailing?.measure(width)
         val tx = if (icon != null) w - 58f else w - 4f
         val avail = tx - leftReserve()
-        tLines = wrap(title, 15f, if (Theme.clean) 3 else 1, avail); sLines = subtitle?.let { wrap(it, if (Theme.clean) 12.5f else 12f, 0, avail) } ?: emptyList()
+        tLines = cap(wrap(title, 15f, if (Theme.clean) 3 else 1, avail), maxTitleLines, 15f, if (Theme.clean) 3 else 1, avail)
+        sLines = subtitle?.let { cap(wrap(it, if (Theme.clean) 12.5f else 12f, 0, avail), maxSubLines, if (Theme.clean) 12.5f else 12f, 0, avail) } ?: emptyList()
         val textH = tLines.size * lhT() + sLines.size * lhS()
         h = maxOf(if (subtitle != null) 64f else 54f, textH + 18f)
         trailing?.let { it.x = 4f; it.y = (h - it.h) / 2 }

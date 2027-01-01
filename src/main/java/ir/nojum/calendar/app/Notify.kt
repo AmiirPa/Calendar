@@ -197,18 +197,18 @@ object Notifier {
         val cals = listOf(jal, hij, greg)
         val title = wd + cals[prim]
         val others = (0..2).filter { it != prim && on[it] }.map { cals[it] }
-        val line2 = others.joinToString(" · ")
+        val line2 = others.joinToString(ir.nojum.calendar.gfx.ui.UiText.SEP)
         val parts = ArrayList<String>()
         if (kv.bool("notif.moon", true)) parts += "ماه در ${t.moonSignFa}" + (if (t.qamarDarAqrab) " (قمر در عقرب)" else "") + " · ${t.moonPhaseName}"
         if (s.notifShowHour) parts += "ساعت ${t.planetaryHourFa} · روز ${t.saadNahsFa}"
         val np = if (kv.bool("notif.prayerLine", true)) try { PrayerPlan.nextMain(s, now)?.let { "${it.first.titleFa} ${Alerts.fmt(it.second)}" } ?: "" } catch (_: Throwable) { "" } else ""
         if (np.isNotEmpty()) parts += np
-        val sunL = if (kv.bool("notif.sun", true)) "طلوع ${minFa(t.sunrise)} · ظهر ${minFa(t.noon)} · غروب ${minFa(t.sunset)}" else ""
+        val sunL = if (kv.bool("notif.sun", true)) "طلوع ${minFa(t.sunrise)}، ظهر ${minFa(t.noon)}، غروب ${minFa(t.sunset)}" else ""
         val occ = if (kv.bool("notif.occasion", true)) t.occasions.firstOrNull { it.kind != 3 }?.title ?: "" else ""
         val cd = if (kv.bool("notif.countdown", true)) try {
             val z = AppZone.of(s); val off = ir.nojum.calendar.core.AppTime.offsetSec(z, now) / 60; val today = ir.nojum.calendar.cal.CalMath.jdnOfMillis(now, off)
             Personal.items(kv).map { it to Personal.daysLeft(it, today) }.filter { it.second >= 0 }.minByOrNull { it.second }?.let { (it2, d) -> if (d == 0) "امروز: ${it2.title}" else "${Fa.d(d)} روز تا ${it2.title}" } ?: "" } catch (_: Throwable) { "" } else ""
-        val detail = listOf(parts.joinToString(" · "), sunL, listOf(occ, cd).filter { it.isNotEmpty() }.joinToString(" · ")).filter { it.isNotEmpty() }
+        val detail = listOf(parts.joinToString(ir.nojum.calendar.gfx.ui.UiText.SEP), sunL, listOf(occ, cd).filter { it.isNotEmpty() }.joinToString(ir.nojum.calendar.gfx.ui.UiText.SEP)).filter { it.isNotEmpty() }
         val align = kv.int("notif.align", 0)          // 0 right, 1 centre, 2 left
         val mode = if (kv.int("n6.render", 0) == 0) 3 else kv.int("notif.mode2", 1)   // 0 system, 1 crisp custom text, 2 artwork, 3 v6 artwork
         val iconCal = kv.int("notif.iconCal", prim)
@@ -241,25 +241,27 @@ object Notifier {
             // v12.0.3: countdown target = first main time ≥ 30 s away, rolling over to tomorrow's Fajr (never «۰ دقیقه», never negative)
             val tgt = try { PrayerPlan.times(s, now).filter { it.first.name in setOf("FAJR", "SUNRISE", "DHUHR", "MAGHRIB", "ISHA", "MIDNIGHT") }.firstOrNull { it.second - now >= 30_000L } } catch (_: Throwable) { null }
             val nextI = if (tgt == null) -1 else pts.indexOfFirst { it.third == tgt.second }
-            val titleS = ir.nojum.calendar.gfx.ui.DateTpl.notif(kv, t) ?: DateFmt.digits(title)   // v12.0.4 «قالب تاریخ»
-            // Persian Hijri + Jalali line (the Persian counterpart of One UI's English «Hijri calendar» lock-screen line)
-            val subS = DateFmt.digits((if (t.isHolidayToday && kv.bool("notif.holidayRed", true)) listOf("تعطیل") else emptyList<String>()).plus(others).joinToString(" · "))
-            val det = ArrayList<String>()
-            if (kv.bool("notif.moon", true)) det += DateFmt.digits(ir.nojum.calendar.gfx.data.Terms.plain("ماه در ${t.moonSignFa}" + (if (t.qamarDarAqrab) " (قمر در عقرب)" else "") + " · ${t.moonPhaseName}"))
-            // 13.2.2: every occasion on its own row (own TextViews, complete, whole-word wrapping by the system), holidays in the error colour
-            val occ = if (kv.bool("notif.occasion", true)) ir.nojum.calendar.gfx.ui.OccLines.items(t.occasions) else emptyList()
-            val occH = occ.filter { it.second }.joinToString("\n") { "تعطیل: ${it.first}" }; val occN = occ.filter { !it.second }.joinToString("\n") { it.first }
-            if (cd.isNotEmpty()) det += DateFmt.digits(cd)
-            if (s.notifShowHour) det += DateFmt.digits(ir.nojum.calendar.gfx.data.Terms.plain("امروز ${t.saadNahsFa} · ${t.planetaryHourFa} (تفسیر سنتی)"))
+            // 13.2.3: the text is composed by StdNotif (shared with the screenshot / gate harness): red day number + date on holidays and
+            // Fridays (no «تعطیل» word), «،» between dates, moon / verdict / planetary hour as separate short lines, occasions with a marker
+            ir.nojum.calendar.gfx.ui.Notif13.zone = z   // the day (and the Moon's sign change) in the app zone
+            val sm = ir.nojum.calendar.gfx.ui.StdNotif.compose(kv, t, pts, nextI, prim, title, others, cd, s.notifShowHour, NText.k(kv))
+            val titleS = sm.title; val subS = sm.sub; val red = sm.red; val dayS = sm.day; val det = ArrayList(sm.detail)
+            val occ = sm.occHoliday + sm.occOther
+            val occH = sm.occHoliday.joinToString("\n"); val occN = sm.occOther.joinToString("\n")
             val big = NText.rv(ctx, kv, "n12_date"); val small = NText.rv(ctx, kv, "n12_small")
             fun rid(n: String) = ctx.resources.getIdentifier(n, "id", ctx.packageName)
             val iT = rid("s_title"); val iS = rid("s_sub")
             for (r in listOf(big, small)) { r.setTextViewText(iT, titleS); r.setTextViewText(iS, subS); NText.style(r, kv, iT, NText.TITLE_SP); NText.style(r, kv, iS, NText.BODY_SP)
- }   // v13.1.2: no hard-coded red ink (unreadable on dark shades) — the sub line starts with «تعطیل»
+ }
+            // 13.2.3: the big day number (error colour on holidays / Fridays, primary otherwise) and a red date title on those days —
+            // light and dark tones of the notification scheme (SysNight.color: SystemUI picks per mode on Android 12+)
+            run { val iD = rid("s_day"); if (iD != 0) { big.setTextViewText(iD, dayS); val inkL = NotifInk.of(false); val inkD = NotifInk.of(true)
+                if (red) SysNight.color(ctx, big, iD, "setTextColor", inkL.error, inkD.error) else if (SysNight.dual) SysNight.color(ctx, big, iD, "setTextColor", inkL.primary, inkD.primary)
+                if (red) for (r in listOf(big, small)) SysNight.color(ctx, r, iT, "setTextColor", inkL.error, inkD.error) } }
             // ≤ 6 prayer cells in one row; at the two largest text sizes (or > 6 items) they split into rows of 3 so each time keeps its width
             val split = NText.k(kv) >= 1.12f
             // #70: 7 times (with «غروب») → 4 + 3 on two rows; ≤ 6 keep the single row unless the text is large
-            val nP = minOf(pts.size, 9); val split2 = split || nP > 6; val row1 = if (!split2) nP else if (nP > 6) nP - 3 else 3
+            val nP = sm.prayers.size; val split2 = sm.split; val row1 = sm.row1
             val slot = IntArray(pts.size) { i -> if (i < row1) i else 6 + (i - row1) }
             for (c in 0 until 9) big.setViewVisibility(rid("s_c$c"), android.view.View.GONE)
             if (!split2) big.setViewVisibility(rid("s_prow2"), android.view.View.GONE)
@@ -285,10 +287,10 @@ object Notifier {
                 if (txt.isEmpty() || ir.nojum.calendar.gfx.ui.Simple.on) big.setViewVisibility(i, android.view.View.GONE) else { big.setTextViewText(i, NText.nbWords(txt)); NText.style(big, kv, i, NText.BODY_SP) } }
             if (ir.nojum.calendar.gfx.ui.Simple.on) { det.clear(); for (r in listOf("s_prow", "s_prow2")) big.setViewVisibility(rid(r), android.view.View.GONE) }   // «حالت ساده»: date + next adhan only
             if (det.isEmpty()) big.setViewVisibility(rid("s_detail"), android.view.View.GONE)
-            b.setContentTitle(titleS).setContentText(subS.ifEmpty { occ.firstOrNull()?.first ?: det.firstOrNull() ?: "" })
+            b.setContentTitle(titleS).setContentText(subS.ifEmpty { occ.firstOrNull() ?: det.firstOrNull() ?: "" })
             b.setStyle(Notification.DecoratedCustomViewStyle()).setCustomContentView(small).setCustomBigContentView(big)
             val sig = listOf(dayKey, titleS, subS, det.joinToString("\n"), occH, occN, pts.joinToString { it.first + it.second }, nextI, tgt?.second ?: 0L, kv.bool("sec.notif", false),
-                NText.font(kv), NText.k(kv), kv.int("n12.align", 0), t.isHolidayToday, StatusItems.mainSig(kv, t), SysNight.token(ctx)).joinToString("|")
+                NText.font(kv), NText.k(kv), kv.int("n12.align", 0), t.isHolidayToday, red, dayS, StatusItems.mainSig(kv, t), SysNight.token(ctx)).joinToString("|")
             postToday(ctx, kv, b.build(), sig); StatusItems.post(ctx, s, t, now)
             return
         } catch (t3: Throwable) { android.util.Log.w(NjApp.TAG, "standard notif", t3) }
@@ -303,12 +305,12 @@ object Notifier {
                 ?.let { NotifV8.Prayer(it.first.name, NotifV8.SHORT[it.first.name] ?: it.first.titleFa, DateFmt.digits(Alerts.fmt(it.second)), it.second) } } catch (_: Throwable) { null }
             val primDay = when (prim) { 1 -> t.hijri.d; 2 -> t.gregorian.d; else -> t.jalali.d }
             val monthYear = when (prim) { 1 -> "${Fa.hMonths[t.hijri.m - 1]} ${Fa.d(t.hijri.y)}"; 2 -> "${Fa.gMonths[t.gregorian.m - 1]} ${Fa.d(t.gregorian.y)}"; else -> "${Fa.months[t.jalali.m - 1]} ${Fa.d(t.jalali.y)}" }
-            val title8 = DateFmt.digits((if (kv.bool("notif.weekday", true)) Fa.weekdays[t.weekday] + " · " else "") + monthYear)
-            val sub8 = DateFmt.digits(others.joinToString(" · "))
+            val title8 = DateFmt.digits((if (kv.bool("notif.weekday", true)) Fa.weekdays[t.weekday] + ir.nojum.calendar.gfx.ui.UiText.SEP else "") + monthYear)
+            val sub8 = DateFmt.digits(others.joinToString(ir.nojum.calendar.gfx.ui.UiText.SEP))
             val lines = HashMap<String, String>()
             lines["moon"] = DateFmt.digits("ماه در ${t.moonSignFa}" + (if (t.qamarDarAqrab) " · قمر در عقرب" else "") + " · ${t.moonPhaseName}")
             lines["saad"] = DateFmt.digits("امروز ${t.saadNahsFa} · ساعت ${t.planetaryHourFa}")
-            if (sunL.isNotEmpty() || true) lines["sun"] = DateFmt.digits("طلوع ${minFa(t.sunrise)} · ظهر ${minFa(t.noon)} · غروب ${minFa(t.sunset)}")
+            if (sunL.isNotEmpty() || true) lines["sun"] = DateFmt.digits("طلوع ${minFa(t.sunrise)}، ظهر ${minFa(t.noon)}، غروب ${minFa(t.sunset)}")
             if (cd.isNotEmpty()) lines["countdown"] = DateFmt.digits(cd)
             kv.str("n8.wx", "").let { if (it.isNotEmpty()) lines["weather"] = DateFmt.digits(it) }
             kv.str("n8.fx", "").let { if (it.isNotEmpty()) lines["currency"] = DateFmt.digits(it) }
@@ -340,7 +342,7 @@ object Notifier {
         } catch (t2: Throwable) { android.util.Log.w(NjApp.TAG, "v8 notif", t2) }
         when (mode) {
             0 -> b.setStyle(Notification.BigTextStyle().bigText((listOf(line2) + detail).filter { it.isNotEmpty() }.joinToString("\n") +
-                    (if (prayers.isNotEmpty()) "\n" + prayers.joinToString(" · ") { "${it.first} ${it.second}" } else "")))
+                    (if (prayers.isNotEmpty()) "\n" + prayers.joinToString(ir.nojum.calendar.gfx.ui.UiText.SEP) { "${it.first} ${it.second}" } else "")))
             1 -> try {
                 val grav = when (align) { 1 -> android.view.Gravity.CENTER_HORIZONTAL; 2 -> android.view.Gravity.LEFT; else -> android.view.Gravity.RIGHT }
                 val sz = when (kv.int("notif.size", 1)) { 0 -> .9f; 2 -> 1.15f; 3 -> 1.3f; else -> 1f }

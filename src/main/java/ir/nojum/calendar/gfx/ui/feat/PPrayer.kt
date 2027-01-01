@@ -201,7 +201,7 @@ object PrayerPage : FPage() {
         val c = PlaceStore.current; val z = FT.zone(); val j = Jalali.fromJdn(jdn); val today = FT.todayJdn()
         val rows = CalendarData.monthPrayerTable(j.year, j.month, c.lat, c.lon, c.elev, z, settings())
         val cols = listOf(PrayerTime.FAJR, PrayerTime.SUNRISE, PrayerTime.DHUHR, PrayerTime.ASR, PrayerTime.MAGHRIB, PrayerTime.MIDNIGHT)
-        val heads = listOf("صبح", "طلوع", "ظهر", "عصر", "مغرب", "نیمه‌شب")
+        val heads = listOf("صبح", "طلوع", "ظهر", "عصر", "مغرب", "نیمه‌شب شرعی")
         val rh = 27f
         return FW.card(FW.title("جدول ماه ${Fa.months[j.month - 1]} ${Fa.d(j.year)}", "به افق ${c.name}"), Custom(rh * (rows.size + 1) + 4f) { g, w, _ ->
             val dw = 50f; val cw = (w - dw) / cols.size

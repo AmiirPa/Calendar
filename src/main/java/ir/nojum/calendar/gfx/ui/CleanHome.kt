@@ -204,7 +204,7 @@ object CleanHome {
         return 0
     }
     fun nowMinutes(app: NojumApp): Int { val z = DayCache.zone(app.s); val t = java.time.Instant.ofEpochMilli(app.nowMs()).atZone(z); return t.hour * 60 + t.minute }
-    val shortPrayer = listOf("صبح", "طلوع", "ظهر", "غروب", "مغرب", "نیمه‌شب")
+    val shortPrayer = listOf("صبح", "طلوع", "ظهر", "غروب", "مغرب", "نیمه‌شب شرعی")
 
     /** v12.4 (review N-H1): the local day this screen was last built for; the host rebuilds when it changes. */
     @Volatile var builtJdn = 0
@@ -306,7 +306,7 @@ object CleanHome {
     // ---------------------------------------------------------------- prayer card
     /** review UI-C2 (v12.2): short method names in the SAME order as cal.PrayerMethod (TEHRAN, JAFARI, MWL, ISNA, EGYPT, MAKKAH, KARACHI). */
     val METHOD_SHORT = listOf("ژئوفیزیک تهران", "لوا (قم)", "رابطه‌ی جهان اسلام", "ISNA", "مصر", "ام‌القری", "کراچی")
-    val shortPrayer7 = listOf("صبح", "طلوع", "ظهر", "غروب", "مغرب", "عشا", "نیمه‌شب")
+    val shortPrayer7 = listOf("صبح", "طلوع", "ظهر", "غروب", "مغرب", "عشا", "نیمه‌شب شرعی")
     /** The 7 home cells (minutes of day) of [t]: صبح طلوع ظهر غروب مغرب عشا نیمه‌شب. */
     fun cells7(t: TodayInfo): IntArray { val p = t.prayer; fun m(i: Int) = p.getOrNull(i)?.minutesOfDay ?: -1
         return intArrayOf(m(0), m(1), m(2), m(3), m(4), t.isha, m(5)) }
@@ -588,8 +588,8 @@ object CleanHome {
         items += SectionTitle("مناسبت‌ها")
         val rz = Tri.extraDay(jdn)
         if (ev.isEmpty() && rz.isEmpty()) items += Label("مناسبتی ثبت نشده است.", 12f, Theme.TEXT3, 0, 1)
-        else if (ev.isNotEmpty()) items += Chips(ev.map { it.title to Tri.kindColor(it) })
-        if (rz.isNotEmpty()) items += ExtraOccList.of(app, rz, if (compact) 3 else 25)
+        // 13.2.3: one merged, grouped list (main + supplementary entries of the same event are one row; titles + a short meta line)
+        else items.addAll(OccUi.dayList(app, ev, rz, "day$jdn"))
         // v12.0.4: two views of the day — «کارت» (prayer tiles + summary rows) and «فهرست» (every value on its own labelled line)
         val dv = if (compact) 0 else s.kv.int("day.view", 0).coerceIn(0, 1)
         if (!compact) items += Seg(listOf("کارت", "فهرست"), dv) { s.kv.put("day.view", it); app.rebuild() }

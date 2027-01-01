@@ -359,6 +359,8 @@ object Cal {
 
 /** حکم روز در مکارم، خوانده از کلمه‌ی خودِ متن / Makarim day verdict, read off the text's own words */
 enum class Verdict { GOOD, GOOD_WITH_EXCEPTION, MIXED, BAD }
+/** 13.2.3: the Persian word of a verdict for user-visible text (the enum name «GOOD» was printed in results). */
+fun verdictShortFa(v: Verdict) = when (v) { Verdict.GOOD -> "سعد"; Verdict.GOOD_WITH_EXCEPTION -> "سعد با استثنا"; Verdict.MIXED -> "ممزوج"; Verdict.BAD -> "نحس" }
 
 /** یک روز از سی روز: عربی عین متن، ترجمه‌ی فارسی همین فایل، کلمه‌ی متن که حکم از آن خوانده شده */
 class MakarimDay(val day: Int, val ar: String, val fa: String, val verdict: Verdict, val keyword: String) {
@@ -810,11 +812,11 @@ object SaadCalendar {
             val forNotes = notes.filter { !it.against }
             val md = makarim(h.d)
             val rs = ArrayList<Fact>()
-            rs.add(Fact(Fact.Kind.SOURCED, "makarim", "روز " + Cal.fa(h.d) + " قمری (" + md.verdict.name + "): «" + md.ar + "»", Sources.MAKARIM_REF))
+            rs.add(Fact(Fact.Kind.SOURCED, "makarim", "روز " + Cal.fa(h.d) + " قمری، " + verdictShortFa(md.verdict) + ": «" + md.ar + "»", Sources.MAKARIM_REF))
             forNotes.forEach { rs.add(Fact(Fact.Kind.SOURCED, "named", it.textFa + " «" + it.arQuote + "»", it.sourceRef)) }
             if (tm) rs.add(Fact(Fact.Kind.SOURCED, "kafi", "ماه در عقرب نیست (روایت کافی درباره‌ی سفر و ازدواج)", Sources.KAFI.book + "، " + Sources.KAFI.ref))
             if (tm && mohaqHours != null) rs.add(Fact(Fact.Kind.SOURCED, "mohaq", "دست‌کم " + Cal.fa(mohaqHours) + " ساعت تا ماه نو (تعریف محاق از میزبان)", Sources.BIHAR_MOHAQ.book + "، " + Sources.BIHAR_MOHAQ.ref))
-            rs.add(Fact(Fact.Kind.ASTRONOMY, "hour", "ساعت " + Cal.fa(m.hour.n) + " (" + PLANETS_PLAIN[m.hour.planet] + "/" + PLANETS[m.hour.planet] + ") " + Cal.fa(hm(m.hour.start)) + "–" + Cal.fa(hm(m.hour.end))))
+            rs.add(Fact(Fact.Kind.ASTRONOMY, "hour", "ساعت " + Cal.fa(m.hour.n) + " روز، ساعت " + PLANETS_PLAIN[m.hour.planet]))
             rs.add(Fact(Fact.Kind.ASTRONOMY, "moon", "ماه در " + signName(m.moonSign) + "، فاصله‌ی طالع تا ماه " + String.format(java.util.Locale.US, "%.2f", m.ascMoonDist) + "°، روشنی " + Cal.fa(Math.round(Sky.illum(m.jd) * 100)) + "٪"))
             all.add(Hit(m, h, forNotes, rs))
         }
