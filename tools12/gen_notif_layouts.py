@@ -45,6 +45,10 @@ for f, (fb, fr) in FONTS.items():
                 f'<LinearLayout android:id="@+id/s_crow" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layoutDirection="rtl" android:layout_marginTop="2dp">'
                 f'<TextView android:id="@+id/s_clabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textAppearance="{B}"{ffr}/>'
                 f'<Chronometer android:id="@+id/s_chrono" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:textAppearance="{B}"{ffr}/></LinearLayout>\n'
+                # 13.2.2: occasions on their own rows, complete (no maxLines; the expanded view wraps by whole words): holidays in the
+                # error role, others in onSurfaceVariant — colour RESOURCES (values / values-night) resolved by SystemUI per system mode
+                + tv('s_occh', B, fr, 'android:layout_marginTop="4dp" android:lineSpacingMultiplier="1.2" android:textColor="@color/nj_n_error"') + '\n'
+                + tv('s_occ', B, fr, 'android:layout_marginTop="2dp" android:lineSpacingMultiplier="1.2" android:textColor="@color/nj_n_on_surface_variant"') + '\n'
                 + tv('s_detail', B, fr, 'android:layout_marginTop="4dp" android:lineSpacingMultiplier="1.2"') + '\n</LinearLayout>\n')
     # generic text notification (sa'd/nahs, qamar, prayer…): title + up to 6 lines + a small source line
     lines = '\n'.join(tv(f's_l{i}x', B, fr, 'android:layout_marginTop="3dp" android:lineSpacingMultiplier="1.2"') for i in range(6))

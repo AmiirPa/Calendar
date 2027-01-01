@@ -246,7 +246,9 @@ object Notifier {
             val subS = DateFmt.digits((if (t.isHolidayToday && kv.bool("notif.holidayRed", true)) listOf("تعطیل") else emptyList<String>()).plus(others).joinToString(" · "))
             val det = ArrayList<String>()
             if (kv.bool("notif.moon", true)) det += DateFmt.digits(ir.nojum.calendar.gfx.data.Terms.plain("ماه در ${t.moonSignFa}" + (if (t.qamarDarAqrab) " (قمر در عقرب)" else "") + " · ${t.moonPhaseName}"))
-            if (kv.bool("notif.occasion", true)) t.occasions.filter { it.kind != 3 }.take(3).forEach { det += DateFmt.digits((if (it.holiday) "تعطیل: " else "") + it.title) }
+            // 13.2.2: every occasion on its own row (own TextViews, complete, whole-word wrapping by the system), holidays in the error colour
+            val occ = if (kv.bool("notif.occasion", true)) ir.nojum.calendar.gfx.ui.OccLines.items(t.occasions) else emptyList()
+            val occH = occ.filter { it.second }.joinToString("\n") { "تعطیل: ${it.first}" }; val occN = occ.filter { !it.second }.joinToString("\n") { it.first }
             if (cd.isNotEmpty()) det += DateFmt.digits(cd)
             if (s.notifShowHour) det += DateFmt.digits(ir.nojum.calendar.gfx.data.Terms.plain("امروز ${t.saadNahsFa} · ${t.planetaryHourFa} (تفسیر سنتی)"))
             val big = NText.rv(ctx, kv, "n12_date"); val small = NText.rv(ctx, kv, "n12_small")
@@ -279,11 +281,13 @@ object Notifier {
             } else if (tgt != null && (nextI < 0 || pts.isEmpty() || !kv.bool("notif.prayerRow", true) || ir.nojum.calendar.gfx.ui.Simple.on)) { big.setTextViewText(rid("s_clabel"), DateFmt.digits("بعدی: $tgtLabel ساعت ${Alerts.fmt(tgt.second)}")); NText.style(big, kv, rid("s_clabel"), NText.BODY_SP, false); big.setViewVisibility(rid("s_chrono"), android.view.View.GONE) }
             else big.setViewVisibility(rid("s_crow"), android.view.View.GONE)
             big.setTextViewText(rid("s_detail"), det.joinToString("\n")); NText.style(big, kv, rid("s_detail"), NText.BODY_SP)
+            for ((idn, txt) in listOf("s_occh" to occH, "s_occ" to occN)) { val i = rid(idn); if (i == 0) continue
+                if (txt.isEmpty() || ir.nojum.calendar.gfx.ui.Simple.on) big.setViewVisibility(i, android.view.View.GONE) else { big.setTextViewText(i, NText.nbWords(txt)); NText.style(big, kv, i, NText.BODY_SP) } }
             if (ir.nojum.calendar.gfx.ui.Simple.on) { det.clear(); for (r in listOf("s_prow", "s_prow2")) big.setViewVisibility(rid(r), android.view.View.GONE) }   // «حالت ساده»: date + next adhan only
             if (det.isEmpty()) big.setViewVisibility(rid("s_detail"), android.view.View.GONE)
-            b.setContentTitle(titleS).setContentText(subS.ifEmpty { det.firstOrNull() ?: "" })
+            b.setContentTitle(titleS).setContentText(subS.ifEmpty { occ.firstOrNull()?.first ?: det.firstOrNull() ?: "" })
             b.setStyle(Notification.DecoratedCustomViewStyle()).setCustomContentView(small).setCustomBigContentView(big)
-            val sig = listOf(dayKey, titleS, subS, det.joinToString("\n"), pts.joinToString { it.first + it.second }, nextI, tgt?.second ?: 0L, kv.bool("sec.notif", false),
+            val sig = listOf(dayKey, titleS, subS, det.joinToString("\n"), occH, occN, pts.joinToString { it.first + it.second }, nextI, tgt?.second ?: 0L, kv.bool("sec.notif", false),
                 NText.font(kv), NText.k(kv), kv.int("n12.align", 0), t.isHolidayToday, StatusItems.mainSig(kv, t), SysNight.token(ctx)).joinToString("|")
             postToday(ctx, kv, b.build(), sig); StatusItems.post(ctx, s, t, now)
             return

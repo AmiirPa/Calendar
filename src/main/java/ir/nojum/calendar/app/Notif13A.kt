@@ -55,9 +55,9 @@ object Notif13A {
         val showTmrw = tmrwP.isNotEmpty()
         val c = Notif13.cfg(kv)
         var m = Notif13.build(kv, t, if (showTmrw) tmrwP else todayP, now, personal)
-        if (showTmrw && c.prayers) m = Notif13.Model(m.day, m.title, (m.sub + " • اوقات شرعیِ فردا").trimStart(' ', '•'), m.holiday, m.verdicts, m.prayers, m.next, m.nextLine, m.nextMs, m.lines, m.moon)
+        if (showTmrw && c.prayers) m = Notif13.Model(m.day, m.title, (m.sub + " • اوقات شرعیِ فردا").trimStart(' ', '•'), m.holiday, m.verdicts, m.prayers, m.next, m.nextLine, m.nextMs, m.lines, m.moon, m.occ)
         if (rolled != null && m.nextLine.isEmpty()) m = Notif13.Model(m.day, m.title, m.sub, m.holiday, m.verdicts, m.prayers, -1,
-            DateFmt.digits("بعدی: ${rolled.second} ساعت ${Notif13.fmtTime(rolled.third)}"), rolled.third, m.lines, m.moon)
+            DateFmt.digits("بعدی: ${rolled.second} ساعت ${Notif13.fmtTime(rolled.third)}"), rolled.third, m.lines, m.moon, m.occ)
         // 13.2.2: the ink follows the SYSTEM night mode (SysNight), never the app theme; on Android 12+ both variants are attached and
         // SystemUI picks one at every inflation, so a day/night switch can never leave the wrong ink on the shade
         val seed = NotifInk.of(false).primary
@@ -68,7 +68,7 @@ object Notif13A {
         // v12.2 battery (review M9): the signature is known before any bitmap is drawn → nothing is rendered when it is unchanged
         val dm0 = ctx.resources.displayMetrics; val wDp0 = minOf(dm0.widthPixels, dm0.heightPixels) / dm0.density
         val sig0 = listOf(Notifier.dayStart(s, now), m.title, m.sub, m.verdicts.joinToString { it.label + it.value }, m.prayers.joinToString { it.label + it.time }, m.next, m.nextLine,
-            m.moon, m.lines, SysNight.token(ctx), wDp0, Notif13.sig(kv), StatusItems.mainSig(kv, t)).joinToString("|")
+            m.moon, m.lines, m.occ, SysNight.token(ctx), wDp0, Notif13.sig(kv), StatusItems.mainSig(kv, t)).joinToString("|")
         if (skipSig != null && skipSig == sig0) return SAME to sig0
         FontManager.assets = ctx.applicationContext.assets; FontManager.appCtx = ctx.applicationContext
         val dm = ctx.resources.displayMetrics; val dens = dm.density

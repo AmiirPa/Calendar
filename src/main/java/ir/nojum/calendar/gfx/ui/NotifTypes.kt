@@ -137,7 +137,7 @@ object NotifTypes {
     /** Astronomical event: the horizon is named once (in the body when it carries it, otherwise in the tag). */
     fun msgAstro(title: String, body: String, place: String, atMs: Long) = Msg("reminder", title, "رویداد نجومی", "", body, "",
         if (body.contains("افق") || place.isEmpty()) "محاسبه‌ی نجومی" else "محاسبه‌ی نجومی برای افق $place", atMs)
-    fun msgOccasions(items: List<Pair<String, Boolean>>, atMs: Long) = Msg("occasion", "مناسبت‌های امروز", "مناسبت", "", items.take(5).joinToString("\n") { (if (it.second) "تعطیل: " else "") + it.first }, "", "", atMs)
+    fun msgOccasions(items: List<Pair<String, Boolean>>, atMs: Long) = Msg("occasion", "مناسبت‌های امروز", "مناسبت", "", items.joinToString("\n") { (if (it.second) "تعطیل: " else "") + it.first }, "", "", atMs)
     /** The collapsed title of an alert: the post time is appended only when neither the title nor the body already says it. */
     fun collapsedTitle(title: String, body: List<String>, time: String): String =
         if (time.isEmpty() || norm((listOf(title) + body).joinToString(" ")).contains(norm(time))) title else "$title  •  $time"
@@ -223,7 +223,7 @@ object NotifTypes {
                 msgAdhan(if (z != null) "اذان ظهر $z" else "اذان ظهر", place, now) }
             "preadhan" -> msgPreAdhan("۱۰", "اذان مغرب", "۱۷:۲۸", place, now)
             "reminder" -> Msg(type, "یادآور روزشمار", "یادآور", "", "۷ روز تا «سالگرد»", "", "", now)
-            "occasion" -> Msg(type, "مناسبت‌های امروز", "مناسبت", "", (t?.occasions?.filter { it.kind != 3 }?.take(3)?.joinToString("\n") { it.title } ?: "").ifEmpty { "مناسبتی ثبت نشده" }, "", "", now)
+            "occasion" -> Msg(type, "مناسبت‌های امروز", "مناسبت", "", (t?.let { OccLines.items(it.occasions).joinToString("\n") { o -> o.first } } ?: "").ifEmpty { "مناسبتی ثبت نشده" }, "", "", now)
             else -> Msg(type, SalawatText.TITLE, "صلوات", "", SalawatText.ARABIC, "", SalawatText.SOURCE_TAG, now)
         }
     }

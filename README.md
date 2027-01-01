@@ -38,6 +38,17 @@ Package `ir.nojum.calendar`, minSdk 26, targetSdk 36.
   constant method text, the sunrise/noon/sunset line keeps only times not already in the prayer row, «next: …» is dropped when the pill
   shows it, and the post time is not appended to a title/body that already says it. New JVM gate `test/notif/daynight_gate.sh`
   (contrast of every text in both modes, independence from the app theme, no repeated phrase). Not device-tested.
+- **FA (مناسبت‌ها کامل):** مناسبت‌ها دیگر ناقص یا تکه‌تکه نمایش داده نمی‌شوند: همه‌ی مناسبت‌های روز (نه فقط اولی یا سه‌تای اول)، هر کدام در سطر(های)
+  خودش و جدا از سطر طلوع/ظهر/غروب، شکستن سطر فقط میان واژه‌ها (هیچ واژه یا نیم‌فاصله‌ای نصف نمی‌شود)، هر سطر یک متن یکپارچه با پیوستگی درست
+  حروف و جهت درست اعداد؛ اگر جا کم باشد اول اندازه‌ی قلم کمی کوچک می‌شود و فقط در آخرین چاره «… و n مناسبت دیگر» نوشته می‌شود؛ «…» فقط در نمای
+  بسته. اعلان (تصویری و متن سیستمی با سطرهای جداگانه‌ی مناسبت)، ابزارک مناسبت‌ها، ابزارک‌های تاریخ/سه‌تقویم/اوقات و کارت روز برنامه. تعطیل‌ها به
+  رنگ تعطیل، بقیه به رنگ متن فرعی. آزمون: بلندترین عنوان‌های داده (تا ۱۴۶ نویسه) و روزهای ۲ تا ۳ مناسبتی در اندازه‌ی اعلان، ابزارک و کارت روز کامل رسم می‌شوند.
+- **EN (complete occasions):** occasions are no longer cut or fragmented: every occasion of the day (not only the first / first three), each on its own
+  line(s), separate from the sunrise/noon/sunset line, wrapped only between words (never inside a word or at a ZWNJ), each line one shaped RTL
+  run; when room is short the type steps down first and only then the rest is named («… و n مناسبت دیگر»); «…» only in collapsed views. Applies to the
+  notification (picture body, and own resource-coloured rows in the system-text body), the occasions widget, the date/triple/prayer widgets and the
+  in-app day card. Holidays in the holiday colour, others in the secondary ink. Gate: the longest titles in the data (up to 146 characters) and
+  busy days with 2–3 occasions render complete at notification, widget and day-card sizes.
 
 ### 13.2.1 (versionCode 1321)
 - **FA:** رفع چشمک‌زدن تقویم هنگام پیمایش و پرش هنگام اعمال تنظیمات: کارت‌ها هر قاب مستقیم رسم می‌شوند (بی‌جابه‌جایی میان رسم زنده و تصویر ذخیره)،

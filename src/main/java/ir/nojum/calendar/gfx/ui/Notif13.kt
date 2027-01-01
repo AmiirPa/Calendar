@@ -91,7 +91,9 @@ object Notif13 {
     class Verdict(val label: String, val value: String, val q: Int)
     class Prayer(val label: String, val time: String, val ms: Long)
     class Model(val day: String, val title: String, val sub: String, val holiday: Boolean, val verdicts: List<Verdict>, val prayers: List<Prayer>, val next: Int,
-                val nextLine: String, val nextMs: Long, val lines: List<Pair<String, Boolean>> /* text, holiday */, val moon: String)
+                val nextLine: String, val nextMs: Long, val lines: List<Pair<String, Boolean>> /* personal countdown, sun line */, val moon: String,
+                /** 13.2.2: every occasion of the day (text, holiday colour) — drawn on their own lines, complete */
+                val occ: List<Pair<String, Boolean>> = emptyList())
 
     fun qOf(@Suppress("UNUSED_PARAMETER") s: String): Int = 0   // v12.2: no verdict colours (no sourced colour scale)
     /** «سعد بزرگ (بسیار خوش‌یمن)» → «سعد بزرگ»: the parenthesised gloss is dropped in the tight notification; nested parens never pile up. */
@@ -122,10 +124,11 @@ object Notif13 {
         val lines = ArrayList<Pair<String, Boolean>>()
         val moon = if (c.moon) DateFmt.digits(Terms.plain("ماه در ${t.moonSignFa}" + (if (t.qamarDarAqrab && !Terms.on) " (قمر در عقرب)" else "") + " • ${t.moonPhaseName}") +
             " • " + Fa.d((t.moonIllum * 100).toInt().coerceIn(0, 100)) + "٪ روشن") else ""
-        if (c.occasion) t.occasions.filter { it.kind != 3 }.take(3).forEach { lines += DateFmt.digits((if (it.holiday) "تعطیل: " else "") + it.title) to (it.holiday && c.holidayRed) }
+        // 13.2.2: ALL occasions of the day, each its own item (no take(3), not glued to the sun line)
+        val occ = if (c.occasion) OccLines.items(t.occasions).map { (txt, hol) -> (if (hol) "تعطیل: $txt" else txt) to (hol && c.holidayRed) } else emptyList()
         if (c.personal && personal.isNotEmpty()) lines += DateFmt.digits(personal) to false
         if (c.sun) sunLine(t, ps.map { it.label }).takeIf { it.isNotEmpty() }?.let { lines += DateFmt.digits(it) to false }
-        return Model(day, title, sub, t.isHolidayToday && c.holidayRed, vs, ps, next, nextLine, tgt?.third ?: 0L, lines, moon)
+        return Model(day, title, sub, t.isHolidayToday && c.holidayRed, vs, ps, next, nextLine, tgt?.third ?: 0L, lines, moon, occ)
     }
     /** 13.2.2 (owner: «تکرار»): the sunrise / noon / sunset line keeps only the times the prayer row does not already show. */
     fun sunLine(t: TodayInfo, shown: List<String>): String {
@@ -270,8 +273,13 @@ object Notif13 {
         val ax = when (c.align) { 1 -> w / 2; 2 -> 0f; else -> w }
         // prayer times: one aligned row (equal columns), the next one on a tonal pill
         if (m.prayers.isNotEmpty()) {
-            val n = m.prayers.size.coerceAtMost(6); val per = if (k >= 1.2f && n > 3) 3 else n; val rows = (n + per - 1) / per
-            val cellH = lh(sS) + lh(14f * k) + 4f
+            val n = m.prayers.size.coerceAtMost(6); val cellH = lh(sS) + lh(14f * k) + 4f
+            // 13.2.2: at the large sizes the row splits in two (3 + 3) — unless that would leave the day's occasions incomplete
+            var per = if (k >= 1.2f && n > 3) 3 else n
+            if (per < n && m.occ.isNotEmpty()) { val fs = Theme.fontScale.coerceAtLeast(.5f); fun pitch(z: Float) = lh(z * fs)
+                val need = OccLines.layout(g, m.occ, w, sz(bS), wR(c.font), Int.MAX_VALUE, (10f / bS).coerceAtMost(.9f), MAX - (y + 2 * (cellH + 4f) + 4f) - 3f * (m.occ.size - 1), ::pitch)
+                if (!need.complete) per = n }
+            val rows = (n + per - 1) / per
             if (y + rows * (cellH + 4f) <= MAX) {
                 if (draw) { if (rows == 1) g.rect(0f, y - 4f, w, 1f, C.withA(p.fg2, 48))
                     for (i in 0 until n) { val r = i / per; val cI = i % per; val cw = w / per
@@ -282,12 +290,26 @@ object Notif13 {
                 y += rows * (cellH + 4f) + 4f
             }
         }
-        if (c.nextLine && !c.chrono && m.nextLine.isNotEmpty() && (m.next < 0 || !c.prayers) && y + lh(bS) <= MAX)   // 13.2.2: never repeats the highlighted cell
-        { if (draw) line(g, m.nextLine, ax, y + lh(bS) / 2, w, bS, p.acc, al, wR(c.font)); y += lh(bS) }
-        // today's occasions: one line, «•»-joined (holiday colour when any is a holiday)
-        if (m.lines.isNotEmpty() && y + lh(bS) <= MAX) {
-            val txt = m.lines.joinToString(" • ") { it.first }
-            if (draw) line(g, txt, ax, y + lh(bS) / 2, w, bS, p.fg, al, wR(c.font)); y += lh(bS) + 2f}   // 13.2.2: error red only on the holiday date
+        // 13.2.2 (owner: «مناسبت‌ها ناقص و تکه‌تکه»): occasions first, each on its own whole-word-wrapped line(s), never «•»-glued to the
+        // sun line and never cut; the room left for them is what the 250 dp expanded view has after the prayer row and the personal / sun
+        // lines (the optional next/verdict/moon lines only take what is left afterwards)
+        val fixedH = m.lines.size * lh(bS)
+        if (m.occ.isNotEmpty()) {
+            val fs = Theme.fontScale.coerceAtLeast(.5f); fun pitch(z: Float) = lh(z * fs)   // drawn size z = dp size / fontScale (see sz)
+            // room: everything below the prayer row; the personal / sun lines only get what the complete occasions leave. Type may
+            // step down to 10 dp (long official titles reach ~150 characters; three of them must still fit the 252 dp expanded view)
+            val minK = (10f / bS).coerceAtMost(.9f)
+            var gapO = 3f; var room = MAX - y - gapO * (m.occ.size - 1)   // a little air between two occasions (dropped when it costs a line)
+            var o = OccLines.layout(g, m.occ, w, sz(bS), wR(c.font), Int.MAX_VALUE, minK, (room - fixedH).coerceAtLeast(pitch(sz(bS) * minK)), ::pitch)
+            if (!o.complete) o = OccLines.layout(g, m.occ, w, sz(bS), wR(c.font), Int.MAX_VALUE, minK, room, ::pitch)
+            if (!o.complete) { gapO = 0f; room = MAX - y; o = OccLines.layout(g, m.occ, w, sz(bS), wR(c.font), Int.MAX_VALUE, minK, room, ::pitch) }
+            if (draw) { var yy = y + pitch(o.size) / 2
+                for ((li, l) in o.lines.withIndex()) { if (li > 0 && l.first) yy += gapO; g.text(l.text, ax, yy, o.size, if (l.holiday && !l.more) p.holiday else p.fg2, al, wR(c.font)); yy += pitch(o.size) } }
+            y += o.lines.size * pitch(o.size) + gapO * (o.lines.count { it.first } - 1).coerceAtLeast(0) + 2f
+        }
+        // personal countdown and the sun line (times not already in the prayer row): one line each
+        for ((txt, _) in m.lines) if (y + lh(bS) <= MAX + 1f) { if (draw) line(g, txt, ax, y + lh(bS) / 2, w, bS, p.fg2, al, wR(c.font)); y += lh(bS) }
+        if (c.nextLine && !c.chrono && m.nextLine.isNotEmpty() && (m.next < 0 || !c.prayers) && y + lh(bS) <= MAX) { if (draw) line(g, m.nextLine, ax, y + lh(bS) / 2, w, bS, p.acc, al, wR(c.font)); y += lh(bS) }   // 13.2.2: never repeats the highlighted cell
         // optional secondary lines
         if (c.verdict && m.verdicts.isNotEmpty() && y + lh(sS) + 8f < MAX) {
             val txt = m.verdicts.joinToString(" • ") { "${it.label}: ${it.value}" }
