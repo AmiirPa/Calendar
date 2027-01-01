@@ -55,7 +55,11 @@ def cr(a, b):
     la, lb = lum(a), lum(b); return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 
 pill = open(os.path.join(N, 'res/drawable/n_pill.xml')).read()
-pill_fill = rgba(re.search(r'<solid android:color="(#[0-9A-Fa-f]+)"', pill).group(1))
+# 13.2.2: the pill is the M3 primaryContainer resource (values = light shade, values-night = dark shade)
+def _res(q):
+    m = re.search(r'<color name="nj_n_primary_container">(#[0-9A-Fa-f]+)</color>', open(os.path.join(N, f'res/{q}/colors.xml')).read()); return rgba(m.group(1))
+_m = re.search(r'<solid android:color="(#[0-9A-Fa-f]+)"', pill)
+pill_light = rgba(_m.group(1)) if _m else _res('values'); pill_dark = rgba(_m.group(1)) if _m else _res('values-night')
 # (name, shade background, primary text, secondary/info text) — AOSP notification colours; translucent shades composited
 shades = [
     ('material-light', (255, 255, 255), '#DE000000', '#8A000000'),
@@ -67,7 +71,7 @@ shades = [
 ]
 rows = []
 for nm, bg, p1, p2 in shades:
-    pbg = over(pill_fill, bg)
+    pbg = over(pill_dark if lum(bg) < 0.3 or 'dark' in nm.split('-on-')[0] else pill_light, bg)
     for lab, col, surf in [('primary/shade', p1, bg), ('info/shade', p2, bg), ('primary/pill', p1, pbg), ('info/pill', p2, pbg)]:
         c = cr(over(rgba(col), surf), surf); rows.append((nm, lab, c))
         lim = 4.5 if lab.startswith('primary') else 3.0   # info text is the system's own secondary style (AOSP); our content never uses it for key data
@@ -99,7 +103,7 @@ try:
                 x0 = W - 30 - (i + 1) * cw
                 surf = bg
                 if i == nxt:
-                    surf = over(pill_fill, bg); d.rounded_rectangle([x0 + 4, 125, x0 + cw - 4, 240], 18, fill=surf, outline=over(rgba('#808A8A8A'), bg), width=2)
+                    surf = over(pill_dark if lum(bg) < 0.3 else pill_light, bg); d.rounded_rectangle([x0 + 4, 125, x0 + cw - 4, 240], 18, fill=surf, outline=over(rgba('#808A8A8A'), bg), width=2)
                 d.text((x0 + cw / 2, 140), l, font=fs, fill=col(p1, surf), anchor='ma', direction='rtl')
                 d.text((x0 + cw / 2, 180), t, font=fb, fill=col(p1, surf), anchor='ma')
             im.save(os.path.join(out, f'{key}_{nm}.png'))
