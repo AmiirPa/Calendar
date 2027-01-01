@@ -73,7 +73,8 @@ object NFont {
     fun textBitmap(ctx: Context, font: Int, persian: Boolean, title: String, lines: List<String>, k: Float, align: Int, maxLines: Int, night: Boolean, collapsed: Boolean): android.graphics.Bitmap {
         val res = ctx.resources; val dm = res.displayMetrics; val d = dm.density; val sd = dm.scaledDensity
         val (tfR, tfB) = faces(ctx, font)
-        val fg = if (night) 0xFFEDEBF5.toInt() else 0xFF1C1B22.toInt(); val fg2 = if (night) 0xFFB9B6C6.toInt() else 0xFF5A5866.toInt()
+        // 13.2.2: scheme of the system mode this picture is drawn for ([night]; callers render one per mode via SysNight)
+        val ink = ir.nojum.calendar.gfx.ui.NotifInk.of(night); val fg = ink.onSurface; val fg2 = ink.onSurfaceVariant
         val wDp = minOf(dm.widthPixels, dm.heightPixels) / d
         val w = ((if (collapsed) (if (android.os.Build.VERSION.SDK_INT >= 31) wDp - 140f else wDp - 72f) else wDp - 64f).coerceIn(160f, 560f) * d).toInt()
         val al = when (align) { 1 -> android.text.Layout.Alignment.ALIGN_CENTER; 2 -> android.text.Layout.Alignment.ALIGN_OPPOSITE; else -> android.text.Layout.Alignment.ALIGN_NORMAL }
@@ -111,11 +112,11 @@ object NFont {
             val font = if (kv == null) 0 else if (type.isNotEmpty()) ir.nojum.calendar.gfx.ui.NotifTypes.font(kv, type) else kv.int("n12.font", 0).coerceIn(0, 2)
             val k = if (kv == null) 1f else kv.float("n12.size", 1f).coerceIn(.85f, 1.4f)
             val align = if (kv == null) 0 else if (type.isNotEmpty()) ir.nojum.calendar.gfx.ui.NotifTypes.align(kv, type).coerceIn(0, 2) else kv.int("n12.align", 0).coerceIn(0, 2)   // #107: an alert type follows ITS alignment setting
-            val night = (android.content.res.Resources.getSystem().configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
             val lay = when (align) { 1 -> "n14_img_c"; 2 -> "n14_img_l"; else -> "n14_img_r" }
             val lid = ctx.resources.getIdentifier(lay, "layout", ctx.packageName); val iid = ctx.resources.getIdentifier("n14_img", "id", ctx.packageName)
-            val sm = RemoteViews(ctx.packageName, lid); sm.setImageViewBitmap(iid, textBitmap(ctx, font, p, t, listOf(x), k, align, 1, night, true)); sm.setContentDescription(iid, "$t، $x")
-            val bg = RemoteViews(ctx.packageName, lid); bg.setImageViewBitmap(iid, textBitmap(ctx, font, p, t, x.split('\n'), k, align, 6, night, false)); bg.setContentDescription(iid, "$t، $x")
+            // 13.2.2: one picture per system mode (SysNight) — never the ink of the mode that was active when it was posted
+            val sm = RemoteViews(ctx.packageName, lid); SysNight.apply(sm, iid, SysNight.render(ctx) { dk -> textBitmap(ctx, font, p, t, listOf(x), k, align, 1, dk, true) }); sm.setContentDescription(iid, "$t، $x")
+            val bg = RemoteViews(ctx.packageName, lid); SysNight.apply(bg, iid, SysNight.render(ctx) { dk -> textBitmap(ctx, font, p, t, x.split('\n'), k, align, 6, dk, false) }); bg.setContentDescription(iid, "$t، $x")
             b.setStyle(Notification.DecoratedCustomViewStyle()).setCustomContentView(sm).setCustomBigContentView(bg)
         } catch (e: Throwable) { android.util.Log.w(NjApp.TAG, "nfont plain", e) }
     }

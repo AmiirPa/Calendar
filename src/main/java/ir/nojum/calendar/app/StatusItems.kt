@@ -63,7 +63,7 @@ object StatusItems {
                 .setVisibility(Notifier.lockVis(kv)).setContentIntent(open)
             @Suppress("DEPRECATION") b.setPriority(Notification.PRIORITY_LOW)
             NFont.plain(ctx, b, text, "")   // #103: shade row in the notification font + digit setting (status-bar icon unchanged)
-            Notifier.notifyStable(ctx, IDS[kind], b.build(), "d$day0|$text|${glyphText(kind, t)}|${fa(kv)}|${weight(kv)}|$order|${kv.raw("n12.font")}|${kv.raw("font.custom")}|${NFont.persian(kv)}")
+            Notifier.notifyStable(ctx, IDS[kind], b.build(), "d$day0|$text|${glyphText(kind, t)}|${fa(kv)}|${weight(kv)}|$order|${kv.raw("n12.font")}|${kv.raw("font.custom")}|${NFont.persian(kv)}|${SysNight.token(ctx)}")
         }
     }
 }

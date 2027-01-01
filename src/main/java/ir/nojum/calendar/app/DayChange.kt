@@ -69,12 +69,14 @@ object DayChange {
     fun registerLive(app: Context) {
         if (registered) return; registered = true
         val r = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) {
+            // 13.2.2: configuration changes (runtime-only broadcast) — re-render only when the system night mode / scheme changed
+            if (i.action == Intent.ACTION_CONFIGURATION_CHANGED) { if (SysNight.changed(c)) Notifier.async(this, c) { Notifier.refreshAll(c, "uimode") }; return }
             val tz = tzId(sp(c))
             val day = DayMath.dayKey(System.currentTimeMillis(), tz)
             if ((i.action == Intent.ACTION_SCREEN_ON || i.action == Intent.ACTION_USER_PRESENT) && day == sp(c).getLong("diag.postedDay", -1L)) return
             Notifier.async(this, c) { Notifier.refreshAll(c, "live:" + (i.action?.substringAfterLast('.') ?: "")) }
         } }
-        val f = IntentFilter().apply { addAction(Intent.ACTION_DATE_CHANGED); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT); addAction(Intent.ACTION_TIMEZONE_CHANGED); addAction(Intent.ACTION_TIME_CHANGED) }
+        val f = IntentFilter().apply { addAction(Intent.ACTION_DATE_CHANGED); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT); addAction(Intent.ACTION_TIMEZONE_CHANGED); addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_CONFIGURATION_CHANGED) }
         try { if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(r, f, Context.RECEIVER_NOT_EXPORTED) else app.registerReceiver(r, f) } catch (t: Throwable) { Log.w(NjApp.TAG, "live receiver", t) }
     }
 
@@ -87,6 +89,7 @@ object DayChange {
                 val active = try { nm.activeNotifications.any { it.id == Notifier.ID_TODAY } } catch (_: Throwable) { false }
                 val stale = sp(ctx).getLong("diag.postedDay", -1L) != DayMath.dayKey(System.currentTimeMillis(), tz)
                 if (!active || stale || sp(ctx).getLong("diag.nextMidnight", 0L) < System.currentTimeMillis()) { NjApp.warmUpBlocking(ctx); Notifier.refreshAll(ctx, "process") }
+                else if (SysNight.changed(ctx)) { NjApp.warmUpBlocking(ctx); Notifier.refreshAll(ctx, "uimode") }   // 13.2.2: mode changed while the process was gone
             } catch (t: Throwable) { Log.w(NjApp.TAG, "process start refresh", t) }
         }, "nojum-start").apply { priority = Thread.MIN_PRIORITY + 1; start() }
     }
