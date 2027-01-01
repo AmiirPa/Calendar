@@ -248,7 +248,7 @@ abstract class ArtWidget : AppWidgetProvider() {
             val base = Notifier.prefs(ctx); val s = Settings(WidgetKV(base.kv, id)); val o = mgr.getAppWidgetOptions(id)
             val (wDp, hDp) = WSize.of(ctx, o, defW, defH)
             val d0 = ctx.resources.displayMetrics.density
-            WStyle.sysNight = (android.content.res.Resources.getSystem().configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+            WStyle.sysNight = SysNight.isNight(ctx)   // 13.2.2: the system mode (re-rendered on a day/night switch by Notifier «uimode»)
             // v13.1 / 13.2.1: M3 widget corners = the launcher's radius on Android 12+ (outer and inner); 28 dp fallback below 12 (WStyle)
             if (android.os.Build.VERSION.SDK_INT >= 31) try {
                 WStyle.sysRadius = ctx.resources.getDimension(android.R.dimen.system_app_widget_background_radius) / d0

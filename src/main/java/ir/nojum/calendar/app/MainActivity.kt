@@ -216,7 +216,7 @@ class MainActivity : Activity(), UiHost, android.hardware.SensorEventListener {
         if (dark != Theme.systemDark) {
             Theme.systemDark = dark; ir.nojum.calendar.gfx.ui.WStyle.sysNight = dark
             try { Theme.load(settings); AndroidG2.clearCaches(); app?.restyle(); applyWindowBg() } catch (t: Throwable) { Log.w(NjApp.TAG, "theme switch", t) }
-            Notifier.refreshAsync(applicationContext, "settings")
+            Notifier.refreshAsync(applicationContext, "uimode")   // 13.2.2: re-posts the alerts too (NjApp does the same with the app in the background)
         }
     }
 

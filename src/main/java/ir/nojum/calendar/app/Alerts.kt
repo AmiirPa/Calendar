@@ -184,7 +184,7 @@ object Alerts {
                 val main = setOf(PrayerTime.FAJR, PrayerTime.DHUHR, PrayerTime.ASR, PrayerTime.MAGHRIB, PrayerTime.ISHA)
                 val l = PrayerPlan.times(s, now).filter { (p, t) -> t > now && PrayerPlan.enabled(s, p) }.map { (p, t) ->
                     val title = if (p in main) "اذان ${p.titleFa.removePrefix("اذان ")} ${fmt(t)}" else "${p.titleFa} ${fmt(t)}"
-                    DirectBootAdhan.E(t, title, "${p.titleFa}: ${fmt(t)} به افق ${s.placeName}") }
+                    DirectBootAdhan.E(t, title, "به افق ${s.placeName}") }   // 13.2.2: same non-repeating body as the live adhan
                 DirectBootAdhan.mirror(ctx, l, s.kv.int("adhan.sound", 0), s.kv.int("adhan.display", 0), s.kv.int("adhan.volume", 100), s.kv.str("adhan.file", ""))
             } else DirectBootAdhan.mirror(ctx, emptyList(), 0, 0, 100, "")
         } catch (t: Throwable) { Log.e(NjApp.TAG, "prayer", t) }
@@ -276,6 +276,27 @@ object Alerts {
         } catch (t: Throwable) { Log.w(NjApp.TAG, "snooze actions", t) }
         nm.notify(id, b.build())
         summary(ctx, ch, jd)
+        try { remember(ctx, id, m, channel, key) } catch (_: Throwable) {}
+    }
+    // ------------------------------------------------------------------ 13.2.2: live alerts follow a system day/night (or scheme) change
+    /** The last message posted under each alert id («live.<id>» = channel|key|fields, %-escaped), so a mode change can re-post it. */
+    private fun live(ctx: Context) = ctx.getSharedPreferences("nojum_live", Context.MODE_PRIVATE)
+    private fun remember(ctx: Context, id: Int, m: NotifTypes.Msg, channel: String?, key: String) {
+        live(ctx).edit().putString("live.$id", (listOf(channel ?: "", key, m.atMs.toString()) + listOf(m.type, m.title, m.kind, m.range, m.body, m.trad, m.src, m.place)).joinToString("|") { e(it) }).apply()
+    }
+    /** Re-posts every Nojum alert still in the shade with the same content, for the current mode and scheme (setOnlyAlertOnce: silent).
+     *  Alerts the user already dismissed are forgotten. Called by Notifier.refreshAll on «uimode» / «settings». */
+    fun repostLive(ctx: Context) {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val active = try { nm.activeNotifications.map { it.id }.toSet() } catch (_: Throwable) { return }
+        val sp = live(ctx); val ed = sp.edit()
+        for ((k, v) in sp.all) { val id = k.removePrefix("live.").toIntOrNull() ?: continue
+            if (id !in active) { ed.remove(k); continue }
+            val f = (v as? String)?.split('|')?.map { u(it) } ?: continue
+            if (f.size < 11) { ed.remove(k); continue }
+            try { postT(ctx, id, NotifTypes.Msg(f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[2].toLongOrNull() ?: 0L, f[10]), f[0].ifEmpty { null }, f[1]) } catch (t: Throwable) { Log.w(NjApp.TAG, "repost $id", t) }
+        }
+        ed.apply()
     }
     /** v12.0.11: all alerts share ONE group with a real summary (Android 16 force-groups groups without a summary and used to swallow
      *  the date card into a «Nojum Calendar · 2» bubble). The date notification itself has no group at all. */
@@ -326,27 +347,24 @@ object Alerts {
             // v12 format: «قمر در عقرب | پنجشنبه ۲۸ آبان | ساعت ۱۰:۲۰ تا شنبه ۱۴:۰۵ | از … پرهیز شود» + تفسیر سنتی
             // v12.0.3: every branch builds a NotifTypes.Msg (fields row · title · range · plain body · «تفسیر سنتی» tag) → postT
             "sc_pre", "sc_start" -> if (!late && NotifTypes.on(s.kv, "qamar")) { val start = if (kind == "sc_pre") at + s.scorpioLeadMin * 60_000L else at
-                postT(ctx, ID_SC, NotifTypes.Msg("qamar", if (kind == "sc_pre") "قمر در عقرب نزدیک است" else "قمر در عقرب آغاز شد", "قمر در عقرب",
-                    "از ${fmtDay(start)} تا ${fmtDay(x)}", "حالت محاسبه: $modeFa عقرب",
-                    "«مَنْ سَافَرَ أَوْ تَزَوَّجَ وَالْقَمَرُ فِي الْعَقْرَبِ لَمْ يَرَ الْحُسْنَى» — زمان‌ها نجومی و محاسبه‌شده‌اند؛ متن روایت است، نه پیش‌بینی علمی.", "تفسیر سنتی · الکافی ج۸ ص۲۷۵ ح۴۱۶", start)) }
-            "sc_end" -> if (!late && NotifTypes.on(s.kv, "qamar")) postT(ctx, ID_SC, NotifTypes.Msg("qamar", "قمر از عقرب خارج شد", "قمر در عقرب", "پایان: ${fmtDay(at)}", "", "", "", at))
+                postT(ctx, ID_SC, NotifTypes.msgQamar(kind == "sc_pre", "از ${fmtDay(start)} تا ${fmtDay(x)}", s.scorpioMode == 1, start)) }
+            "sc_end" -> if (!late && NotifTypes.on(s.kv, "qamar")) postT(ctx, ID_SC, NotifTypes.msgQamarEnd(fmtDay(at), at))
             "hour" -> if (!late && NotifTypes.on(s.kv, "hour")) try {
                 val h = Real.planetaryHours(at + 5000, s.lat.toDouble(), s.lon.toDouble(), zone).firstOrNull { at + 5000 in it.start until it.end }
                 if (h != null) {
                     // v12.2: alerts choose hours by planet (Venus/Jupiter, Saturn/Mars, others) and carry no unsourced «سعد/نحس» text.
                     val ok = when (h.planet) { ir.nojum.calendar.ikh.Body.VENUS, ir.nojum.calendar.ikh.Body.JUPITER -> s.hourAlertSaad; ir.nojum.calendar.ikh.Body.SATURN, ir.nojum.calendar.ikh.Body.MARS -> s.hourAlertNahs; else -> s.hourAlertMixed }
-                    if (ok) postT(ctx, ID_HOUR, NotifTypes.Msg("hour", "ساعت ${h.planet.fa}", "ساعت ${h.planet.fa}", "از ${fmt(h.start)} تا ${fmt(h.end)}",
-                        "ساعت ${if (h.isDay) "روز" else "شب"} · ترتیب کلدانی از طلوع و غروب همین مکان", "", "محاسبه‌ی ساعات نابرابر", h.start))
+                    if (ok) postT(ctx, ID_HOUR, NotifTypes.msgHour(h.planet.fa, fmt(h.start), fmt(h.end), h.isDay, h.start))   // 13.2.2: one concise line, no constant method text
                 }
             } catch (t: Throwable) { Log.w(NjApp.TAG, "hour alert", t) }
             "saad" -> if (!late && NotifTypes.on(s.kv, "saad")) try {
                 val t = ir.nojum.calendar.gfx.data.Providers.today.today(now, s.lat.toDouble(), s.lon.toDouble(), zone.id)
-                postT(ctx, ID_SAAD, NotifTypes.Msg("saad", "امروز: ${t.saadNahsFa}", "سعد و نحس روز (با منبع)", "", "", "${t.saadNahsFa} — متن مکارم الأخلاق ج۱ ص۴۷۴–۴۷۵ برای روز ${ir.nojum.calendar.gfx.ui.Fa.d(t.hijri.d)} ماه قمری", "تفسیر سنتی — نه پیش‌بینی علمی", at))
+                postT(ctx, ID_SAAD, NotifTypes.msgSaad(t.saadNahsFa, ir.nojum.calendar.gfx.ui.Fa.d(t.hijri.d), at))
             } catch (t: Throwable) { Log.w(NjApp.TAG, "saad", t) }
             "occasion" -> if (!late && NotifTypes.on(s.kv, "occasion")) try {
                 val t = ir.nojum.calendar.gfx.data.Providers.today.today(now, s.lat.toDouble(), s.lon.toDouble(), zone.id)
                 val ev = t.occasions.filter { it.kind != 3 }
-                if (ev.isNotEmpty()) postT(ctx, ID_OCC, NotifTypes.Msg("occasion", "مناسبت‌های امروز", "مناسبت", "", ev.take(5).joinToString("\n") { (if (it.holiday) "تعطیل: " else "") + it.title }, "", "", at))
+                if (ev.isNotEmpty()) postT(ctx, ID_OCC, NotifTypes.msgOccasions(ev.map { it.title to it.holiday }, at))
             } catch (t: Throwable) { Log.w(NjApp.TAG, "occasion", t) }
             "snooze" -> try { val l = snoozes(s.kv); val (due, rest) = l.partition { it.at <= now + 60_000L }
                 saveSnoozes(s.kv, rest)
@@ -356,24 +374,23 @@ object Alerts {
             "astro" -> if (!late || System.currentTimeMillis() < x + 30 * 60_000L) try {   // review 1-H1
                 val e = AstroAlerts.upcoming(s, at - 2 * 3_600_000L - AstroAlerts.leadMs(s)).firstOrNull { it.ms == x }
                 if (e != null && AstroAlerts.on(s, e.key)) { val (t, b) = AstroAlerts.message(s, e)
-                    postT(ctx, ID_ASTRO, NotifTypes.Msg("reminder", t, "رویداد نجومی", "", b, "", "محاسبه‌ی نجومی برای افق ${s.placeName}", at), null, "astro") }
+                    postT(ctx, ID_ASTRO, NotifTypes.msgAstro(t, b, s.placeName, at), null, "astro") }   // 13.2.2: the horizon once
             } catch (t: Throwable) { Log.w(NjApp.TAG, "astro fire", t) }
             "ayat" -> if (NotifTypes.on(s.kv, "ayat") && System.currentTimeMillis() < x) try { val e = nextAyat(s, at - 60_000L)
-                if (e != null) postT(ctx, ID_AYAT, NotifTypes.Msg("ayat", e.title + " آغاز شد", "نماز آیات", "",
-                    "از ${fmt(e.startMs)} تا ${fmt(e.endMs)} (بیشینه ${fmt(e.maxMs)}) به افق شما.\nوقت نماز آیات از آغاز گرفتگی تا پایان آن است.", "",
-                    "توضیح المسائل آیت‌الله سیستانی، م. ۱۴۷۰ و ۲۰۲۶", at)) } catch (t: Throwable) { Log.w(NjApp.TAG, "ayat", t) }
+                if (e != null) postT(ctx, ID_AYAT, NotifTypes.msgAyat(e.title, fmt(e.startMs), fmt(e.endMs), fmt(e.maxMs), at)) } catch (t: Throwable) { Log.w(NjApp.TAG, "ayat", t) }
             "prayer" -> if (!late && NotifTypes.on(s.kv, "adhan")) { val p = PrayerTime.values().getOrNull(x.toInt()); if (p != null) {
                 val mode = s.kv.int("adhan.sound", 0)   // 0 notification tone, 1 alarm tone (played), 2 user's adhan file, 3 vibrate only
                 val isAdhan = p == PrayerTime.FAJR || p == PrayerTime.DHUHR || p == PrayerTime.ASR || p == PrayerTime.MAGHRIB || p == PrayerTime.ISHA
                 val title = if (isAdhan) "اذان ${p.titleFa.removePrefix("اذان ")} ${fmt(at)}" else "${p.titleFa} ${fmt(at)}"   // #133: titleFa already starts with «اذان» for صبح/ظهر/مغرب → was «اذان اذان مغرب»   // #98: the actual time in the title
-                postT(ctx, ID_PRAYER, NotifTypes.Msg("adhan", title, "اذان", "", "${p.titleFa}: ${fmt(at)} به افق ${s.placeName}", "", "", at, s.placeName), if (mode == 0) Notifier.CH_PRAYER else Notifier.CH_PRAYER_SILENT)
-                if ((mode == 1 || mode == 2) && isAdhan) AdhanService.start(ctx, title, "${fmt(at)} به افق ${s.placeName}")
-                if (isAdhan && s.kv.int("adhan.display", 0) == 1) AdhanActivity.show(ctx, title, "${fmt(at)} به افق ${s.placeName}",
+                // 13.2.2 (owner: «تکرار»): the title carries prayer + time, the body only the horizon
+                postT(ctx, ID_PRAYER, NotifTypes.msgAdhan(title, s.placeName, at), if (mode == 0) Notifier.CH_PRAYER else Notifier.CH_PRAYER_SILENT)
+                if ((mode == 1 || mode == 2) && isAdhan) AdhanService.start(ctx, title, "به افق ${s.placeName}")
+                if (isAdhan && s.kv.int("adhan.display", 0) == 1) AdhanActivity.show(ctx, title, "به افق ${s.placeName}",
                     when (p) { PrayerTime.FAJR -> 0; PrayerTime.DHUHR -> 1; PrayerTime.ASR -> 2; PrayerTime.MAGHRIB -> 3; else -> 4 })
                 if (mode == 3) vibrate(ctx)
             } }
             "prayer_pre" -> if (!late && NotifTypes.on(s.kv, "preadhan")) { val p = PrayerTime.values().getOrNull((x / 10_000).toInt()); val m = (x % 10_000).toInt()
-                if (p != null) postT(ctx, ID_PREADHAN, NotifTypes.Msg("preadhan", "${Fa.d(m)} دقیقه تا ${p.titleFa}", "پیش از اذان", "", "${p.titleFa}: ${fmt(at + m * 60_000L)} به افق ${s.placeName}", "", "", at, s.placeName)) }
+                if (p != null) postT(ctx, ID_PREADHAN, NotifTypes.msgPreAdhan(Fa.d(m), p.titleFa, fmt(at + m * 60_000L), s.placeName, at)) }
             "todo" -> if (NotifTypes.on(s.kv, "reminder")) try {
                 // v12.0.5: Todo12 model (priority, category, subtasks, repeats); repeating tasks move to their next occurrence after posting
                 val l = ir.nojum.calendar.gfx.data.Todo12.parse(s.kv.str("todo.items", ""))
@@ -389,7 +406,7 @@ object Alerts {
                 val mode = s.kv.int("adhan.sound", 0)
                 postT(ctx, ID_PRAYER, NotifTypes.Msg("adhan", title, "اذان", "", "هشدار آزمایشی از همان مسیر اذان واقعی رسید.", "", "", at, s.placeName), if (mode == 0) Notifier.CH_PRAYER else Notifier.CH_PRAYER_SILENT)
                 if (mode == 1 || mode == 2) AdhanService.start(ctx, title, "پخش آزمایشی")
-                if (s.kv.int("adhan.display", 0) == 1) AdhanActivity.show(ctx, title, "${fmt(at)} به افق ${s.placeName}", 1)
+                if (s.kv.int("adhan.display", 0) == 1) AdhanActivity.show(ctx, title, "به افق ${s.placeName}", 1)
                 if (mode == 3) vibrate(ctx) }
             "personal" -> if (!late && NotifTypes.on(s.kv, "reminder")) try {
                 val off = ir.nojum.calendar.core.AppTime.offsetSec(zone, now) / 60; val today = CalMath.jdnOfMillis(now, off)

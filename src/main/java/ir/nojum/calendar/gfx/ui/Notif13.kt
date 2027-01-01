@@ -83,8 +83,8 @@ object Notif13 {
     // ------------------------------------------------------------------ builder flags (bug 36)
     class Spec(val group: String?, val showWhen: Boolean, val usesChronometer: Boolean, val colorized: Boolean, val foreground: Boolean, val sortKey: String,
                val color: Int, val onlyAlertOnce: Boolean, val ongoing: Boolean)
-    fun spec(kv: KV, now: Long): Spec { val c = cfg(kv); val col = bgColor(c, Theme.accent)
-        return Spec(null, false, false, c.fgs && c.bg != 0, c.fgs, "0nojum.date", if (c.bg == 0) Theme.accent else col, true, true) }
+    fun spec(kv: KV, now: Long): Spec { val c = cfg(kv); val col = bgColor(c, NotifInk.of(false).primary)
+        return Spec(null, false, false, c.fgs && c.bg != 0, c.fgs, "0nojum.date", if (c.bg == 0) NotifInk.of(false).primary else col, true, true) }   // 13.2.2: scheme accent (the system adapts the header tint per shade)
 
     // ------------------------------------------------------------------ model
     /** q: 1 good (سعد), 0 neutral (ممتزج/میانه), -1 bad (نحس). */
@@ -124,8 +124,13 @@ object Notif13 {
             " • " + Fa.d((t.moonIllum * 100).toInt().coerceIn(0, 100)) + "٪ روشن") else ""
         if (c.occasion) t.occasions.filter { it.kind != 3 }.take(3).forEach { lines += DateFmt.digits((if (it.holiday) "تعطیل: " else "") + it.title) to (it.holiday && c.holidayRed) }
         if (c.personal && personal.isNotEmpty()) lines += DateFmt.digits(personal) to false
-        if (c.sun) lines += DateFmt.digits("طلوع ${hm(t.sunrise)} • ظهر ${hm(t.noon)} • غروب ${hm(t.sunset)}") to false
+        if (c.sun) sunLine(t, ps.map { it.label }).takeIf { it.isNotEmpty() }?.let { lines += DateFmt.digits(it) to false }
         return Model(day, title, sub, t.isHolidayToday && c.holidayRed, vs, ps, next, nextLine, tgt?.third ?: 0L, lines, moon)
+    }
+    /** 13.2.2 (owner: «تکرار»): the sunrise / noon / sunset line keeps only the times the prayer row does not already show. */
+    fun sunLine(t: TodayInfo, shown: List<String>): String {
+        val all = listOf("طلوع" to t.sunrise, "ظهر" to t.noon, "غروب" to t.sunset).filter { it.second >= 0 && it.first !in shown }
+        return all.joinToString(" • ") { "${it.first} ${hm(it.second)}" }
     }
     /** Clock time of [ms] in the app zone. */
     @JvmStatic var zone: java.time.ZoneId = java.time.ZoneId.systemDefault()
@@ -134,17 +139,23 @@ object Notif13 {
 
     // ------------------------------------------------------------------ colours
     fun bgColor(c: Cfg, accent: Int): Int = when (val b = BGS[c.bg]) { -1 -> C.mix(accent, 0xFF101018.toInt(), .62f); else -> b }
-    class Pal(val bg: Int, val fg: Int, val fg2: Int, val acc: Int, val good: Int, val neutral: Int, val bad: Int, val holiday: Int, val cell: Int, val dark: Boolean)
-    /** [systemDark] is used only for bg 0 (the system draws the card). */
+    /** [cell] = the current-prayer pill (primaryContainer), [onCell] = text on it (onPrimaryContainer). */
+    class Pal(val bg: Int, val fg: Int, val fg2: Int, val acc: Int, val good: Int, val neutral: Int, val bad: Int, val holiday: Int, val cell: Int, val dark: Boolean,
+              val onCell: Int = fg, val onAcc: Int = -1)
+    /**
+     * 13.2.2: colours of the picture notification from [NotifInk] (one M3 tonal scheme). [systemDark] = the SYSTEM notification night
+     * mode at render time — never the app's own light/dark setting. [accent] is used only by the «رنگ برنامه» card colour (bgColor).
+     * bg 0 («پیش‌فرض گوشی»): transparent bitmap on the shade → text must read on every reference shade of that mode.
+     * A colorized card (bg ≠ 0) is its own background → the scheme of its darkness, checked against that card colour.
+     */
     fun pal(c: Cfg, systemDark: Boolean, accent: Int): Pal {
-        val bg = if (c.bg == 0) (if (systemDark) 0xFF2A2A30.toInt() else 0xFFF7F6FB.toInt()) else bgColor(c, accent)
-        val dark = C.lum(bg) < 0.35
-        val fg = if (dark) 0xFFF4F2FA.toInt() else 0xFF1B1A22.toInt(); val fg2 = if (dark) 0xFFC6C3D6.toInt() else 0xFF4F4D5E.toInt()
-        fun ok(c0: Int) = C.ensureContrast(c0, bg, 4.5)
-        val acc = ok(if (dark) C.mix(accent, -1, .45f) else C.mix(accent, 0xFF000000.toInt(), .25f))
-        // #106: verdict colours — سعد green, ممتزج/خنثی amber, نحس clearly red (was pale pink on the test phone dark shade)
-        return Pal(bg, fg, ok(fg2), acc, ok(vText(1, dark)), ok(vText(0, dark)),
-            ok(vText(-1, dark)), ok(if (dark) 0xFFFF8A80.toInt() else 0xFFC62828.toInt()), C.withA(fg, if (dark) 26 else 18), dark)
+        val cardBg = if (c.bg == 0) 0 else bgColor(c, accent)
+        val dark = if (c.bg == 0) systemDark else C.lum(cardBg) < 0.35
+        val k = if (c.bg == 0) NotifInk.of(dark) else NotifInk.of(dark, 0, intArrayOf(cardBg))
+        val bg = if (c.bg == 0) NotifInk.refBg(dark) else cardBg
+        val all = if (c.bg == 0) NotifInk.bgs(dark) else intArrayOf(cardBg)
+        fun ok(c0: Int) = NotifInk.ensure(c0, all, NotifInk.TEXT_MIN, dark)
+        return Pal(bg, k.onSurface, k.onSurfaceVariant, k.primary, ok(vText(1, dark)), ok(vText(0, dark)), ok(vText(-1, dark)), k.error, k.primaryContainer, dark, k.onPrimaryContainer, k.onPrimary)
     }
     // ---- #106 verdict colours (shared by the date notification pills and the alert title / accent bar)
     const val NO_Q = 99
@@ -262,20 +273,21 @@ object Notif13 {
             val n = m.prayers.size.coerceAtMost(6); val per = if (k >= 1.2f && n > 3) 3 else n; val rows = (n + per - 1) / per
             val cellH = lh(sS) + lh(14f * k) + 4f
             if (y + rows * (cellH + 4f) <= MAX) {
-                if (draw) { if (rows == 1) g.rect(0f, y - 4f, w, 1f, C.withA(p.fg2, 40))
+                if (draw) { if (rows == 1) g.rect(0f, y - 4f, w, 1f, C.withA(p.fg2, 48))
                     for (i in 0 until n) { val r = i / per; val cI = i % per; val cw = w / per
                     val cx = w - cw * (cI + .5f); val cy = y + r * (cellH + 4f); val hot = i == m.next
-                    if (hot) g.rrect(cx - cw / 2 + 2f, cy, cw - 4f, cellH, 12f, C.withA(p.acc, if (p.dark) 52 else 34))
-                    line(g, m.prayers[i].label, cx, cy + 2f + lh(sS) / 2, cw - 6f, sS, if (hot) p.acc else p.fg2, 0, wR(c.font))
-                    line(g, m.prayers[i].time, cx, cy + 2f + lh(sS) + lh(14f * k) / 2, cw - 6f, 14f * k, if (hot) p.acc else p.fg, 0, wB(c.font)) } }
+                    if (hot) g.rrect(cx - cw / 2 + 2f, cy, cw - 4f, cellH, 12f, p.cell)   // 13.2.2: M3 primaryContainer pill, onPrimaryContainer text
+                    line(g, m.prayers[i].label, cx, cy + 2f + lh(sS) / 2, cw - 6f, sS, if (hot) p.onCell else p.fg2, 0, wR(c.font))
+                    line(g, m.prayers[i].time, cx, cy + 2f + lh(sS) + lh(14f * k) / 2, cw - 6f, 14f * k, if (hot) p.onCell else p.fg, 0, wB(c.font)) } }
                 y += rows * (cellH + 4f) + 4f
             }
         }
-        if (c.nextLine && !c.chrono && m.nextLine.isNotEmpty() && y + lh(bS) <= MAX) { if (draw) line(g, m.nextLine, ax, y + lh(bS) / 2, w, bS, p.acc, al, wR(c.font)); y += lh(bS) }
+        if (c.nextLine && !c.chrono && m.nextLine.isNotEmpty() && (m.next < 0 || !c.prayers) && y + lh(bS) <= MAX)   // 13.2.2: never repeats the highlighted cell
+        { if (draw) line(g, m.nextLine, ax, y + lh(bS) / 2, w, bS, p.acc, al, wR(c.font)); y += lh(bS) }
         // today's occasions: one line, «•»-joined (holiday colour when any is a holiday)
         if (m.lines.isNotEmpty() && y + lh(bS) <= MAX) {
-            val txt = m.lines.joinToString(" • ") { it.first }; val hol = m.lines.any { it.second }
-            if (draw) line(g, txt, ax, y + lh(bS) / 2, w, bS, if (hol) p.holiday else p.fg, al, wR(c.font)); y += lh(bS) + 2f }
+            val txt = m.lines.joinToString(" • ") { it.first }
+            if (draw) line(g, txt, ax, y + lh(bS) / 2, w, bS, p.fg, al, wR(c.font)); y += lh(bS) + 2f}   // 13.2.2: error red only on the holiday date
         // optional secondary lines
         if (c.verdict && m.verdicts.isNotEmpty() && y + lh(sS) + 8f < MAX) {
             val txt = m.verdicts.joinToString(" • ") { "${it.label}: ${it.value}" }

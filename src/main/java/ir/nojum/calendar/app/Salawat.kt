@@ -26,7 +26,7 @@ object Salawat {
     }
     fun fire(ctx: Context, s: Settings, at: Long, slot: Int) {
         if (!s.kv.bool("sal.on", false)) return
-        Alerts.postT(ctx, Alerts.ID_SAL, NotifTypes.Msg("salawat", SalawatText.TITLE, "صلوات", "", SalawatText.ARABIC, "", SalawatText.SOURCE_SHORT, at))
+        Alerts.postT(ctx, Alerts.ID_SAL, NotifTypes.Msg("salawat", SalawatText.TITLE, "صلوات", "", SalawatText.ARABIC, "", SalawatText.SOURCE_TAG, at))   // 13.2.2: the title already names the Imam
         val f = ir.nojum.calendar.gfx.ui.Notif13.salawatFile(s.kv)
         if (f != null) AdhanService.startFile(ctx, SalawatText.TITLE, "پخش صوت انتخابی شما", f)
     }

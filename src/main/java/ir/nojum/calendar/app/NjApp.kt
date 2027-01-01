@@ -28,6 +28,13 @@ class NjApp : Application() {
         try { DayChange.onProcessStart(this) } catch (t: Throwable) { Log.e(TAG, "start", t) }
     }
 
+    /** 13.2.2: the system day/night switch reaches every running process of the app (also with no activity on screen, e.g. while
+     *  the date service keeps it alive) → the notifications and widgets are re-rendered for the new mode at once. */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        try { if (!DirectBootAdhan.locked(this) && SysNight.changed(this)) Notifier.refreshAsync(this, "uimode") } catch (t: Throwable) { Log.w(TAG, "uimode", t) }
+    }
+
     companion object {
         const val TAG = "Nojum"
         /** One-time v8 migration: v6 defaults that produced unreadable/unwanted output on light shades and the filled-disc status icon. */

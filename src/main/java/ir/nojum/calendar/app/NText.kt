@@ -67,7 +67,7 @@ object NText {
     fun fieldsSpan(fields: List<String>, sep: String): CharSequence {
         val sb = android.text.SpannableStringBuilder()
         for ((i, f) in fields.withIndex()) {
-            if (i > 0) { val a = sb.length; sb.append("\u2009 $sep \u2009"); sb.setSpan(android.text.style.ForegroundColorSpan(0x66888888), a, sb.length, 0) }
+            if (i > 0) { val a = sb.length; sb.append("\u2009 $sep \u2009"); sb.setSpan(android.text.style.ForegroundColorSpan(0x99888888.toInt()), a, sb.length, 0) }   // 13.2.2: mid-grey, visible on both shades (decorative)
             sb.append(ir.nojum.calendar.gfx.ui.NoBreak.unit(f))   // v13.1.2: a field (a date) is ONE unit — NBSP inside, FSI…PDI around   // bidi-isolate each field (dates/times never reorder across separators)
         }
         return sb
@@ -76,9 +76,10 @@ object NText {
     fun alert(ctx: Context, s: ir.nojum.calendar.gfx.ui.Settings, b: Notification.Builder, m: ir.nojum.calendar.gfx.ui.NotifTypes.Msg) {
         val kv = s.kv; val ty = ir.nojum.calendar.gfx.ui.NotifTypes.type(m.type)
         val o = ir.nojum.calendar.gfx.ui.NotifTypes.compose(s, m)
-        // #106: a sa'd/nahs verdict in the title colours the accent bar, the system accent and the verdict clause of the title
+        // 13.2.2: ONE accent from the notification scheme (NotifInk) for the SYSTEM mode — light and dark tones, no per-type hue
         val vq = ir.nojum.calendar.gfx.ui.Notif13.verdictQ(o.title.ifEmpty { m.title })
-        val acc = if (vq != ir.nojum.calendar.gfx.ui.Notif13.NO_Q) ir.nojum.calendar.gfx.ui.Notif13.vSolid(vq).also { b.setColor(it) } else ir.nojum.calendar.gfx.ui.NotifTypes.accent(kv, m.type)
+        val inkL = ir.nojum.calendar.gfx.ui.NotifTypes.ink(kv, m.type, false); val inkD = ir.nojum.calendar.gfx.ui.NotifTypes.ink(kv, m.type, true)
+        b.setColor(inkL.primary)
         val f = ir.nojum.calendar.gfx.ui.NotifTypes.font(kv, m.type); val k = ir.nojum.calendar.gfx.ui.NotifTypes.size(kv, m.type)
         val gr = when (ir.nojum.calendar.gfx.ui.NotifTypes.align(kv, m.type)) { 1 -> Gravity.CENTER_HORIZONTAL; 2 -> Gravity.LEFT; else -> Gravity.RIGHT }
         fun st(rv: RemoteViews, id: Int, sp: Float) { rv.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, sp * 0.9f * k); rv.setInt(id, "setGravity", gr or Gravity.CENTER_VERTICAL) }
@@ -86,26 +87,28 @@ object NText {
         val P = NFont.persian(kv)
         val tm = try { if (m.atMs > 0) NFont.dig(P, Alerts.fmt(m.atMs)) else "" } catch (_: Throwable) { "" }
         val title0 = NFont.dig(P, o.title.ifEmpty { m.kind })
-        val title = if (tm.isEmpty() || title0.contains(tm)) title0 else "$title0  •  $tm"
+        // 13.2.2 (owner: «تکرار»): the alert time is added to the collapsed title only when neither the title nor the body says it already
+        val title = ir.nojum.calendar.gfx.ui.NotifTypes.collapsedTitle(title0, o.body, tm)
         val small = rvT(ctx, "n12_small", f)
         val iT = id(ctx, "s_title"); val iS = id(ctx, "s_sub")
         small.setTextViewText(iT, NFont.dig(P, nb(title))); small.setTextViewText(iS, NFont.dig(P, o.body.firstOrNull()?.let { nb(it) } ?: o.fields.joinToString(" ${o.sep} ") { ir.nojum.calendar.gfx.ui.NoBreak.unit(it) }))
         st(small, iT, TITLE_SP); st(small, iS, BODY_SP)
         if (f != 2 && ir.nojum.calendar.gfx.ui.Notif13.render(kv) == 1) try {   // v13.1.2: picture body only on request — default = system text colours
-            val bmp = alertBitmap(ctx, o, f, k, gr, acc, ty.glyph)
             val lay = when (ir.nojum.calendar.gfx.ui.NotifTypes.align(kv, m.type)) { 1 -> "n14_img_c"; 2 -> "n14_img_l"; else -> "n14_img_r" }
             val img = RemoteViews(ctx.packageName, ctx.resources.getIdentifier(lay, "layout", ctx.packageName))
-            img.setImageViewBitmap(id(ctx, "n14_img"), bmp)
+            var trunc = false
+            // 13.2.2: one picture per system mode (Android 12+: both attached, SystemUI picks) — ink never baked for the wrong mode
+            SysNight.apply(img, id(ctx, "n14_img"), SysNight.render(ctx) { dk -> alertBitmap(ctx, o, f, k, gr, if (dk) inkD else inkL, ty.glyph).also { if (lastTruncated) trunc = true } })
             // v12.0.11 (bug 2): the COLLAPSED alert is drawn with the app font too (One UI ignored @font in the TextView layout)
-            val night = (android.content.res.Resources.getSystem().configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-            val fg = if (night) 0xFFEDEBF5.toInt() else 0xFF1C1B22.toInt(); val fg2 = if (night) 0xFFB9B6C6.toInt() else 0xFF5A5866.toInt()
             FontManager.assets = ctx.applicationContext.assets; FontManager.appCtx = ctx.applicationContext
             val dm = ctx.resources.displayMetrics; val dens = dm.density; val wDp = minOf(dm.widthPixels, dm.heightPixels) / dens
             val wC = (if (android.os.Build.VERSION.SDK_INT >= 31) wDp - 140f else wDp - 72f).coerceIn(160f, 520f)
             val sub = NFont.dig(P, o.body.firstOrNull() ?: o.fields.joinToString(" ${o.sep} "))
-            val sb = Notifier.art(ctx, (wC * dens).toInt(), (44 * dens).toInt()) { g -> ir.nojum.calendar.gfx.ui.Notif13.paintAlertCollapsed(g, wC, title, sub, f, k, ir.nojum.calendar.gfx.ui.NotifTypes.align(kv, m.type), fg, fg2, acc, vq) }
-            val sm = RemoteViews(ctx.packageName, ctx.resources.getIdentifier(lay, "layout", ctx.packageName)); sm.setImageViewBitmap(id(ctx, "n14_img"), sb)
+            val sm = RemoteViews(ctx.packageName, ctx.resources.getIdentifier(lay, "layout", ctx.packageName))
+            SysNight.apply(sm, id(ctx, "n14_img"), SysNight.render(ctx) { dk -> val ink = if (dk) inkD else inkL
+                Notifier.art(ctx, (wC * dens).toInt(), (44 * dens).toInt()) { g -> ir.nojum.calendar.gfx.ui.Notif13.paintAlertCollapsed(g, wC, title, sub, f, k, ir.nojum.calendar.gfx.ui.NotifTypes.align(kv, m.type), ink.onSurface, ink.onSurfaceVariant, ink.primary, vq) } })
             sm.setContentDescription(id(ctx, "n14_img"), "$title، $sub"); img.setContentDescription(id(ctx, "n14_img"), (listOf(title) + o.body).joinToString("، "))
+            lastTruncated = trunc
             b.setContentTitle(title).setContentText(NFont.dig(P, o.body.firstOrNull() ?: ""))
             b.setStyle(Notification.DecoratedCustomViewStyle()).setCustomContentView(sm).setCustomBigContentView(img)
             if (lastTruncated) fullTextAction(ctx, b, title, (listOf(o.title) + o.body + listOf(o.tag)).filter { it.isNotEmpty() }.joinToString("\n\n") { NFont.dig(P, it) })
@@ -118,19 +121,19 @@ object NText {
         if (o.title.isEmpty()) big.setViewVisibility(aT, android.view.View.GONE) else { big.setTextViewText(aT, NFont.dig(P, nb(o.title))); st(big, aT, TITLE_SP) }
         if (o.body.isEmpty()) big.setViewVisibility(aB, android.view.View.GONE) else { big.setTextViewText(aB, NFont.dig(P, nb(o.body.joinToString("\n")))); st(big, aB, BODY_SP) }
         if (o.tag.isEmpty()) big.setViewVisibility(aG, android.view.View.GONE) else { big.setTextViewText(aG, NFont.dig(P, nb(o.tag))); st(big, aG, INFO_SP) }   // v13.1.2: system Info ink
-        big.setInt(id(ctx, "a_stripe"), "setBackgroundColor", (acc and 0x00FFFFFF) or 0xBB000000.toInt())
-        try { big.setImageViewBitmap(id(ctx, "a_glyph"), glyph(ctx, ty.glyph, acc)) } catch (_: Throwable) { big.setViewVisibility(id(ctx, "a_glyph"), android.view.View.GONE) }
+        // 13.2.2: stripe + glyph = the scheme primary. The layout's @color/nj_n_primary (values / values-night / -v31 dynamic) already
+        // follows the system mode; Android 12+ gets the app seed's own light/dark tones (setColorInt: SystemUI picks per mode), and a
+        // colour the user picked on purpose is applied for the current mode below 12 (re-posted on a mode change, see SysNight).
+        val seeded = ir.nojum.calendar.gfx.ui.NotifTypes.seed(kv, m.type) != 0
+        if (SysNight.dual || seeded) SysNight.color(ctx, big, id(ctx, "a_stripe"), "setBackgroundColor", inkL.primary, inkD.primary)
+        try { big.setImageViewBitmap(id(ctx, "a_glyph"), glyph(ctx, ty.glyph, -1))   // white glyph, tinted by android:tint / setColorFilter
+            if (SysNight.dual || seeded) SysNight.color(ctx, big, id(ctx, "a_glyph"), "setColorFilter", inkL.primary, inkD.primary)
+        } catch (_: Throwable) { big.setViewVisibility(id(ctx, "a_glyph"), android.view.View.GONE) }
         b.setContentTitle(title).setContentText(NFont.dig(P, o.body.firstOrNull() ?: ""))
         b.setStyle(Notification.DecoratedCustomViewStyle()).setCustomContentView(small).setCustomBigContentView(big)
     }
 
     /** Expanded alert drawn with the app's own Vazirmatn/naskh font: notification RemoteViews do not reliably honour app fonts (Samsung One UI ignores them). */
-    /** #82: the source line «تفسیر سنتی · …» in the type accent was near-invisible (purple on the dark shade) — lift/darken it to ≥ 4.5:1. */
-    fun tagColor(acc: Int, night: Boolean): Int {
-        val bg = if (night) 0xFF1E1E24.toInt() else 0xFFFFFFFF.toInt(); var c = acc or 0xFF000000.toInt(); var i = 0
-        while (ir.nojum.calendar.gfx.ui.C.contrast(c, bg) < 4.5 && i < 12) { c = ir.nojum.calendar.gfx.ui.C.mix(c, if (night) -1 else 0xFF000000.toInt(), .18f); i++ }
-        return c
-    }
     /** #108: «متن کامل» action → MainActivity shows the whole text (nothing is lost when the ~250 dp big view is too small). */
     fun fullTextAction(ctx: Context, b: Notification.Builder, title: String, text: String) { try {
         val i = android.content.Intent(ctx, MainActivity::class.java).setAction("nojum.fulltext." + text.hashCode()).putExtra("fullTitle", title).putExtra("fullText", text)
@@ -140,7 +143,7 @@ object NText {
     } catch (t: Throwable) { android.util.Log.w(NjApp.TAG, "full text action", t) } }
     /** #108: true when the last [alertBitmap] could not fit the whole text (an explicit «ادامه…» was drawn). */
     @Volatile var lastTruncated = false
-    fun alertBitmap(ctx: Context, o: ir.nojum.calendar.gfx.ui.NotifTypes.Out, font: Int, k: Float, gravity: Int, acc: Int, glyphName: String): android.graphics.Bitmap {
+    fun alertBitmap(ctx: Context, o: ir.nojum.calendar.gfx.ui.NotifTypes.Out, font: Int, k: Float, gravity: Int, ink: ir.nojum.calendar.gfx.ui.NotifInk.Ink, glyphName: String): android.graphics.Bitmap {
         val res = ctx.resources; val dm = res.displayMetrics; val d = dm.density; val sd = dm.scaledDensity
         fun fid(n: String) = res.getIdentifier(n, "font", ctx.packageName)
         // #82: app font from res/font, else from assets (some OEM receivers fail res.getFont) — never the system font for f 0/1
@@ -151,9 +154,8 @@ object NText {
         // #103: font 0 = «فونت برنامه» → the app's live faces (imported font or bundled Vazirmatn), the same faces the app draws with
         val (tfR2, tfB2) = if (font == 0) try { NFont.faces(ctx, 0) } catch (_: Throwable) { tfR to tfB } else tfR to tfB
         val P = try { NFont.persian(Notifier.settings(ctx).kv) } catch (_: Throwable) { true }
-        val night = (android.content.res.Resources.getSystem().configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        val acc = tagColor(acc, night)
-        val fg = if (night) 0xFFEDEBF5.toInt() else 0xFF1C1B22.toInt(); val fg2 = if (night) 0xFFB9B6C6.toInt() else 0xFF5A5866.toInt()
+        // 13.2.2: every colour from the scheme of the mode this picture is for (the caller renders one per system mode)
+        val night = ink.dark; val acc = ink.primary; val fg = ink.onSurface; val fg2 = ink.onSurfaceVariant
         val w = (minOf(dm.widthPixels, dm.heightPixels) - 64 * d).toInt().coerceAtLeast((240 * d).toInt())
         val glyphW = (30 * d).toInt(); val stripe = 3 * d; val inner = w - glyphW - (6 * d).toInt()
         val al = when (gravity) { Gravity.CENTER_HORIZONTAL -> android.text.Layout.Alignment.ALIGN_CENTER; Gravity.LEFT -> android.text.Layout.Alignment.ALIGN_OPPOSITE; else -> android.text.Layout.Alignment.ALIGN_NORMAL }
@@ -189,7 +191,7 @@ object NText {
         val H = minOf(h, maxH).toInt().coerceAtLeast((24 * d).toInt())
         val bmp = android.graphics.Bitmap.createBitmap(w, H, android.graphics.Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(bmp); var y = 0f; var blockTop = -1f
-        val rule = android.graphics.Paint().apply { color = (fg2 and 0x00FFFFFF) or 0x44000000 }
+        val rule = android.graphics.Paint().apply { color = ink.separator }
         val more = if (lastTruncated) lay("ادامه… (متن کامل در برنامه)", tfB2, 11f, acc, inner, 1) else null
         val lim = H - (more?.height ?: 0)
         for ((l, full) in parts) {
@@ -204,7 +206,7 @@ object NText {
         }
         if (more != null) { c.save(); c.translate(0f, H - more.height.toFloat()); more.draw(c); c.restore(); y = H.toFloat() }
         if (blockTop >= 0) {
-            val sp = android.graphics.Paint().apply { color = (acc and 0x00FFFFFF) or 0xBB000000.toInt() }
+            val sp = android.graphics.Paint().apply { color = acc }
             c.drawRect(w - stripe, blockTop, w.toFloat(), minOf(y, H.toFloat()), sp)
             try { val g = glyph(ctx, glyphName, acc); val gs = 20 * d
                 c.drawBitmap(g, null, android.graphics.RectF(inner + 4 * d, blockTop + 2 * d, inner + 4 * d + gs, blockTop + 2 * d + gs), null) } catch (_: Throwable) { }

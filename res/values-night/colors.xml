@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="nj_window_bg">#FF000000</color>
+    <!-- 13.2.2 notification scheme (NotifInk, default seed): resolved by SystemUI at inflation with the SYSTEM night mode and re-resolved when it changes — dark shade -->
+    <color name="nj_n_primary">#FFB6C4FF</color>
+    <color name="nj_n_primary_container">#FF003BB0</color>
+    <color name="nj_n_on_primary_container">#FFDCE1FF</color>
+    <color name="nj_n_on_surface">#FFE4E1E6</color>
+    <color name="nj_n_on_surface_variant">#FFC6C6D0</color>
+    <color name="nj_n_error">#FFFFB4AB</color>
 </resources>

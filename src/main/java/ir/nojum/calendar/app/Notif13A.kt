@@ -58,13 +58,17 @@ object Notif13A {
         if (showTmrw && c.prayers) m = Notif13.Model(m.day, m.title, (m.sub + " • اوقات شرعیِ فردا").trimStart(' ', '•'), m.holiday, m.verdicts, m.prayers, m.next, m.nextLine, m.nextMs, m.lines, m.moon)
         if (rolled != null && m.nextLine.isEmpty()) m = Notif13.Model(m.day, m.title, m.sub, m.holiday, m.verdicts, m.prayers, -1,
             DateFmt.digits("بعدی: ${rolled.second} ساعت ${Notif13.fmtTime(rolled.third)}"), rolled.third, m.lines, m.moon)
-        val night = (android.content.res.Resources.getSystem().configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        val p = Notif13.pal(c, night, Theme.accent)
+        // 13.2.2: the ink follows the SYSTEM night mode (SysNight), never the app theme; on Android 12+ both variants are attached and
+        // SystemUI picks one at every inflation, so a day/night switch can never leave the wrong ink on the shade
+        val seed = NotifInk.of(false).primary
+        val palL = Notif13.pal(c, false, seed); val palD = Notif13.pal(c, true, seed)
+        val night = SysNight.isNight(ctx)
+        val p = if (night) palD else palL
         val sp = Notif13.spec(kv, now)
         // v12.2 battery (review M9): the signature is known before any bitmap is drawn → nothing is rendered when it is unchanged
         val dm0 = ctx.resources.displayMetrics; val wDp0 = minOf(dm0.widthPixels, dm0.heightPixels) / dm0.density
         val sig0 = listOf(Notifier.dayStart(s, now), m.title, m.sub, m.verdicts.joinToString { it.label + it.value }, m.prayers.joinToString { it.label + it.time }, m.next, m.nextLine,
-            m.moon, m.lines, night, wDp0, Notif13.sig(kv), StatusItems.mainSig(kv, t)).joinToString("|")
+            m.moon, m.lines, SysNight.token(ctx), wDp0, Notif13.sig(kv), StatusItems.mainSig(kv, t)).joinToString("|")
         if (skipSig != null && skipSig == sig0) return SAME to sig0
         FontManager.assets = ctx.applicationContext.assets; FontManager.appCtx = ctx.applicationContext
         val dm = ctx.resources.displayMetrics; val dens = dm.density
@@ -77,28 +81,27 @@ object Notif13A {
         val wC = (if (Build.VERSION.SDK_INT >= 31) wDp - 140f else wDp - 72f).coerceIn(160f, 520f)
         val wE = (if (Build.VERSION.SDK_INT >= 31) wDp - 104f else wDp - 64f).coerceIn(200f, 560f)
         val hC = Notif13.paintCollapsed(MeasureG2.of(ctx), wC - 2 * padX, c, m, p, false); val hE = Notif13.paintExpanded(MeasureG2.of(ctx), wE - 2 * padX, c, m, p, false) + 8f
-        // #136: with «follow system» background the bitmap used to be transparent and its text colour guessed from the app's
-        // day/night mode — on a dark lock-screen shade in light mode the text was dark-on-dark («dimmed»). Now always an opaque card.
-        // bg 0 («پیش‌فرض گوشی»): transparent — the shade's own surface shows through and the ink follows the SYSTEM night mode
-        // (Resources.getSystem(), not the app's forced light/dark), so the card never turns white inside a dark shade.
+        // bg 0 («پیش‌فرض گوشی»): transparent — the shade's own surface shows through; the ink is the scheme of the system mode
         val simple = ir.nojum.calendar.gfx.ui.Simple.on   // v13.1.1 «حالت ساده»: one big line + holiday + next adhan, static
         val sH = ir.nojum.calendar.gfx.ui.Simple.NOTIF_H
-        val small = if (simple) Notifier.art(ctx, (wC * dens).toInt(), (sH * dens).toInt()) { g -> g.translate(padX, 0f); ir.nojum.calendar.gfx.ui.Simple.paintNotif(g, wC - 2 * padX, sH, s, t, now, night) }
-            else Notifier.art(ctx, (wC * dens).toInt(), (hC * dens).toInt()) { g -> g.translate(padX, 0f); Notif13.paintCollapsed(g, wC - 2 * padX, c, m, p) }
-        val big = if (simple) Notifier.art(ctx, (wE * dens).toInt(), (sH * dens).toInt()) { g -> g.translate(padX, 0f); ir.nojum.calendar.gfx.ui.Simple.paintNotif(g, wE - 2 * padX, sH, s, t, now, night) }
-            else Notifier.art(ctx, (wE * dens).toInt(), (hE * dens).toInt()) { g -> g.translate(padX, 4f); Notif13.paintExpanded(g, wE - 2 * padX, c, m, p) }
+        val small = SysNight.render(ctx) { dk -> val pp = if (dk) palD else palL
+            if (simple) Notifier.art(ctx, (wC * dens).toInt(), (sH * dens).toInt()) { g -> g.translate(padX, 0f); ir.nojum.calendar.gfx.ui.Simple.paintNotif(g, wC - 2 * padX, sH, s, t, now, dk) }
+            else Notifier.art(ctx, (wC * dens).toInt(), (hC * dens).toInt()) { g -> g.translate(padX, 0f); Notif13.paintCollapsed(g, wC - 2 * padX, c, m, pp) } }
+        val big = SysNight.render(ctx) { dk -> val pp = if (dk) palD else palL
+            if (simple) Notifier.art(ctx, (wE * dens).toInt(), (sH * dens).toInt()) { g -> g.translate(padX, 0f); ir.nojum.calendar.gfx.ui.Simple.paintNotif(g, wE - 2 * padX, sH, s, t, now, dk) }
+            else Notifier.art(ctx, (wE * dens).toInt(), (hE * dens).toInt()) { g -> g.translate(padX, 4f); Notif13.paintExpanded(g, wE - 2 * padX, c, m, pp) } }
         val lay = when (c.align) { 1 -> R.layout.n14_img_c; 2 -> R.layout.n14_img_l; else -> R.layout.n14_img_r }
-        val rvS = RemoteViews(ctx.packageName, lay); rvS.setImageViewBitmap(R.id.n14_img, small)
+        val rvS = RemoteViews(ctx.packageName, lay); SysNight.apply(rvS, R.id.n14_img, small)
         rvS.setContentDescription(R.id.n14_img, m.title + "، " + m.sub)
-        val rvB = RemoteViews(ctx.packageName, lay); rvB.setImageViewBitmap(R.id.n14_img, big)
+        val rvB = RemoteViews(ctx.packageName, lay); SysNight.apply(rvB, R.id.n14_img, big)
         rvB.setContentDescription(R.id.n14_img, (listOf(m.title, m.sub) + m.verdicts.map { "${it.label}: ${it.value}" } + m.nextLine + m.moon).filter { it.isNotEmpty() }.joinToString("، "))
         if (!simple && c.chrono && m.nextMs > now && Build.VERSION.SDK_INT >= 24) {
             // the ONLY ticking element, and only when the user turned the timer on (system-ticked, no wakeups)
             val lbl = m.prayers.getOrNull(m.next)?.label ?: (rolled?.second ?: "")
             rvB.setViewVisibility(R.id.n14_crow, android.view.View.VISIBLE)
-            rvB.setTextViewText(R.id.n14_clabel, "تا $lbl:"); rvB.setTextColor(R.id.n14_clabel, p.fg2)
+            rvB.setTextViewText(R.id.n14_clabel, "تا $lbl:"); SysNight.color(ctx, rvB, R.id.n14_clabel, "setTextColor", palL.fg2, palD.fg2)
             rvB.setChronometer(R.id.n14_chrono, android.os.SystemClock.elapsedRealtime() + (m.nextMs - now), null, true)
-            rvB.setChronometerCountDown(R.id.n14_chrono, true); rvB.setTextColor(R.id.n14_chrono, p.acc)
+            rvB.setChronometerCountDown(R.id.n14_chrono, true); SysNight.color(ctx, rvB, R.id.n14_chrono, "setTextColor", palL.acc, palD.acc)
         }
         val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         fun base() = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, Notifier.CH_TODAY) else @Suppress("DEPRECATION") Notification.Builder(ctx))

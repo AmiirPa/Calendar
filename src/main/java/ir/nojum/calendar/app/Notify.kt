@@ -216,7 +216,7 @@ object Notifier {
         val b = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, CH_TODAY) else @Suppress("DEPRECATION") Notification.Builder(ctx))
             .setSmallIcon(StatusItems.mainIcon(ctx, s, t))
             .setContentTitle(title).setContentText(line2.ifEmpty { detail.firstOrNull() ?: "" })
-            .setOngoing(true).setShowWhen(false).setContentIntent(open).setColor(kv.int("notif.color", 0).takeIf { it != 0 } ?: Theme.accent).setCategory(Notification.CATEGORY_STATUS)
+            .setOngoing(true).setShowWhen(false).setContentIntent(open).setColor(kv.int("notif.color", 0).takeIf { it != 0 } ?: NotifInk.of(false).primary)   /* 13.2.2: scheme accent, the system adapts it per shade */.setCategory(Notification.CATEGORY_STATUS)
             .setVisibility(lockVis(kv)).setOnlyAlertOnce(true)
         if (lockVis(kv) == Notification.VISIBILITY_PRIVATE) b.setPublicVersion((if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, CH_TODAY) else @Suppress("DEPRECATION") Notification.Builder(ctx))
             .setSmallIcon(StatusItems.mainIcon(ctx, s, t)).setContentTitle(title).setOngoing(true).setShowWhen(false).setCategory(Notification.CATEGORY_STATUS).build())
@@ -225,7 +225,7 @@ object Notifier {
         b.setWhen(day0).setShowWhen(false).setOnlyAlertOnce(true).setOngoing(true).setSortKey("0nojum.date").setGroup("nojum.date")
         @Suppress("DEPRECATION") b.setPriority(Notification.PRIORITY_LOW)
         if (kv.bool("notif.subText", false)) b.setSubText(if (t.qamarDarAqrab) "قمر در عقرب" else t.moonSignFa)
-        if (t.isHolidayToday && kv.bool("notif.holidayRed", true)) b.setColor(0xFFE53935.toInt())
+        // 13.2.2: holiday red only on the holiday date itself (no red header tint)
         val prayers = if (kv.bool("notif.prayerRow", true)) try {
             val z = AppZone.of(s); val d0 = java.time.Instant.ofEpochMilli(now).atZone(z).toLocalDate()
             PrayerPlan.times(s, now).filter { java.time.Instant.ofEpochMilli(it.second).atZone(z).toLocalDate() == d0 }
@@ -254,7 +254,6 @@ object Notifier {
             val iT = rid("s_title"); val iS = rid("s_sub")
             for (r in listOf(big, small)) { r.setTextViewText(iT, titleS); r.setTextViewText(iS, subS); NText.style(r, kv, iT, NText.TITLE_SP); NText.style(r, kv, iS, NText.BODY_SP)
  }   // v13.1.2: no hard-coded red ink (unreadable on dark shades) — the sub line starts with «تعطیل»
-            val acc = kv.int("notif.color", 0).takeIf { it != 0 } ?: Theme.CLEAN_INDIGO
             // ≤ 6 prayer cells in one row; at the two largest text sizes (or > 6 items) they split into rows of 3 so each time keeps its width
             val split = NText.k(kv) >= 1.12f
             // #70: 7 times (with «غروب») → 4 + 3 on two rows; ≤ 6 keep the single row unless the text is large
@@ -270,12 +269,14 @@ object Notifier {
                 NText.style(big, kv, li, 12f, false); NText.style(big, kv, ti, 14.5f, false)
                 big.setInt(rid("s_c$c"), "setBackgroundResource", if (i == nextI) R.drawable.n_pill else 0) }   // v13.1.2: pill, system ink
             val tgtLabel = tgt?.let { NotifV8.SHORT[it.first.name] ?: it.first.titleFa } ?: ""
+            // 13.2.2 (owner: «تکرار»): «بعدی: … ساعت …» repeated the highlighted cell of the prayer row → shown only as the live
+            // countdown (sec.notif) or when the next time is not in the row (rolled over to tomorrow)
             if (tgt != null && Build.VERSION.SDK_INT >= 24 && kv.bool("sec.notif", false)) {
                 // system-ticked Chronometer: live seconds without re-posting the notification
                 big.setTextViewText(rid("s_clabel"), "تا $tgtLabel:"); NText.style(big, kv, rid("s_clabel"), NText.BODY_SP, false)
                 big.setChronometer(rid("s_chrono"), android.os.SystemClock.elapsedRealtime() + (tgt.second - now), null, true)
                 big.setChronometerCountDown(rid("s_chrono"), true); NText.style(big, kv, rid("s_chrono"), NText.BODY_SP, false)
-            } else if (tgt != null) { big.setTextViewText(rid("s_clabel"), DateFmt.digits("بعدی: $tgtLabel ساعت ${Alerts.fmt(tgt.second)}")); NText.style(big, kv, rid("s_clabel"), NText.BODY_SP, false); big.setViewVisibility(rid("s_chrono"), android.view.View.GONE) }
+            } else if (tgt != null && (nextI < 0 || pts.isEmpty() || !kv.bool("notif.prayerRow", true) || ir.nojum.calendar.gfx.ui.Simple.on)) { big.setTextViewText(rid("s_clabel"), DateFmt.digits("بعدی: $tgtLabel ساعت ${Alerts.fmt(tgt.second)}")); NText.style(big, kv, rid("s_clabel"), NText.BODY_SP, false); big.setViewVisibility(rid("s_chrono"), android.view.View.GONE) }
             else big.setViewVisibility(rid("s_crow"), android.view.View.GONE)
             big.setTextViewText(rid("s_detail"), det.joinToString("\n")); NText.style(big, kv, rid("s_detail"), NText.BODY_SP)
             if (ir.nojum.calendar.gfx.ui.Simple.on) { det.clear(); for (r in listOf("s_prow", "s_prow2")) big.setViewVisibility(rid(r), android.view.View.GONE) }   // «حالت ساده»: date + next adhan only
@@ -283,7 +284,7 @@ object Notifier {
             b.setContentTitle(titleS).setContentText(subS.ifEmpty { det.firstOrNull() ?: "" })
             b.setStyle(Notification.DecoratedCustomViewStyle()).setCustomContentView(small).setCustomBigContentView(big)
             val sig = listOf(dayKey, titleS, subS, det.joinToString("\n"), pts.joinToString { it.first + it.second }, nextI, tgt?.second ?: 0L, kv.bool("sec.notif", false),
-                NText.font(kv), NText.k(kv), kv.int("n12.align", 0), t.isHolidayToday, StatusItems.mainSig(kv, t)).joinToString("|")
+                NText.font(kv), NText.k(kv), kv.int("n12.align", 0), t.isHolidayToday, StatusItems.mainSig(kv, t), SysNight.token(ctx)).joinToString("|")
             postToday(ctx, kv, b.build(), sig); StatusItems.post(ctx, s, t, now)
             return
         } catch (t3: Throwable) { android.util.Log.w(NjApp.TAG, "standard notif", t3) }
@@ -447,7 +448,7 @@ object Notifier {
                 .setCategory(Notification.CATEGORY_STATUS).setVisibility(Notification.VISIBILITY_PUBLIC)
             // #103: credential storage is locked in direct boot → app font = bundled Vazirmatn, digits from the device-protected copy
             try { val p = Fa.persian; b.setContentTitle(NFont.dig(p, title)); val sm = RemoteViews(ctx.packageName, R.layout.n14_img_r)
-                sm.setImageViewBitmap(R.id.n14_img, NFont.textBitmap(ctx, 0, p, title, listOf("پس از باز کردن قفل گوشی، جزئیات کامل نمایش داده می‌شود"), 1f, 0, 1, false, true))
+                SysNight.apply(sm, R.id.n14_img, SysNight.render(ctx) { dk -> NFont.textBitmap(ctx, 0, p, title, listOf("پس از باز کردن قفل گوشی، جزئیات کامل نمایش داده می‌شود"), 1f, 0, 1, dk, true) })   // 13.2.2: was always light ink
                 b.setStyle(Notification.DecoratedCustomViewStyle()).setCustomContentView(sm) } catch (t: Throwable) { android.util.Log.w(NjApp.TAG, "db nfont", t) }
             ctx.getSystemService(NotificationManager::class.java).notify(ID_TODAY, b.build())
         }
@@ -458,7 +459,7 @@ object Notifier {
     fun <T> rendering(block: () -> T): T = synchronized(renderLock) { block() }
     /** Reasons after which the date notification is re-posted even when its content looks unchanged (a placeholder from direct boot,
      *  a killed process, or a settings change must never be kept because of the «same content» shortcut). */
-    val FORCE_WHY = setOf("settings", "boot_completed", "locked_boot_completed", "quickboot_poweron", "my_package_replaced", "process", "user_unlocked")
+    val FORCE_WHY = setOf("uimode", "settings", "boot_completed", "locked_boot_completed", "quickboot_poweron", "my_package_replaced", "process", "user_unlocked")
     /** review M10: every background render (date notification, widgets, alerts) runs under ONE lock — two refreshes never overlap,
      *  redo the same bitmaps, or interleave their temporary global settings (theme, digits, prayer configuration). */
     private val renderLock = Any()
@@ -476,7 +477,9 @@ object Notifier {
         } } catch (t: Throwable) { refreshPending.remove(key); android.util.Log.w(NjApp.TAG, "refresh queue", t) }
     }
     fun refreshAll(ctx: Context, why: String, widgets: Boolean = true) = synchronized(renderLock) { refreshAllLocked(ctx, why, widgets) }
-    private fun refreshAllLocked(ctx: Context, why: String, widgets: Boolean) {
+    private fun refreshAllLocked(ctx: Context, why0: String, widgets: Boolean) {
+        // 13.2.2: a system day/night (or colour scheme) change since the last render → everything is re-posted, alerts included
+        val why = try { prefs(ctx); if (why0 != "uimode" && SysNight.changed(ctx)) "uimode" else why0 } catch (_: Throwable) { why0 }
         try { if (why.isNotEmpty()) DayChange.mark(ctx, why) } catch (_: Throwable) {}
         // v12.0.11: the notification first (it is what the user sees), alarms after
         try { showToday(ctx, why in FORCE_WHY) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "notification", t) }
@@ -485,6 +488,8 @@ object Notifier {
             try { ArtWidget.updateAll(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "widgets", t) } }
         try { Alerts.scheduleAll(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "alerts", t) }
         try { Notif6.showAll(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "notif6", t) }
+        if (why == "uimode" || why == "settings") try { Alerts.repostLive(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "repost alerts", t) }
+        try { SysNight.mark(ctx) } catch (_: Throwable) {}
         try { IconSwitcher.apply(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "icon", t) }
         try { scheduleDaily(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "alarm", t) }
         try { Jobs.schedule(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "jobs", t) }
@@ -497,11 +502,13 @@ object Notifier {
     /** v12.2 battery (review M4): a planetary-hour boundary only changes the notification's hour line and the two widgets that
      *  show the hour (AstroWidget, W9Saad); everything else stays as drawn. */
     fun refreshHourOnly(ctx: Context) { synchronized(renderLock) {
+        if (try { prefs(ctx); SysNight.changed(ctx) } catch (_: Throwable) { false }) { refreshAllLocked(ctx, "uimode", true); return }   // 13.2.2
         try { showToday(ctx, false) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "notification", t) }
         try { ArtWidget.updateClasses(ctx, listOf(AstroWidget::class.java, W9Saad::class.java)) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "widgets", t) }
         try { Alerts.scheduleAll(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "alerts", t) }
     } }
     fun refreshAfterAlert(ctx: Context) { synchronized(renderLock) {
+        if (try { prefs(ctx); SysNight.changed(ctx) } catch (_: Throwable) { false }) { refreshAllLocked(ctx, "uimode", true); return }   // 13.2.2
         try { showToday(ctx, false) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "notification", t) }
         try { DateWidget.updateAll(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "widget", t) }
         try { ArtWidget.updateAll(ctx) } catch (t: Throwable) { android.util.Log.e(NjApp.TAG, "widgets", t) }
@@ -536,6 +543,7 @@ class DateWidget : AppWidgetProvider() {
         fun update(ctx: Context, mgr: AppWidgetManager, id: Int) = Notifier.rendering { updateLocked(ctx, mgr, id) }
         private fun updateLocked(ctx: Context, mgr: AppWidgetManager, id: Int) {
             val s = Notifier.prefs(ctx)
+            ir.nojum.calendar.gfx.ui.WStyle.sysNight = SysNight.isNight(ctx)   // 13.2.2: widget colours follow the system mode
             val o = mgr.getAppWidgetOptions(id)
             val (wDp, hDp) = WSize.of(ctx, o, 300, 140)
             // review M9: same 1.5 MP pixel budget as ArtWidget.draw — a large date widget at xxxhdpi was ~26 MB and could exceed the
