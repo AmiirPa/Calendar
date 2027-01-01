@@ -94,6 +94,16 @@ if 'ترتیب کلدانی' in al or 'محاسبه‌ی ساعات نابراب
 nt = rd(f'{A}/NText.kt')
 if 'NotifTypes.collapsedTitle(' not in nt: fail.append('NText: collapsed title repeats the time')
 if not re.search(r'else if \(tgt != null && \(nextI < 0', ny): fail.append('Notify: «بعدی» line repeats the highlighted prayer cell')
+# 6. occasions (13.2.2): never cut / first-only / glued to the sun line
+for f, bad in [(f'{A}/V3Android.kt', 'occ.take(42)'), (f'{A}/Extras.kt', 'it.title.take(28)'), (f'{U}/Widgets5.kt', 'mf(t.sunset)}" + (t.occasions'),
+               (f'{U}/Notif13.kt', 'occasions.filter { it.kind != 3 }.take(3)'), (f'{U}/NotifTypes.kt', 'items.take(5)'), (f'{A}/Notify.kt', 'filter { it.kind != 3 }.take(3).forEach')]:
+    if bad in rd(f): fail.append(f'{os.path.basename(f)}: occasions still cut / first-only ({bad})')
+for f in ['Notif13.kt', 'WidgetsV9.kt', 'Widgets5.kt', 'Home13.kt']:
+    if 'OccLines.' not in rd(f'{U}/{f}'): fail.append(f'{f}: occasions not laid out by OccLines')
+for p in sorted(glob.glob(f'{N}/res/layout/n12_date_f*.xml')):
+    x = rd(p)
+    if 'android:id="@+id/s_occh"' not in x or '@color/nj_n_error' not in x or '@color/nj_n_on_surface_variant' not in x: fail.append(f'{os.path.basename(p)}: occasion rows missing / not resource-coloured')
+    if re.search(r's_occ[^>]*maxLines', x): fail.append(f'{os.path.basename(p)}: occasion rows capped')
 print('static:', 'PASS' if not fail else 'FAIL'); [print('  ' + f) for f in fail]
 sys.exit(1 if fail else 0)
 PY

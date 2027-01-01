@@ -1,6 +1,7 @@
 package ir.nojum.calendar.test.notif
 
 import ir.nojum.calendar.gfx.data.*
+import ir.nojum.calendar.gfx.data.Real
 import ir.nojum.calendar.gfx.ui.*
 import ir.nojum.calendar.test.f.AwtG2
 import java.awt.image.BufferedImage
@@ -38,6 +39,9 @@ object DayNightGate {
         override fun text(s: String, x: Float, y: Float, size: Float, color: Int, align: Int, weight: Int) { if (s.isNotBlank()) texts += T(s, x + tx, y + ty, size, color); d.text(s, x, y, size, color, align, weight) }
         override fun rrect(x: Float, y: Float, w: Float, h: Float, r: Float, color: Int) { fills += F(x + tx, y + ty, w, h, color); d.rrect(x, y, w, h, r, color) }
         override fun rect(x: Float, y: Float, w: Float, h: Float, color: Int) { if (h > 2f && w > 2f) fills += F(x + tx, y + ty, w, h, color); d.rect(x, y, w, h, color) }
+        override fun textBlock(s: String, x: Float, y: Float, width: Float, size: Float, color: Int, harakat: Int, weight: Int, lineMult: Float, align: Int, draw: Boolean): Float =
+            super<G2>.textBlock(s, x, y, width, size, color, harakat, weight, lineMult, align, draw)
+        override fun glowText(s: String, x: Float, y: Float, size: Float, color: Int, glow: Int, radius: Float, align: Int, weight: Int) { text(s, x, y, size, color, align, weight) }
         override fun circle(cx: Float, cy: Float, r: Float, color: Int) { fills += F(cx - r + tx, cy - r + ty, 2 * r, 2 * r, color); d.circle(cx, cy, r, color) }
         /** Colour under the anchor of [t] over base [bg]: the last fill containing it (alpha-composited), else the base. */
         fun under(t: T, bg: Int): Int { var c = bg or (0xFF shl 24)
@@ -101,7 +105,8 @@ object DayNightGate {
                 checkTexts(r, base, tag)
                 inks["$layout|$bg|$hol|$extra|$dark|$appM"] = r.texts.map { it.color }
                 if (hol) check(r.texts.any { it.color == p.holiday }, "$tag holiday date not in the error colour")
-                check(r.texts.none { it.color == p.holiday && !(it.s.contains(Fa.norm(m.day)) || it.s == m.day || it.s.contains("دی")) }, "$tag error red used beyond the holiday date")
+                val holOcc = " " + nsp(m.occ.filter { it.second }.joinToString(" ") { it.first }) + " "
+                check(r.texts.none { it.color == p.holiday && !(it.s.contains(Fa.norm(m.day)) || it.s == m.day || it.s.contains("دی") || holOcc.contains(nsp(it.s))) }, "$tag error red used beyond the holiday date / holiday occasions")
             }
             // alert collapsed body + previews
             for (dark in listOf(false, true)) { val k = NotifInk.of(dark)
@@ -177,8 +182,66 @@ object DayNightGate {
         println("D repetition: ${checks - c0} checks")
     }
 
+    // ------------------------------------------------------------------ E: occasions complete (owner: «ناقص و تکه‌تکه»)
+    fun nsp(x: String) = x.replace('\u00A0', ' ').replace('\u2068', ' ').replace('\u2069', ' ').replace(Regex(" +"), " ").trim()
+    /** Every occasion text appears whole in the drawn lines (lines joined by a space = the text re-assembled at its word breaks), and
+     *  no drawn line is wider than [maxW]. */
+    fun complete(tag: String, r: Rec, occ: List<String>, maxW: Float) {
+        val all = " " + nsp(r.texts.joinToString(" ") { it.s }) + " "
+        for (o in occ) check(all.contains(" " + nsp(o) + " ") || all.contains(nsp(o)), "$tag: occasion not complete «${o.take(40)}»")
+        check(!all.contains("…"), "$tag: «…» in an expanded/complete view")
+        for (t in r.texts) check(r.d.textWidth(t.s, t.size, 0) <= maxW + 1f || t.s.length < 3, "$tag: line wider than the box «${t.s.take(30)}»")
+    }
+    fun occasions() {
+        val c0 = checks
+        try { Real.install(); Real.warmUp() } catch (t: Throwable) { fail("Real data: $t"); return }
+        val real = Providers.today
+        val days = ArrayList<List<Occasion>>()
+        for (jy in 1404..1406) for (jm in 1..12) { val mi = try { real.month(jy, jm) } catch (_: Throwable) { null } ?: continue; for ((_, ev) in mi.events) if (ev.isNotEmpty()) days += ev }
+        check(days.size > 200, "occasion data: only ${days.size} days")
+        val allTitles = days.flatten().filter { it.kind != 3 }.distinctBy { it.title }
+        val longest = allTitles.sortedByDescending { OccLines.items(listOf(it)).firstOrNull()?.first?.length ?: 0 }.take(3)
+        val multi = days.map { d -> d.filter { it.kind != 3 } }.filter { it.size in 2..3 }.sortedByDescending { d -> d.sumOf { it.title.length } }.take(6)
+        println("  occasion data: ${days.size} days, longest «${longest.firstOrNull()?.title}» (${longest.firstOrNull()?.title?.length} chars), ${multi.size} busy days")
+        val cases = multi + listOf(longest) + listOf(longest.take(2))
+        for ((ci, occs) in cases.withIndex()) {
+            val items = OccLines.items(occs); val texts = items.map { it.first }
+            val tdy = today(occs.any { it.holiday }, false).copy(occasions = occs)
+            // notification (picture, expanded): 360 dp phone → 240 dp body; also at the largest notification text size
+            for (kk in listOf(1f, 1.2f)) for (dark in listOf(false, true)) {
+                val kv = MemKV(); kv.put("notif.sun", true); kv.put("n12.size", kk); kv.put("nt.bg.m109", true); kv.put("notif.m1317", true)
+                val c = Notif13.cfg(kv); val m = Notif13.build(kv, tdy, prayers(), now); val p = Notif13.pal(c, dark, 0)
+                val r = rec(); val hh = Notif13.paintExpanded(r, 240f, c, m, p)
+                val occAll = " " + nsp(m.occ.joinToString(" ") { it.first }) + " "
+                val occDrawn = Rec(r.d).also { rr -> r.texts.filter { t -> (t.color == p.fg2 || t.color == p.holiday) && (occAll.contains(" " + nsp(t.s).removeSuffix("…").trim()) || t.s.startsWith("…")) }.forEach { rr.texts += it } }
+                complete("notif case$ci k=$kk", occDrawn, m.occ.map { it.first }, 240f)
+                check(hh <= 252f, "notif case$ci: expanded body ${hh}dp > 252")
+                check(r.texts.none { it.s.contains("طلوع") && m.occ.any { o -> it.s.contains(nsp(o.first).split(' ').first()) } }, "notif case$ci: occasion glued to the sun line")
+                for ((o, hol) in m.occ) { val first = nsp(o).split(' ').first(); val t = r.texts.firstOrNull { nsp(it.s).contains(first) }
+                    if (t != null) check(t.color == if (hol) p.holiday else p.fg2, "notif case$ci: «${o.take(20)}» colour ${hx(t.color)}") }
+            }
+            // widgets: the events widget (v9) at its default and a wide size, the legacy date/triple widgets
+            for ((ww, wh) in listOf(300f to 150f, 320f to 180f)) { val kv = MemKV(); val s = Settings(kv)
+                val r = rec(); WidgetsV9.paint("events", r, ww, wh, s, tdy.copy(occasions = occs))
+                complete("widget events ${ww.toInt()}×${wh.toInt()} case$ci", Rec(r.d).also { rr -> r.texts.filter { t -> texts.any { o -> nsp(o).contains(nsp(t.s).split(' ').first()) } }.forEach { rr.texts += it } }, texts, ww - 28f) }
+            // in-app day card (month card on the home page): 360 dp and 320 dp wide
+            for (cw in listOf(360f, 320f)) { val r = rec(); val titles = occs.map { ir.nojum.calendar.gfx.data.Terms.plain(it.title) to it.holiday }
+                OccLines.card(r, titles, cw, 30f, true, 0xFF111111.toInt(), 0xFF444444.toInt(), 0xFFB00020.toInt())
+                complete("day card ${cw.toInt()} case$ci", r, titles.map { it.first }, cw - 32f) }
+        }
+        // mid-word / mid-ZWNJ: no drawn line starts or ends inside a word of the source text
+        run { val o = "سالروز شهادت امام محمد باقر علیه‌السلام و روز بزرگداشت دانشمندان و پژوهشگران ایرانی در همه‌ی شهرها"
+            val r = rec(); val out = OccLines.layout(r, listOf(o to false), 150f, 13f)
+            check(out.complete && out.lines.joinToString(" ") { it.text }.let { nsp(it) } == nsp(o), "wrap is not whole-word: ${out.lines.map { it.text }}")
+            check(out.lines.none { it.text.startsWith("‌") || it.text.endsWith("‌") }, "a line breaks at a ZWNJ") }
+        // collapsed one-liner: clean «…» at a word
+        run { val r = rec(); val l = OccLines.oneLine(r, listOf("جشن آغاز سال نو میلادی" to false, "ولادت امام محمد تقی (ع)" to true), 120f, 13f)
+            check(l.endsWith("…") && !l.dropLast(1).endsWith(" "), "collapsed one-liner «$l»") }
+        println("E occasions: ${checks - c0} checks")
+    }
+
     @JvmStatic fun main(a: Array<String>) {
-        try { scheme(); renders(); repetition() } catch (t: Throwable) { t.printStackTrace(); fail("exception $t") }
+        try { scheme(); renders(); repetition(); occasions() } catch (t: Throwable) { t.printStackTrace(); fail("exception $t") }
         println(if (fails == 0) "DAYNIGHT GATE: PASS ($checks checks)" else "DAYNIGHT GATE: FAIL ($fails of $checks)")
         System.exit(if (fails == 0) 0 else 1)
     }

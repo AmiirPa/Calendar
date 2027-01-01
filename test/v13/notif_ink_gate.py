@@ -35,7 +35,7 @@ for p in lays:
     x = open(p, encoding='utf-8').read()
     for m in re.finditer(r'<(TextView|Chronometer)\b[^>]*>', x):
         t = m.group(0)
-        if 'android:textColor=' in t: fail.append(f'{os.path.basename(p)}: hard-coded android:textColor')
+        if 'android:textColor=' in t and 'android:textColor="@color/nj_n_' not in t: fail.append(f'{os.path.basename(p)}: hard-coded android:textColor')   # 13.2.2: day/night colour resources allowed
         if re.search(r'android:id="@\+id/(s_l\d|s_sub|s_detail|a_fields|a_body|a_tag|s_clabel)"', t) and 'Notification.Title' not in t:
             fail.append(f'{os.path.basename(p)}: {t[:50]}… key data must use the primary (Title) notification colour')
         if 'TextAppearance.Material.Notification' not in t and 'TextAppearance.Compat.Notification' not in t and 'TextAppearance.DeviceDefault.Notification' not in t:
