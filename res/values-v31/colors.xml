@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 13.2.2: Android 12+ — accent roles from the system dynamic palette (tone 40/90 light, 80/30 dark); Notifier overrides the stripe/glyph with the app seed per mode (RemoteViews.setColorInt) -->
+    <color name="nj_n_primary">@android:color/system_accent1_600</color>
+    <color name="nj_n_primary_container">@android:color/system_accent1_100</color>
+    <color name="nj_n_on_primary_container">@android:color/system_accent1_900</color>
+</resources>

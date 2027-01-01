@@ -442,9 +442,11 @@ object Simple {
         val z = zone(s); val off = ir.nojum.calendar.core.AppTime.offsetSec(z, now) / 60; val jdn = CalMath.jdnOfMillis(now, off)
         val hol = holiday(jdn); val zt = java.time.Instant.ofEpochMilli(now).atZone(z); val nm = zt.hour * 60 + zt.minute
         val rows = prayers(t); val nx = nextIdx(rows, nm); val j = Jalali.fromJdn(jdn)
-        val fg = if (!dark) 0xFF111111.toInt() else -1; val red = if (!dark) 0xFF9E0B0B.toInt() else 0xFFFF9C94.toInt()
-        val hiFill = if (hol) (if (!dark) 0xFF9E0B0B.toInt() else 0xFFFF9C94.toInt()) else (if (!dark) C.ensureContrast(C.mix(acc, 0xFF000000.toInt(), .30f), -1, 7.2) else C.ensureContrast(C.mix(acc, -1, .45f), 0xFF000000.toInt(), 7.2))
-        val onHi = if (!dark) -1 else 0xFF000000.toInt()
+        // 13.2.2: one M3 scheme for the SYSTEM notification mode (NotifInk): day disc = primary (error on holidays), text onSurface
+        val ink = NotifInk.of(dark)
+        val fg = ink.onSurface; val red = ink.error
+        val hiFill = if (hol) ink.error else ink.primary
+        val onHi = if (hol) NotifInk.ensure(if (dark) 0xFF000000.toInt() else -1, intArrayOf(ink.error), 4.5, !dark) else ink.onPrimary
         val r = minOf(h * .42f, 30f); val cx = w - r - 2f
         e.circle(cx, h / 2, r, hiFill); e.textFit(fa(j.day), cx, h / 2, r * 1.6f, 22f, onHi, 0, 2)
         val tw = w - 2 * r - 14f
